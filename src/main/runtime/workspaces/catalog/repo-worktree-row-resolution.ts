@@ -293,16 +293,19 @@ export function stampRepoWorktreeRows(
   return stamped
 }
 
-/** One repo's worktree rows before lineage projection. Shared by the fleet scan and scoped lookups. */
+/** One repo's worktree rows before lineage projection, with the scan's coverage. */
 export async function resolveRepoWorktreeRows(
   deps: RepoWorktreeRowDeps,
   repo: Repo,
   metaById: Record<string, WorktreeMeta>,
   projectRuntimeByRepoId: ReadonlyMap<string, ProjectExecutionRuntimeResolution>,
   repoOwnerCount = deps.store.getRepos().filter((candidate) => candidate.id === repo.id).length
-): Promise<RepoWorktreeRow[]> {
+): Promise<{ rows: RepoWorktreeRow[]; verified: boolean }> {
   const scan = isFolderRepo(repo)
     ? null
     : await scanRepoWorktreeRows(deps, repo, projectRuntimeByRepoId, repoOwnerCount)
-  return joinRepoWorktreeRows(deps, repo, scan, metaById, repoOwnerCount)
+  return {
+    rows: joinRepoWorktreeRows(deps, repo, scan, metaById, repoOwnerCount),
+    verified: scan?.ok ?? true
+  }
 }

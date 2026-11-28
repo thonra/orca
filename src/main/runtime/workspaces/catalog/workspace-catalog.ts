@@ -4,6 +4,7 @@ import type { ResolvedWorktree } from './runtime-worktree-path-identity'
 import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
 import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
 import type { ResolvedWorktreeSnapshot } from './runtime-resolved-worktree-cache'
+import { getRepoHostIdentity } from '../../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
 
 import { getWorktreeScanMutationRevision } from '../../../workspaces/catalog/local-worktree-scan-generation'
@@ -132,13 +133,16 @@ export abstract class RuntimeWorkspaceCatalog extends OrcaRuntimeWithReadKittyFi
     )
   }
 
-  protected async computeResolvedWorktrees(): Promise<ResolvedWorktreeSnapshot> {
+  protected async computeResolvedWorktrees(
+    scopedRepos?: readonly Repo[]
+  ): Promise<ResolvedWorktreeSnapshot> {
     if (!this.store) {
       return { worktrees: [], platformByRepoId: new Map() }
     }
     const metaById = this.store.getAllWorktreeMeta() ?? {}
-    const repos = this.store.getRepos()
-    const repoOwners = createRepoRowExecutionHostLookup(repos)
+    const registered = this.store.getRepos()
+    const repos = scopedRepos ?? registered
+    const repoOwners = createRepoRowExecutionHostLookup(registered)
     const projectRuntimeByRepoId = resolveLocalProjectRuntimesForRepos(this.requireStore(), repos)
     const platformByRepoId = platformsByRepoId(repos, projectRuntimeByRepoId)
     const deps = this.repoWorktreeRowDeps()
@@ -159,8 +163,16 @@ export abstract class RuntimeWorkspaceCatalog extends OrcaRuntimeWithReadKittyFi
       new Set(this.requireStore().getRepos().map(worktreeRowMemoRepoKey))
     )
     const lineageById = this.store?.getAllWorktreeLineage?.() ?? {}
-    const worktrees = projectResolvedWorktreeLineage(perRepoWorktrees.flat(), lineageById)
-    return { worktrees, platformByRepoId }
+    const worktrees = projectResolvedWorktreeLineage(
+      perRepoWorktrees.flatMap(({ rows }) => rows),
+      lineageById
+    )
+    const unverifiedRepoKeys = new Set(
+      perRepoWorktrees.flatMap(({ verified }, index) =>
+        verified ? [] : [getRepoHostIdentity(repos[index])]
+      )
+    )
+    return { worktrees, platformByRepoId, unverifiedRepoKeys }
   }
 
   protected scanResolvedWorktreeRepos(): Promise<ResolvedWorktreeRepoScans> {

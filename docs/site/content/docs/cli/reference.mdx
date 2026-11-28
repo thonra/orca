@@ -114,6 +114,8 @@ orca worktree list --repo id:<repoId> --json
 orca worktree ps --json
 orca worktree current --json
 orca worktree show --worktree active --json
+orca worktree children --json
+orca worktree children --worktree folder:<id> --json
 orca worktree create --repo id:<repoId> --name fix-login --json
 orca worktree create --name child-task --agent codex --prompt "Investigate the flaky login test" --json
 orca worktree set --worktree active --comment "reproduced failure; testing token refresh fix" --json
@@ -122,6 +124,8 @@ orca worktree rm --worktree id:<worktreeId> --force --json
 ```
 
 When `worktree create` runs from inside an Orca-managed worktree, Orca records the new worktree as a child when it can infer the relationship. Pass `--parent-worktree active` to be explicit, or `--no-parent` when the new work is independent.
+
+`worktree children` reads the direct child worktrees of the calling Orca agent's workspace. In other local shells it uses the workspace enclosing the current directory. Pass `--worktree <selector>` to choose a different parent or when querying a paired environment. Each child includes its project, execution host, path and workspace selector. Use the path on its execution host. The result covers the selected Orca environment and reports whether the read was complete, partial or unavailable.
 
 Pass `--branch DAT-111-fix-login` to name the Git branch yourself instead of applying the configured branch prefix. `--name` still sets the workspace name and `--base-branch` the starting ref. If that branch already exists and cannot be reused, or the workspace path is already taken, Orca appends a numeric suffix to both, as it does in the new-workspace composer, so `--name task --branch exact` can produce branch `exact-2` even when `exact` is free.
 

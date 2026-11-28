@@ -29,6 +29,7 @@ import type { CatalogOwner } from '../model-catalog/structured-agent-model-catal
 import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
+import { withWorkspaceChildWorktreeContext } from './workspace-child-worktree-turn-context'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
@@ -71,6 +72,12 @@ export async function installOnJournal(
     logger: deps.logger
   })
   const nameProvider = (record: AgentSessionRecord): void => void providerNaming.push(record)
+  const turnContext = deps.listWorkspaceChildWorktrees
+    ? withWorkspaceChildWorktreeContext(
+        { getRecord: store.getRecord, listChildren: deps.listWorkspaceChildWorktrees },
+        deps.turnContext
+      )
+    : deps.turnContext
   host = new StructuredAgentSessionHost({
     store,
     adapter,
@@ -101,7 +108,7 @@ export async function installOnJournal(
     ...(deps.conversationNaming
       ? { conversationNaming: withProviderNaming(deps.conversationNaming, nameProvider) }
       : {}),
-    ...(deps.turnContext ? { turnContext: deps.turnContext } : {}),
+    ...(turnContext ? { turnContext } : {}),
     ...(deps.hasOpenDispatch ? { hasOpenDispatch: deps.hasOpenDispatch } : {}),
     ...(deps.quietTurnEnd ? { quietTurnEnd: deps.quietTurnEnd } : {}),
     ...(deps.isBotHome ? { isBotHome: deps.isBotHome } : {}),

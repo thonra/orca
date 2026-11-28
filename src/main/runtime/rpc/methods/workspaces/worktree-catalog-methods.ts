@@ -13,6 +13,7 @@ import {
   projectWorktreePsRemovals
 } from '../../workspace-client-views/worktree-removal-marker-projection'
 import { snapshotPendingWorktreeRemovals } from '../../../../workspaces/removal/worktree-removal-listing'
+import { WORKTREE_CHILDREN_METHOD } from './worktree-children-method'
 import {
   WorktreeDetectedListParams,
   WorktreeListParams,
@@ -22,6 +23,7 @@ import {
 const worktreePsRowHashes = new WorktreeCatalogRowHashes()
 
 export const WORKTREE_CATALOG_METHODS = [
+  WORKTREE_CHILDREN_METHOD,
   defineMethod({
     name: 'worktree.ps',
     permission: 'workspace',
