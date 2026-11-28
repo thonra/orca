@@ -1,14 +1,19 @@
-import { useCallback, useMemo, useState, type RefObject } from 'react'
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import type { AddRepoDialogHostedController } from '@/components/sidebar/project-admission/host-selection/use-add-repo-hosted-controller'
+import { useLatestHandler } from '@/lib/use-latest-handler'
+
+type AddProjectAttempt = { entryRequest: AddRepoDialogEntryRequest | null }
 
 /** Layer Add Project over the composer without unmounting its typed draft or clone/scan work. */
 export function useComposerHostedAddProject({
   nameInputRef,
+  keepFolderWorkspaceTarget,
   selectAddedProjectRepo,
   selectAddedProjectGroup
 }: {
   nameInputRef?: RefObject<HTMLInputElement | null>
+  keepFolderWorkspaceTarget: boolean
   selectAddedProjectRepo: (repoId: string) => void
   selectAddedProjectGroup: (projectGroupId: string) => boolean | Promise<boolean>
 }): {
@@ -19,39 +24,42 @@ export function useComposerHostedAddProject({
   handleNestedDialogOpenChange: (nextOpen: boolean) => void
   handleOpenAddProject: () => void
   handleOpenAddProjectEntryRequest: (request: AddRepoDialogEntryRequest) => void
+  preserveTargetOnChange: <Value>(onChange: (value: Value) => void) => (value: Value) => void
 } {
   const [addProjectOpen, setAddProjectOpen] = useState(false)
-  const [addProjectMounted, setAddProjectMounted] = useState(false)
-  const [addProjectEntryRequest, setAddProjectEntryRequest] =
-    useState<AddRepoDialogEntryRequest | null>(null)
+  const [addProjectAttempt, setAddProjectAttempt] = useState<AddProjectAttempt | null>(null)
+  const autoSelectAttemptRef = useRef<AddProjectAttempt | null>(null)
   const [nestedDialogCount, setNestedDialogCount] = useState(0)
 
   const handleNestedDialogOpenChange = useCallback((nextOpen: boolean): void => {
     setNestedDialogCount((count) => Math.max(0, count + (nextOpen ? 1 : -1)))
   }, [])
 
-  const handleOpenAddProject = useCallback((): void => {
-    setAddProjectEntryRequest(null)
-    setAddProjectMounted(true)
-    setAddProjectOpen(true)
-  }, [])
-
-  const handleOpenAddProjectEntryRequest = useCallback(
-    (request: AddRepoDialogEntryRequest): void => {
-      setAddProjectEntryRequest(request)
-      setAddProjectMounted(true)
-      setAddProjectOpen(true)
-    },
+  const preserveTargetOnChange = useCallback(
+    <Value>(onChange: (value: Value) => void) =>
+      (value: Value): void => {
+        autoSelectAttemptRef.current = null
+        onChange(value)
+      },
     []
   )
-
-  const handleProjectAdded = useCallback(
-    (repoId: string): void => {
-      selectAddedProjectRepo(repoId)
-      // Direct local folder picks never open a dialog surface, so focus the name field explicitly too.
-      requestAnimationFrame(() => nameInputRef?.current?.focus())
+  const handleOpenAddProjectEntryRequest = useCallback(
+    (entryRequest: AddRepoDialogEntryRequest | null): void => {
+      const attempt = { entryRequest }
+      autoSelectAttemptRef.current = keepFolderWorkspaceTarget ? null : attempt
+      setAddProjectAttempt(attempt)
+      setAddProjectOpen(true)
     },
-    [nameInputRef, selectAddedProjectRepo]
+    [keepFolderWorkspaceTarget]
+  )
+  const handleOpenAddProject = useCallback((): void => {
+    handleOpenAddProjectEntryRequest(null)
+  }, [handleOpenAddProjectEntryRequest])
+
+  const getAutoSelectActions = useLatestHandler((attempt: AddProjectAttempt | null) =>
+    attempt && attempt === autoSelectAttemptRef.current && !keepFolderWorkspaceTarget
+      ? { selectAddedProjectRepo, selectAddedProjectGroup }
+      : null
   )
 
   const handleAddProjectCloseAutoFocus = useCallback(
@@ -67,27 +75,33 @@ export function useComposerHostedAddProject({
     () => ({
       open: addProjectOpen,
       onOpenChange: setAddProjectOpen,
-      entryRequest: addProjectEntryRequest,
-      onProjectAdded: handleProjectAdded,
-      onProjectGroupImported: selectAddedProjectGroup,
+      entryRequest: addProjectAttempt?.entryRequest ?? null,
+      onProjectAdded: (repoId) => {
+        getAutoSelectActions(addProjectAttempt)?.selectAddedProjectRepo(repoId)
+        // Direct local folder picks never open a dialog surface, so focus the name field explicitly too.
+        requestAnimationFrame(() => nameInputRef?.current?.focus())
+      },
+      onProjectGroupImported: (groupId) =>
+        getAutoSelectActions(addProjectAttempt)?.selectAddedProjectGroup(groupId) ?? false,
       onCloseAutoFocus: handleAddProjectCloseAutoFocus
     }),
     [
-      addProjectEntryRequest,
+      addProjectAttempt,
       addProjectOpen,
+      getAutoSelectActions,
       handleAddProjectCloseAutoFocus,
-      handleProjectAdded,
-      selectAddedProjectGroup
+      nameInputRef
     ]
   )
 
   return {
     addProjectOpen,
-    addProjectMounted,
+    addProjectMounted: addProjectAttempt !== null,
     nestedDialogCount,
     addProjectController,
     handleNestedDialogOpenChange,
     handleOpenAddProject,
-    handleOpenAddProjectEntryRequest
+    handleOpenAddProjectEntryRequest,
+    preserveTargetOnChange
   }
 }

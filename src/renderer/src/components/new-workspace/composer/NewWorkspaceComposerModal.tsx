@@ -285,6 +285,10 @@ function QuickTabBody({
     modalData,
     cardProps
   ])
+  const selectedProjectOption = cardProps.projectOptions.find(
+    (option) => option.id === cardProps.selectedProjectId
+  )
+  const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
   const {
     addProjectOpen,
     addProjectMounted,
@@ -292,16 +296,14 @@ function QuickTabBody({
     addProjectController,
     handleNestedDialogOpenChange,
     handleOpenAddProject,
-    handleOpenAddProjectEntryRequest
+    handleOpenAddProjectEntryRequest,
+    preserveTargetOnChange
   } = useComposerHostedAddProject({
     nameInputRef,
+    keepFolderWorkspaceTarget: isFolderWorkspaceTarget,
     selectAddedProjectRepo,
     selectAddedProjectGroup
   })
-  const selectedProjectOption = cardProps.projectOptions.find(
-    (option) => option.id === cardProps.selectedProjectId
-  )
-  const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
   const primaryActionLabel = isFolderWorkspaceTarget
     ? getFolderWorkspacePrimaryActionLabel(t)
     : cardProps.selectedRepoIsGit
@@ -371,6 +373,10 @@ function QuickTabBody({
         }
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
+        onProjectChange={preserveTargetOnChange(cardProps.onProjectChange)}
+        onRepoChange={preserveTargetOnChange(cardProps.onRepoChange)}
+        onProjectHostSetupChange={preserveTargetOnChange(cardProps.onProjectHostSetupChange)}
+        onEphemeralVmRecipeChange={preserveTargetOnChange(cardProps.onEphemeralVmRecipeChange)}
         // Chips list offered agents, keeping a pick whose chat is still being learned.
         detectedAgentIds={chipAgentIds}
         createDisabled={createDisabled}
