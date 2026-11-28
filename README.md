@@ -387,7 +387,7 @@ The default `create_draft=false` checks README links, builds the source archive,
 
 Confirm the draft targets the commit recorded in its notes and review the assets before publishing. GitHub locks the tag and assets when the release goes public. [Fork releases](https://github.com/thonra/orca/releases)
 
-To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. It uses your existing Orca profile. The installer uses ad hoc signing and is distributed without Apple notarization. If macOS blocks the first launch, select **Open Anyway** in **System Settings → Privacy & Security**. Download future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)
+To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location. The app uses ad hoc signing. If macOS blocks the first launch, select **Open Anyway** in **System Settings → Privacy & Security**. macOS may also ask again for Keychain access. Download future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)
 
 To run a fork release from source, install the development prerequisites and check out its tag in a linked worktree. `pnpm dev` uses a separate profile and ports for that worktree. [Local setup](.github/CONTRIBUTING.md#local-setup) · [Worktree profiles](docs/development.md#dev-profiles-and-parallel-instances)
 

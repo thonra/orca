@@ -84,15 +84,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  macos_arm64:
+  orcad_template:
     if: inputs.create_draft
     needs: archive
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ github.sha }}
+
+  macos_arm64:
+    if: inputs.create_draft
+    needs: [archive, orcad_template]
     name: Build and verify Apple Silicon installer
     runs-on: macos-15
     timeout-minutes: 40
     env:
       ORCA_FORK_MAC_RELEASE: '1'
       ORCA_BUILD_COMMIT: ${{ github.sha }}
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
       CSC_NAME: '-'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
@@ -116,9 +127,17 @@ jobs:
 
       - uses: ./.github/actions/install-mobile-dependencies
 
-      - name: Package the arm64 app and disk image
+      - name: Build the arm64 app
+        run: pnpm run build:release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      - name: Package the app and disk image
         run: |
-          pnpm run build:release
+          node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64
           pnpm run ensure:electron-runtime
           pnpm exec electron-builder --config config/electron-builder.config.cjs \
             --mac dmg --arm64 --publish never --config.directories.output="$RUNNER_TEMP/fork-release-build"
@@ -222,7 +241,7 @@ jobs:
           fi
 
           macos_installer="$TAG-macos-arm64.dmg"
-          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\n## Install on an Apple Silicon Mac\n\nQuit Orca, open `%s`, and drag `Orca.app` to Applications. The app uses your existing Orca profile. This build is ad hoc signed and distributed without Apple notarization. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**. Install future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445).\n\nThis release also contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s).\n' \
+          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\n## Install on an Apple Silicon Mac\n\nQuit Orca, open `%s`, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location.\n\nThis build uses ad hoc signing and has no Apple notarization. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**. macOS may also ask again for Keychain access. Install future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)\n\nThis release also contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s)\n' \
             "$GITHUB_SHA" "$UPSTREAM_SHA" "$macos_installer" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")
           draft_url=$(gh release create "$TAG" "$ARCHIVE" "$macos_installer" SHA256SUMS \
             --draft --target "$GITHUB_SHA" --title "$TAG" \
