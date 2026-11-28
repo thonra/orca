@@ -69,9 +69,9 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
           disabled={!activeWorktreeId}
         />
       </div>
-      <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2">
+      <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 py-2">
         {nodes.length === 0 ? (
-          <p className="px-2 py-3 text-sm text-muted-foreground">
+          <p className="px-3 py-3 text-sm text-muted-foreground">
             {t('browser.tabTree.empty', 'No browser tabs in this workspace tree')}
           </p>
         ) : (
@@ -203,6 +203,7 @@ function BrowserTabTreeRow({
             type="button"
             variant="ghost-muted"
             size="icon-xs"
+            className="w-5"
             aria-expanded={!collapsed}
             aria-label={
               collapsed
@@ -218,12 +219,12 @@ function BrowserTabTreeRow({
             )}
           </Button>
         ) : (
-          <span className="size-6 shrink-0" aria-hidden />
+          <span className="w-5 shrink-0" aria-hidden />
         )}
         <Button
           type="button"
           variant="ghost-inset"
-          size="toolbar"
+          size="tree-row"
           className="min-w-0 flex-1 justify-start"
           aria-current={active ? 'true' : undefined}
           title={title}
@@ -246,7 +247,7 @@ function BrowserTabTreeRow({
             }
           }}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 font-normal">
+          <span className="flex min-w-0 flex-1 items-center gap-1 font-normal">
             {isGroup ? (
               <Folder className="size-3.5" aria-hidden="true" />
             ) : (
@@ -265,7 +266,7 @@ function BrowserTabTreeRow({
         {isGroup ? <BrowserTabTreeGroupActions groupId={node.groupId} title={title} /> : null}
       </div>
       {node.children.length > 0 && !collapsed && (
-        <ul className="ms-3 border-s border-border ps-2">
+        <ul className="ms-2.5 border-s border-border ps-1.5">
           <BrowserTabTreeRows
             nodes={node.children}
             parentNodeId={nodeId}
