@@ -296,7 +296,8 @@ function QuickTabBody({
     addProjectController,
     handleNestedDialogOpenChange,
     handleOpenAddProject,
-    handleOpenAddProjectEntryRequest
+    handleOpenAddProjectEntryRequest,
+    preserveTargetOnChange
   } = useComposerHostedAddProject({
     nameInputRef,
     keepFolderWorkspaceTarget: isFolderWorkspaceTarget,
@@ -372,6 +373,10 @@ function QuickTabBody({
         }
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
+        onProjectChange={preserveTargetOnChange(cardProps.onProjectChange)}
+        onRepoChange={preserveTargetOnChange(cardProps.onRepoChange)}
+        onProjectHostSetupChange={preserveTargetOnChange(cardProps.onProjectHostSetupChange)}
+        onEphemeralVmRecipeChange={preserveTargetOnChange(cardProps.onEphemeralVmRecipeChange)}
         // Chips list offered agents, keeping a pick whose chat is still being learned.
         detectedAgentIds={chipAgentIds}
         createDisabled={createDisabled}
