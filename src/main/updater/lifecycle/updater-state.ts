@@ -1,4 +1,6 @@
-import type { BrowserWindow } from 'electron'
+import { app, type BrowserWindow } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ElectronAutoUpdater } from '../electron-updater-loader'
 import type { LocalBuildFeed } from '../../local-builds/local-build-feed-server'
 import type {
@@ -61,6 +63,15 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
+  protected get isForkMacRelease(): boolean {
+    return (
+      process.platform === 'darwin' &&
+      app.isPackaged &&
+      typeof process.resourcesPath === 'string' &&
+      existsSync(join(process.resourcesPath, 'fork-mac-release'))
+    )
+  }
+
   protected getMainWindow: () => BrowserWindow | null = () => null
   protected currentStatus: UpdateStatus = { state: 'idle' }
   protected userInitiatedCheck = false

@@ -33,7 +33,7 @@ This long-lived fork of Orca focuses on organizing agent work across repositorie
 
 Upstream has thousands of open issues and pull requests, and the timing of upstream reviews and merges is hard to plan around. Maintaining this fork lets us build and use the features we need on our own schedule. [Open issues](https://github.com/stablyai/orca/issues?q=is%3Aissue+is%3Aopen) · [Open pull requests](https://github.com/stablyai/orca/pulls?q=is%3Apr+is%3Aopen)
 
-The Orca download links point to upstream builds. To run the fork, follow the [local setup guide](.github/CONTRIBUTING.md#local-setup) in this checkout. See [fork maintenance](#fork-maintenance) for how changes land here.
+For the fork on an Apple Silicon Mac, download the `macos-arm64.dmg` from [Fork releases](https://github.com/thonra/orca/releases). The other download links on this page point to upstream builds. See [fork maintenance](#fork-maintenance) for release and source build instructions.
 
 ## Features
 
@@ -383,9 +383,11 @@ Resolve conflicts on the sync branch, run the contributor checks, and smoke-test
 
 Review merged changes weekly and prepare a release when there is a verified set of changes to share. Run **Fork Release** on `main` with a version such as `0.1.0`. Tags use `f-<fork-version>-<upstream-short-sha>`, for example `f-0.1.0-615205157415`. The suffix is the first 12 characters of the release commit's merge base with upstream `main`.
 
-The default `create_draft=false` checks README links, builds the source archive, and verifies its checksum. Set `create_draft` to `true` to prepare a draft with the archive, `SHA256SUMS`, and generated notes. [Fork Release workflow](.github/workflows/fork-release.yml) · [Run Fork Release](https://github.com/thonra/orca/actions/workflows/fork-release.yml)
+The default `create_draft=false` checks README links, builds the source archive, and verifies its checksum. Set `create_draft` to `true` to build and verify the Apple Silicon installer and prepare a draft with the DMG, source archive, `SHA256SUMS`, and release notes. [Fork Release workflow](.github/workflows/fork-release.yml) · [Run Fork Release](https://github.com/thonra/orca/actions/workflows/fork-release.yml)
 
 Confirm the draft targets the commit recorded in its notes and review the assets before publishing. GitHub locks the tag and assets when the release goes public. [Fork releases](https://github.com/thonra/orca/releases)
+
+To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. It uses your existing Orca profile. The installer uses ad hoc signing and is distributed without Apple notarization. If macOS blocks the first launch, select **Open Anyway** in **System Settings → Privacy & Security**. Download future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)
 
 To run a fork release from source, install the development prerequisites and check out its tag in a linked worktree. `pnpm dev` uses a separate profile and ports for that worktree. [Local setup](.github/CONTRIBUTING.md#local-setup) · [Worktree profiles](docs/development.md#dev-profiles-and-parallel-instances)
 
