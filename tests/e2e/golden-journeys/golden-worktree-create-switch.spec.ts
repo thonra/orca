@@ -29,6 +29,40 @@ async function createWorkspace(page: Page, name: string): Promise<void> {
   await expect(dialog).toBeHidden({ timeout: 20_000 })
 }
 
+test('New Workspace follows Reduce Visual Effects without animating', async ({ orcaPage }) => {
+  await waitForSessionReady(orcaPage)
+  await dismissSetupScriptPrompts(orcaPage)
+  const cdp = await orcaPage.context().newCDPSession(orcaPage)
+  try {
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-transparency', value: 'no-preference' },
+        { name: 'prefers-reduced-motion', value: 'no-preference' }
+      ]
+    })
+    await orcaPage.evaluate(() =>
+      window.__store!.getState().updateSettings({ reduceVisualEffects: false })
+    )
+    await expect(orcaPage.locator('html')).not.toHaveAttribute('data-reduce-effects', '')
+    await openSidebarWorkspaceComposer(orcaPage)
+    const dialog = orcaPage.getByRole('dialog', { name: /Create (Workspace|Worktree)/i })
+    const overlay = orcaPage.locator('[data-slot="dialog-overlay"][data-state="open"]')
+    const background = orcaPage.locator('.app-layout > :not(.window-controls)').first()
+    await expect(dialog).toBeVisible()
+    await expect(background).toHaveCSS('filter', 'blur(2px)')
+    await expect(dialog).toHaveCSS('animation-name', 'none')
+    await expect(overlay).toHaveCSS('animation-name', 'none')
+
+    await orcaPage.evaluate(() =>
+      window.__store!.getState().updateSettings({ reduceVisualEffects: true })
+    )
+    await expect(orcaPage.locator('html')).toHaveAttribute('data-reduce-effects', '')
+    await expect(background).toHaveCSS('filter', 'none')
+  } finally {
+    await cdp.detach()
+  }
+})
+
 test('creates a worktree, keeps its terminal isolated, and switches back @golden', async ({
   orcaPage
 }) => {
