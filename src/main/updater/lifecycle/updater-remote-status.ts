@@ -24,6 +24,13 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
         reason: 'unpackaged-build'
       }
     }
+    if (this.isForkMacRelease) {
+      return {
+        installMode: this.updateInstallMode,
+        automatic: false,
+        reason: 'manual-service-update-required'
+      }
+    }
     if (!this.autoUpdaterInitialized) {
       return {
         installMode: this.updateInstallMode,

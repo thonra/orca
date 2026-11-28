@@ -85,6 +85,9 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
     channel: ReleaseChannel,
     options?: ReleaseBuildListOptions
   ): Promise<ReleaseBuild[]> {
+    if (this.isForkMacRelease) {
+      return []
+    }
     return this.releaseBuildCache.list(channel, options)
   }
 

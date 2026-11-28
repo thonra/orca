@@ -42,6 +42,30 @@ afterEach(() => {
 })
 
 it.runIf(process.platform === 'darwin')(
+  'leaves fork packages on manual desktop updates',
+  async () => {
+    vi.stubGlobal('ORCA_FORK_MAC_RELEASE', true)
+    try {
+      const updater = new UpdaterSetup()
+      updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
+
+      expect(updater.getRemoteServerUpdateSupport()).toEqual({
+        installMode: 'interactive',
+        automatic: false,
+        reason: 'manual-service-update-required'
+      })
+      updater.checkForUpdates()
+      expect(updater.getUpdateStatus()).toEqual({ state: 'not-available' })
+      updater.checkForUpdatesFromMenu({ channel: 'stable', targetTag: `v${version}` })
+      expect(updater.getUpdateStatus()).toEqual({ state: 'not-available', userInitiated: true })
+      expect(await updater.listAvailableReleaseBuilds('stable')).toEqual([])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }
+)
+
+it.runIf(process.platform === 'darwin')(
   'keeps a timed-out attempt as the only owner of native staging',
   async () => {
     // Keep the unrelated nudge fetch inside its startup cooldown.

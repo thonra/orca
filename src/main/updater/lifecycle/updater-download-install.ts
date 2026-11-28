@@ -26,6 +26,7 @@ export abstract class UpdaterDownloadInstall extends UpdaterRequiredRestart {
     isCurrentTeamRestart?: () => boolean
   ): void {
     if (
+      this.isForkMacRelease ||
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||
       this.pendingQuitAndInstallTimer ||
@@ -182,6 +183,7 @@ export abstract class UpdaterDownloadInstall extends UpdaterRequiredRestart {
 
   protected downloadUpdate(automatic = false): void {
     if (
+      this.isForkMacRelease ||
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||
       this.pendingQuitAndInstallTimer ||

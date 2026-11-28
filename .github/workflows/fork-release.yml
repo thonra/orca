@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       create_draft:
-        description: Upload the verified artifacts to a GitHub Release draft
+        description: Build the Apple Silicon installer and upload the verified release assets to a draft
         type: boolean
         default: false
 
@@ -84,9 +84,103 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  draft:
+  orcad_template:
     if: inputs.create_draft
     needs: archive
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ github.sha }}
+
+  macos_arm64:
+    if: inputs.create_draft
+    needs: [archive, orcad_template]
+    name: Build and verify Apple Silicon installer
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ORCA_FORK_MAC_RELEASE: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+      CSC_NAME: '-'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify Apple Silicon runner and source commit
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          node-version: '24'
+          cache-electron-package: 'true'
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build the arm64 app
+        run: pnpm run build:release
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      - name: Package the app and disk image
+        run: |
+          node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64
+          pnpm run ensure:electron-runtime
+          pnpm exec electron-builder --config config/electron-builder.config.cjs \
+            --mac dmg --arm64 --publish never --config.directories.output="$RUNNER_TEMP/fork-release-build"
+
+      - name: Verify the installable app and checksum
+        env:
+          TAG: ${{ needs.archive.outputs.tag }}
+        run: |
+          dmg="$RUNNER_TEMP/fork-release-build/orca-macos-arm64.dmg"
+          hdiutil verify "$dmg"
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/fork-release-mount.XXXXXX")
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_dir" >/dev/null
+          trap 'hdiutil detach "$mount_dir" >/dev/null' EXIT
+
+          app="$mount_dir/Orca.app"
+          resources_dir="$app/Contents/Resources"
+          test "$(readlink "$mount_dir/Applications")" = /Applications
+          test "$(lipo -archs "$app/Contents/MacOS/Orca")" = arm64
+          test -f "$resources_dir/fork-mac-release"
+          test ! -e "$resources_dir/app-update.yml"
+          node -e 'const build = require(process.argv[1]); if (build.commit !== process.env.GITHUB_SHA || build.architecture !== "arm64") throw new Error("Unexpected macOS build identity")' \
+            "$resources_dir/orca-local-build.json"
+          codesign --verify --deep --strict "$app"
+          node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir="$app"
+
+          asset_dir="$RUNNER_TEMP/fork-release-macos"
+          mkdir -p "$asset_dir"
+          cp "$dmg" "$asset_dir/$TAG-macos-arm64.dmg"
+          cd "$asset_dir"
+          shasum -a 256 "$TAG-macos-arm64.dmg" > SHA256SUMS.macos
+          shasum -a 256 --check SHA256SUMS.macos
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: fork-release-macos-arm64
+          path: ${{ runner.temp }}/fork-release-macos/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    if: inputs.create_draft
+    needs: [archive, macos_arm64]
     name: Prepare GitHub Release draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -99,9 +193,16 @@ jobs:
           name: fork-release-source
           path: ${{ runner.temp }}/fork-release/
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: fork-release-macos-arm64
+          path: ${{ runner.temp }}/fork-release/
+
       - name: Verify checksums before uploading
         working-directory: ${{ runner.temp }}/fork-release
-        run: sha256sum --check SHA256SUMS
+        run: |
+          cat SHA256SUMS.macos >> SHA256SUMS
+          sha256sum --check SHA256SUMS
 
       - name: Create draft for the exact source commit
         shell: bash
@@ -139,9 +240,10 @@ jobs:
             notes_flags+=(--notes-start-tag "$previous_tag")
           fi
 
-          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\nThis release contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s).\n' \
-            "$GITHUB_SHA" "$UPSTREAM_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")
-          draft_url=$(gh release create "$TAG" "$ARCHIVE" SHA256SUMS \
+          macos_installer="$TAG-macos-arm64.dmg"
+          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\n## Install on an Apple Silicon Mac\n\nQuit Orca, open `%s`, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location.\n\nThis build uses ad hoc signing and has no Apple notarization. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**. macOS may also ask again for Keychain access. Install future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)\n\nThis release also contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s)\n' \
+            "$GITHUB_SHA" "$UPSTREAM_SHA" "$macos_installer" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")
+          draft_url=$(gh release create "$TAG" "$ARCHIVE" "$macos_installer" SHA256SUMS \
             --draft --target "$GITHUB_SHA" --title "$TAG" \
             --notes "$notes" "${notes_flags[@]}")
           printf 'Review and publish [%s](%s) from GitHub Releases.\n' "$TAG" "$draft_url" >> "$GITHUB_STEP_SUMMARY"
