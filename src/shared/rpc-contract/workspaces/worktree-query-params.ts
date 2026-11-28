@@ -77,6 +77,10 @@ export const WorktreeListParams = lazyZodSchema(() =>
   })
 )
 
+export const WorktreeChildrenParams = lazyZodSchema(() =>
+  z.object({ worktree: z.string().min(1).optional() })
+)
+
 export const WorktreeDetectedListParams = lazyZodSchema(() =>
   z.object({
     repo: z

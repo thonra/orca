@@ -78,6 +78,16 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     ],
     examples: ['orca worktree current', 'orca worktree current --json']
   },
+  {
+    path: ['worktree', 'children'],
+    summary: 'List direct child worktrees of an Orca workspace',
+    usage: 'orca worktree children [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree'],
+    notes: [
+      "Defaults to the calling Orca agent's workspace or, in a local shell, the enclosing workspace. Pass --worktree for a paired environment."
+    ],
+    examples: ['orca worktree children --json', 'orca worktree children --worktree folder:<id>']
+  },
   WORKTREE_CREATE_COMMAND_SPEC,
   WORKTREE_SET_COMMAND_SPEC,
   {

@@ -39,6 +39,7 @@ export function structuredAgentSessionRideAlong(
   submission: AgentJournalSubmission,
   body: AgentJournalMessageItem
 ): StructuredAgentSessionRideAlong {
+  const personMessage = agentSessionSendDeliversStoppedHistory(submission, body) ? body : undefined
   // Every message that starts a turn names it, attachments or not; the plan rides only on some.
   const readPlan = (scope: AgentJournalTurnScope) => {
     if (scope.kind === 'thread') {
@@ -54,7 +55,8 @@ export function structuredAgentSessionRideAlong(
     // A command must open the prompt; the update waits for the next turn it can go ahead of.
     return isPromptCommand(body)
       ? Promise.resolve(null)
-      : (ctx.turnContext.launchUpdate?.(ctx.sessionId, held) ?? Promise.resolve(null))
+      : (ctx.turnContext.launchUpdate?.(ctx.sessionId, held, personMessage) ??
+          Promise.resolve(null))
   }
   // Whether the whole ride-along goes with this send; otherwise only a launch update, kept apart from
   // the message's own blocks.
@@ -72,8 +74,8 @@ export function structuredAgentSessionRideAlong(
       held = record ? (record.instructionsKey ?? null) : undefined
       const [read, named] = await Promise.all([
         readPlan(scope),
-        agentSessionSendDeliversStoppedHistory(submission, body)
-          ? ctx.turnContext?.mentions?.(ctx.sessionId, body).catch(() => null)
+        personMessage
+          ? ctx.turnContext?.mentions?.(ctx.sessionId, personMessage).catch(() => null)
           : null
       ])
       plan = read
