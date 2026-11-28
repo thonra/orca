@@ -1,7 +1,4 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { app, autoUpdater, powerMonitor } from 'electron'
 import { UpdaterSetup } from '../lifecycle/updater-setup'
@@ -45,13 +42,10 @@ afterEach(() => {
 })
 
 it.runIf(process.platform === 'darwin')(
-  'leaves fork packages on manual desktop updates with an installed release marker',
+  'leaves fork packages on manual desktop updates',
   async () => {
-    const resourcesPath = mkdtempSync(join(tmpdir(), 'orca-fork-updater-'))
-    const originalResourcesPath = Object.getOwnPropertyDescriptor(process, 'resourcesPath')
+    vi.stubGlobal('ORCA_FORK_MAC_RELEASE', true)
     try {
-      writeFileSync(join(resourcesPath, 'fork-mac-release'), 'manual\n')
-      Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath })
       const updater = new UpdaterSetup()
       updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
 
@@ -66,12 +60,7 @@ it.runIf(process.platform === 'darwin')(
       expect(updater.getUpdateStatus()).toEqual({ state: 'not-available', userInitiated: true })
       expect(await updater.listAvailableReleaseBuilds('stable')).toEqual([])
     } finally {
-      if (originalResourcesPath) {
-        Object.defineProperty(process, 'resourcesPath', originalResourcesPath)
-      } else {
-        Reflect.deleteProperty(process, 'resourcesPath')
-      }
-      rmSync(resourcesPath, { recursive: true, force: true })
+      vi.unstubAllGlobals()
     }
   }
 )

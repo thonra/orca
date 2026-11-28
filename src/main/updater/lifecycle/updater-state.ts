@@ -1,6 +1,4 @@
 import { app, type BrowserWindow } from 'electron'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import type { ElectronAutoUpdater } from '../electron-updater-loader'
 import type { LocalBuildFeed } from '../../local-builds/local-build-feed-server'
 import type {
@@ -12,6 +10,8 @@ import type {
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { PrimaryEventSuppression, UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
+
+declare const ORCA_FORK_MAC_RELEASE: boolean
 
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -67,8 +67,8 @@ export abstract class UpdaterState {
     return (
       process.platform === 'darwin' &&
       app.isPackaged &&
-      typeof process.resourcesPath === 'string' &&
-      existsSync(join(process.resourcesPath, 'fork-mac-release'))
+      typeof ORCA_FORK_MAC_RELEASE === 'boolean' &&
+      ORCA_FORK_MAC_RELEASE
     )
   }
 
