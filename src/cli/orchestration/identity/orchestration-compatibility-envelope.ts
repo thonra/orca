@@ -74,8 +74,13 @@ export class OrchestrationRequestEvidence {
         compatibilityInvocationId: request.requestId ?? base.compatibilityInvocationId
       }
     }
-    // A worker's own terminal or chat names itself, so the terminal it creates closes with it.
-    if ((method === 'terminal.create' || method === 'terminal.split') && !request.remote) {
+    // Terminal ownership and implicit workspace reads use the caller's own launch identity.
+    if (
+      !request.remote &&
+      (method === 'terminal.create' ||
+        method === 'terminal.split' ||
+        method === 'worktree.children')
+    ) {
       return {
         orchestrationCompatibilityEvidence: this.orchestration.orchestrationCompatibilityEvidence
       }

@@ -3,7 +3,11 @@ import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
 import type { StructuredAgentSessionTransportOverrides } from './structured-agent-session-transport-overrides'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type {
+  AgentSessionExecutionLocation,
+  AgentSessionRecord
+} from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { WorkspaceChildWorktreeList } from '../../../../shared/worktree/catalog/workspace-child-worktrees'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAttentionMobileDelivery } from '../lifecycle/structured-agent-session-mobile-attention'
 import type {
@@ -33,6 +37,9 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** Key id this host's claims are minted under. */
   claimKeyId: string
   resolveWorkspacePath: (workspaceId: string) => Promise<string>
+  listWorkspaceChildWorktrees?: (
+    location: AgentSessionExecutionLocation
+  ) => Promise<WorkspaceChildWorktreeList>
   resolveCodexCommand?: (options?: {
     pathEnv?: string | null
     homePath?: string
