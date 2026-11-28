@@ -285,6 +285,10 @@ function QuickTabBody({
     modalData,
     cardProps
   ])
+  const selectedProjectOption = cardProps.projectOptions.find(
+    (option) => option.id === cardProps.selectedProjectId
+  )
+  const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
   const {
     addProjectOpen,
     addProjectMounted,
@@ -295,13 +299,10 @@ function QuickTabBody({
     handleOpenAddProjectEntryRequest
   } = useComposerHostedAddProject({
     nameInputRef,
+    keepFolderWorkspaceTarget: isFolderWorkspaceTarget,
     selectAddedProjectRepo,
     selectAddedProjectGroup
   })
-  const selectedProjectOption = cardProps.projectOptions.find(
-    (option) => option.id === cardProps.selectedProjectId
-  )
-  const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
   const primaryActionLabel = isFolderWorkspaceTarget
     ? getFolderWorkspacePrimaryActionLabel(t)
     : cardProps.selectedRepoIsGit

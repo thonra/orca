@@ -5,10 +5,12 @@ import type { AddRepoDialogHostedController } from '@/components/sidebar/project
 /** Layer Add Project over the composer without unmounting its typed draft or clone/scan work. */
 export function useComposerHostedAddProject({
   nameInputRef,
+  keepFolderWorkspaceTarget,
   selectAddedProjectRepo,
   selectAddedProjectGroup
 }: {
   nameInputRef?: RefObject<HTMLInputElement | null>
+  keepFolderWorkspaceTarget: boolean
   selectAddedProjectRepo: (repoId: string) => void
   selectAddedProjectGroup: (projectGroupId: string) => boolean | Promise<boolean>
 }): {
@@ -47,11 +49,13 @@ export function useComposerHostedAddProject({
 
   const handleProjectAdded = useCallback(
     (repoId: string): void => {
-      selectAddedProjectRepo(repoId)
+      if (!keepFolderWorkspaceTarget) {
+        selectAddedProjectRepo(repoId)
+      }
       // Direct local folder picks never open a dialog surface, so focus the name field explicitly too.
       requestAnimationFrame(() => nameInputRef?.current?.focus())
     },
-    [nameInputRef, selectAddedProjectRepo]
+    [keepFolderWorkspaceTarget, nameInputRef, selectAddedProjectRepo]
   )
 
   const handleAddProjectCloseAutoFocus = useCallback(
@@ -69,7 +73,7 @@ export function useComposerHostedAddProject({
       onOpenChange: setAddProjectOpen,
       entryRequest: addProjectEntryRequest,
       onProjectAdded: handleProjectAdded,
-      onProjectGroupImported: selectAddedProjectGroup,
+      onProjectGroupImported: keepFolderWorkspaceTarget ? undefined : selectAddedProjectGroup,
       onCloseAutoFocus: handleAddProjectCloseAutoFocus
     }),
     [
@@ -77,6 +81,7 @@ export function useComposerHostedAddProject({
       addProjectOpen,
       handleAddProjectCloseAutoFocus,
       handleProjectAdded,
+      keepFolderWorkspaceTarget,
       selectAddedProjectGroup
     ]
   )
