@@ -30,7 +30,7 @@ export async function updateBookmarkLibrary(
   mutation: BookmarkMutation
 ): Promise<BookmarkLibrary> {
   const library = await bookmarkLibraryFor(store).mutate(mutation)
-  getRuntimeDesktopSurface().sendToRenderers?.('bookmarks:changed', null)
+  getRuntimeDesktopSurface().sendToRenderers?.('bookmarks:changed', library.revision)
   return library
 }
 
@@ -40,9 +40,10 @@ export async function saveChromeBookmark(
   page: BookmarkPage,
   label: string
 ): Promise<ChromeCaptureResult> {
-  const outcome = await bookmarkLibraryFor(store).capture(destination, page)
+  const library = bookmarkLibraryFor(store)
+  const outcome = await library.capture(destination, page)
   if (outcome === 'saved') {
-    getRuntimeDesktopSurface().sendToRenderers?.('bookmarks:changed', null)
+    getRuntimeDesktopSurface().sendToRenderers?.('bookmarks:changed', library.committedRevision)
   }
   return { outcome, label }
 }

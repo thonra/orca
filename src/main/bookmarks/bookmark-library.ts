@@ -46,9 +46,14 @@ function removeItem<T extends { id: string }>(entries: T[], id: string): T[] {
 export class BookmarkLibraryStore {
   private readonly writer: AtomicSnapshotWriter
   private pending = Promise.resolve()
+  private revision = 0
 
   constructor(private readonly directory: string) {
     this.writer = new AtomicSnapshotWriter(() => join(directory, FILE_NAME), { fileMode: 0o600 })
+  }
+
+  get committedRevision(): number {
+    return this.revision
   }
 
   read(): Promise<BookmarkLibrary> {
@@ -94,7 +99,9 @@ export class BookmarkLibraryStore {
     const request = this.pending.then(async () => {
       const library = await this.read()
       const result = mutate(library)
+      library.revision = (library.revision ?? 0) + 1
       await this.writer.write(() => JSON.stringify(library))
+      this.revision = library.revision
       return result
     })
     this.pending = request.then(

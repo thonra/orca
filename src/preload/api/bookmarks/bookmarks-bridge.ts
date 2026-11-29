@@ -11,8 +11,8 @@ export const bookmarksApi = {
   list: (): Promise<BookmarkLibrary> => ipcRenderer.invoke('bookmarks:list'),
   mutate: (mutation: BookmarkMutation): Promise<BookmarkLibrary> =>
     ipcRenderer.invoke('bookmarks:mutate', mutation),
-  onChanged: (callback: () => void): (() => void) => {
-    const listener = (): void => callback()
+  onChanged: (callback: (revision: number) => void): (() => void) => {
+    const listener = (_: Electron.IpcRendererEvent, revision: number): void => callback(revision)
     ipcRenderer.on('bookmarks:changed', listener)
     return () => ipcRenderer.removeListener('bookmarks:changed', listener)
   },

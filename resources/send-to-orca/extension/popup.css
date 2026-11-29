@@ -11,7 +11,8 @@ body {
   display: grid;
   gap: 8px;
   margin: 0;
-  min-width: 20rem;
+  width: 20rem;
+  grid-template-columns: minmax(0, 1fr);
   padding: 16px;
 }
 
@@ -58,6 +59,11 @@ button:disabled {
   opacity: 0.65;
 }
 
+#selected-destination {
+  overflow-wrap: anywhere;
+}
+
+#selected-destination:empty,
 #status:empty {
   display: none;
 }

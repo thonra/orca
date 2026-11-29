@@ -31656,6 +31656,7 @@
     "reviewForAgentContext": "Review for Agent context",
     "readFailed": "The bookmark library could not be read.",
     "previewNamedContext": "Agent startup context for {{workspace}}",
-    "topLevel": "Top level"
+    "topLevel": "Top level",
+    "contextUnavailable": "Startup context is temporarily unavailable."
   }
 }

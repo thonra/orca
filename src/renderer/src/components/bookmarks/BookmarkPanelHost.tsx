@@ -12,10 +12,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
 import { workspaceBookmarkContext } from '../../../../shared/project/bookmarks/workspace-bookmark-context'
-import type { BookmarkLibrary } from '../../../../shared/project/bookmarks/bookmark-contract'
 import { BookmarkInformation } from './BookmarkInformation'
 import { GlobalBookmarks } from './GlobalBookmarks'
 import {
+  bookmarkLibraryForContext,
   closeBookmarkPanel,
   loadBookmarkLibrary,
   openGlobalBookmarks,
@@ -104,7 +104,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
                     scope={info.scope}
                     library={library}
                   />
-                  <BookmarkContextPreview library={library} />
+                  <BookmarkContextPreview />
                 </>
               ) : (
                 <GlobalBookmarks library={library} />
@@ -117,15 +117,15 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
   )
 }
 
-function BookmarkContextPreview({
-  library
-}: {
-  library: BookmarkLibrary
-}): React.JSX.Element | null {
+function BookmarkContextPreview(): React.JSX.Element | null {
   const t = useTranslate()
+  const library = useBookmarkState(bookmarkLibraryForContext)
   const context = useAppStore((state) => {
     const worktree = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
-    return worktree
+    if (!worktree) {
+      return null
+    }
+    return library
       ? workspaceBookmarkContext(
           library,
           bookmarkSourcesForWorkspace(
@@ -134,7 +134,7 @@ function BookmarkContextPreview({
             state.activeWorkspaceExecutionHostId ?? undefined
           )
         )
-      : null
+      : ''
   })
   const workspaceName = useAppStore((state) => {
     const worktree = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
@@ -161,7 +161,9 @@ function BookmarkContextPreview({
         </pre>
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">
-          {t('bookmarks.noContext', 'The current workspace has no saved startup context.')}
+          {library
+            ? t('bookmarks.noContext', 'The current workspace has no saved startup context.')
+            : t('bookmarks.contextUnavailable', 'Startup context is temporarily unavailable.')}
         </p>
       )}
     </details>

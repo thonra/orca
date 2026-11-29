@@ -6,6 +6,7 @@ import { useAppStore } from '@/store'
 import type { AgentSessionLaunchVerdict } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import type { AppState } from '@/store/types'
 import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
+import { selectFolderWorkspaceCopies } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { findFolderWorkspaceOwner } from '@/lib/workspace/ownership/folder-workspace-runtime-owner'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
@@ -18,7 +19,7 @@ import {
   workspaceBookmarkSources
 } from '../../../../shared/project/bookmarks/workspace-bookmark-context'
 import { lineageStoreKeyOfRow } from '../../../../shared/worktree/lineage/cross-store-lineage-resolution'
-import { useBookmarkState } from './bookmark-state'
+import { bookmarkLibraryForContext, useBookmarkState } from './bookmark-state'
 
 export function bookmarkProjectForRepoRow(state: AppState, repo: Repo) {
   const { projects, setups } = getProjectHostSetupProjectionFromState(state)
@@ -51,10 +52,12 @@ export function bookmarkSourcesForWorkspace(
     (edge.childInstanceId ? edge.childInstanceId === row?.instanceId : registrations.length === 1)
       ? folderIdOfSelector(edge.parentWorkspaceKey)
       : undefined
-  const actualFolderId = folderId ?? parentFolderId
-  const folder = actualFolderId
-    ? findFolderWorkspaceOwner(state, actualFolderId, folderId ? hostId : undefined)
-    : null
+  const parents = parentFolderId ? selectFolderWorkspaceCopies(state, parentFolderId) : []
+  const folder = folderId
+    ? findFolderWorkspaceOwner(state, folderId, hostId)
+    : parents.length === 1
+      ? parents[0]
+      : undefined
   const parentMatches = folder && (!edge?.parentInstanceId || edge.parentInstanceId === folder.id)
   const activeFolder = parentMatches && !('isArchived' in folder && folder.isArchived === true)
   return workspaceBookmarkSources({
@@ -77,7 +80,7 @@ export function readWorkspaceBookmarkContext(
   worktreeId: string,
   hostId?: ExecutionHostId
 ): string {
-  const library = useBookmarkState.getState().library
+  const library = bookmarkLibraryForContext(useBookmarkState.getState())
   return library
     ? workspaceBookmarkContext(library, bookmarkSourcesForWorkspace(state, worktreeId, hostId))
     : ''

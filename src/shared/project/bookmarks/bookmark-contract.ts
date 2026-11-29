@@ -113,6 +113,7 @@ const information = lazyZodSchema(() =>
 export const bookmarkLibrarySchema = lazyZodSchema(() =>
   z.object({
     version: z.literal(1),
+    revision: z.int().nonnegative().optional(),
     folders: folder.array(),
     bookmarks: globalBookmark.array(),
     information: information.array()

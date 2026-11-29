@@ -1,6 +1,7 @@
 const host = 'com.thonra.orca_capture'
 const select = document.querySelector('#destination')
 const send = document.querySelector('#send')
+const selectedDestination = document.querySelector('#selected-destination')
 const status = document.querySelector('#status')
 const preferenceStatus = document.querySelector('#preference-status')
 const pageLabel = document.querySelector('#page')
@@ -55,6 +56,15 @@ async function start() {
   }
   status.textContent = 'Connecting to Orca…'
   let destinations = []
+  const selection = () => destinations.find(({ target }) => key(target) === select.value)
+
+  function updateSelection() {
+    const selected = selection()
+    selectedDestination.textContent = selected?.target.id ? selected.label : ''
+    send.disabled = !selected
+    return selected
+  }
+
   async function refresh(preferred, requireChoice = false) {
     const catalog = await request({ type: 'destinations' })
     destinations = catalog.destinations
@@ -78,19 +88,18 @@ async function start() {
         : 'open:'
     status.textContent = select.value ? '' : 'Choose an available destination.'
     select.disabled = false
-    send.disabled = !select.value
+    updateSelection()
   }
   await refresh(destination)
   select.addEventListener('change', () => {
-    const selected = destinations.find(({ target }) => key(target) === select.value)
-    send.disabled = !selected
+    const selected = updateSelection()
     status.textContent = ''
     if (selected) {
       void rememberDestination(selected)
     }
   })
   send.addEventListener('click', async () => {
-    const selected = destinations.find(({ target }) => key(target) === select.value)
+    const selected = selection()
     if (!selected) {
       return
     }
@@ -112,6 +121,7 @@ async function start() {
         case 'destination-unavailable':
           needsRefresh = true
           select.replaceChildren()
+          selectedDestination.textContent = ''
           await refresh(selected, true)
           select.focus()
           return
