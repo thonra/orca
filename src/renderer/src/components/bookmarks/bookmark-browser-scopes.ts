@@ -29,10 +29,6 @@ export function browserBookmarkScopes(state: AppState): BookmarkSource[] {
 
   const hostId = getRepoExecutionHostId(groupRecord)
   const projects = new Map<string, BookmarkSource>()
-  const active = sources.find(({ scope }) => scope.kind === 'project')
-  if (active) {
-    projects.set(active.scope.id, active)
-  }
   for (const repo of state.repos) {
     if (
       !isGitRepoKind(repo) ||
@@ -48,6 +44,12 @@ export function browserBookmarkScopes(state: AppState): BookmarkSource[] {
         name: project.displayName
       })
     }
+  }
+  const active = sources.find(({ scope }) => scope.kind === 'project')
+  const eligibleActive = active && projects.get(active.scope.id)
+  if (eligibleActive) {
+    projects.delete(eligibleActive.scope.id)
+    return [group, eligibleActive, ...projects.values()]
   }
   return [group, ...projects.values()]
 }
