@@ -13,15 +13,24 @@ import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 // Windows shells don't expand this form.
 export const BOT_ORCA_CLI = process.platform === 'win32' ? 'orca' : '"${ORCA_CLI_COMMAND:-orca}"'
 
-const TASK_WORKSPACE_RULE =
+const PREVIOUS_TASK_WORKSPACE_RULE =
   '\n- Task workspace routing is on. In Home Chat and automations, dispatch work for a task with ' +
   `${BOT_ORCA_CLI} orchestration worker-start --task-scope folder|repo --delivery <stable-id> --item <n> ` +
   '(or --task-reference <full-url>). Use folder scope for one worker coordinating several repos and repo scope for single-repo code work. Use the same delivery ID for retries or duplicate events and a distinct ID for independent work. Add --preview to check placement without dispatching. If a delivery already has a worker, inspect that dispatch and use orchestration send for further work. Follow the placement error if a Folder or repo is missing or ambiguous.'
 
+const TASK_WORKSPACE_RULE = [
+  PREVIOUS_TASK_WORKSPACE_RULE,
+  'If no task Folder exists and the task identifies exactly one Group on the repo host, create it with',
+  `${BOT_ORCA_CLI} worktree create-folder --group <id> --name <task-name> --json. Use the Group directory.`,
+  `Attach the full task URL with ${BOT_ORCA_CLI} reference add <full-url> --worktree folder:<id>, then rerun --preview with --task-folder folder:<id>.`,
+  'When preview returns a new child, dispatch with those same selectors and delivery ID. A visible Git Project on that host can supply a child even when it belongs to another Group or is ungrouped. Ask which target to use when Groups, Folders, or repos are ambiguous.'
+].join(' ')
+
 export function withBotTaskWorkspaceRule(block: string, enabled?: boolean): string {
-  const base = block.endsWith(TASK_WORKSPACE_RULE)
-    ? block.slice(0, -TASK_WORKSPACE_RULE.length)
-    : block
+  const priorRule = [TASK_WORKSPACE_RULE, PREVIOUS_TASK_WORKSPACE_RULE].find((rule) =>
+    block.endsWith(rule)
+  )
+  const base = priorRule ? block.slice(0, -priorRule.length) : block
   return enabled ? base + TASK_WORKSPACE_RULE : base
 }
 

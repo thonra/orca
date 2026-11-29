@@ -315,6 +315,55 @@ describe('bot task-workspace routing', () => {
     })
   })
 
+  it('routes an ungrouped repo under the task Folder without taking a child linked to another task', async () => {
+    const other = child('other-task')
+    other.linkedItems = [botTaskReference('https://github.com/owner/delivery/issues/8').attachment]
+    const { context, repos } = fixture([folder], [other])
+    repos[1].projectGroupId = null
+    const home = context('home')
+    const params = request('repo')
+    const expected = {
+      action: 'start',
+      workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
+    }
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject(expected)
+    await expect(
+      previewBotTaskWorkspace({ ...params, repo: 'id:delivery' }, home)
+    ).resolves.toMatchObject(expected)
+    await expect(
+      previewBotTaskWorkspace({ ...params, worktree: `id:${other.id}` }, home)
+    ).rejects.toThrow(/linked to another task/)
+  })
+
+  it('uses a visible cross-Group child and refuses hidden projects and ambiguous URL matches', async () => {
+    const selected = child('scoped-task')
+    selected.linkedItems = [botTaskReference(ISSUE).attachment]
+    const { context, repos } = fixture([folder], [selected])
+    repos[1].projectGroupId = 'outside'
+    const home = context('home')
+    const params = request('repo')
+    const explicit = { ...params, worktree: `id:${selected.id}` }
+    await expect(previewBotTaskWorkspace(explicit, home)).resolves.toMatchObject({
+      workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
+    })
+    repos.push({ ...repos[1], id: 'also-delivery', path: '/projects/fork' })
+    await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/multiple repos match/i)
+    repos[1].projectGroupMemberships = [{ groupId: group.id, scopeId: 'added-scope' }]
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
+    })
+    repos[1].projectGroupMemberships = []
+    repos[1].executionHostId = 'ssh:elsewhere'
+    await expect(previewBotTaskWorkspace(explicit, home)).rejects.toThrow(/no eligible Git repo/i)
+    repos[1].executionHostId = 'local'
+    repos[1].hiddenAt = 1
+    await expect(previewBotTaskWorkspace({ ...params, repo: 'id:delivery' }, home)).rejects.toThrow(
+      /must be a visible Git Project/
+    )
+    repos[2].upstream = { owner: 'fork-owner', repo: 'delivery' }
+    await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/no eligible Git repo/i)
+  })
+
   it('reuses the live repo child and rejects a worktree with unrelated lineage', async () => {
     const { context, start } = fixture(
       [folder],

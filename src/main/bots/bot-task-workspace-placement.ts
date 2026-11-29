@@ -1,7 +1,7 @@
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
-import { getFolderWorkspaceHostId } from '../../shared/folder-workspaces/folder-workspace-host-id'
 import { folderWorkspaceToWorktree } from '../../shared/folder-workspaces/folder-workspace-worktree'
-import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import { isRepoHidden } from '../../shared/project/catalog/hidden-projects'
+import { hasProjectGroup } from '../../shared/project/groups/project-group-membership'
 import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { Repo } from '../../shared/repository/repo-types'
 import { isFolderRepo } from '../../shared/repository/repo-kind'
@@ -14,6 +14,7 @@ import { splitWorktreeId } from '../../shared/worktree/id'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
+  canReuseBotTaskWorkspace,
   repoMatchesBotTaskProject,
   workspaceMatchesBotTask,
   type BotTaskReference
@@ -25,6 +26,7 @@ import {
   type TaskFolder,
   type TaskWorkspaceChildRuntime
 } from './bot-task-workspace-children'
+import { groupForFolder, isInTaskGroup } from './bot-task-workspace-groups'
 
 type PlacementRuntime = Pick<
   OrcaRuntimeService,
@@ -43,37 +45,6 @@ type PlacementInput = TaskWorkspaceRoutingInput & {
 
 function refuse(message: string): never {
   throw new OrchestrationError('invalid_argument', message, { effectsApplied: false })
-}
-
-function groupForFolder(folder: FolderWorkspace, groups: readonly ProjectGroup[]) {
-  const hostId = getFolderWorkspaceHostId(folder, groups)
-  const matching = groups.filter(
-    (row) => row.id === folder.projectGroupId && getRepoExecutionHostId(row) === hostId
-  )
-  const group = matching.length === 1 ? matching[0] : undefined
-  return group && { id: group.id, name: group.name, hostId }
-}
-
-function isInGroup(
-  repo: Repo,
-  group: TaskFolder['group'],
-  groups: readonly ProjectGroup[]
-): boolean {
-  if (getRepoExecutionHostId(repo) !== group.hostId) {
-    return false
-  }
-  const seen = new Set<string>()
-  let id = repo.projectGroupId
-  while (id && !seen.has(id)) {
-    if (id === group.id) {
-      return true
-    }
-    seen.add(id)
-    id = groups.find(
-      (row) => row.id === id && getRepoExecutionHostId(row) === group.hostId
-    )?.parentGroupId
-  }
-  return false
 }
 
 function describeFolders(folders: readonly TaskFolder[]): string {
@@ -120,13 +91,23 @@ export async function resolveBotTaskWorkspace(
       `Group ${input.group} was not found. Choose from ${describeGroups(groups) || 'the Groups on this Orca'}.`
     )
   }
-  const repos = runtime.listVisibleRepos().filter((repo) => !isFolderRepo(repo))
+  const repos = runtime
+    .listVisibleRepos()
+    .filter((repo) => !isFolderRepo(repo) && !isRepoHidden(repo))
   const explicitRepo = input.repo ? await runtime.showRepo(input.repo) : undefined
   const project = reference?.project
   if (
     explicitRepo &&
-    (isFolderRepo(explicitRepo) || (project && !repoMatchesBotTaskProject(explicitRepo, project)))
+    !repos.some(
+      (repo) =>
+        repo.id === explicitRepo.id &&
+        repo.path === explicitRepo.path &&
+        getRepoExecutionHostId(repo) === getRepoExecutionHostId(explicitRepo)
+    )
   ) {
+    refuse(`Repo ${explicitRepo.displayName} must be a visible Git Project.`)
+  }
+  if (explicitRepo && project && !repoMatchesBotTaskProject(explicitRepo, project)) {
     refuse(
       `Repo ${explicitRepo.displayName} does not match the repository in ${reference?.url ?? 'the task scope'}.`
     )
@@ -156,9 +137,16 @@ export async function resolveBotTaskWorkspace(
     candidates = await foldersLinkedByChildren(runtime, reference, eligible)
   }
   if (input.scope === 'repo' && relevantRepos.length && !folderId) {
-    candidates = candidates.filter(({ group }) =>
-      relevantRepos.some((repo) => isInGroup(repo, group, groups))
+    const localFolders = candidates.filter(({ group }) =>
+      relevantRepos.some((repo) => getRepoExecutionHostId(repo) === group.hostId)
     )
+    const inGroup =
+      explicitRepo || input.worktree
+        ? []
+        : localFolders.filter(({ group }) =>
+            relevantRepos.some((repo) => isInTaskGroup(repo, group, groups))
+          )
+    candidates = inGroup.length > 0 ? inGroup : localFolders
   }
   if (candidates.length > 1) {
     refuse(
@@ -167,15 +155,26 @@ export async function resolveBotTaskWorkspace(
   }
   const folder = candidates[0]
   if (!folder) {
-    const expected =
-      selectedGroup ||
-      groups.filter((group) =>
-        relevantRepos.some(
-          (repo) =>
-            repo.projectGroupId === group.id &&
-            getRepoExecutionHostId(repo) === getRepoExecutionHostId(group)
-        )
+    const groupOptions = selectedGroup || groups
+    const onRepoHost = groupOptions.filter((group) =>
+      relevantRepos.some((repo) => getRepoExecutionHostId(repo) === getRepoExecutionHostId(group))
+    )
+    if (input.scope === 'repo' && relevantRepos.length && selectedGroup && !onRepoHost.length) {
+      refuse(`Select a Group on the same execution host as ${describeRepos(relevantRepos)}.`)
+    }
+    const matchingGroups = onRepoHost.filter((group) =>
+      relevantRepos.some(
+        (repo) =>
+          getRepoExecutionHostId(repo) === getRepoExecutionHostId(group) &&
+          hasProjectGroup(repo, group.id)
       )
+    )
+    const expected =
+      selectedGroup && (input.scope === 'folder' || !relevantRepos.length)
+        ? selectedGroup
+        : !explicitRepo && matchingGroups.length
+          ? matchingGroups
+          : onRepoHost
     const where = expected.length
       ? ` in ${describeGroups(expected)}`
       : '. Select its Group with --group'
@@ -187,9 +186,11 @@ export async function resolveBotTaskWorkspace(
         `Folder folder:${folderId} is missing, archived, or does not belong to ${label}${where}. Select a live Folder. ${link}`
       )
     }
-    refuse(
-      `No task Folder was found for ${label}${where}. Select or create a Folder Workspace for "${task.folderName}". ${link}`
-    )
+    const choose =
+      expected.length > 1
+        ? 'Select its Group and try again with --group <id>.'
+        : `Select a live Folder or create one for "${task.folderName}" with orca worktree create-folder --group <id> --name <name>.`
+    refuse(`No task Folder was found for ${label}${where}. ${choose} ${link}`)
   }
 
   const parent = `folder:${folder.row.id}` as const
@@ -216,14 +217,21 @@ export async function resolveBotTaskWorkspace(
       : selected
         ? repos.filter((repo) => repo.id === selected.repoId)
         : []
-  const targets = possibleRepos.filter(
-    (repo) => (!selected || selected.repoId === repo.id) && isInGroup(repo, folder.group, groups)
+  const onHost = possibleRepos.filter(
+    (repo) =>
+      (!selected || selected.repoId === repo.id) &&
+      getRepoExecutionHostId(repo) === folder.group.hostId
   )
+  const inGroup =
+    explicitRepo || selected
+      ? []
+      : onHost.filter((repo) => isInTaskGroup(repo, folder.group, groups))
+  const targets = inGroup.length > 0 ? inGroup : onHost
   if (targets.length !== 1) {
     refuse(
       targets.length
         ? `Multiple repos match ${label}. Use --repo to select one: ${describeRepos(targets)}.`
-        : `No eligible Git repo matches ${label} in ${folder.group.name} on ${folder.group.hostId}. Check --repo and the task URL.`
+        : `No eligible Git repo matches ${label} on ${folder.group.hostId}. Check --repo and the task URL.`
     )
   }
   const repo = targets[0]!
@@ -242,8 +250,15 @@ export async function resolveBotTaskWorkspace(
           worktreeIds.map((id) => showChild(runtime, `id:${id}`, folder.group.hostId))
         )
       ).flatMap((row) => (row && isTaskChild(row, folder) ? [row] : []))
+  if (selected && !canReuseBotTaskWorkspace(selected, reference)) {
+    refuse(
+      `Workspace ${input.worktree} is linked to another task. Select a child of ${parent} for ${label}.`
+    )
+  }
   const linked = children.filter((row) => workspaceMatchesBotTask(row, reference))
-  const usable = linked.length ? linked : children
+  const usable = linked.length
+    ? linked
+    : children.filter((row) => canReuseBotTaskWorkspace(row, reference))
   if (usable.length > 1) {
     refuse(
       `Multiple child worktrees match ${label}. Use --worktree to select one: ${usable.map((row) => `id:${row.id}`).join(', ')}.`

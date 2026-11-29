@@ -139,3 +139,15 @@ export function workspaceMatchesBotTask(
     )
   )
 }
+
+export function canReuseBotTaskWorkspace(
+  row: Parameters<typeof getWorkspaceAttachments>[0],
+  reference: BotTaskReference | undefined
+): boolean {
+  const links = getWorkspaceAttachments(row)
+  return (
+    links.length === 0 ||
+    (reference !== undefined &&
+      links.some((link) => matchesWorkspaceReferenceQuery(link, reference.query)))
+  )
+}
