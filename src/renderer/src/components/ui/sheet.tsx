@@ -56,7 +56,9 @@ const sheetContentVariants = cva(
         left: 'inset-y-0 left-0 h-full w-3/4 border-r border-black/14 dark:border-white/14 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-[560px]',
         top: 'inset-x-0 top-0 h-auto border-b border-black/14 dark:border-white/14 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
         bottom:
-          'inset-x-0 bottom-0 h-auto border-t border-black/14 dark:border-white/14 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom'
+          'inset-x-0 bottom-0 h-auto border-t border-black/14 dark:border-white/14 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+        floating:
+          'top-12 left-2 max-h-[calc(100dvh-3.5rem)] w-[calc(100vw-1rem)] rounded-lg border border-border data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0'
       }
     },
     defaultVariants: {

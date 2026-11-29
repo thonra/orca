@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { toast } from 'sonner'
 import type {
   BookmarkAgentReview,
@@ -19,6 +20,7 @@ import { openBookmarkInCurrentWorkspace } from './open-bookmark'
 export function BookmarkLinkRow({
   page,
   source,
+  compact = false,
   agentContext,
   purpose,
   onEdit,
@@ -27,6 +29,7 @@ export function BookmarkLinkRow({
 }: {
   page: BookmarkPage
   source?: string
+  compact?: boolean
   agentContext?: {
     included: boolean
     update: (review: BookmarkAgentReview | null) => Promise<void>
@@ -41,6 +44,7 @@ export function BookmarkLinkRow({
   const [pending, setPending] = useState(false)
   const actionsButton = useRef<HTMLButtonElement>(null)
   const includeButton = useRef<HTMLButtonElement>(null)
+  const editAfterMenuClose = useRef(false)
   const closeReview = (): void => {
     setReview(null)
     actionsButton.current?.focus()
@@ -79,25 +83,48 @@ export function BookmarkLinkRow({
     setPending(false)
   }
   return (
-    <li className="flex min-w-0 items-start gap-2 rounded-md px-2 py-2 hover:bg-accent">
-      <Link2 className="mt-1 size-4 shrink-0 text-muted-foreground" />
+    <li
+      className={cn(
+        'flex min-w-0 gap-2 rounded-md hover:bg-accent',
+        compact ? 'items-center pe-1' : 'items-start px-2 py-2'
+      )}
+    >
+      {compact ? null : <Link2 className="mt-1 size-4 shrink-0 text-muted-foreground" />}
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          className="block max-w-full truncate text-left text-sm font-medium hover:underline"
+          className={cn(
+            'block max-w-full truncate text-start text-sm font-medium hover:underline',
+            compact &&
+              'flex h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
+          )}
           title={page.url}
+          aria-description={compact ? page.url : undefined}
           onClick={() =>
             void openBookmarkInCurrentWorkspace(page.url).then(closeBookmarkPanel, (error: Error) =>
               toast.error(error.message)
             )
           }
         >
-          {page.title}
+          {compact ? (
+            <>
+              <span className="truncate">{page.title}</span>
+              <span className="max-w-[42%] shrink-0 truncate text-xs font-normal text-muted-foreground">
+                {[new URL(page.url).hostname, source].filter(Boolean).join(' · ')}
+              </span>
+            </>
+          ) : (
+            page.title
+          )}
         </button>
-        <div className="truncate text-xs text-muted-foreground">{page.url}</div>
-        <div className="mt-1 break-words text-xs text-muted-foreground">
-          {attributes.join(' · ')}
-        </div>
+        {compact ? null : (
+          <>
+            <div className="truncate text-xs text-muted-foreground">{page.url}</div>
+            <div className="mt-1 break-words text-xs text-muted-foreground">
+              {attributes.join(' · ')}
+            </div>
+          </>
+        )}
         {review && agentContext && !agentContext.included ? (
           <div className="mt-2 grid gap-2 rounded-md border p-2 text-sm">
             <p>
@@ -129,9 +156,10 @@ export function BookmarkLinkRow({
         <DropdownMenuTrigger asChild>
           <Button
             ref={actionsButton}
-            variant="ghost"
+            variant={compact ? 'ghost-on-accent-inset' : 'ghost'}
             size="icon-xs"
             aria-label={t('bookmarks.linkActions', 'Link actions')}
+            title={compact ? t('bookmarks.linkActions', 'Link actions') : undefined}
           >
             <Ellipsis className="size-4" />
           </Button>
@@ -139,13 +167,23 @@ export function BookmarkLinkRow({
         <DropdownMenuContent
           align="end"
           onCloseAutoFocus={(event) => {
-            if (includeButton.current) {
+            if (editAfterMenuClose.current) {
+              editAfterMenuClose.current = false
+              // Let the menu restore its trigger before the form captures focus.
+              queueMicrotask(onEdit)
+            } else if (includeButton.current) {
               event.preventDefault()
               includeButton.current.focus()
             }
           }}
         >
-          <DropdownMenuItem onSelect={onEdit}>{t('bookmarks.edit', 'Edit')}</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              editAfterMenuClose.current = true
+            }}
+          >
+            {t('bookmarks.edit', 'Edit')}
+          </DropdownMenuItem>
           {agentContext ? (
             <DropdownMenuItem
               disabled={pending}

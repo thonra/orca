@@ -40,10 +40,14 @@ export function scopedBookmarkPage(
     : library.bookmarks.find((bookmark) => bookmark.id === link.bookmarkId)
 }
 
-export function searchGlobalBookmarks(library: BookmarkLibrary, query: string) {
+export function searchGlobalBookmarks(
+  library: BookmarkLibrary,
+  query: string,
+  folderNames?: ReadonlyMap<string | null, string>
+) {
   const words = query.trim().toLowerCase().split(/\s+/)
-  return library.bookmarks.filter(({ title, url }) => {
-    const haystack = `${title}\n${url}`.toLowerCase()
+  return library.bookmarks.filter(({ title, url, folderId }) => {
+    const haystack = `${title}\n${url}\n${folderNames?.get(folderId) ?? ''}`.toLowerCase()
     return words.every((word) => haystack.includes(word))
   })
 }
