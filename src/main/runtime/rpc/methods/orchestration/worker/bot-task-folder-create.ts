@@ -1,16 +1,19 @@
-import { runKeyedSerializedOperation } from '../../../../../shared/concurrency/keyed-serialized-operations'
-import { folderWorkspaceToWorktree } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { workspaceMatchesBotTask } from '../../../../bots/bot-task-workspace-reference'
-import { groupForFolder } from '../../../../bots/bot-task-workspace-groups'
-import type { OrcaRuntimeService } from '../../../orca-runtime'
-import { OrchestrationError } from '../../../orchestration/orchestration-error'
-import type { RpcContext } from '../../core'
-import { BOT_ITEM_ORIGIN_PREFIX } from '../bots-items-worker-origin'
-import { resolveRoutingTask } from '../orchestration/worker/bot-task-workspace-identity'
+import { defineOrchestrationMethod } from '../access/orchestration-method-access'
+import { resolveRpcWorkspaceCreatorProvenance } from '../../../callers/workspace-creator-context'
+import { BotTaskFolderCreate } from '../../../../../../shared/rpc-contract/workspaces/folder-workspace-params'
+import { runKeyedSerializedOperation } from '../../../../../../shared/concurrency/keyed-serialized-operations'
+import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { workspaceMatchesBotTask } from '../../../../../bots/bot-task-workspace-reference'
+import { groupForFolder } from '../../../../../bots/bot-task-workspace-groups'
+import type { OrcaRuntimeService } from '../../../../orca-runtime'
+import { OrchestrationError } from '../../../../orchestration/orchestration-error'
+import type { RpcContext } from '../../../core'
+import { BOT_ITEM_ORIGIN_PREFIX } from '../../bots-items-worker-origin'
+import { resolveRoutingTask } from './bot-task-workspace-identity'
 
 const pending = new WeakMap<OrcaRuntimeService, Map<string, Promise<void>>>()
 
-export async function createOrReuseBotTaskFolder(
+async function createOrReuseBotTaskFolder(
   ctx: Pick<RpcContext, 'runtime' | 'orchestrationCaller'>,
   input: Parameters<OrcaRuntimeService['createFolderWorkspace']>[0],
   item: string | undefined,
@@ -72,3 +75,21 @@ export async function createOrReuseBotTaskFolder(
     })
   })
 }
+
+export const BOT_TASK_FOLDER_CREATE_METHOD = defineOrchestrationMethod({
+  name: 'orchestration.taskFolderCreate',
+  access: { kind: 'localOnly', targets: {} },
+  permission: 'workspace',
+  params: BotTaskFolderCreate,
+  handler: async ({ taskItem, taskReference, ...input }, context) =>
+    createOrReuseBotTaskFolder(
+      context,
+      {
+        ...input,
+        signal: context.signal,
+        creatorProvenance: resolveRpcWorkspaceCreatorProvenance(context)
+      },
+      taskItem,
+      taskReference
+    )
+})

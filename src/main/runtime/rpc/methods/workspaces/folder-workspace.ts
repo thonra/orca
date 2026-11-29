@@ -1,11 +1,8 @@
 import { defineMethod } from '../../core'
-import { defineOrchestrationMethod } from '../orchestration/access/orchestration-method-access'
-import { createOrReuseBotTaskFolder } from './bot-task-folder-create'
 import { resolveRpcWorkspaceCreatorProvenance } from '../../callers/workspace-creator-context'
 import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-image-viewer-env'
 import { assertNotBotGroupHomeFolderWorkspace } from '../../../../bots/bot-group-runtime'
 import {
-  BotTaskFolderCreate,
   FolderWorkspaceCreate,
   FolderWorkspaceDelete,
   FolderWorkspacePathStatus,
@@ -34,23 +31,6 @@ export const FOLDER_WORKSPACE_METHODS = [
         ...(viewerSupported !== undefined ? { terminalImageViewerSupported: viewerSupported } : {})
       })
     }
-  }),
-  defineOrchestrationMethod({
-    name: 'orchestration.taskFolderCreate',
-    access: { kind: 'localOnly', targets: {} },
-    permission: 'workspace',
-    params: BotTaskFolderCreate,
-    handler: async ({ taskItem, taskReference, ...input }, context) =>
-      createOrReuseBotTaskFolder(
-        context,
-        {
-          ...input,
-          signal: context.signal,
-          creatorProvenance: resolveRpcWorkspaceCreatorProvenance(context)
-        },
-        taskItem,
-        taskReference
-      )
   }),
   defineMethod({
     name: 'folderWorkspace.update',
