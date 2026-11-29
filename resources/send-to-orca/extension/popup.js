@@ -1,4 +1,5 @@
 const host = 'com.thonra.orca_capture'
+const unconfirmed = 'Orca did not confirm the action. Check the destination before retrying.'
 const select = document.querySelector('#destination')
 const send = document.querySelector('#send')
 const selectedDestination = document.querySelector('#selected-destination')
@@ -13,11 +14,15 @@ async function request(message) {
     reply = await chrome.runtime.sendNativeMessage(host, { version: 1, ...message })
   } catch {
     throw new Error(
-      'The Orca receiver is unavailable. Open Orca and check the native host installation.'
+      message.type === 'capture'
+        ? unconfirmed
+        : 'The Orca receiver is unavailable. Open Orca and check the native host installation.'
     )
   }
   if (reply?.ok !== true) {
-    throw new Error(reply?.error ?? 'The Orca receiver returned an invalid reply.')
+    const invalidReply =
+      message.type === 'capture' ? unconfirmed : 'The Orca receiver returned an invalid reply.'
+    throw new Error(typeof reply?.error === 'string' ? reply.error : invalidReply)
   }
   return reply.result
 }
@@ -65,6 +70,12 @@ async function start() {
     return selected
   }
 
+  function clearCatalog() {
+    destinations = []
+    select.replaceChildren()
+    selectedDestination.textContent = ''
+  }
+
   async function refresh(preferred, requireChoice = false) {
     const catalog = await request({ type: 'destinations' })
     destinations = catalog.destinations
@@ -106,22 +117,21 @@ async function start() {
     send.disabled = true
     select.disabled = true
     status.textContent = 'Sending…'
-    let needsRefresh = false
+    let captureRequested = false
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
       if (tab?.id !== initialTab.id || tab.url !== initialTab.url) {
         throw new Error('The active page changed. Reopen Send to Orca to use the current page.')
       }
+      captureRequested = true
       const result = await request({
         type: 'capture',
         destination: selected.target,
         page: { url: tab.url, title: (tab.title || tab.url).slice(0, 256) }
       })
-      switch (result.outcome) {
+      switch (result?.outcome) {
         case 'destination-unavailable':
-          needsRefresh = true
-          select.replaceChildren()
-          selectedDestination.textContent = ''
+          clearCatalog()
           await refresh(selected, true)
           select.focus()
           return
@@ -138,16 +148,19 @@ async function start() {
           status.textContent = 'Selected the existing Orca tab.'
           break
         default:
-          throw new Error('Orca did not confirm the action. Check Orca before retrying.')
+          throw new Error(unconfirmed)
       }
       void rememberDestination(selected)
     } catch (error) {
-      showError(error)
-    } finally {
-      if (!needsRefresh) {
-        send.disabled = !select.value
-        select.disabled = false
+      if (captureRequested) {
+        clearCatalog()
+        status.textContent = `${error.message} Reopen Send to Orca to reconnect.`
+      } else {
+        showError(error)
       }
+    } finally {
+      select.disabled = destinations.length === 0
+      updateSelection()
     }
   })
 }
