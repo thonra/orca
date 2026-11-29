@@ -102,7 +102,12 @@ export function prepareRuntimeBrowserLink(
     return { status: 'superseded' }
   }
   const state = useAppStore.getState()
-  const selection = selectBrowserLinkDestination(state, destination, context.linkIntent)
+  const selection = selectBrowserLinkDestination(
+    state,
+    destination,
+    context.linkIntent,
+    context.reuseWebsite
+  )
   if (selection.status === 'refused') {
     return selection
   }
@@ -120,7 +125,11 @@ export function prepareRuntimeBrowserLink(
   if (selection.match) {
     const result = selection.match
     if (request.focusOnCreate === false || context.canReveal?.() === false) {
-      return { status: 'opened', result }
+      return {
+        status: 'opened',
+        result,
+        ...(context.reuseWebsite && selection.match ? { reused: true as const } : {})
+      }
     }
     selectWorkspaceSurface(state, request.workspaceId)
     showWorkspaceTabs(state, request.workspaceId)
@@ -137,7 +146,11 @@ export function prepareRuntimeBrowserLink(
       return { status: 'refused' }
     }
     focusOpenedBrowserLink(result)
-    return { status: 'opened', result }
+    return {
+      status: 'opened',
+      result,
+      ...(context.reuseWebsite && selection.match ? { reused: true as const } : {})
+    }
   }
   // No negotiated browser.tabCreate contract proves strict placement on every peer yet.
   if (context.linkIntent?.targetGroupId) {

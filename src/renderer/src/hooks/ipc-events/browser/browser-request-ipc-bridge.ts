@@ -40,6 +40,41 @@ export function signalBrowserTabRequestsReadyAfterRestore(unsubs: (() => void)[]
 
 // Route by proven workspace owner, not Active Server; this desktop’s runtime requests its own pages regardless of focus (#22275).
 export function registerBrowserRequestIpcBridge(unsubs: (() => void)[]): void {
+  const bookmarks = window.api.bookmarks
+  if (bookmarks) {
+    unsubs.push(
+      bookmarks.onCatalog((requestId) => {
+        void import('@/components/bookmarks/chrome-bookmark-catalog')
+          .then(({ readChromeBookmarkCatalog }) => {
+            const scopes = readChromeBookmarkCatalog()
+            bookmarks.replyCatalog({ requestId, scopes })
+          })
+          .catch((error: unknown) =>
+            bookmarks.replyCatalog({
+              requestId,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Orca could not list bookmark destinations.'
+            })
+          )
+      })
+    )
+    unsubs.push(
+      bookmarks.onOpen(({ requestId, url }) => {
+        void import('@/components/bookmarks/open-bookmark')
+          .then(({ openBookmarkInCurrentWorkspace }) => openBookmarkInCurrentWorkspace(url))
+          .then(
+            (outcome) => bookmarks.replyOpen({ requestId, outcome }),
+            (error: unknown) =>
+              bookmarks.replyOpen({
+                requestId,
+                error: error instanceof Error ? error.message : 'Orca could not open this page.'
+              })
+          )
+      })
+    )
+  }
   unsubs.push(
     window.api.ui.onRequestRemoteCliBrowserScope((data) => {
       let workspaceId: string | null = null

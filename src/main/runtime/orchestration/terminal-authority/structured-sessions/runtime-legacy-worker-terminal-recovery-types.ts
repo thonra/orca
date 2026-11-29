@@ -33,6 +33,8 @@ export type TerminalWorkspaceLaunchScope = {
   connectionId: string | null
   repo: Repo | null
   folderWorkspace: FolderWorkspace | null
+  executionHostId?: ExecutionHostId
+  resolvedWorktree?: ResolvedWorktree
 }
 
 export type LegacyWorkerRecoveryWorkspace = {

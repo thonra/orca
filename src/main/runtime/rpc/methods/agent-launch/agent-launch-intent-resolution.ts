@@ -1,3 +1,6 @@
+import type { TerminalWorkspaceLaunchScope } from '../../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
+import { bookmarkContextForLaunch } from '../../../../bookmarks/bookmark-launch-context'
+import { combineBookmarkContext } from '../../../../../shared/project/bookmarks/workspace-bookmark-context'
 import { decideAgentLaunchIntentMode } from '../../../../agent-launch/agent-launch-intent-mode'
 /** Resolve selectors and validate terminal reuse without creating a surface. */
 
@@ -20,14 +23,16 @@ type ResolvedAgentLaunchIntent = Omit<AgentLaunchIntent, 'sessionOptions'> & {
 
 /** Resolve the selector once to avoid id:id: prefixes below the executor.
  * Use launch scope: floating workspaces have no Git worktree record, and folder rows are synthetic. */
-async function agentLaunchTarget(
+function agentLaunchTarget(
   params: AgentLaunchParams,
-  runtime: Pick<OrcaRuntimeService, 'showTerminalWorkspaceLaunchScope'>
-): Promise<AgentLaunchTarget> {
+  workspace: TerminalWorkspaceLaunchScope | undefined
+): AgentLaunchTarget {
   if (params.target.kind !== 'existing') {
     return { kind: params.target.kind, create: { ...params.target.create } }
   }
-  const workspace = await runtime.showTerminalWorkspaceLaunchScope(params.target.worktree)
+  if (!workspace) {
+    throw new Error('agent_launch_workspace_unresolved')
+  }
   return {
     kind: 'existing',
     worktree: workspace.id,
@@ -36,16 +41,17 @@ async function agentLaunchTarget(
   }
 }
 
-async function agentLaunchIntent(
+function agentLaunchIntent(
   params: AgentLaunchParams,
-  runtime: OrcaRuntimeService,
+  workspace: TerminalWorkspaceLaunchScope | undefined,
   /** The pane of a tab already shown for this launch; the spawn must land in it. */
   publishedPaneKey: string | undefined
-): Promise<ResolvedAgentLaunchIntent> {
+): ResolvedAgentLaunchIntent {
   const paneKey = publishedPaneKey ?? params.paneKey
+  const target = agentLaunchTarget(params, workspace)
   return {
     agent: params.agent,
-    target: await agentLaunchTarget(params, runtime),
+    target,
     ...(params.prompt ? { prompt: params.prompt } : {}),
     ...(params.sessionOptions ? { sessionOptions: params.sessionOptions } : {}),
     ...(params.chatOptions ? { chatOptions: params.chatOptions } : {}),
@@ -89,7 +95,11 @@ export async function resolveUnlaunchedIntent(
   runtime: OrcaRuntimeService,
   early: EarlyAgentLaunchTab | null,
   modeOptions: { terminalOnly?: boolean; callerRendersStructured?: boolean } = {}
-): Promise<{ intent: ResolvedAgentLaunchIntent; decidedMode: AgentLaunchModeReceipt }> {
+): Promise<{
+  intent: ResolvedAgentLaunchIntent
+  decidedMode: AgentLaunchModeReceipt
+  workspace?: TerminalWorkspaceLaunchScope
+}> {
   // Before any workspace exists; a reused terminal already runs its agent, so only new launches refuse.
   if (!params.reuseTerminal) {
     assertTuiAgentLaunchEnabled(
@@ -97,7 +107,11 @@ export async function resolveUnlaunchedIntent(
       runtime.requireStore().getSettings().disabledTuiAgents
     )
   }
-  const intent = await agentLaunchIntent(params, runtime, early?.paneKey)
+  const workspace =
+    params.target.kind === 'existing'
+      ? await runtime.showTerminalWorkspaceLaunchScope(params.target.worktree)
+      : undefined
+  const intent = agentLaunchIntent(params, workspace, early?.paneKey)
   await validateReusedTerminal(intent, runtime)
   const preflight = decideAgentLaunchIntentMode({ intent, runtime, ...modeOptions })
   const decidedMode =
@@ -117,5 +131,20 @@ export async function resolveUnlaunchedIntent(
         )
       : preflight
   assertTerminalLaunchAdmissible(intent, decidedMode.mode)
-  return { intent, decidedMode }
+  if (
+    workspace &&
+    params.launchSource === 'cli' &&
+    !params.reuseTerminal &&
+    intent.prompt?.delivery === 'submit' &&
+    decidedMode.mode === 'terminal'
+  ) {
+    const context = await bookmarkContextForLaunch(runtime.requireStore(), workspace)
+    if (context) {
+      intent.prompt = {
+        ...intent.prompt,
+        text: combineBookmarkContext(intent.prompt.text, context)
+      }
+    }
+  }
+  return { intent, decidedMode, workspace }
 }

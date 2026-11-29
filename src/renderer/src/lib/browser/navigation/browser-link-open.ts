@@ -73,7 +73,12 @@ export async function openLocalBrowserLink(params: {
     return { status: 'superseded' }
   }
   const state = useAppStore.getState()
-  const selection = selectBrowserLinkDestination(state, destination, context.linkIntent)
+  const selection = selectBrowserLinkDestination(
+    state,
+    destination,
+    context.linkIntent,
+    context.reuseWebsite
+  )
   if (selection.status === 'refused') {
     return selection
   }
@@ -150,7 +155,11 @@ export async function openLocalBrowserLink(params: {
     validate(useAppStore.getState())
     if (params.options?.activate === false || !reveal.canReveal()) {
       retainCreatedTab = true
-      return { status: 'opened', result }
+      return {
+        status: 'opened',
+        result,
+        ...(context.reuseWebsite && selection.match ? { reused: true as const } : {})
+      }
     }
     params.reveal?.()
     const current = useAppStore.getState()
@@ -182,7 +191,11 @@ export async function openLocalBrowserLink(params: {
     }
     focusOpenedBrowserLink(actual)
     retainCreatedTab = true
-    return { status: 'opened', result: actual }
+    return {
+      status: 'opened',
+      result: actual,
+      ...(context.reuseWebsite && selection.match ? { reused: true as const } : {})
+    }
   } catch (error) {
     if (context.isCurrentRequest?.() === false) {
       return { status: 'superseded' }

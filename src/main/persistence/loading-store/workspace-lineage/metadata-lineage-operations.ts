@@ -31,6 +31,7 @@ import { migrateWorktreeIdentity as migrateWorktreeIdentityOperation } from '../
 import {
   getAllWorktreeMetaForHost as getAllWorktreeMetaForHostOperation,
   getWorktreeMetaForHost as getWorktreeMetaForHostOperation,
+  type WorktreeMetadataHostQuery,
   migrateWorktreeMetadataLocator,
   removeWorktreeMetadataForHost,
   setWorktreeMetaForHost as setWorktreeMetaForHostOperation
@@ -74,16 +75,9 @@ export class MetadataLineageOperations {
     return this[metadataLineageOperationsContext].runtime.state.worktreeMeta[worktreeId]
   }
 
-  getWorktreeMetaForHost(
-    worktreeId: string,
-    executionHostId: ExecutionHostId
-  ): WorktreeMeta | undefined {
-    return getWorktreeMetaForHostOperation(
-      this[metadataLineageOperationsContext].runtime,
-      this[metadataLineageOperationsContext].scheduling,
-      worktreeId,
-      executionHostId
-    )
+  getWorktreeMetaForHost(...query: WorktreeMetadataHostQuery): WorktreeMeta | undefined {
+    const { runtime, scheduling } = this[metadataLineageOperationsContext]
+    return getWorktreeMetaForHostOperation(runtime, scheduling, ...query)
   }
 
   getAllWorktreeMeta(): Record<string, WorktreeMeta> {

@@ -201,7 +201,8 @@ export abstract class OrcaRuntimeWithTransitionGraphReloadToTerminalState extend
       path: workspace.folderPath,
       connectionId,
       repo: null,
-      folderWorkspace: workspace
+      folderWorkspace: workspace,
+      executionHostId: getRepoExecutionHostId(workspace)
     }
   }
 

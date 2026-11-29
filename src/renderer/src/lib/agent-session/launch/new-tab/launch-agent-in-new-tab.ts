@@ -1,3 +1,5 @@
+import { readWorkspaceBookmarkContext } from '@/components/bookmarks/bookmark-workspace-context'
+import { combineBookmarkContext } from '../../../../../../shared/project/bookmarks/workspace-bookmark-context'
 import { refuseAgentTabLaunch, refuseUnavailableAgentTabLaunch } from './launch-agent-tab-refusal'
 import {
   launchNewTabPromptThroughHost,
@@ -71,7 +73,7 @@ function openAgentInNewTab(
     sessionOptions,
     initialCwd,
     trustWorktreeId,
-    promptDelivery = 'auto-submit',
+    promptDelivery: requestedPromptDelivery = 'auto-submit',
     launchSource,
     quickCommandLabel,
     launchPlatform,
@@ -82,12 +84,13 @@ function openAgentInNewTab(
     activate
   } = args
   const store = agentTabLaunchStore(useAppStore.getState(), args)
-  const trimmedPrompt = prompt?.trim() ?? ''
-  const hasPrompt = trimmedPrompt.length > 0
+  const submittedPrompt = prompt?.trim() ?? ''
   const isFollowupPath = TUI_AGENT_CONFIG[agent].promptInjectionMode === 'stdin-after-start'
   // Why: a followup-path agent gets its prompt pasted unsubmitted after start, so route it as a draft.
   const routePromptDelivery =
-    hasPrompt && isFollowupPath && promptDelivery === 'auto-submit' ? 'draft' : promptDelivery
+    submittedPrompt && isFollowupPath && requestedPromptDelivery === 'auto-submit'
+      ? 'draft'
+      : requestedPromptDelivery
   // Resolve structured ownership first; only terminal routes plan CLI arguments.
   const route = routeNewTabLaunch(store, args, {
     agent,
@@ -95,7 +98,7 @@ function openAgentInNewTab(
     preferredSurface: args.preferredSurface,
     selectedExecutionHostId: args.selectedExecutionHostId,
     workspace: { kind: workspaceKindForWorktreeId(worktreeId), worktreeId },
-    prompt: trimmedPrompt,
+    prompt: submittedPrompt,
     promptDelivery: routePromptDelivery,
     tuiCustomization: { cwd: initialCwd },
     ...(sessionOptions ? { launchOptions: sessionOptions } : {}),
@@ -145,6 +148,14 @@ function openAgentInNewTab(
     return structured
   }
 
+  const scopedContext =
+    args.agentSessionLaunchPlan?.resumeFrom ||
+    args.agentSessionLaunchPlan?.forkFrom ||
+    args.activate === false
+      ? ''
+      : readWorkspaceBookmarkContext(store, worktreeId, args.workspaceExecutionHostId)
+  const trimmedPrompt = combineBookmarkContext(submittedPrompt, scopedContext)
+  const promptDelivery = !submittedPrompt && scopedContext ? 'draft' : requestedPromptDelivery
   const executionContext = resolveAgentLaunchExecutionContext(store, {
     worktreeId,
     launchPlatform,
@@ -206,7 +217,7 @@ function openAgentInNewTab(
       surface: { kind: 'host-published' },
       terminalCompletion: webHostDelivery,
       pasteDraftAfterLaunch: false,
-      ...(hasPrompt ? { promptDeliveryResult: webHostDelivery } : {})
+      ...(trimmedPrompt ? { promptDeliveryResult: webHostDelivery } : {})
     }
   }
 
@@ -264,7 +275,7 @@ function openAgentInNewTab(
       ...(startupPlan.startupCommandDelivery
         ? { startupCommandDelivery: startupPlan.startupCommandDelivery }
         : {}),
-      ...(agent === 'command-code' && hasPrompt && promptDelivery === 'auto-submit'
+      ...(agent === 'command-code' && trimmedPrompt && promptDelivery === 'auto-submit'
         ? { initialAgentStatus: { agent, prompt: trimmedPrompt } }
         : {}),
       telemetry: {
@@ -275,7 +286,7 @@ function openAgentInNewTab(
     }
   })
   // Safe for native-prefill agents: delivery skips paste when their draft already arrived at launch.
-  if (hasPrompt && promptDelivery === 'draft' && pasteDraftAfterLaunch === null) {
+  if (trimmedPrompt && promptDelivery === 'draft' && pasteDraftAfterLaunch === null) {
     // Native argv prefill skips the paste callback, so seed the chat composer here.
     seedNativeChatLaunchDraftForAgentTab({ tabId: tab.id, agent, text: trimmedPrompt })
   }
@@ -294,7 +305,7 @@ function openAgentInNewTab(
     void deliveryPromise.catch((error) =>
       console.error('Prompt delivery failed after launch', error)
     )
-  } else if (hasPrompt) {
+  } else if (trimmedPrompt) {
     onPromptDelivered?.()
   }
 

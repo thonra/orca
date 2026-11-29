@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Send to Orca</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <h1>Send to Orca</h1>
+    <p id="page" class="page"></p>
+    <label for="destination">Destination</label>
+    <select id="destination" aria-describedby="selected-destination" disabled></select>
+    <p id="selected-destination"></p>
+    <button id="send" disabled>Send to Orca</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="preference-status" role="status"></p>
+  </body>
+</html>
