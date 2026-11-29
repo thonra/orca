@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/class-names'
 import {
   Select,
   SelectContent,
@@ -25,11 +26,37 @@ import {
   type BookmarkPage
 } from '../../../../shared/project/bookmarks/bookmark-contract'
 
+const CompactBookmarkEditor = createContext(false)
 const BookmarkFieldError = createContext<{ name: string; message: string } | null>(null)
+
+export function BookmarkEditorField({
+  label,
+  htmlFor,
+  children
+}: {
+  label: string
+  htmlFor?: string
+  children: ReactNode
+}): React.JSX.Element {
+  return (
+    <div className="grid min-w-0 gap-1.5 @min-[21rem]/bookmark-editor:grid-cols-[7rem_minmax(0,1fr)] @min-[21rem]/bookmark-editor:gap-3">
+      <div className="self-start @min-[21rem]/bookmark-editor:py-2">
+        {htmlFor ? (
+          <Label htmlFor={htmlFor} variant="settings">
+            {label}
+          </Label>
+        ) : (
+          <span className="block text-xs leading-none text-muted-foreground">{label}</span>
+        )}
+      </div>
+      <div className="grid min-w-0 gap-1.5">{children}</div>
+    </div>
+  )
+}
 
 export function cancelActiveBookmarkEditor(event: KeyboardEvent): void {
   const cancel = document.activeElement
-    ?.closest('form')
+    ?.closest('form, [data-bookmark-inline-editor]')
     ?.querySelector<HTMLButtonElement>('[data-bookmark-editor-cancel]')
   if (cancel && !cancel.disabled) {
     event.preventDefault()
@@ -41,16 +68,20 @@ export function BookmarkSelect({
   label,
   value,
   choices,
-  onChange
+  onChange,
+  size
 }: {
   label: string
   value: string
   choices: { value: string; label: string }[]
   onChange: (value: string) => void
+  size?: 'xs'
 }): React.JSX.Element {
-  return (
+  const compact = useContext(CompactBookmarkEditor)
+  const id = useId()
+  const select = (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full" aria-label={label}>
+      <SelectTrigger id={id} className="w-full" size={compact ? 'xs' : size} aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
@@ -62,16 +93,27 @@ export function BookmarkSelect({
       </SelectContent>
     </Select>
   )
+  return compact ? (
+    <BookmarkEditorField label={label} htmlFor={id}>
+      {select}
+    </BookmarkEditorField>
+  ) : (
+    select
+  )
 }
 
 export function BookmarkForm({
   children,
   onSave,
-  onCancel
+  onCancel,
+  compact = false,
+  saveDisabled = false
 }: {
   children: ReactNode
   onSave: (data: FormData) => Promise<void>
   onCancel?: () => void
+  compact?: boolean
+  saveDisabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [error, setError] = useState('')
@@ -90,7 +132,7 @@ export function BookmarkForm({
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (pending) {
+    if (pending || saveDisabled) {
       return
     }
     const form = event.currentTarget
@@ -128,9 +170,25 @@ export function BookmarkForm({
     setPending(false)
   }
 
+  const cancel = onCancel ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size={compact ? 'toolbar' : 'sm'}
+      data-bookmark-editor-cancel
+      onClick={onCancel}
+    >
+      {t('bookmarks.cancel', 'Cancel')}
+    </Button>
+  ) : null
+
   return (
     <form
-      className="grid gap-3 rounded-md border p-3"
+      className={
+        compact
+          ? '@container/bookmark-editor grid min-w-0 gap-2 rounded-lg border border-border bg-card/50 p-3'
+          : 'grid gap-3 rounded-md border p-3'
+      }
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       onChange={(event) => {
@@ -139,27 +197,25 @@ export function BookmarkForm({
         }
       }}
     >
-      <BookmarkFieldError.Provider value={fieldError}>{children}</BookmarkFieldError.Provider>
+      <CompactBookmarkEditor.Provider value={compact}>
+        <BookmarkFieldError.Provider value={fieldError}>{children}</BookmarkFieldError.Provider>
+      </CompactBookmarkEditor.Provider>
       {error ? (
         <p role="alert" className="break-words text-sm text-destructive">
           {error}
         </p>
       ) : null}
-      <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={pending}>
+      <div
+        className={cn(
+          'flex items-center gap-2',
+          compact && 'justify-end border-t border-border pt-2'
+        )}
+      >
+        {compact ? cancel : null}
+        <Button type="submit" size={compact ? 'toolbar' : 'sm'} disabled={pending || saveDisabled}>
           {t('bookmarks.save', 'Save')}
         </Button>
-        {onCancel ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-bookmark-editor-cancel
-            onClick={onCancel}
-          >
-            {t('bookmarks.cancel', 'Cancel')}
-          </Button>
-        ) : null}
+        {compact ? null : cancel}
       </div>
     </form>
   )
@@ -181,16 +237,17 @@ export function BookmarkField({
   maxLength: number
 }): React.JSX.Element {
   const id = useId()
+  const compact = useContext(CompactBookmarkEditor)
   const validation = useContext(BookmarkFieldError)
   const error = validation?.name === name ? validation.message : null
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+  const field = (
+    <>
       <Input
         id={id}
         name={name}
         type="text"
         inputMode={type === 'url' ? 'url' : undefined}
+        density={compact ? 'compact' : 'default'}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         defaultValue={defaultValue}
@@ -202,6 +259,16 @@ export function BookmarkField({
           {error}
         </p>
       ) : null}
+    </>
+  )
+  return compact ? (
+    <BookmarkEditorField label={label} htmlFor={id}>
+      {field}
+    </BookmarkEditorField>
+  ) : (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {field}
     </div>
   )
 }

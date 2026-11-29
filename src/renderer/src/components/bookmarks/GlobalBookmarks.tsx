@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { BookmarkPlus, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Toggle } from '@/components/ui/toggle'
+import { SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { searchGlobalBookmarks } from '../../../../shared/project/bookmarks/bookmark-information'
 import type {
   BookmarkLibrary,
@@ -16,156 +18,294 @@ import {
   BookmarkPageFields,
   BookmarkSelect,
   bookmarkField,
-  bookmarkPageFields
+  bookmarkPageFields,
+  cancelActiveBookmarkEditor
 } from './BookmarkForms'
 import { BookmarkLinkRow } from './BookmarkLinkRow'
+import { BookmarkSearchInput } from './BookmarkSearchInput'
 
 const ALL = 'all'
 const UNFILED = 'unfiled'
+const RECENT_LIMIT = 6
 
-export function GlobalBookmarks({ library }: { library: BookmarkLibrary }): React.JSX.Element {
+type Editor = { kind: 'bookmark'; page?: GlobalBookmark } | { kind: 'folder'; id?: string }
+
+export function GlobalBookmarks({
+  library,
+  readError
+}: {
+  library: BookmarkLibrary | null
+  readError: ReactNode
+}): React.JSX.Element {
   const t = useTranslate()
+  const headingId = useId()
+  const searchInput = useRef<HTMLInputElement>(null)
+  const resultsList = useRef<HTMLUListElement>(null)
+  const resultsPane = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const [expanded, setExpanded] = useState(true)
   const [query, setQuery] = useState('')
   const [folderId, setFolderId] = useState(ALL)
-  const [pageEditor, setPageEditor] = useState<GlobalBookmark | 'new' | null>(null)
-  const [folderEditor, setFolderEditor] = useState<'add' | 'edit' | null>(null)
-  const folder = library.folders.find((entry) => entry.id === folderId)
-  const filter = folder ? folder.id : folderId === UNFILED ? UNFILED : ALL
-  const pages = searchGlobalBookmarks(library, query).filter(
-    (page) => filter === ALL || (page.folderId ?? UNFILED) === filter
-  )
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const folder = library?.folders.find((entry) => entry.id === folderId)
+  const filter = folder?.id ?? (folderId === UNFILED ? UNFILED : ALL)
+  const unfiled = t('bookmarks.unfiled', 'Unfiled')
+  const all = t('bookmarks.all', 'All bookmarks')
+  const folderNames = new Map<string | null, string>([[null, unfiled]])
+  for (const entry of library?.folders ?? []) {
+    folderNames.set(entry.id, entry.name)
+  }
   const folderChoices = [
-    { value: UNFILED, label: t('bookmarks.unfiled', 'Unfiled') },
-    ...library.folders.map((entry) => ({ value: entry.id, label: entry.name }))
+    { value: UNFILED, label: unfiled },
+    ...(library?.folders ?? []).map((entry) => ({ value: entry.id, label: entry.name }))
   ]
-  const editedPage = pageEditor === 'new' ? undefined : (pageEditor ?? undefined)
+
+  const searching = query.trim() !== ''
+  const recent = !expanded && !searching
+  // The v1 library appends new bookmarks and keeps edits in place.
+  const bookmarks = library?.bookmarks ?? []
+  const pages =
+    searching && library
+      ? searchGlobalBookmarks(library, query, folderNames)
+      : recent
+        ? bookmarks.slice(-RECENT_LIMIT).toReversed()
+        : bookmarks.filter((page) => filter === ALL || (page.folderId ?? UNFILED) === filter)
+  const counts = new Map<string, number>()
+  if (expanded) {
+    for (const page of bookmarks) {
+      const key = page.folderId ?? UNFILED
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+  }
+  const heading = searching
+    ? t('bookmarks.searchResults', 'Search results')
+    : recent
+      ? t('bookmarks.recentlySaved', 'Recently saved')
+      : (folder?.name ?? (filter === UNFILED ? unfiled : all))
+  const editedFolder =
+    editor?.kind === 'folder' && editor.id ? folderNames.get(editor.id) : undefined
+
+  function resetScroll(): void {
+    if (resultsPane.current) {
+      resultsPane.current.scrollTop = 0
+    }
+  }
 
   return (
-    <div className="grid gap-4">
-      <Input
-        type="search"
-        aria-label={t('bookmarks.search', 'Search bookmarks')}
-        placeholder={t('bookmarks.searchPlaceholder', 'Search by title or URL')}
-        value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)}
-      />
-      <div className="flex items-center gap-2">
-        <BookmarkSelect
-          label={t('bookmarks.filterFolder', 'Filter by folder')}
-          value={filter}
-          onChange={setFolderId}
-          choices={[{ value: ALL, label: t('bookmarks.all', 'All bookmarks') }, ...folderChoices]}
-        />
-        {folder ? (
-          <>
+    <SheetContent
+      side="floating"
+      className={cn('@container/bookmarks', expanded ? 'max-w-2xl' : 'max-w-md')}
+      onOpenAutoFocus={(event) => {
+        const active = document.activeElement
+        opener.current = active instanceof HTMLElement ? active : null
+        if (searchInput.current) {
+          event.preventDefault()
+          searchInput.current.focus()
+        }
+      }}
+      onCloseAutoFocus={(event) => {
+        if (opener.current?.isConnected) {
+          event.preventDefault()
+          opener.current.focus()
+        }
+      }}
+      onEscapeKeyDown={cancelActiveBookmarkEditor}
+    >
+      <div className="shrink-0 border-b border-border">
+        <SheetHeader>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pe-7">
+            <SheetTitle>{t('bookmarks.library', 'Global Bookmarks')}</SheetTitle>
             <Button
-              size="icon-sm"
-              variant="ghost"
-              title={t('bookmarks.renameFolder', 'Rename folder')}
-              aria-label={t('bookmarks.renameFolder', 'Rename folder')}
-              onClick={() => setFolderEditor('edit')}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title={t('bookmarks.removeFolder', 'Remove folder (keeps bookmarks)')}
-              aria-label={t('bookmarks.removeFolder', 'Remove folder (keeps bookmarks)')}
+              size="toolbar"
+              variant={expanded ? 'ghost' : 'outline'}
               onClick={() => {
-                void changeBookmarkLibrary({ type: 'deleteFolder', id: folder.id }).then(
-                  () => setFolderId(ALL),
-                  (error: Error) => toast.error(error.message)
-                )
+                setExpanded(!expanded)
+                setFolderId(ALL)
+                setEditor(null)
+                resetScroll()
               }}
             >
-              <Trash2 className="size-4" />
+              {expanded
+                ? t('bookmarks.recentlySaved', 'Recently saved')
+                : t('bookmarks.manageAll', 'Manage all')}
             </Button>
-          </>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setPageEditor('new')
-            setFolderEditor(null)
-          }}
-        >
-          <BookmarkPlus className="size-4" />
-          {t('bookmarks.add', 'Add bookmark')}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setFolderEditor('add')
-            setPageEditor(null)
-          }}
-        >
-          <FolderPlus className="size-4" />
-          {t('bookmarks.newFolder', 'New folder')}
-        </Button>
-      </div>
-      {folderEditor ? (
-        <BookmarkForm
-          key={folderEditor}
-          onCancel={() => setFolderEditor(null)}
-          onSave={async (data) => {
-            await changeBookmarkLibrary({
-              type: 'saveFolder',
-              name: bookmarkField(data, 'name'),
-              ...(folderEditor === 'edit' && folder ? { id: folder.id } : {})
-            })
-            setFolderEditor(null)
-          }}
-        >
-          <BookmarkField
-            label={t('bookmarks.folderName', 'Folder name')}
-            name="name"
-            defaultValue={folderEditor === 'edit' ? folder?.name : undefined}
-            maxLength={256}
-            required
+          </div>
+          <SheetDescription className="sr-only">
+            {t('bookmarks.librarySummary', 'Saved pages and folders for this Orca profile.')}
+          </SheetDescription>
+          <BookmarkSearchInput
+            inputRef={searchInput}
+            resultsRef={resultsList}
+            query={query}
+            onChange={(value) => {
+              setQuery(value)
+              resetScroll()
+            }}
           />
-        </BookmarkForm>
-      ) : null}
-      {pageEditor ? (
-        <GlobalBookmarkEditor
-          key={editedPage?.id ?? 'new'}
-          page={editedPage}
-          folderId={folder?.id ?? null}
-          choices={folderChoices}
-          onClose={() => setPageEditor(null)}
-        />
-      ) : null}
-      {pages.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {query.trim()
-            ? t('bookmarks.noMatches', 'No matching bookmarks.')
-            : t('bookmarks.emptyLibrary', 'No bookmarks here yet.')}
-        </p>
-      ) : (
-        <ul
-          className="divide-y divide-border"
-          aria-label={t('bookmarks.library', 'Global Bookmarks')}
+        </SheetHeader>
+      </div>
+      {readError}
+      {library ? (
+        <div
+          className={cn(
+            'grid min-h-0',
+            expanded &&
+              'grid-rows-[auto_minmax(0,1fr)] @min-[37rem]/bookmarks:grid-cols-[minmax(9rem,28%)_minmax(0,1fr)] @min-[37rem]/bookmarks:grid-rows-1'
+          )}
         >
-          {pages.map((page) => (
-            <BookmarkLinkRow
-              key={page.id}
-              page={page}
-              source={library.folders.find((entry) => entry.id === page.folderId)?.name}
-              onEdit={() => {
-                setPageEditor(page)
-                setFolderEditor(null)
-              }}
-              onRemove={() => changeBookmarkLibrary({ type: 'deleteGlobal', id: page.id })}
-              removeLabel={t('bookmarks.deleteShared', 'Delete bookmark and its references')}
-            />
-          ))}
-        </ul>
-      )}
-    </div>
+          {expanded ? (
+            <nav
+              aria-label={t('bookmarks.folders', 'Bookmark folders')}
+              className="flex min-h-0 min-w-0 gap-1 overflow-auto scrollbar-sleek border-b border-border bg-muted/40 p-2 @min-[37rem]/bookmarks:flex-col @min-[37rem]/bookmarks:border-e @min-[37rem]/bookmarks:border-b-0"
+            >
+              {[{ value: ALL, label: all }, ...folderChoices].map(({ value, label }) => (
+                <Toggle
+                  key={value}
+                  size="xs"
+                  className="max-w-40 min-w-0 shrink-0 justify-between @min-[37rem]/bookmarks:max-w-none"
+                  pressed={!searching && filter === value}
+                  data-current={!searching && filter === value}
+                  title={label}
+                  onPressedChange={() => {
+                    setFolderId(value)
+                    setQuery('')
+                    setEditor(null)
+                    resetScroll()
+                  }}
+                >
+                  <span className="truncate">{label}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {value === ALL ? bookmarks.length : (counts.get(value) ?? 0)}
+                  </span>
+                </Toggle>
+              ))}
+            </nav>
+          ) : null}
+          <section
+            aria-labelledby={headingId}
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden"
+          >
+            <div className="flex shrink-0 items-baseline justify-between gap-2 px-4 pt-3 pb-1">
+              <h2 id={headingId} className="min-w-0 truncate text-sm font-semibold" title={heading}>
+                {heading}
+              </h2>
+              <span
+                className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                aria-live="polite"
+              >
+                {pages.length}
+              </span>
+            </div>
+            <div
+              ref={resultsPane}
+              className="max-h-96 min-h-0 overflow-y-auto scrollbar-sleek px-2 pb-2"
+            >
+              {expanded ? (
+                <div className="flex flex-wrap items-center gap-1 px-2 py-1">
+                  <Button
+                    size="toolbar"
+                    variant="outline"
+                    onClick={() => setEditor({ kind: 'bookmark' })}
+                  >
+                    <BookmarkPlus />
+                    {t('bookmarks.add', 'Add bookmark')}
+                  </Button>
+                  <Button
+                    size="toolbar"
+                    variant="ghost"
+                    onClick={() => setEditor({ kind: 'folder' })}
+                  >
+                    <FolderPlus />
+                    {t('bookmarks.newFolder', 'New folder')}
+                  </Button>
+                  {folder && !searching ? (
+                    <>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        title={t('bookmarks.renameFolder', 'Rename folder')}
+                        aria-label={t('bookmarks.renameFolder', 'Rename folder')}
+                        onClick={() => setEditor({ kind: 'folder', id: folder.id })}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        title={t('bookmarks.removeFolder', 'Remove folder (keeps bookmarks)')}
+                        aria-label={t('bookmarks.removeFolder', 'Remove folder (keeps bookmarks)')}
+                        onClick={() => {
+                          void changeBookmarkLibrary({ type: 'deleteFolder', id: folder.id }).catch(
+                            (error: Error) => toast.error(error.message)
+                          )
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              {editor?.kind === 'folder' ? (
+                <BookmarkForm
+                  key={editor.id ?? 'new-folder'}
+                  onCancel={() => setEditor(null)}
+                  onSave={async (data) => {
+                    await changeBookmarkLibrary({
+                      type: 'saveFolder',
+                      name: bookmarkField(data, 'name'),
+                      ...(editor.id ? { id: editor.id } : {})
+                    })
+                    setEditor(null)
+                  }}
+                >
+                  <BookmarkField
+                    label={t('bookmarks.folderName', 'Folder name')}
+                    name="name"
+                    defaultValue={editedFolder}
+                    maxLength={256}
+                    required
+                  />
+                </BookmarkForm>
+              ) : null}
+              {editor?.kind === 'bookmark' ? (
+                <GlobalBookmarkEditor
+                  key={editor.page?.id ?? 'new-bookmark'}
+                  page={editor.page}
+                  folderId={folder?.id ?? null}
+                  choices={folderChoices}
+                  onClose={() => setEditor(null)}
+                />
+              ) : null}
+              {pages.length === 0 ? (
+                <p className="px-2 py-2 text-sm text-muted-foreground">
+                  {searching
+                    ? t('bookmarks.noMatches', 'No matching bookmarks.')
+                    : t('bookmarks.emptyLibrary', 'No bookmarks here yet.')}
+                </p>
+              ) : (
+                <ul ref={resultsList} aria-labelledby={headingId}>
+                  {pages.map((page) => (
+                    <BookmarkLinkRow
+                      key={page.id}
+                      page={page}
+                      variant="compact"
+                      source={searching ? folderNames.get(page.folderId) : undefined}
+                      onEdit={() => setEditor({ kind: 'bookmark', page })}
+                      onRemove={() => changeBookmarkLibrary({ type: 'deleteGlobal', id: page.id })}
+                      removeLabel={t(
+                        'bookmarks.deleteShared',
+                        'Delete bookmark and its references'
+                      )}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </SheetContent>
   )
 }
 
@@ -184,6 +324,7 @@ function GlobalBookmarkEditor({
   const [selected, setSelected] = useState((page ? page.folderId : folderId) ?? UNFILED)
   return (
     <BookmarkForm
+      compact
       onCancel={onClose}
       onSave={async (data) => {
         await changeBookmarkLibrary({

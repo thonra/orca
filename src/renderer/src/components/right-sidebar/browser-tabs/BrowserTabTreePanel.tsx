@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
 import { Button } from '@/components/ui/button'
+import { BrowserBookmarksButton } from '@/components/bookmarks/BrowserBookmarksButton'
 import { useTranslate } from '@/i18n/use-translate'
 import { activateBrowserPagePaletteResult } from '@/lib/browser/palette/browser-page-palette-activation'
 import {
@@ -64,11 +65,12 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
         }
       }}
     >
-      <div className="flex shrink-0 justify-end border-b border-border px-2 py-1">
+      <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-2 py-1">
         <NewBrowserTabTreeGroupButton
           key={JSON.stringify([activeHostId, activeWorktreeId])}
           disabled={!activeWorktreeId}
         />
+        <BrowserBookmarksButton />
       </div>
       <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2 pe-1">
         {nodes.length === 0 ? (

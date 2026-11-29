@@ -59,11 +59,16 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
   if (!panel) {
     return null
   }
-  const info = panel.kind === 'info' ? panel : null
-  const label =
-    info?.scope.kind === 'group'
-      ? t('bookmarks.groupInfo', 'Group Info')
-      : t('bookmarks.projectInfo', 'Project Info')
+  const readError = error ? (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert" className="text-sm text-destructive">
+        {t('bookmarks.readFailed', 'The bookmark library could not be read.')}
+      </p>
+      <Button variant="outline" size="sm" onClick={() => void loadBookmarkLibrary()}>
+        {t('bookmarks.retry', 'Retry')}
+      </Button>
+    </div>
+  ) : null
   return (
     <Sheet
       open
@@ -73,46 +78,40 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
         }
       }}
     >
-      <SheetContent onEscapeKeyDown={cancelActiveBookmarkEditor}>
-        <div className="shrink-0 border-b pr-8">
-          <SheetHeader>
-            <SheetTitle>{info?.name ?? t('bookmarks.library', 'Global Bookmarks')}</SheetTitle>
-            <SheetDescription>
-              {info
-                ? label
-                : t('bookmarks.librarySummary', 'Saved pages and folders for this Orca profile.')}
-            </SheetDescription>
-          </SheetHeader>
-        </div>
-        <div className="min-h-0 overflow-y-auto scrollbar-sleek">
-          <div className="grid grid-cols-1 gap-5 px-4 py-4">
-            {error ? (
-              <div className="grid justify-items-start gap-2">
-                <p role="alert" className="text-sm text-destructive">
-                  {t('bookmarks.readFailed', 'The bookmark library could not be read.')}
-                </p>
-                <Button variant="outline" size="sm" onClick={() => void loadBookmarkLibrary()}>
-                  {t('bookmarks.retry', 'Retry')}
-                </Button>
-              </div>
-            ) : null}
-            {library ? (
-              info ? (
+      {panel.kind === 'global' ? (
+        <GlobalBookmarks
+          library={library}
+          readError={readError ? <div className="p-4">{readError}</div> : null}
+        />
+      ) : (
+        <SheetContent onEscapeKeyDown={cancelActiveBookmarkEditor}>
+          <div className="shrink-0 border-b border-border pr-8">
+            <SheetHeader>
+              <SheetTitle>{panel.name}</SheetTitle>
+              <SheetDescription>
+                {panel.scope.kind === 'group'
+                  ? t('bookmarks.groupInfo', 'Group Info')
+                  : t('bookmarks.projectInfo', 'Project Info')}
+              </SheetDescription>
+            </SheetHeader>
+          </div>
+          <div className="min-h-0 overflow-y-auto scrollbar-sleek">
+            <div className="grid grid-cols-1 gap-5 px-4 py-4">
+              {readError}
+              {library ? (
                 <>
                   <BookmarkInformation
-                    key={`${info.scope.kind}:${info.scope.id}`}
-                    scope={info.scope}
+                    key={`${panel.scope.kind}:${panel.scope.id}`}
+                    scope={panel.scope}
                     library={library}
                   />
                   <BookmarkContextPreview />
                 </>
-              ) : (
-                <GlobalBookmarks library={library} />
-              )
-            ) : null}
+              ) : null}
+            </div>
           </div>
-        </div>
-      </SheetContent>
+        </SheetContent>
+      )}
     </Sheet>
   )
 }
@@ -147,7 +146,7 @@ function BookmarkContextPreview(): React.JSX.Element | null {
     return null
   }
   return (
-    <details className="border-t pt-4">
+    <details className="border-t border-border pt-4">
       <summary className="cursor-pointer text-sm font-medium">
         {workspaceName
           ? t('bookmarks.previewNamedContext', 'Agent startup context for {{workspace}}', {

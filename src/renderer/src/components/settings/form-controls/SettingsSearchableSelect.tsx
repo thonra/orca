@@ -60,6 +60,7 @@ type SettingsSearchableSelectProps = {
   groups: readonly SettingsSearchableSelectGroup[]
   onValueChange: (value: string) => void
   searchPlaceholder: string
+  placeholder?: string
   compact?: boolean
   /** Size the trigger to its value like the plain settings selects, instead of a fixed 220px. */
   fitValue?: boolean
@@ -91,6 +92,7 @@ export function SettingsSearchableSelect({
   groups,
   onValueChange,
   searchPlaceholder,
+  placeholder,
   emptyText,
   compact = false,
   fitValue = false,
@@ -209,7 +211,7 @@ export function SettingsSearchableSelect({
         >
           <span className="inline-flex min-w-0 flex-1 items-center gap-2">
             {selected?.icon}
-            <span className="truncate">{selected?.label ?? value}</span>
+            <span className="truncate">{selected?.label ?? (value || placeholder)}</span>
           </span>
           <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" />
         </Button>
