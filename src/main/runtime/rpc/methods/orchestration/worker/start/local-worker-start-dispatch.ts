@@ -1,3 +1,7 @@
+import {
+  runtimeRepoSelectorText,
+  type RuntimeRepoSelector
+} from '../../../../../workspaces/catalog/runtime-repo-selector'
 import type { TuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentLaunchModeReceipt as WorkerStartModeReceipt } from '../../../../../../../shared/agent-launch/contracts/agent-launch-intent'
 import {
@@ -43,7 +47,7 @@ export function createLocalWorkerStartDispatch(
     createsWorktree: boolean
     mode: WorkerStartModeReceipt
     resolvedWorktreeId: string | undefined
-    repoSelector: string | undefined
+    repoSelector: RuntimeRepoSelector | undefined
     agent: TuiAgent | undefined
     launchReceipt: OrchestrationWorkerLaunchReceipt
   }
@@ -89,7 +93,7 @@ export function createLocalWorkerStartDispatch(
     mode,
     resolvedWorktreeId: resolvedWorktreeId ?? null,
     name: params.name ?? null,
-    repo: repoSelector ?? params.repo ?? null,
+    repo: repoSelector ? runtimeRepoSelectorText(repoSelector) : (params.repo ?? null),
     baseBranch: params.baseBranch ?? null,
     terminal: params.terminal ?? null,
     agent: agent ?? null,

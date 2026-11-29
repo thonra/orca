@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from '../../../../../../workspaces/catalog/runtime-repo-selector'
 import type { TuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { AgentLaunchModeReceipt as WorkerStartModeReceipt } from '../../../../../../../../shared/agent-launch/contracts/agent-launch-intent'
@@ -45,7 +46,7 @@ export async function preflightWorkerAgentOnHost(args: {
   mode: WorkerStartModeReceipt
   agent: TuiAgent | undefined
   resolvedWorktree?: { id: string; repoId: string }
-  creationTarget?: { repoSelector: string }
+  creationTarget?: { repoSelector: RuntimeRepoSelector }
   /** `--terminal` hands the task to an agent already running there. */
   terminal?: string
 }): Promise<WorkerStartModeReceipt> {
@@ -63,7 +64,11 @@ export async function preflightWorkerAgentOnHost(args: {
  *  unreadable host (an unserved SSH target, a folder without one repo) is left to the launch. */
 export async function refuseUninstalledWorkerAgent(
   runtime: Pick<OrcaRuntimeService, 'detectProjectLaunchContext'>,
-  target: { agent: TuiAgent | undefined; repoSelector: string | undefined; terminal?: string }
+  target: {
+    agent: TuiAgent | undefined
+    repoSelector: RuntimeRepoSelector | undefined
+    terminal?: string
+  }
 ): Promise<void> {
   const { agent, repoSelector } = target
   if (!agent || target.terminal || !repoSelector) {

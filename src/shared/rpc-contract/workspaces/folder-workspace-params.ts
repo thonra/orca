@@ -82,6 +82,16 @@ export const FolderWorkspaceCreate = lazyZodSchema(() =>
     .superRefine(assertFolderWorkspaceStartup)
 )
 
+export const BotTaskFolderCreate = lazyZodSchema(() =>
+  z.object({
+    projectGroupId: requiredString('Missing project group id'),
+    name: OptionalString,
+    folderPath: OptionalString,
+    taskItem: OptionalString,
+    taskReference: OptionalString
+  })
+)
+
 // Hosts advertising the unique-id mutation capability refuse a shared folder id when this is set.
 const RequireUniqueId = lazyZodSchema(() => z.boolean().optional())
 

@@ -1094,6 +1094,7 @@ import {
   LayoutUnsubscribeParams
 } from './workspace-layout/workspace-layout-params'
 import {
+  BotTaskFolderCreate,
   FolderWorkspaceCreate,
   FolderWorkspaceDelete,
   FolderWorkspacePathStatus,
@@ -2065,6 +2066,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.sessionAddress': SessionAddressParams,
   'orchestration.sessionWorkers': SessionWorkersParams,
   'orchestration.taskCreate': TaskCreateParams,
+  'orchestration.taskFolderCreate': BotTaskFolderCreate,
   'orchestration.taskList': TaskListParams,
   'orchestration.workerAbandon': WorkerDispatchParams,
   'orchestration.workerApprovalsSubscribe': WorkerApprovalsSubscribeParams,

@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from './runtime-repo-selector'
 import { readRuntimeListingMetadata, readRuntimeWorktreeMetadata } from './runtime-listing-metadata'
 import type { RuntimeManagedWorktreeQueryDependencies } from './runtime-managed-worktree-query-dependencies'
 import { resolveWorktreeHostRouting } from './worktree-launch-host-repo'
@@ -282,7 +283,7 @@ export class RuntimeManagedWorktreeQueries {
     })
   }
 
-  async listRetiredNames(repoSelector: string): Promise<{
+  async listRetiredNames(repoSelector: RuntimeRepoSelector): Promise<{
     retiredNamesByRepo: Record<string, readonly string[]>
     retiredNameTiersByRepo: Record<string, number>
   }> {

@@ -1,10 +1,12 @@
+import type { ExecutionHostId } from '../../../../../../../../shared/execution-host/execution-host'
+import type { RuntimeRepoSelector } from '../../../../../../workspaces/catalog/runtime-repo-selector'
 import { isFolderRepo } from '../../../../../../../../shared/repository/repo-kind'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 
 export async function assertOrchestrationWorktreeCreationSupported(args: {
   runtime: OrcaRuntimeService
-  repoSelector: string
+  repoSelector: RuntimeRepoSelector
   existingPlacement: string
 }): Promise<void> {
   if (!isFolderRepo(await args.runtime.showRepo(args.repoSelector))) {
@@ -19,11 +21,12 @@ export async function assertOrchestrationWorktreeCreationSupported(args: {
 /** The existing workspace a worker reuses, or none once a new worktree's repo can host one. */
 export async function resolveExistingWorkerWorkspace(
   runtime: OrcaRuntimeService,
-  creationTarget: { repoSelector: string } | undefined,
-  existingWorktree: string
+  creationTarget: { repoSelector: RuntimeRepoSelector } | undefined,
+  existingWorktree: string,
+  hostId?: ExecutionHostId
 ): Promise<Awaited<ReturnType<OrcaRuntimeService['showManagedTerminalWorkspace']>> | undefined> {
   if (!creationTarget) {
-    return runtime.showManagedTerminalWorkspace(existingWorktree)
+    return runtime.showManagedTerminalWorkspace(existingWorktree, hostId)
   }
   await assertOrchestrationWorktreeCreationSupported({
     runtime,

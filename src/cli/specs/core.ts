@@ -93,12 +93,13 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     path: ['worktree', 'create-folder'],
     summary: 'Create a Folder Workspace in a Group',
     usage:
-      'orca worktree create-folder --group <id-or-name> --name <name> [--path <folder>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'group', 'name', 'path'],
+      'orca worktree create-folder --group <id-or-name> --name <name> [--path <folder>] [--item <n> | --task-reference <full-url>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'group', 'name', 'path', 'item', 'task-reference'],
     notes: [
       '--group accepts an exact Group ID or a unique Group name on the selected Orca.',
       'The workspace uses the Group folder unless --path selects a different existing directory. Relative local paths use the caller’s directory. Remote paths must be absolute on the selected host.',
-      'The result includes the folder:<id> selector for use with --worktree or --parent-worktree.'
+      'From a bot chat with task routing enabled, --item <n> or --task-reference <full-url> binds the Folder to a task and reuses the same Folder on retry.',
+      'The result includes the folder:<id> selector for use with --task-folder, --worktree, or --parent-worktree.'
     ],
     examples: ['orca worktree create-folder --group MyGroup --name Delivery --json']
   },

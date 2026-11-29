@@ -4,10 +4,12 @@ import {
   type TaskWorkspacePlacement
 } from '../../../../../shared/rpc-contract/orchestration/task-workspace-routing-params'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
+import { OrchestrationError } from '../../orchestration-error'
 import type { OrchestrationDb } from '../orchestration-db'
 
 export type BotTaskWorkspaceDelivery = {
   key: string
+  urlAlias?: string
   placement: TaskWorkspacePlacement
   selectors?: { worktree?: string }
 }
@@ -19,6 +21,8 @@ export const BOT_TASK_WORKSPACE_DELIVERY_INDEX_SQL = `
 CREATE UNIQUE INDEX IF NOT EXISTS idx_worker_task_workspace_delivery
   ON worker_dispatches (${taskWorkspaceDeliveryKeySql})
   WHERE ${taskWorkspaceDeliveryKeySql} IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_worker_task_workspace_claim
+  ON worker_dispatches (worktree_id) WHERE ${taskWorkspaceDeliveryKeySql} IS NOT NULL;
 `
 
 const StartOptions = lazyZodSchema(() =>
@@ -47,10 +51,45 @@ function createdWorktreeName(effects: string, worktreeId: string): string | unde
   return undefined
 }
 
-export function findBotTaskWorkspaceDelivery(db: OrchestrationDb, key: string) {
-  const id = db.db
+export function findBotTaskWorkspaceDelivery(
+  db: OrchestrationDb,
+  key: string,
+  urlKey?: string,
+  itemOrigins: readonly string[] = []
+) {
+  const exact = db.db
     .prepare(`SELECT dispatch_id FROM worker_dispatches WHERE ${taskWorkspaceDeliveryKeySql} = ?`)
     .get(key)?.dispatch_id
+  const historical =
+    typeof exact === 'string' || !itemOrigins.length
+      ? []
+      : db.db
+          .prepare(`SELECT worker_dispatches.dispatch_id FROM worker_dispatches
+      JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
+      WHERE origin_ref IN (SELECT value FROM json_each(?))
+        AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[0]') = json_extract(?, '$[0]')
+        AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[2]') = json_extract(?, '$[2]')
+      GROUP BY origin_ref ORDER BY MIN(worker_dispatches.rowid) LIMIT 2`)
+          .all(JSON.stringify(itemOrigins), key, key)
+  const alternatives =
+    typeof exact === 'string' || historical.length || !urlKey
+      ? historical
+      : db.db
+          .prepare(`SELECT worker_dispatches.dispatch_id FROM worker_dispatches
+      JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
+      WHERE json_valid(start_options) AND (
+        ${taskWorkspaceDeliveryKeySql} = ? OR json_extract(start_options, '$.taskWorkspaceDelivery.urlAlias') = ?
+      ) AND (origin_ref IS NULL OR ? = '[]' OR origin_ref IN (SELECT value FROM json_each(?)))
+      LIMIT 2`)
+          .all(urlKey, urlKey, JSON.stringify(itemOrigins), JSON.stringify(itemOrigins))
+  if (alternatives.length > 1) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'Multiple Items use this task delivery. Select one with --item.',
+      { effectsApplied: false }
+    )
+  }
+  const id = exact ?? alternatives[0]?.dispatch_id
   const row = typeof id === 'string' ? db.getWorkerDispatch(id) : undefined
   if (!row) {
     return undefined
@@ -75,4 +114,18 @@ export function findBotTaskWorkspaceDelivery(db: OrchestrationDb, key: string) {
     }
   }
   return { row, placement, selectors }
+}
+
+export function listBotTaskWorktreeClaims(db: OrchestrationDb, worktreeId: string, hostId: string) {
+  return db.db
+    .prepare(`SELECT DISTINCT
+    origin_ref,
+    json_extract(${taskWorkspaceDeliveryKeySql}, '$[0]') AS bot_id,
+    COALESCE(json_extract(json_extract(start_options, '$.taskWorkspaceDelivery.urlAlias'), '$[1]'),
+      json_extract(${taskWorkspaceDeliveryKeySql}, '$[1]')) AS task_identity
+    FROM worker_dispatches
+    JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
+    WHERE worktree_id = ? AND ${taskWorkspaceDeliveryKeySql} IS NOT NULL
+      AND json_extract(start_options, '$.taskWorkspaceDelivery.placement.group.hostId') = ?`)
+    .all(worktreeId, hostId)
 }

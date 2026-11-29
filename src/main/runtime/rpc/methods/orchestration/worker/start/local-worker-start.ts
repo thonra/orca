@@ -79,13 +79,15 @@ export async function startLocalWorker(args: {
   const requestedWorktree =
     params.worktree ?? (await explicitWorkerWorkspace(runtime, db, terminal))
   const createsWorktree = requestedWorktree === 'new-child' || requestedWorktree === 'new-top-level'
-  const creationTargetFor = (callerWorktreeId: string) =>
+  const taskHostId = params.taskWorkspaceDelivery?.placement.group.hostId
+  const targetFor = (callerWorktreeId: string) =>
     resolveWorkerWorktreeCreationTarget({
       runtime,
       requestedWorktree,
       repo: params.repo,
       callerWorktreeId,
       taskParentFolder: params.taskParentFolder,
+      taskRepoHostId: taskHostId,
       crossStoreParent: params.crossStoreParent
     })
   const coordinatorWorktreeId = await refuseUnmatchedWorkerSelector(
@@ -107,16 +109,14 @@ export async function startLocalWorker(args: {
     runtime,
     resolveTarget: async () =>
       createsWorktree
-        ? { repo: (await creationTargetFor(coordinatorWorktreeId)).repoSelector }
+        ? { repo: (await targetFor(coordinatorWorktreeId)).repoSelector }
         : { worktree: existingWorktree }
   })
 
-  const creationTarget = createsWorktree
-    ? await creationTargetFor(coordinatorWorktreeId)
-    : undefined
+  const creationTarget = createsWorktree ? await targetFor(coordinatorWorktreeId) : undefined
   let resolvedWorktree: Awaited<ReturnType<typeof placeWorkerAgent>>['worktree'] | undefined =
     await refuseUnmatchedWorkerSelector(targetLabel, () =>
-      resolveExistingWorkerWorkspace(runtime, creationTarget, existingWorktree)
+      resolveExistingWorkerWorkspace(runtime, creationTarget, existingWorktree, taskHostId)
     )
   if (terminal) {
     await assertExplicitWorkerUsable({

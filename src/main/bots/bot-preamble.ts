@@ -20,9 +20,8 @@ const PREVIOUS_TASK_WORKSPACE_RULE =
 
 const TASK_WORKSPACE_RULE = [
   PREVIOUS_TASK_WORKSPACE_RULE,
-  'If no task Folder exists and the task identifies exactly one Group on the repo host, create it with',
-  `${BOT_ORCA_CLI} worktree create-folder --group <id> --name <task-name> --json. Use the Group directory.`,
-  `Attach the full task URL with ${BOT_ORCA_CLI} reference add <full-url> --worktree folder:<id>, then rerun --preview with --task-folder folder:<id>.`,
+  `If a task identifies one Group on the repo host and preview finds no Folder, use ${BOT_ORCA_CLI} worktree create-folder --group <id> --name <task-name> --item <n> --json. For a URL-only task, use --task-reference <full-url> instead of --item. This uses the Group directory and finds the same Folder if retried.`,
+  `For an Item without a URL, find the Git Project with ${BOT_ORCA_CLI} repo list. Preview repo scope with --item <n> --repo <selector> --task-folder folder:<id>, using the returned Folder selector. For a URL-only task, preview with --task-reference <full-url> --task-folder folder:<id>.`,
   'When preview returns a new child, dispatch with those same selectors and delivery ID. A visible Git Project on that host can supply a child even when it belongs to another Group or is ungrouped. Ask which target to use when Groups, Folders, or repos are ambiguous.'
 ].join(' ')
 

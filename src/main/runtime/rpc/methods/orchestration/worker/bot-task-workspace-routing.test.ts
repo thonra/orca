@@ -153,7 +153,9 @@ function fixture(folders = [folder], children: Child[] = []) {
           store: () => ({
             byNumber: async (n: number) => items.byNumber(n),
             get: async (uid: string) => items.get(uid),
-            links: async (uid: string) => items.links(uid)
+            links: async (uid: string) => items.links(uid),
+            itemsLinking: async (...args: Parameters<BotItemsStore['itemsLinking']>) =>
+              items.itemsLinking(...args)
           })
         },
         listVisibleProjectGroups: () => [group],
@@ -206,7 +208,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.recordWorkerStage({
       dispatchId: dispatch.id,
       stage: 'worktree_created',
-      worktreeId: createdId ?? input.worktree,
+      worktreeId: createdId ?? input.worktree?.replace(/^id:/, ''),
       ...(createdId
         ? { effects: [{ kind: 'worktree', id: createdId, name: 'Created child' }] }
         : {})
@@ -214,7 +216,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.markWorkerDispatchReady(dispatch.id)
     return { dispatchId: dispatch.id, state: 'ready' }
   })
-  return { context, start, db, repos, addItem }
+  return { context, start, db, repos, addItem, items }
 }
 
 const request = (
@@ -333,6 +335,59 @@ describe('bot task-workspace routing', () => {
     await expect(
       previewBotTaskWorkspace({ ...params, worktree: `id:${other.id}` }, home)
     ).rejects.toThrow(/linked to another task/)
+  })
+
+  it('protects a child claimed by an Item and replays the delivery after the Item gains a task URL', async () => {
+    const selected = child('item-child')
+    const { context, start, addItem, items, db } = fixture([folder], [selected])
+    const item = addItem(null)
+    const sibling = addItem(null)
+    const params = {
+      ...request('repo'),
+      origin: `bot-item:${item.uid}`,
+      repo: 'id:delivery',
+      taskWorkspace: { ...request('repo').taskWorkspace, folder: 'folder:story' }
+    }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    const another = { ...params, origin: `bot-item:${sibling.uid}` }
+    await expect(previewBotTaskWorkspace(another, home)).resolves.toMatchObject({
+      workspace: { kind: 'new-child', parent: 'folder:story' }
+    })
+    await expect(
+      previewBotTaskWorkspace({ ...another, worktree: `id:${selected.id}` }, home)
+    ).rejects.toThrow(/linked to another task/)
+    items.link(item.uid, [{ kind: 'url', ref: ISSUE }], {
+      kind: 'bot',
+      botId: 'bot-1',
+      chatId: 'home'
+    })
+    await expect(dispatchBotTaskWorkspace(params, home, start)).resolves.toMatchObject({
+      dispatchId,
+      taskWorkspacePlan: { action: 'continue' }
+    })
+    await expect(
+      previewBotTaskWorkspace(
+        {
+          ...params,
+          origin: undefined,
+          taskWorkspace: { scope: 'repo', delivery: 'implementation', reference: ISSUE }
+        },
+        home
+      )
+    ).resolves.toMatchObject({ dispatchId, action: 'continue' })
+
+    const formerUrl = botTaskReference('https://github.com/owner/delivery/issues/80')
+    db.db
+      .prepare(`UPDATE worker_dispatches
+      SET start_options = json_set(start_options, '$.taskWorkspaceDelivery.key', ?)
+      WHERE dispatch_id = ?`)
+      .run(JSON.stringify(['bot-1', formerUrl.query, 'implementation']), dispatchId)
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      dispatchId,
+      action: 'continue'
+    })
   })
 
   it('uses a visible cross-Group child and refuses hidden projects and ambiguous URL matches', async () => {
@@ -498,7 +553,7 @@ describe('bot task-workspace routing', () => {
     )
     folders.splice(0)
     await expect(previewBotTaskWorkspace(request('repo'), context('home'))).rejects.toThrow(
-      /No task Folder.*Engineering.*reference add/
+      /No task Folder.*Engineering.*create-folder.*--item 1/
     )
   })
 

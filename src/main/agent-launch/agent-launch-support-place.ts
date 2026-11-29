@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from '../runtime/workspaces/catalog/runtime-repo-selector'
 import { STRUCTURED_AGENT_RUNTIME_METADATA } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { AgentCliInstallationProblem } from '../../shared/agent-launch/catalog/agent-cli-installation-problem'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
@@ -13,7 +14,7 @@ export const REGISTERED_STRUCTURED_AGENTS: readonly string[] =
 
 /** Where a launch's chat support is read: its workspace, or the repo a workspace is about to be
  *  created in, which runs where the repo does. */
-export type AgentLaunchSupportPlace = { worktreeId: string } | { repoSelector: string }
+export type AgentLaunchSupportPlace = { worktreeId: string } | { repoSelector: RuntimeRepoSelector }
 
 export type CreateSupportRuntime = Pick<
   OrcaRuntimeService,

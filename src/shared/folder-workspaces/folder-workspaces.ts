@@ -64,6 +64,9 @@ export function normalizeFolderWorkspaces(
       id: raw.id,
       projectGroupId: raw.projectGroupId,
       name: normalizeFolderWorkspaceName(raw.name),
+      ...(typeof raw.botTaskItemId === 'string' && raw.botTaskItemId
+        ? { botTaskItemId: raw.botTaskItemId }
+        : {}),
       folderPath,
       connectionId:
         typeof raw.connectionId === 'string'
