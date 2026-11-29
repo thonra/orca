@@ -100,8 +100,9 @@ export function BookmarkLinkRow({
           className={cn(
             'max-w-full cursor-pointer rounded-md text-start text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
             compact
-              ? 'flex h-8 w-full items-center justify-between gap-3 truncate px-2'
-              : 'line-clamp-2 wrap-anywhere'
+              ? 'flex min-h-8 w-full flex-col justify-center px-2'
+              : 'line-clamp-2 wrap-anywhere',
+            compact && source && 'py-1'
           )}
           title={compact ? page.url : page.title}
           aria-description={page.url}
@@ -113,10 +114,20 @@ export function BookmarkLinkRow({
         >
           {compact ? (
             <>
-              <span className="truncate">{page.title}</span>
-              <span className="max-w-[42%] shrink-0 truncate text-xs font-normal text-muted-foreground">
-                {[domain, source].filter(Boolean).join(' · ')}
+              <span className="flex w-full min-w-0 items-baseline justify-between gap-3">
+                <span className="truncate">{page.title}</span>
+                <span className="max-w-[42%] shrink-0 truncate text-xs font-normal text-muted-foreground">
+                  {domain}
+                </span>
               </span>
+              {source ? (
+                <span
+                  className="w-full truncate text-xs font-normal text-muted-foreground"
+                  title={source}
+                >
+                  {source}
+                </span>
+              ) : null}
             </>
           ) : (
             page.title
