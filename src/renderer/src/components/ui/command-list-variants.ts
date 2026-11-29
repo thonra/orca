@@ -37,7 +37,7 @@ export const commandItemVariants = cva('', {
       'palette-row':
         'group mx-0.5 flex cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left transition-[background-color,border-color,box-shadow] data-[selected=true]:border-border data-[selected=true]:bg-accent data-[selected=true]:text-foreground'
     },
-    emphasis: { default: '', pinned: 'bg-muted/35' }
+    emphasis: { default: '', pinned: 'bg-muted/35', current: 'bg-accent' }
   },
   defaultVariants: { selection: 'default' }
 })

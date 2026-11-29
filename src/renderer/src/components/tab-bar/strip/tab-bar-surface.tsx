@@ -20,11 +20,14 @@ import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 import { renderTabBarItems } from '../model/tab-bar-item-surface'
 import { WindowedTabStrip } from './WindowedTabStrip'
 import type { TabStripSegment } from './tab-strip-window'
-import ClientHostedBrowserTabRows from '../browser-tabs/ClientHostedBrowserTabRows'
+import ClientHostedBrowserTabRows, {
+  activateClientHostedBrowserTab
+} from '../browser-tabs/ClientHostedBrowserTabRows'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import type { TabBarNewTabMenuContentProps } from '../create-menu/TabBarNewTabMenuContent'
 import { PinnedHomeTabSlot } from './PinnedHomeTabSlot'
+import { TabStripSearch } from './TabStripSearch'
 import {
   newTabButtonHideClassName,
   type RenderedTabStrip,
@@ -104,7 +107,8 @@ export function renderTabBarSurface(
     scrollTabStrip,
     subscribeToStripResize
   } = tabStripNavigation
-  const singleTab = orderedItems.length + clientHostedBrowserRows.length === 1
+  const tabCount = orderedItems.length + clientHostedBrowserRows.length
+  const singleTab = tabCount === 1
   const includeTopTabBorder = tabStripChrome !== 'floating-panel'
   const renderItems = (
     segments: readonly TabStripSegment[],
@@ -230,6 +234,24 @@ export function renderTabBarSurface(
             {t('auto.components.tab.bar.TabBar.232e075b07', 'Scroll tabs right')}
           </TooltipContent>
         </Tooltip>
+      ) : null}
+      {tabCount > 1 ? (
+        <TabStripSearch
+          items={orderedItems}
+          clientHostedRows={clientHostedBrowserRows}
+          activeId={activeClientHostedBrowserRowId ?? activeVisibleTabId}
+          generatedTitlesEnabled={runtime.generatedTabTitlesEnabled}
+          actions={itemActions}
+          activateClientHostedRow={(pageId) =>
+            activateClientHostedBrowserTab(
+              worktreeId,
+              resolvedGroupId,
+              props.groupActiveTabId ?? null,
+              pageId
+            )
+          }
+          className={`mx-0.5 my-auto h-6 w-5 shrink-0 ${pinnedCount > 0 ? '@max-[150px]/tab-strip:hidden' : '@max-[110px]/tab-strip:hidden'}`}
+        />
       ) : null}
       <DropdownMenu
         open={newTabMenuOpen}

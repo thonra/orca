@@ -6,6 +6,7 @@ import type {
 import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/github/pull-requests/pull-request-types'
 import { cn } from '@/lib/class-names'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { openKeyboardContextMenu } from '@/components/ui/keyboard-context-menu'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,11 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { ActivityBarPositionMenu } from './activity-bar-position-menu'
-import {
-  ACTIVITY_BAR_STATUS_DOT_COLOR,
-  openKeyboardContextMenu,
-  type ActivityBarItem
-} from './activity-bar-buttons'
+import { ACTIVITY_BAR_STATUS_DOT_COLOR, type ActivityBarItem } from './activity-bar-buttons'
 import { activityItemAriaLabel, activityItemStatus } from './activity-bar-item-names'
 
 type CheckStatus = CoarseCheckStatus | 'cancelled'
