@@ -1,22 +1,34 @@
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
+import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { findRepoRowForHostScopedWrite } from './repo-update-operations'
+import { applyProjectGroupMembership } from './project-group-membership-write'
 import type { ProfileSaveDomains } from '../profile-save-domains'
 import { WORKSPACE_SESSION_DOMAINS } from '../workspace-session-domains'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import type {
   ProjectGroup,
   ProjectGroupMutation,
+  ProjectGroupMembershipMutation,
   ProjectGroupParentMove,
   ProjectGroupUpdate
 } from '../../../shared/project/groups/project-group-types'
 import {
   createProjectGroup,
   getProjectGroupSubtreeIds,
+  getNextProjectGroupOrder,
   normalizeProjectGroupName
 } from '../../../shared/project/groups/project-groups'
 import { getNextRootProjectOrder } from '../../../shared/sidebar-list/sections/root-project-order'
+import {
+  hasProjectGroup,
+  removeProjectGroupMemberships
+} from '../../../shared/project/groups/project-group-membership'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { removeWorkspaceSessionOwnersEverywhere } from '../restoring-sessions/session-owner-removal'
 
 export type ProjectGroupMutationOperations = {
+  hydrateRepo: (repo: Repo) => Repo
   state: PersistedState
   scheduleSave: (domains: ProfileSaveDomains) => void
   removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId: string) => void
@@ -192,9 +204,7 @@ export class ProjectGroupPersistenceOperations {
     }
     // Sidebar grouping does not own repos; ungroup them rather than delete them.
     this.state.repos = this.state.repos.map((repo) =>
-      repo.projectGroupId && deletedGroupIds.has(repo.projectGroupId)
-        ? { ...repo, projectGroupId: null }
-        : repo
+      removeProjectGroupMemberships(repo, deletedGroupIds)
     )
     const removedFolderWorkspaceKeys = new Set<string>()
     for (const workspace of this.state.folderWorkspaces ?? []) {
@@ -219,5 +229,70 @@ export class ProjectGroupPersistenceOperations {
       'mobileClientTabSelectionsByDeviceId'
     ])
     return true
+  }
+
+  moveProjectToGroup(target: RepoHostTarget, groupId: string | null, order?: number): Repo | null {
+    const repo = findRepoRowForHostScopedWrite(
+      this.state.repos,
+      target.id,
+      getRepoExecutionHostId(target)
+    )
+    if (!repo) {
+      return null
+    }
+    const normalizedGroupId =
+      groupId && (this.state.projectGroups ?? []).some((group) => group.id === groupId)
+        ? groupId
+        : null
+    const siblingRepos = this.state.repos.filter((entry) => entry !== repo)
+    if (
+      normalizedGroupId &&
+      normalizedGroupId !== repo.projectGroupId &&
+      hasProjectGroup(repo, normalizedGroupId)
+    ) {
+      return this.updateProjectGroupMembership(target, {
+        kind: 'reorder',
+        groupId: normalizedGroupId,
+        order:
+          typeof order === 'number' && Number.isFinite(order)
+            ? order
+            : getNextProjectGroupOrder(siblingRepos, normalizedGroupId)
+      })
+    }
+    repo.projectGroupId = normalizedGroupId
+    repo.projectGroupOrder =
+      typeof order === 'number' && Number.isFinite(order)
+        ? order
+        : getNextProjectGroupOrder(siblingRepos, normalizedGroupId)
+    this.operations.scheduleSave(['repos'])
+    return this.operations.hydrateRepo(repo)
+  }
+
+  updateProjectGroupMembership(
+    target: RepoHostTarget,
+    mutation: ProjectGroupMembershipMutation
+  ): Repo | null {
+    const repo = findRepoRowForHostScopedWrite(
+      this.state.repos,
+      target.id,
+      getRepoExecutionHostId(target)
+    )
+    if (
+      !repo ||
+      (mutation.groupId !== null &&
+        mutation.kind !== 'remove' &&
+        !(this.state.projectGroups ?? []).some((group) => group.id === mutation.groupId))
+    ) {
+      return null
+    }
+    const updated = applyProjectGroupMembership(repo, this.state.repos, mutation)
+    if (!updated) {
+      return null
+    }
+    if (updated !== repo) {
+      Object.assign(repo, updated)
+      this.operations.scheduleSave(['repos'])
+    }
+    return this.operations.hydrateRepo(repo)
   }
 }

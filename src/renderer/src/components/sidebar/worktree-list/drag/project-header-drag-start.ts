@@ -6,6 +6,7 @@ import type { PointerEvent } from 'react'
 
 import {
   getProjectHeaderDragBucketKey,
+  getProjectHeaderDragOccurrenceKey,
   measureProjectHeaderDragRects,
   type ProjectHeaderDragBucketKey
 } from './project-header-drop'
@@ -19,6 +20,7 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 export function createProjectHeaderDragSession(args: {
   event: PointerEvent<HTMLElement>
   repo: Repo
+  groupId?: string | null
   sidebarRepoHeaderIdsByBucket: ReadonlyMap<ProjectHeaderDragBucketKey, readonly string[]>
   rootProjectHeaderKeys?: readonly string[]
   getScrollContainer: () => HTMLElement | null
@@ -32,12 +34,13 @@ export function createProjectHeaderDragSession(args: {
   if (isRepoHeaderActionTarget(args.event.target, args.event.currentTarget)) {
     return null
   }
-  const bucketKey = getProjectHeaderDragBucketKey(args.repo)
+  const groupId = args.groupId === undefined ? (args.repo.projectGroupId ?? null) : args.groupId
+  const bucketKey = getProjectHeaderDragBucketKey({ projectGroupId: groupId })
   const rootProjectHeaderHostId = args.rootProjectHeaderKeys?.some((key) => key.startsWith('host:'))
     ? args.event.currentTarget.dataset.rootProjectHeaderHost
     : undefined
   const rootProjectHeaderKeys = getRootProjectHeaderDragKeys(
-    args.rootProjectHeaderKeys,
+    groupId === null ? args.rootProjectHeaderKeys : undefined,
     `repo:${args.repo.id}`,
     rootProjectHeaderHostId
   )
@@ -55,6 +58,8 @@ export function createProjectHeaderDragSession(args: {
   // Delay pointer capture until promotion so ordinary clicks can still toggle collapse.
   return {
     repo: args.repo,
+    groupId,
+    occurrenceKey: getProjectHeaderDragOccurrenceKey(args.repo.id, bucketKey),
     bucketKey,
     sidebarRepoHeaderIds,
     pointerId: args.event.pointerId,

@@ -43,7 +43,7 @@ export type ProjectSectionRepo = {
   addedAt?: number
   connectionId?: string | null
   executionHostId?: ExecutionHostId | null
-}
+} & Pick<Repo, 'projectGroupId' | 'projectGroupOrder' | 'projectGroupMemberships'>
 
 /** One project section: its rows, the repo that anchors its header, and every repo it holds. */
 export type ProjectSectionEntry<Item, R extends ProjectSectionRepo = Repo> = {
@@ -52,6 +52,7 @@ export type ProjectSectionEntry<Item, R extends ProjectSectionRepo = Repo> = {
   /** Owning-project activity, when display placement files rows under another project. */
   activityItems?: readonly Item[]
   repo?: R
+  projectGroupId?: string | null
   repoIds: Set<string>
 }
 

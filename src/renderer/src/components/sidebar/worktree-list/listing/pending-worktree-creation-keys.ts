@@ -1,3 +1,4 @@
+import type { PendingCreationRef } from '../../../../../../shared/sidebar-list/row-types'
 import type { AppState } from '@/store/types'
 import { pendingWorktreeCreationIsVisible } from '@/lib/workspace/creation/pending-worktree-creation'
 
@@ -24,7 +25,11 @@ export function selectPendingWorktreeCreationKeys(
   const keys: { visible: string[]; hidden: string[] } = { visible: [], hidden: [] }
   for (const creation of Object.values(pendingWorktreeCreations)) {
     keys[pendingWorktreeCreationIsVisible(creation) ? 'visible' : 'hidden'].push(
-      `${creation.creationId} ${creation.request.repoId}`
+      `${creation.creationId} ${creation.request.repoId}${
+        creation.request.projectGroupScopeId === undefined
+          ? ''
+          : `\0${creation.request.projectGroupScopeId ?? ''}`
+      }`
     )
   }
   if (keys.visible.length === 0) {
@@ -35,4 +40,14 @@ export function selectPendingWorktreeCreationKeys(
   }
   keysBySource.set(pendingWorktreeCreations, keys)
   return keys[visibility]
+}
+
+export function readPendingWorktreeCreationKey(key: string): PendingCreationRef {
+  const separator = key.indexOf(' ')
+  const [repoId, scopeId] = key.slice(separator + 1).split('\0')
+  return {
+    creationId: key.slice(0, separator),
+    repoId,
+    ...(scopeId === undefined ? {} : { projectGroupScopeId: scopeId || null })
+  }
 }

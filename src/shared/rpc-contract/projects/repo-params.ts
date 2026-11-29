@@ -159,6 +159,27 @@ export const ProjectGroupMoveProject = lazyZodSchema(() =>
   })
 )
 
+export const ProjectGroupMembershipUpdate = lazyZodSchema(() =>
+  z.object({
+    repo: requiredString('Missing repo selector'),
+    connectionId: z.string().nullable().optional(),
+    mutation: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('add'), groupId: z.string().min(1) }),
+      z.object({
+        kind: z.literal('move'),
+        fromGroupId: z.string().min(1).nullable(),
+        groupId: z.string().min(1)
+      }),
+      z.object({ kind: z.literal('remove'), groupId: z.string().min(1) }),
+      z.object({
+        kind: z.literal('reorder'),
+        groupId: z.string().min(1).nullable(),
+        order: z.number().finite()
+      })
+    ])
+  })
+)
+
 export const ProjectGroupScanNested = lazyZodSchema(() =>
   z.object({
     path: requiredString('Missing folder path')

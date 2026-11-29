@@ -47,6 +47,7 @@ const PairedServerWorkspaceRowSchema = lazyZodSchema(() =>
       // Server-owned sorting/filter/lineage facts; older desktops omit them. Lineage is the checked edge, not the raw record.
       WorkspaceRowSchema.pick({
         isMainWorktree: true,
+        projectGroupScopeId: true,
         removing: true,
         removalRecorded: true,
         removalError: true,
@@ -139,6 +140,7 @@ export function pairedServerRowOfWorktree(
     ...(worktree.removalError ? { removalError: worktree.removalError } : {}),
     isPinned: worktree.isPinned,
     isMainWorktree: worktree.isMainWorktree,
+    projectGroupScopeId: worktree.projectGroupScopeId,
     isUnread: worktree.isUnread,
     instanceId: worktree.instanceId,
     lineage: lineage
@@ -199,6 +201,7 @@ const ServerWorktreePsRowSchema = lazyZodSchema(() =>
     removalError: z.string().optional().catch(undefined),
     isPinned: z.boolean().catch(false),
     isMainWorktree: z.boolean().catch(false),
+    projectGroupScopeId: z.string().nullable().optional(),
     unread: z.boolean().optional().catch(undefined),
     worktreeInstanceId: z.string().optional().catch(undefined),
     parentWorktreeId: z.string().nullable().optional().catch(undefined),

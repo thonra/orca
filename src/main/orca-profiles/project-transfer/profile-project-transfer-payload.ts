@@ -60,6 +60,7 @@ export function createTargetRepo(
     addedAt: copy ? Date.now() : sourceRepo.addedAt
   }
   delete repo.projectGroupOrder
+  delete repo.projectGroupMemberships
   return repo
 }
 

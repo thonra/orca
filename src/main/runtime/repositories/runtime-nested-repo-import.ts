@@ -1,3 +1,7 @@
+import {
+  getProjectGroupIds,
+  hasProjectGroup
+} from '../../../shared/project/groups/project-group-membership'
 import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
@@ -141,8 +145,12 @@ export class RuntimeNestedRepoImport {
         const group = groupResolver.getGroupForRepo(repoPath)
         if (existing) {
           // A rescan can reuse the group, so keep its members' order and append the rest.
-          if (group && existing.projectGroupId !== group.id) {
-            store.moveProjectToGroup(existing, group.id)
+          if (group && !hasProjectGroup(existing, group.id)) {
+            if (getProjectGroupIds(existing).length > 0 && store.updateProjectGroupMembership) {
+              store.updateProjectGroupMembership(existing, { kind: 'add', groupId: group.id })
+            } else {
+              store.moveProjectToGroup(existing, group.id)
+            }
           }
           importedProjectIdsByRepoPath.set(normalizedImportRepoPath, existing.id)
           results.push({ path: repoPath, projectId: existing.id, status: 'already-known' })

@@ -3,6 +3,10 @@ import { normalizeExecutionHostId } from '../../execution-host/execution-host'
 import type { ProjectGroup, ProjectGroupCreatedFrom } from './project-group-types'
 import type { Repo } from '../../repository/repo-types'
 import { createNonSecureContextUuid } from '../../identifiers/non-secure-context-uuid'
+import {
+  getProjectOrderInGroup,
+  normalizeAdditionalProjectGroups
+} from './project-group-membership'
 
 export const UNGROUPED_PROJECT_GROUP_KEY = 'project-group:ungrouped'
 
@@ -122,9 +126,12 @@ export function normalizeProjectGroups(value: unknown): ProjectGroup[] {
 export function clearMissingProjectGroupMemberships(repos: Repo[], groups: ProjectGroup[]): Repo[] {
   const groupIds = new Set(groups.map((group) => group.id))
   return repos.map((repo) =>
-    repo.projectGroupId && !groupIds.has(repo.projectGroupId)
-      ? { ...repo, projectGroupId: null }
-      : repo
+    normalizeAdditionalProjectGroups(
+      repo.projectGroupId && !groupIds.has(repo.projectGroupId)
+        ? { ...repo, projectGroupId: null }
+        : repo,
+      groupIds
+    )
   )
 }
 
@@ -199,10 +206,7 @@ export function getEffectiveProjectGroupManualRank(
 export function getNextProjectGroupOrder(repos: readonly Repo[], groupId: string | null): number {
   let max = -1
   for (const repo of repos) {
-    if ((repo.projectGroupId ?? null) !== groupId) {
-      continue
-    }
-    const order = repo.projectGroupOrder
+    const order = getProjectOrderInGroup(repo, groupId)
     if (typeof order === 'number' && Number.isFinite(order)) {
       max = Math.max(max, order)
     }

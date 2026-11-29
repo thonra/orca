@@ -20,6 +20,8 @@ import {
   getPRLaneKey,
   PR_GROUP_ORDER
 } from '../../../../src/shared/workspace-view/workspace-pr-groups'
+import { filterProjectGroupLineage } from '../../../../src/shared/sidebar-list/lineage/project-group-lineage'
+import { getWorktreeProjectGroupId } from '../../../../src/shared/project/groups/project-group-membership'
 import type { FilterState, Section, SectionRepo, Worktree } from './workspace-list-types'
 import type {
   WorkspaceGroupBy,
@@ -124,11 +126,18 @@ export function buildMobileWorkspacePlan(
   }
   const hiddenProjects = indexHiddenProjects(projectCatalog.repos, LOCAL_EXECUTION_HOST_ID)
   const listedFilterIds = withoutHiddenFilterRepoIds(filters.filterRepoIds, hiddenProjects)
-  const childrenByParentIdentity = getMobileWorkspaceLineageChildren(
-    worktrees,
-    lineageStores,
-    listedFilterIds
-  )
+  const rawLineage = getMobileWorkspaceLineageChildren(worktrees, lineageStores, listedFilterIds)
+  const repoMap = buildSectionRepoMap(projectCatalog.repos, worktrees, t)
+  const childrenByParentIdentity =
+    groupMode === 'repo'
+      ? filterProjectGroupLineage(
+          worktrees,
+          rawLineage,
+          getWorktreeRowIdentity,
+          (w) => repoMap.get(w.repoId),
+          (w) => w.workspaceKind === 'folder-workspace'
+        )
+      : rawLineage
   const filtered = filterWorktrees(
     worktrees,
     filters,
@@ -146,7 +155,6 @@ export function buildMobileWorkspacePlan(
     identityOf: getWorktreeRowIdentity,
     isHidden: isHiddenRow
   })
-  const repoMap = buildSectionRepoMap(projectCatalog.repos, worktrees, t)
   const projectIndex = buildProjectGroupingIndex(projectCatalog.grouping ?? undefined)
   let groupTreePlacements = new Map<string, GroupTreePlacement>()
   const occurrencePlan = buildWorktreeOccurrencePlan({
@@ -182,16 +190,20 @@ export function buildMobileWorkspacePlan(
         const placeholderRepoIds = projectCatalog.repos
           .filter(
             (repo) =>
-              !representedRepoIds.has(repo.id) &&
+              (!representedRepoIds.has(repo.id) || repo.projectGroupMemberships?.length) &&
               !isRepoHidden(repo) &&
               (listedFilterIds.length === 0 || listedFilterIds.includes(repo.id)) &&
               (!query || repo.displayName.toLowerCase().includes(query))
           )
           .map((repo) => repo.id)
+        const groupOf = (w: Worktree) =>
+          getWorktreeProjectGroupId(repoMap.get(w.repoId), w.projectGroupScopeId)
         const projectSections = buildProjectSections({
           items: folderLane.projectRows,
           repoIdOf: (w) => w.repoId,
           displayRepoIdOf: (w) => folderLane.groupingRootOf(w).repoId,
+          projectGroupIdOf: groupOf,
+          displayProjectGroupIdOf: (w) => groupOf(folderLane.groupingRootOf(w)),
           repoMap,
           projectIndex,
           placeholderRepoIds,

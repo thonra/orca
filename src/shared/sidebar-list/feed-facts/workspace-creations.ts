@@ -4,6 +4,7 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 const WorkspaceCreationSchema = lazyZodSchema(() =>
   z.object({
     repoId: z.string(),
+    projectGroupScopeId: z.string().nullable().optional(),
     /** Set after persistence, before announcement; readers listing this workspace replace its creation without a gap or duplicate. */
     worktreeId: z.string().optional()
   })

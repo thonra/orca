@@ -1,3 +1,4 @@
+import { useProjectHeaderDragCursor } from './project-header-drag-cursor'
 import {
   requestVirtualizedScrollAnchorRecord,
   supersedeVirtualizedScrollAnchorRestore
@@ -199,7 +200,7 @@ export function useRepoHeaderDrag({
         refreshHeaderRects()
       }
 
-      applyDrop(session.repo.id, computeDrop(session.latestPointerY))
+      applyDrop(session.occurrenceKey ?? session.repo.id, computeDrop(session.latestPointerY))
 
       autoscrollFrameIdRef.current = window.requestAnimationFrame(runFrame)
     },
@@ -245,10 +246,14 @@ export function useRepoHeaderDrag({
           } catch {}
         }
         refreshHeaderRects()
-        setState({ draggingRepoId: session.repo.id, dropIndex: null, dropIndicatorY: null })
+        setState({
+          draggingRepoId: session.occurrenceKey ?? session.repo.id,
+          dropIndex: null,
+          dropIndicatorY: null
+        })
       }
       refreshHeaderRects()
-      applyDrop(session.repo.id, computeDrop(e.clientY))
+      applyDrop(session.occurrenceKey ?? session.repo.id, computeDrop(e.clientY))
       ensureAutoscroll()
     }
     const onPointerEnd = (e: PointerEvent): void => {
@@ -291,34 +296,26 @@ export function useRepoHeaderDrag({
     sessionArmed
   ])
 
-  useEffect(() => {
-    if (state.draggingRepoId === null) {
-      return
-    }
-    const body = document.body
-    const { cursor: prevCursor, userSelect: prevUserSelect } = body.style
-    body.style.cursor = 'grabbing'
-    body.style.userSelect = 'none'
-    return () => {
-      body.style.cursor = prevCursor
-      body.style.userSelect = prevUserSelect
-    }
-  }, [state.draggingRepoId])
+  useProjectHeaderDragCursor(state.draggingRepoId !== null)
 
-  const onHandlePointerDown = useCallback((event: React.PointerEvent<HTMLElement>, repo: Repo) => {
-    const session = createProjectHeaderDragSession({
-      event,
-      repo,
-      rootProjectHeaderKeys: rootDragRef.current.rootProjectHeaderKeys,
-      sidebarRepoHeaderIdsByBucket: sidebarRepoHeaderIdsByBucketRef.current,
-      getScrollContainer: getContainerRef.current
-    })
-    if (!session) {
-      return
-    }
-    dragSessionRef.current = session
-    setSessionArmed(true)
-  }, [])
+  const onHandlePointerDown = useCallback(
+    (event: React.PointerEvent<HTMLElement>, repo: Repo, groupId?: string | null) => {
+      const session = createProjectHeaderDragSession({
+        event,
+        repo,
+        groupId,
+        rootProjectHeaderKeys: rootDragRef.current.rootProjectHeaderKeys,
+        sidebarRepoHeaderIdsByBucket: sidebarRepoHeaderIdsByBucketRef.current,
+        getScrollContainer: getContainerRef.current
+      })
+      if (!session) {
+        return
+      }
+      dragSessionRef.current = session
+      setSessionArmed(true)
+    },
+    []
+  )
 
   return { state, onHandlePointerDown }
 }

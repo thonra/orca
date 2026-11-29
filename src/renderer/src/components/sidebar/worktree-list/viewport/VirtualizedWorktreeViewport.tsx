@@ -87,6 +87,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     handleOpenWorktreeVisibility,
     handleCreateGroupFromRepo,
     handleMoveProjectToGroup,
+    handleAddProjectToGroup,
     handleRemoveProjectFromGroup,
     handleRemoveProject,
     handleCreateForRepo
@@ -100,6 +101,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
       onOpenWorktreeVisibility: handleOpenWorktreeVisibility,
       onCreateGroupFromRepo: handleCreateGroupFromRepo,
       onMoveProjectToGroup: handleMoveProjectToGroup,
+      onAddProjectToGroup: handleAddProjectToGroup,
       onRemoveProjectFromGroup: handleRemoveProjectFromGroup,
       onRemoveProject: handleRemoveProject,
       onCreateForRepo: handleCreateForRepo
@@ -111,6 +113,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
       handleOpenWorktreeVisibility,
       handleCreateGroupFromRepo,
       handleMoveProjectToGroup,
+      handleAddProjectToGroup,
       handleRemoveProjectFromGroup,
       handleRemoveProject,
       handleCreateForRepo

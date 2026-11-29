@@ -11,6 +11,7 @@ import type {
   ProjectGroup,
   ProjectGroupUpdate,
   ProjectGroupMutation,
+  ProjectGroupMembershipMutation,
   ProjectGroupImportMode,
   ProjectGroupImportResult
 } from '../../../shared/project/groups/project-group-types'
@@ -154,6 +155,11 @@ export type ProjectGroupsApi = {
     groupId: string | null
     order?: number
     hostId?: string
+  }) => Promise<Repo | null>
+  updateMembership: (args: {
+    repo: string
+    hostId: ExecutionHostId
+    mutation: ProjectGroupMembershipMutation
   }) => Promise<Repo | null>
   scanNested: (args: {
     path: string

@@ -5,6 +5,7 @@ import {
   normalizeExecutionHostId,
   type ExecutionHostId
 } from '../execution-host/execution-host'
+import { getProjectGroupIds } from '../project/groups/project-group-membership'
 import { getProjectGroupSubtreeIds } from '../project/groups/project-groups'
 import { isGitRepoKind } from '../repository/repo-kind'
 
@@ -36,7 +37,7 @@ export function getFolderSourceRepos(
     (repo) =>
       isGitRepoKind(repo) &&
       getRepoExecutionHostId(repo) === projectGroupHostId &&
-      ((typeof repo.projectGroupId === 'string' && groupIds.has(repo.projectGroupId)) ||
+      (getProjectGroupIds(repo).some((groupId) => groupIds.has(groupId)) ||
         (folderPath !== null && isPathInsideOrEqual(folderPath, repo.path)))
   )
 }

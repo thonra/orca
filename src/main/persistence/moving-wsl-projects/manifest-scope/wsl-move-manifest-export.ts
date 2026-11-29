@@ -11,7 +11,6 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
 import { resolveFolderWorkspaceHost } from '../../../../shared/folder-workspaces/folder-workspace-execution-host'
-import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type {
   OrcadMigrationCatalogPayload,
   OrcadMigrationLocalWslManifestSource,
@@ -23,6 +22,7 @@ import {
 } from '../../../../shared/orcad-migration/orcad-migration-manifest-validation'
 import { withoutOrcadRetainedMarker } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-retained-marker'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import { getProjectGroupIds } from '../../../../shared/project/groups/project-group-membership'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId, getRepoMainWorktreeId } from '../../../../shared/worktree/id'
@@ -138,7 +138,10 @@ export function exportWslMoveManifest(
   }
   const catalog: OrcadMigrationCatalogPayload = {
     repositories: repos,
-    projectGroups: referencedGroups(allGroups, [...repos, ...folderWorkspaces]),
+    projectGroups: referencedGroups(allGroups, [
+      ...repos.flatMap(getProjectGroupIds),
+      ...folderWorkspaces.map((folder) => folder.projectGroupId)
+    ]),
     folderWorkspaces
   }
   const source: OrcadMigrationLocalWslManifestSource = {
@@ -253,12 +256,12 @@ function pickLocalRows<T extends { id: string }>(
 /** Groups the moved rows sit in, with their ancestors; copied, so rows left here keep theirs. */
 function referencedGroups(
   groups: readonly ProjectGroup[],
-  rows: readonly (Pick<Repo, 'projectGroupId'> | Pick<FolderWorkspace, 'projectGroupId'>)[]
+  groupIds: readonly string[]
 ): ProjectGroup[] {
   const byId = new Map(groups.map((group) => [group.id, group]))
   const taken = new Set<string>()
-  for (const row of rows) {
-    let id: string | null | undefined = row.projectGroupId
+  for (const groupId of groupIds) {
+    let id: string | null | undefined = groupId
     while (id && !taken.has(id) && byId.has(id)) {
       taken.add(id)
       id = byId.get(id)?.parentGroupId

@@ -1,3 +1,7 @@
+import {
+  getWorktreeProjectGroupId,
+  hasProjectGroup
+} from '../../../../../../shared/project/groups/project-group-membership'
 import { WorktreeRemoveParentMenuItem } from './WorktreeRemoveParentMenuItem'
 import {
   CircleX,
@@ -108,6 +112,7 @@ export function WorktreeProjectGroupSubMenu({ model }: { model: WorktreeContextM
   if (!repo) {
     return null
   }
+  const groupId = getWorktreeProjectGroupId(repo, model.worktree.projectGroupScopeId)
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={isDeleting}>
@@ -119,20 +124,20 @@ export function WorktreeProjectGroupSubMenu({ model }: { model: WorktreeContextM
           <FolderPlus className="size-3.5" />
           {t('auto.components.sidebar.WorktreeContextMenu.503ec0f8e6', 'New group from project')}
         </DropdownMenuItem>
-        {repo.projectGroupId ? (
+        {groupId ? (
           <DropdownMenuItem onSelect={model.handleRemoveProjectFromGroup} disabled={isDeleting}>
             <CircleX className="size-3.5" />
             {t('auto.components.sidebar.WorktreeContextMenu.d35dfeae58', 'Remove from group')}
           </DropdownMenuItem>
         ) : null}
-        {projectGroups.length > 0 ? (
+        {projectGroups.length > 0 && (groupId !== null || !repo.projectGroupId) ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>
               {t('auto.components.sidebar.WorktreeContextMenu.76865d827f', 'Move to group')}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
-              value={repo.projectGroupId ?? ''}
+              value={groupId ?? ''}
               onValueChange={model.handleMoveProjectToGroup}
             >
               {projectGroups.map((group) => (
@@ -140,7 +145,7 @@ export function WorktreeProjectGroupSubMenu({ model }: { model: WorktreeContextM
                   key={group.id}
                   value={group.id}
                   textValue={group.name}
-                  disabled={isDeleting || repo.projectGroupId === group.id}
+                  disabled={isDeleting || hasProjectGroup(repo, group.id)}
                 >
                   <span className="max-w-48 truncate">{group.name}</span>
                 </DropdownMenuRadioItem>

@@ -1,3 +1,4 @@
+import { getWorktreeProjectGroupId } from '../../project/groups/project-group-membership'
 import type { Repo } from '../../repository/repo-types'
 import type { WorktreeOccurrencePlan } from '../lineage/worktree-occurrence-plan'
 import type { WorkspaceStatusDefinition, Worktree } from '../../worktree/types'
@@ -136,6 +137,7 @@ export function appendOrderedGroups(
         count: group.items.length,
         icon: { kind: 'project' },
         repo,
+        projectGroupId: group.projectGroupId,
         projectGroupDepth
       }
       if (hostScope) {
@@ -183,6 +185,9 @@ export function appendOrderedGroups(
                 : []
         for (const repoId of repoIds) {
           const candidate = importedWorktreesByRepo.get(repoId)
+          if (candidate && (candidate.repo.projectGroupId ?? null) !== group.projectGroupId) {
+            continue
+          }
           if (candidate) {
             result.push(
               buildImportedWorktreesCardRow(
@@ -194,6 +199,9 @@ export function appendOrderedGroups(
         }
         for (const repoId of repoIds) {
           const candidate = newExternalWorktreesInboxByRepo.get(repoId)
+          if (candidate && (candidate.repo.projectGroupId ?? null) !== group.projectGroupId) {
+            continue
+          }
           if (candidate) {
             result.push(
               buildNewExternalWorktreesInboxRow(
@@ -206,7 +214,12 @@ export function appendOrderedGroups(
         // Place in-progress creates atop their own repo so the workspace appears where it will land.
         for (const repoId of repoIds) {
           for (const creation of pendingByRepo.get(repoId) ?? []) {
-            result.push(buildPendingCreationRow(creation, repoMap))
+            if (
+              getWorktreeProjectGroupId(repoMap.get(repoId), creation.projectGroupScopeId) ===
+              group.projectGroupId
+            ) {
+              result.push(buildPendingCreationRow(creation, repoMap))
+            }
           }
         }
       }

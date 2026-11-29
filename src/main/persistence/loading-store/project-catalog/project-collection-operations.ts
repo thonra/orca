@@ -198,7 +198,13 @@ export class ProjectCollectionOperations {
   }
 
   moveProjectToGroup(target: RepoHostTarget, groupId: string | null, order?: number): Repo | null {
-    return getFolderWorkspaceOperations(this).moveProjectToGroup(target, groupId, order)
+    return getProjectGroupOperations(this).moveProjectToGroup(target, groupId, order)
+  }
+
+  updateProjectGroupMembership(
+    ...args: Parameters<ProjectGroupPersistenceOperations['updateProjectGroupMembership']>
+  ): Repo | null {
+    return getProjectGroupOperations(this).updateProjectGroupMembership(...args)
   }
 
   /** The WSL mover's retention pass only; returns how many rows changed. */
@@ -262,6 +268,7 @@ export function getProjectGroupOperations(
 ): ProjectGroupPersistenceOperations {
   owner[projectCollectionOperationsContext].runtime.projectGroupOperations ??=
     new ProjectGroupPersistenceOperations({
+      hydrateRepo: (repo) => hydrateRepo(owner[projectCollectionOperationsContext].repos, repo),
       state: owner[projectCollectionOperationsContext].runtime.state,
       scheduleSave: (domains) =>
         scheduleSave(owner[projectCollectionOperationsContext].scheduling, domains),
@@ -302,8 +309,7 @@ export function getFolderWorkspaceOperations(
         pruneMobileClientTabSelections(
           owner[projectCollectionOperationsContext].repos,
           matchesWorktreeId
-        ),
-      hydrateRepo: (repo) => hydrateRepo(owner[projectCollectionOperationsContext].repos, repo)
+        )
     })
   return owner[projectCollectionOperationsContext].runtime.folderWorkspaceOperations
 }

@@ -94,6 +94,7 @@ export type SparsePreset = {
 }
 
 export type CreateWorktreeArgs = {
+  projectGroupScopeId?: string | null
   repoId: string
   name: string
   /** Retire only generator-chosen names. User-typed pool names remain reusable; omitted callers retain legacy behavior. */

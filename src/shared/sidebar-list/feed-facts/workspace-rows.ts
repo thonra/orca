@@ -63,6 +63,7 @@ export const WorkspaceRowSchema = lazyZodSchema(() =>
     branch: z.string(),
     displayName: z.string(),
     isMainWorktree: z.boolean(),
+    projectGroupScopeId: z.string().nullable().optional(),
     instanceId: z.string().optional(),
     /** Stored lineage edge; the builder validates it. */
     lineage: z
@@ -145,6 +146,7 @@ function toWorkspaceRow(
     branch: worktree.branch,
     displayName: worktree.displayName,
     isMainWorktree: worktree.isMainWorktree,
+    projectGroupScopeId: worktree.projectGroupScopeId,
     ...(worktree.instanceId !== undefined ? { instanceId: worktree.instanceId } : {}),
     lineage: lineage
       ? {

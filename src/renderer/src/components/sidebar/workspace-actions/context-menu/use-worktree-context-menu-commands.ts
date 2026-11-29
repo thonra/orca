@@ -1,8 +1,6 @@
+import { useWorktreeProjectGroupCommands } from './use-worktree-project-group-commands'
 import { useCallback } from 'react'
-import {
-  getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
-} from '../../../../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
 import { resolveReviewRepository } from '@/lib/source-control/review/review-owner'
 import {
@@ -22,6 +20,7 @@ import {
 } from './worktree-context-menu-policy'
 import type { useAppStore } from '@/store/index'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
+import { getRepoHostIdentity } from '../../../../../../shared/repository/repo-host-identity'
 import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
 import type { WorktreeDeleteIdentity } from '../deletion/worktree-delete-request'
 
@@ -118,32 +117,8 @@ export function useWorktreeContextMenuCommands(args: {
     },
     [args]
   )
-  const handleSubmitNewProjectGroup = useCallback(
-    async (name: string) => {
-      if (!args.repo) {
-        return
-      }
-      const group = await args.createProjectGroup(name, getRepoExecutionHostId(args.repo))
-      if (group) {
-        await args.moveProjectToGroup(args.repo, group.id)
-      }
-    },
-    [args]
-  )
-  const handleMoveProjectToGroup = useCallback(
-    (groupId: string) => {
-      if (!args.repo || args.repo.projectGroupId === groupId) {
-        return
-      }
-      void args.moveProjectToGroup(args.repo, groupId)
-    },
-    [args]
-  )
-  const handleRemoveProjectFromGroup = useCallback(() => {
-    if (args.repo) {
-      void args.moveProjectToGroup(args.repo, null)
-    }
-  }, [args])
+  const { handleSubmitNewProjectGroup, handleMoveProjectToGroup, handleRemoveProjectFromGroup } =
+    useWorktreeProjectGroupCommands(args)
   const handleAssignWorkspaceStatus = useCallback(
     (status: string) => {
       args.setMenuOpenState(false)
@@ -195,6 +170,14 @@ export function useWorktreeContextMenuCommands(args: {
       initialRepoId: repo.id,
       initialWorkspaceTarget: getRepoWorkspaceCreationTargetHint(repo, state.projectHostSetups),
       initialParentWorktreeId: args.worktree.id,
+      ...(args.worktree.projectGroupScopeId === undefined
+        ? {}
+        : {
+            initialProjectGroupScope: {
+              repoIdentity: getRepoHostIdentity(repo),
+              scopeId: args.worktree.projectGroupScopeId
+            }
+          }),
       telemetrySource: 'sidebar'
     })
   }, [args])

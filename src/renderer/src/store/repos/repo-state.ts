@@ -12,6 +12,7 @@ import type {
   ProjectGroup,
   ProjectGroupUpdate,
   ProjectGroupMutation,
+  ProjectGroupMembershipMutation,
   ProjectGroupImportResult
 } from '../../../../shared/project/groups/project-group-types'
 import type {
@@ -298,6 +299,10 @@ export type RepoSlice = {
     project: RepoHostTarget,
     groupId: string | null,
     order?: number
+  ) => Promise<boolean>
+  updateProjectGroupMembership: (
+    project: RepoHostTarget,
+    mutation: ProjectGroupMembershipMutation
   ) => Promise<boolean>
   // options.hostId is required: a bare id can resolve to another host's row (#13071). Removes nothing when that host has no row.
   // options.errorFeedback defaults to 'silent' so bulk/background callers keep their own aggregate reporting.

@@ -1,4 +1,7 @@
-import { ProjectGroupHooksCheck } from '../../../shared/rpc-contract/projects/repo-params'
+import {
+  ProjectGroupHooksCheck,
+  ProjectGroupMembershipUpdate
+} from '../../../shared/rpc-contract/projects/repo-params'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { type BrowserWindow, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
@@ -10,6 +13,7 @@ import {
   ProjectGroupCancelNestedScanArgs,
   ProjectGroupCreateArgs,
   ProjectGroupMoveProjectArgs,
+  IpcExecutionHostId,
   ProjectGroupScanNestedArgs,
   ProjectGroupSelectorArgs,
   ProjectGroupUpdateArgs,
@@ -115,6 +119,21 @@ export function registerProjectGroupHandlers(
       notifyReposChanged(mainWindow)
     }
     return moved
+  })
+
+  ipcMain.handle('projectGroups:updateMembership', (_event, rawArgs: unknown): Repo | null => {
+    const args = parseProjectGroupIpcArgs(
+      ProjectGroupMembershipUpdate.extend({ hostId: IpcExecutionHostId }),
+      rawArgs,
+      'invalid_project_group_membership_args'
+    )
+    const target: RepoHostTarget = { id: args.repo, executionHostId: args.hostId }
+    assertWslMoveRepoWritable(store, target)
+    const updated = store.updateProjectGroupMembership(target, args.mutation)
+    if (updated) {
+      notifyReposChanged(mainWindow)
+    }
+    return updated
   })
 
   ipcMain.handle(

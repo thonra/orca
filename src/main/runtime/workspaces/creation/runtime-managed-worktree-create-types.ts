@@ -46,6 +46,7 @@ export type RuntimeManagedWorktreeCreateArgs = {
   linkedWorkItem?: WorkspaceLinkedItem | null
   linkedItems?: WorkspaceAttachment[]
   linkedTaskSourceContext?: TaskSourceContext | null
+  projectGroupScopeId?: string | null
   comment?: string
   displayName?: string
   displayNameKind?: CreateWorktreeArgs['displayNameKind']

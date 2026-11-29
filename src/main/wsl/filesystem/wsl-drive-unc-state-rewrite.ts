@@ -1,3 +1,4 @@
+import { hasProjectGroup } from '../../../shared/project/groups/project-group-membership'
 /**
  * The profile state of UNC Windows-drive projects converted to their drive paths (D1c): each field
  * that can name one is re-keyed by wsl-drive-unc-identity-rewrite.ts, and the projects switch to
@@ -255,7 +256,7 @@ function withConvertedGroupFolders(
   return state.projectGroups.map((group) => {
     const members = [
       ...state.repos
-        .filter((repo) => repo.projectGroupId === group.id)
+        .filter((repo) => hasProjectGroup(repo, group.id))
         .map((repo) => repoIds.has(repo.id) && isLocalRepo(repo)),
       ...state.folderWorkspaces
         .filter((folder) => folder.projectGroupId === group.id)

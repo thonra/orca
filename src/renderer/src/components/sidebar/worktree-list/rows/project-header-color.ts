@@ -3,6 +3,7 @@ import {
   REPO_COLORS,
   normalizeRepoBadgeColor
 } from '../../../../../../shared/repository/appearance/repo-badge-color'
+import { SCOPED_PROJECT_SECTION_PREFIX } from '../../../../../../shared/sidebar-list/sections/group-keys'
 
 const PROJECT_GROUP_HEADER_KEY_PREFIX = 'repo:'
 const PROVIDER_PROJECT_HEADER_KEY_PREFIX = 'project:'
@@ -26,7 +27,8 @@ export function resolveProjectGroupHeaderColor(args: {
   if (
     args.groupBy !== 'repo' ||
     (!args.headerKey.startsWith(PROJECT_GROUP_HEADER_KEY_PREFIX) &&
-      !args.headerKey.startsWith(PROVIDER_PROJECT_HEADER_KEY_PREFIX))
+      !args.headerKey.startsWith(PROVIDER_PROJECT_HEADER_KEY_PREFIX) &&
+      !args.headerKey.startsWith(SCOPED_PROJECT_SECTION_PREFIX))
   ) {
     return undefined
   }

@@ -8,11 +8,13 @@ import { useQuickSubmitSourcePreparation } from './submission/quick-submit-sourc
 import { useQuickSubmitPreparation } from './submission/quick-submit-preparation'
 import { useQuickCreationExecution } from './submission/quick-creation-execution'
 import { useQuickSubmitAction } from './submission/quick-submit-action'
+import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
 
 export function useComposerSubmitOrchestration(
   target: ComposerTargetState,
   external: ComposerExternalSyncState,
-  source: ComposerSourceState
+  source: ComposerSourceState,
+  initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope']
 ): ComposerSubmitState {
   const folderSubmitOrchestration = useFolderSubmitOrchestration({
     groupSetup: target.derivedComposerState.groupSetup,
@@ -125,6 +127,7 @@ export function useComposerSubmitOrchestration(
     telemetrySource: target.composerTargetStore.telemetrySource
   })
   const quickSubmitAction = useQuickSubmitAction({
+    initialProjectGroupScope,
     effectiveLinkedPR: target.derivedComposerState.effectiveLinkedPR,
     executeQuickCreation: quickCreationExecution.executeQuickCreation,
     fallbackCreatureName: target.derivedComposerState.fallbackCreatureName,

@@ -81,7 +81,7 @@ export const ProjectUpdateIpcArgs = lazyZodSchema(() =>
   })
 )
 
-const IpcExecutionHostId = lazyZodSchema(() =>
+export const IpcExecutionHostId = lazyZodSchema(() =>
   z
     .string()
     .min(1)

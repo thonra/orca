@@ -2,6 +2,7 @@ import {
   getRootProjectHeaderKey,
   getRootProjectHeaderOccurrenceKey
 } from '../drag/root-project-header-drop'
+import { getProjectHeaderDragPlacement } from '../drag/project-header-drop'
 import React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { ProjectHeaderHostLabel } from './ProjectHeaderHostLabel'
@@ -92,8 +93,13 @@ export function renderWorktreeSectionHeaderRow(
         onRefresh: ctx.onRefreshProjectGroup
       }
     : null
-  const repoHeaderIndex = headerRepo && headerDrag.repoHeaderIndexByRepoId.get(headerRepo.id)
-  const repoHeaderBucketKey = headerRepo && headerDrag.repoHeaderBucketByRepoId.get(headerRepo.id)
+  const {
+    groupId: headerGroupId,
+    bucket: repoHeaderBucketKey,
+    occurrence: repoHeaderOccurrence
+  } = getProjectHeaderDragPlacement(row, headerRepo)
+  const repoHeaderIndex =
+    repoHeaderOccurrence && headerDrag.repoHeaderIndexByRepoId.get(repoHeaderOccurrence)
   const projectGroupHeaderIndex =
     projectGroupDragIdForHeader !== undefined
       ? headerDrag.projectGroupHeaderIndexByGroupId.get(projectGroupDragIdForHeader)
@@ -114,6 +120,7 @@ export function renderWorktreeSectionHeaderRow(
   const isDraggableRepoHeader = Boolean(
     headerDrag.canReorderRepoHeaders &&
     projectIdForHeader &&
+    !(headerGroupId === null && headerRepo?.projectGroupId) &&
     repoHeaderBucketKey &&
     (rootProjectHeaderCount !== undefined
       ? rootProjectHeaderCount > 1
@@ -130,7 +137,7 @@ export function renderWorktreeSectionHeaderRow(
   )
   const isDraggingThis =
     headerDrag.canReorderRepoHeaders &&
-    headerDrag.repoDrag.state.draggingRepoId === projectIdForHeader
+    headerDrag.repoDrag.state.draggingRepoId === repoHeaderOccurrence
   const isDraggingThisProjectGroup =
     headerDrag.canReorderProjectGroupHeaders &&
     headerDrag.projectGroupDrag.state.draggingGroupId === projectGroupDragIdForHeader
@@ -216,8 +223,8 @@ export function renderWorktreeSectionHeaderRow(
           data-repo-header-index={repoHeaderIndex}
           data-repo-header-bucket={repoHeaderBucketKey}
           data-repo-header-section-end={
-            projectIdForHeader
-              ? headerDrag.repoHeaderSectionEndByRepoId.get(projectIdForHeader)
+            repoHeaderOccurrence
+              ? headerDrag.repoHeaderSectionEndByRepoId.get(repoHeaderOccurrence)
               : undefined
           }
           // Padding remains a drag handle; only the title shows grab so action buttons never inherit it.
@@ -277,7 +284,7 @@ export function renderWorktreeSectionHeaderRow(
           }
           onPointerDown={
             isDraggableRepoHeader && headerRepo
-              ? (event) => headerDrag.repoDrag.onHandlePointerDown(event, headerRepo)
+              ? (event) => headerDrag.repoDrag.onHandlePointerDown(event, headerRepo, headerGroupId)
               : isDraggableProjectGroupHeader && projectGroupDragIdForHeader
                 ? (event) =>
                     headerDrag.projectGroupDrag.onHandlePointerDown(
@@ -382,6 +389,7 @@ export function renderWorktreeSectionHeaderRow(
                 hostRepos={row.hostRepos}
                 label={label}
                 projectGroups={ctx.projectGroups}
+                projectGroupId={row.projectGroupId}
                 actions={ctx.projectActions}
               />
             ) : null}
@@ -392,6 +400,7 @@ export function renderWorktreeSectionHeaderRow(
                 repo={row.repo}
                 label={label}
                 pinHost={isSingleHostProjectHeader(row)}
+                projectGroupId={row.projectGroupId}
                 onCreateForRepo={ctx.projectActions.onCreateForRepo}
               />
             ) : null}

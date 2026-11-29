@@ -49,6 +49,7 @@ type FeedRowFields = Pick<
     Pick<
       WorkspaceRow,
       | 'isMainWorktree'
+      | 'projectGroupScopeId'
       | 'removing'
       | 'removalRecorded'
       | 'removalError'
@@ -108,6 +109,7 @@ function readFeedRow(
     linkedPR: null,
     linkedLinearIssue: null,
     isMainWorktree: row.isMainWorktree ?? false,
+    projectGroupScopeId: row.projectGroupScopeId,
     isArchived: row.isArchived,
     ...(row.removing ? { removing: true } : {}),
     ...(row.removalRecorded ? { removalRecorded: true } : {}),

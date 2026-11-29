@@ -18,6 +18,9 @@ function catalogRepo(repo: SidebarCatalogRepo): Repo {
     ...(repo.connectionId !== undefined ? { connectionId: repo.connectionId } : {}),
     ...(repo.executionHostId ? { executionHostId: repo.executionHostId } : {}),
     ...(repo.projectGroupId ? { projectGroupId: repo.projectGroupId } : {}),
+    ...(repo.projectGroupMemberships?.length
+      ? { projectGroupMemberships: repo.projectGroupMemberships }
+      : {}),
     ...(repo.projectGroupOrder !== undefined ? { projectGroupOrder: repo.projectGroupOrder } : {}),
     ...(typeof repo.hiddenAt === 'number' ? { hiddenAt: repo.hiddenAt } : {})
   }

@@ -1,5 +1,6 @@
 import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
+import { getWorktreeProjectGroupScope } from '../../../../../../shared/project/groups/project-group-membership'
 import {
   getRepoHostIdentity,
   getRepoRegistrationHostIds
@@ -31,10 +32,20 @@ export function getHeaderCreateWorkspaceTarget(
 }
 
 /** A project header's Create: the composer seeded with its repo, pinned to its host when its rows all sit there. */
-export function openHeaderCreateComposer(repo: Repo, { pinHost }: { pinHost: boolean }): void {
+export function openHeaderCreateComposer(
+  repo: Repo,
+  { pinHost, projectGroupId }: { pinHost: boolean; projectGroupId?: string | null }
+): void {
   const { repos, projectHostSetups, openModal } = useAppStore.getState()
+  const scopeId =
+    projectGroupId === undefined ? undefined : getWorktreeProjectGroupScope(repo, projectGroupId)
   openModal('new-workspace-composer', {
     initialRepoId: repo.id,
+    ...(scopeId === undefined
+      ? {}
+      : {
+          initialProjectGroupScope: { repoIdentity: getRepoHostIdentity(repo), scopeId }
+        }),
     ...(pinHost ? getHeaderCreateWorkspaceTarget(repo, repos, projectHostSetups) : {}),
     telemetrySource: 'sidebar'
   })

@@ -37,6 +37,7 @@ export type RuntimeRepositoryCommandSurface = {
   updateProjectGroups: RuntimeProjectGroupController['updateGroups']
   deleteProjectGroup: RuntimeProjectGroupController['deleteGroup']
   moveProjectToGroup: RuntimeProjectGroupController['moveProject']
+  updateProjectGroupMembership: RuntimeProjectGroupController['updateMembership']
   createFolderWorkspace: RuntimeProjectGroupController['createFolderWorkspace']
   getFolderWorkspacePathStatus: RuntimeProjectGroupController['getFolderPathStatus']
   updateFolderWorkspace: RuntimeProjectGroupController['updateFolderWorkspace']
@@ -132,6 +133,7 @@ export function installRuntimeRepositoryCommandSurface(
     updateProjectGroups: groups.updateGroups.bind(groups),
     deleteProjectGroup: groups.deleteGroup.bind(groups),
     moveProjectToGroup: groups.moveProject.bind(groups),
+    updateProjectGroupMembership: groups.updateMembership.bind(groups),
     createFolderWorkspace: groups.createFolderWorkspace.bind(groups),
     getFolderWorkspacePathStatus: groups.getFolderPathStatus.bind(groups),
     updateFolderWorkspace: groups.updateFolderWorkspace.bind(groups),

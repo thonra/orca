@@ -18,7 +18,10 @@ import {
 } from '../viewport/worktree-header-section-boundaries'
 import { useHostHeaderDrag } from './host-header-drag'
 import { useRepoHeaderDrag } from './project-header-drag'
-import { getSidebarOrderedRepoHeaderIdsByBucket } from './project-header-drop'
+import {
+  indexProjectHeaderOccurrences,
+  getSidebarOrderedRepoHeaderIdsByBucket
+} from './project-header-drop'
 import { useProjectGroupHeaderDrag } from './project-group-header-drag'
 import { getSidebarOrderedProjectGroupHeaderIdsByBucket } from './project-group-header-drop'
 import {
@@ -93,7 +96,8 @@ export function useWorktreeSidebarHeaderDrag(args: {
     onHostDragActiveChange,
     onScrollIntent
   } = args
-  const { reorderRepos, moveProjectToGroup, updateProjectGroup } = getAppStoreState()
+  const { reorderRepos, moveProjectToGroup, updateProjectGroupMembership, updateProjectGroup } =
+    getAppStoreState()
   const hasProjectGroups = projectGroups.length > 0
   const canReorderRepoHeaders = groupBy === 'repo' && projectOrderBy === 'manual'
   const canReorderProjectGroupHeaders = groupBy === 'repo' && hasProjectGroups
@@ -177,11 +181,7 @@ export function useWorktreeSidebarHeaderDrag(args: {
     [hasProjectGroups, nonHostRows, projectGroupByIdForHeaderDrag]
   )
   const repoHeaderIndexByRepoId = useMemo(
-    () => indexById(sidebarRepoHeaderIdsByBucket),
-    [sidebarRepoHeaderIdsByBucket]
-  )
-  const repoHeaderBucketByRepoId = useMemo(
-    () => bucketById(sidebarRepoHeaderIdsByBucket),
+    () => indexProjectHeaderOccurrences(sidebarRepoHeaderIdsByBucket),
     [sidebarRepoHeaderIdsByBucket]
   )
   const projectGroupHeaderIndexByGroupId = useMemo(
@@ -194,9 +194,17 @@ export function useWorktreeSidebarHeaderDrag(args: {
   )
   const commitProjectGroupOrder = useCallback(
     (project: Repo, projectGroupId: string | null, order: number) => {
-      void moveProjectToGroup(project, projectGroupId, order)
+      if (projectGroupId === (project.projectGroupId ?? null)) {
+        void moveProjectToGroup(project, projectGroupId, order)
+      } else {
+        void updateProjectGroupMembership(project, {
+          kind: 'reorder',
+          groupId: projectGroupId,
+          order
+        })
+      }
     },
-    [moveProjectToGroup]
+    [moveProjectToGroup, updateProjectGroupMembership]
   )
   const commitProjectGroupHeaderOrder = useCallback(
     (groupId: string, tabOrder: number) => {
@@ -294,7 +302,6 @@ export function useWorktreeSidebarHeaderDrag(args: {
     sidebarRepoHeaderIdsByBucket,
     sidebarProjectGroupHeaderIdsByBucket,
     repoHeaderIndexByRepoId,
-    repoHeaderBucketByRepoId,
     projectGroupHeaderIndexByGroupId,
     projectGroupHeaderBucketByGroupId,
     repoHeaderSectionEndByRepoId,

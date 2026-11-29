@@ -67,6 +67,7 @@ export function registerWorktreeCreateHandlers(
           })
           const creation = runtime.workspaceLifecycle?.openCreate({
             creationId: args.creationId,
+            projectGroupScopeId: args.projectGroupScopeId,
             repoId: repo.id,
             keyOf: (worktreeId) => workspaceLifecycleKey(getRepoExecutionHostId(repo), worktreeId)
           })

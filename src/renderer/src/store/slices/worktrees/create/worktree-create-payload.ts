@@ -19,6 +19,7 @@ import type { WorkspaceLinkedItem } from '../../../../../../shared/worktree/type
 
 /** Trailing bag for `createWorktree` args that outgrew its positional list. */
 export type CreateWorktreeCallOptions = {
+  projectGroupScopeId?: string | null
   branchIntent?: CreateWorktreeArgs['branchIntent']
   /** Captured before background preparation so navigation cannot retarget creation. */
   executionHostId?: ExecutionHostId
@@ -91,6 +92,9 @@ function sharedCreateFields(
   const { options } = request
   return {
     name: attempt.name,
+    ...(options?.projectGroupScopeId !== undefined
+      ? { projectGroupScopeId: options.projectGroupScopeId }
+      : {}),
     ...(options?.nameWasGenerated ? { nameWasGenerated: true } : {}),
     baseBranch: request.baseBranch,
     ...(request.compareBaseRef ? { compareBaseRef: request.compareBaseRef } : {}),

@@ -92,6 +92,7 @@ export type WorkspaceStatusDefinition = {
 }
 
 export type Worktree = {
+  projectGroupScopeId?: string | null
   id: string // `${repoId}::${path}`
   instanceId?: string
   /** Immutable host/instance identity. Optional while legacy rows migrate. */

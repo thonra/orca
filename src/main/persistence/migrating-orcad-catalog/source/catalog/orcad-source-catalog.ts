@@ -1,3 +1,4 @@
+import { getProjectGroupIds } from '../../../../../shared/project/groups/project-group-membership'
 import type { OrcadMigrationCatalogPayload } from '../../../../../shared/orcad-migration/orcad-migration-manifest'
 import { withoutOrcadRetainedMarker } from '../../../../../shared/remote-runtime/orcad-lifecycle/orcad-retained-marker'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
@@ -27,7 +28,7 @@ export function collectOrcadMigrationSourceCatalog(
   const projectGroups = collectProjectGroups(
     allGroups,
     new Set([
-      ...repositories.flatMap((repo) => (repo.projectGroupId ? [repo.projectGroupId] : [])),
+      ...repositories.flatMap(getProjectGroupIds),
       ...folderWorkspaces.map((workspace) => workspace.projectGroupId),
       ...allGroups.filter((group) => group.connectionId === target.id).map((group) => group.id)
     ])

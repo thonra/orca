@@ -201,7 +201,7 @@ export function planSidebarFeedRows(
   const pendingCreations = [...domains.creations].flatMap(([creationId, creation]) =>
     creation.worktreeId !== undefined && listed.has(creation.worktreeId)
       ? []
-      : [{ creationId, repoId: creation.repoId }]
+      : [{ creationId, repoId: creation.repoId, projectGroupScopeId: creation.projectGroupScopeId }]
   )
   const hostOptions = buildFeedHostOptions(domains, repos, view)
   const placeholderRepoIds = getEmptyProjectPlaceholderRepoIds({

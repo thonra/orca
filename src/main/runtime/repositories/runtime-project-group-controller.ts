@@ -1,3 +1,4 @@
+import { createRuntimeMembershipUpdate } from './runtime-project-group-membership'
 import type {
   RuntimeProjectGroupDependencies,
   FolderWorkspaceUpdates
@@ -48,6 +49,8 @@ import {
 } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
 
 export class RuntimeProjectGroupController {
+  readonly updateMembership = createRuntimeMembershipUpdate(() => this.deps)
+
   constructor(private readonly deps: RuntimeProjectGroupDependencies) {}
 
   listGroups(): ProjectGroup[] {

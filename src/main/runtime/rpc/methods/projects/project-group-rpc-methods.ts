@@ -4,6 +4,7 @@ import {
   ProjectGroupHooksCheck,
   ProjectGroupCreate,
   ProjectGroupImportNested,
+  ProjectGroupMembershipUpdate,
   ProjectGroupMoveProject,
   ProjectGroupScanNested,
   ProjectGroupSelector,
@@ -70,6 +71,19 @@ export const PROJECT_GROUP_METHODS = [
         context
       )
     })
+  }),
+  defineMethod({
+    name: 'projectGroup.updateMembership',
+    permission: 'workspace',
+    params: ProjectGroupMembershipUpdate,
+    handler: async ({ repo: selector, mutation, connectionId }, context) => {
+      const repo = await context.runtime.updateProjectGroupMembership(
+        selector,
+        mutation,
+        connectionId
+      )
+      return { repo: repo ? projectRepoVisibilityForClient(repo, context) : null }
+    }
   }),
   defineMethod({
     name: 'projectGroup.scanNested',

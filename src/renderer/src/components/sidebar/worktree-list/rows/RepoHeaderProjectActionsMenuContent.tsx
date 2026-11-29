@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   FolderInput,
+  FolderPlus,
   FolderTree,
   // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
   Shapes,
@@ -29,6 +30,7 @@ import type {
   WorktreeVisibilityDefaults
 } from '../../../../../../shared/repository/repo-types'
 import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
+import { hasProjectGroup } from '../../../../../../shared/project/groups/project-group-membership'
 import '../../../../../../shared/worktree/visibility/ownership'
 import {
   effectiveExternalWorktreeVisibility,
@@ -64,15 +66,19 @@ export function RepoHeaderProjectActionsMenuContent({
   hostRepos,
   label,
   projectGroups,
+  projectGroupId: headerGroupId,
   actions
 }: {
   repo: Repo
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
   projectGroups: readonly ProjectGroup[]
+  projectGroupId?: string | null
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
   const t = useTranslate()
+  const projectGroupId = headerGroupId === undefined ? (repo.projectGroupId ?? null) : headerGroupId
+  const destinations = projectGroups.filter((group) => !hasProjectGroup(repo, group.id))
   return (
     <DropdownMenuContent
       align="end"
@@ -107,18 +113,17 @@ export function RepoHeaderProjectActionsMenuContent({
         <FolderTree className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.cbfd565f83', 'New group from project')}
       </DropdownMenuItem>
-      {projectGroups.length > 0 ? (
+      {destinations.length > 0 && isGitRepoKind(repo) ? (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
-            <FolderInput className="size-3.5" />
-            {t('auto.components.sidebar.WorktreeList.4a08fb55f2', 'Move to group')}
+            <FolderPlus className="size-3.5" />
+            {t('auto.components.sidebar.WorktreeList.addProjectToGroup', 'Add to group')}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
-            {projectGroups.map((group) => (
+            {destinations.map((group) => (
               <DropdownMenuItem
                 key={group.id}
-                disabled={repo.projectGroupId === group.id}
-                onSelect={() => actions.onMoveProjectToGroup(repo, group.id)}
+                onSelect={() => actions.onAddProjectToGroup(repo, group.id)}
               >
                 <span className="max-w-48 truncate">{group.name}</span>
               </DropdownMenuItem>
@@ -126,8 +131,26 @@ export function RepoHeaderProjectActionsMenuContent({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       ) : null}
-      {repo.projectGroupId ? (
-        <DropdownMenuItem onSelect={() => actions.onRemoveProjectFromGroup(repo)}>
+      {destinations.length > 0 && (projectGroupId !== null || !repo.projectGroupId) ? (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <FolderInput className="size-3.5" />
+            {t('auto.components.sidebar.WorktreeList.4a08fb55f2', 'Move to group')}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {destinations.map((group) => (
+              <DropdownMenuItem
+                key={group.id}
+                onSelect={() => actions.onMoveProjectToGroup(repo, projectGroupId, group.id)}
+              >
+                <span className="max-w-48 truncate">{group.name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      ) : null}
+      {projectGroupId ? (
+        <DropdownMenuItem onSelect={() => actions.onRemoveProjectFromGroup(repo, projectGroupId)}>
           <CircleX className="size-3.5" />
           {t('auto.components.sidebar.WorktreeList.64e55f7f01', 'Remove from group')}
         </DropdownMenuItem>

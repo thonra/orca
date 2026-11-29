@@ -29,12 +29,18 @@ export type UseRepoHeaderDragArgs = RootProjectHeaderDrag & {
 
 export type RepoHeaderDragController = {
   state: RepoDragState
-  onHandlePointerDown: (event: PointerEvent<HTMLElement>, repo: Repo) => void
+  onHandlePointerDown: (
+    event: PointerEvent<HTMLElement>,
+    repo: Repo,
+    groupId?: string | null
+  ) => void
 }
 
 export type ProjectHeaderDragSession = {
   // Why the row, not its id: a twin on another host shares the id.
   repo: Repo
+  groupId?: string | null
+  occurrenceKey?: string
   bucketKey: ProjectHeaderDragBucketKey
   sidebarRepoHeaderIds: readonly string[]
   rootProjectHeaderKeys?: readonly string[]
