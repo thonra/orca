@@ -3272,7 +3272,7 @@
       },
       "NewWorkspaceComposerCard": {
         "folderTaskSource": "タスクのソース",
-        "folderTaskSourceHelp": "ここで Git プロジェクトを使うには、サイドバーからこのグループに移動してください。",
+        "folderTaskSourceHelp": "任意。Issue やプルリクエストを検索する Git プロジェクトを選択します。",
         "folderWorkspaceGroup": "グループ {{name}}",
         "folderGroupUnavailable": "このグループは利用できません。",
         "openExistingWorkspace": "既存のワークスペースを開く",

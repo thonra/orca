@@ -54,7 +54,7 @@ export function useComposerSourceState(
     baseBranch: target.workspaceIdentityState.baseBranch,
     branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
     decisions: target.composerTargetStore.decisions,
-    folderSourceRepos: target.runtimeTargetSelection.folderSourceRepos,
+    folderTaskSourcePickerRepos: target.runtimeTargetSelection.folderTaskSourcePickerRepos,
     hostOptions: target.composerTargetStore.hostOptions,
     linkedWorkItem: target.sourceContextState.linkedWorkItem,
     projectHostSetupOptions: target.runtimeTargetSelection.projectHostSetupOptions,

@@ -43,6 +43,7 @@ export function buildComposerCardProps(state: ComposerModel) {
     filteredLinkItems,
     folderDetectedAgentIds,
     folderSourceRepos,
+    folderTaskSourcePickerRepos,
     folderCreateDisabled,
     folderTargetConnectInProgress,
     folderTargetConnectionId,
@@ -142,6 +143,7 @@ export function buildComposerCardProps(state: ComposerModel) {
     eligibleRepos: isProjectGroupTarget
       ? folderSourceRepos
       : composerPickerRepos(eligibleRepos, repoId),
+    folderTaskSourcePickerRepos,
     selectedRepo: isProjectGroupTarget
       ? (folderSourceRepos.find((repo) => repo.id === repoId) ?? null)
       : (selectedRepo ?? null),

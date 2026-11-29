@@ -11,7 +11,8 @@ export type DraftTargetSyncInput = Pick<
   | 'compareBaseRef'
   | 'eligibleRepos'
   | 'fetchSparsePresets'
-  | 'folderSourceRepos'
+  | 'folderTaskSourcePickerRepos'
+  | 'defaultFolderSourceRepoId'
   | 'isProjectGroupTarget'
   | 'linkedGitLabIssue'
   | 'linkedGitLabMR'
@@ -43,7 +44,8 @@ export function useDraftTargetSync(state: DraftTargetSyncInput): void {
     compareBaseRef,
     eligibleRepos,
     fetchSparsePresets,
-    folderSourceRepos,
+    folderTaskSourcePickerRepos,
+    defaultFolderSourceRepoId,
     isProjectGroupTarget,
     linkedGitLabIssue,
     linkedGitLabMR,
@@ -142,11 +144,17 @@ export function useDraftTargetSync(state: DraftTargetSyncInput): void {
     if (!selectedProjectGroup) {
       return
     }
-    if (repoId && folderSourceRepos.some((repo) => repo.id === repoId)) {
+    if (repoId && folderTaskSourcePickerRepos.some((repo) => repo.id === repoId)) {
       return
     }
-    setRepoId(pickerRepos(folderSourceRepos)[0]?.id ?? '')
-  }, [folderSourceRepos, repoId, selectedProjectGroup, setRepoId])
+    setRepoId(defaultFolderSourceRepoId)
+  }, [
+    defaultFolderSourceRepoId,
+    folderTaskSourcePickerRepos,
+    repoId,
+    selectedProjectGroup,
+    setRepoId
+  ])
 
   // Load presets before sparse mode: its Advanced dropdown is always visible.
   useEffect(() => {

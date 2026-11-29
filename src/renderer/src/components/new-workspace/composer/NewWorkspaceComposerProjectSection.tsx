@@ -143,7 +143,7 @@ export function NewWorkspaceComposerProjectSection({
     (folderWorkspaceEntry
       ? t(
           'auto.components.NewWorkspaceComposerCard.folderTaskSourceHelp',
-          'To use a Git project here, move it into this group from the sidebar.'
+          'Optional. Choose a Git project to find issues and pull requests.'
         )
       : pickerOptions.length === 0
         ? (emptyProjectMessage ??

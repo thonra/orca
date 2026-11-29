@@ -4034,7 +4034,7 @@
       },
       "NewWorkspaceComposerCard": {
         "folderTaskSource": "Görev kaynağı",
-        "folderTaskSourceHelp": "Burada bir Git projesi kullanmak için projeyi kenar çubuğundan bu gruba taşıyın.",
+        "folderTaskSourceHelp": "İsteğe bağlı. Sorunları ve çekme isteklerini aramak için bir Git projesi seçin.",
         "folderWorkspaceGroup": "Grup {{name}}",
         "folderGroupUnavailable": "Bu grup kullanılamıyor.",
         "openExistingWorkspace": "Mevcut çalışma alanını aç",

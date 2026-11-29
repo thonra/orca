@@ -43,18 +43,17 @@ import {
   lookupSmartGitHubSubmitItem
 } from '@/lib/work-items/github/smart-github-submit'
 import { getForkPushWarning } from '../../../../../shared/new-workspace/fork-push-warning'
-import { buildTaskSourceContextFromRepo } from '../../../../../shared/work-items/task-source-context'
 import {
   lookupGitHubWorkItemForSource,
   lookupGitHubWorkItemByOwnerRepoForSource
 } from '@/lib/work-items/github/github-work-item-source-lookup'
-import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import {
   type PendingSmartGitHubSubmitResolution,
   getFolderGitHubItemSourceContext,
   getGitHubLinkedWorkItemIdentity
 } from './source-selection-decisions'
 
+import { lookupFolderGitHubSubmitItem } from './folder-github-submit-lookup'
 import { getUnresolvedSmartGitHubSubmitMessage } from './github-submit-unresolved-message'
 
 export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
@@ -185,18 +184,11 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
           workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
         })
       const item = isProjectGroupTarget
-        ? (
-            await Promise.all(
-              folderLookupRepos.map((repo) =>
-                lookupItem(
-                  repo,
-                  buildTaskSourceContextFromRepo({ provider: 'github', projectId: repo.id, repo })
-                ).catch(() => null)
-              )
-            )
+        ? await lookupFolderGitHubSubmitItem(
+            folderLookupRepos,
+            intent,
+            initialProjectGroupId ? repoId : undefined
           )
-            .filter((candidate): candidate is GitHubWorkItem => candidate !== null)
-            .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0]
         : selectedRepo && selectedRepoIsGit
           ? await lookupItem(selectedRepo, selectedRepoGitHubSourceContext)
           : null

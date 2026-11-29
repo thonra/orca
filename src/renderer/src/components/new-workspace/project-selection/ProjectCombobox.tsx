@@ -216,7 +216,7 @@ export default function ProjectCombobox({
               )}
             >
               <span className="flex w-4 shrink-0 items-center justify-center">
-                {committed && selected ? <ProjectOptionMark option={selected} /> : null}
+                <ProjectOptionMark option={committed ? selected : null} />
               </span>
               <div className="relative min-w-0 flex-1 overflow-hidden">
                 <ImeInput

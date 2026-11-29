@@ -3990,7 +3990,7 @@
       },
       "NewWorkspaceComposerCard": {
         "folderTaskSource": "任務來源",
-        "folderTaskSourceHelp": "若要在這裡使用 Git 專案，請從側邊欄將它移到這個群組。",
+        "folderTaskSourceHelp": "選填。選擇一個 Git 專案來搜尋 Issue 和 PR。",
         "folderWorkspaceGroup": "群組 {{name}}",
         "folderGroupUnavailable": "此群組無法使用。",
         "openExistingWorkspace": "開啟現有工作區",

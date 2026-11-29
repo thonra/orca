@@ -5,7 +5,7 @@ type TargetChangeActionsInput = Pick<
   | 'baseBranch'
   | 'branchAutoNameRef'
   | 'decisions'
-  | 'folderSourceRepos'
+  | 'folderTaskSourcePickerRepos'
   | 'hostOptions'
   | 'linkedWorkItem'
   | 'projectHostSetupOptions'
@@ -56,7 +56,7 @@ export function useTargetChangeActions(input: TargetChangeActionsInput) {
     baseBranch,
     branchAutoNameRef,
     decisions,
-    folderSourceRepos,
+    folderTaskSourcePickerRepos,
     hostOptions,
     linkedWorkItem,
     projectHostSetupOptions,
@@ -202,7 +202,7 @@ export function useTargetChangeActions(input: TargetChangeActionsInput) {
 
   const handleFolderSourceRepoChange = useCallback(
     (value: string): void => {
-      if (!folderSourceRepos.some((repo) => repo.id === value)) {
+      if (!folderTaskSourcePickerRepos.some((repo) => repo.id === value)) {
         return
       }
       setRepoId(value)
@@ -219,7 +219,7 @@ export function useTargetChangeActions(input: TargetChangeActionsInput) {
       setLinkedGitLabMR(null)
     },
     [
-      folderSourceRepos,
+      folderTaskSourcePickerRepos,
       linkedWorkItem,
       setRepoId,
       setLinkedGitLabIssue,

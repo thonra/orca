@@ -1,7 +1,7 @@
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useEffect, useMemo, useRef } from 'react'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
-import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
+import { useFolderTaskSourceSelection } from './folder-task-source-selection'
 // oxfmt-ignore
 import { parseExecutionHostId, getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { getSelectedRepoSshGate } from '@/lib/workspace/creation/new-workspace-ssh-gate'
@@ -51,10 +51,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
 
   const isProjectGroupTarget = selectedProjectGroup !== null
 
-  const folderSourceRepos = useMemo(
-    () => getFolderSourceRepos(repos, projectGroups, selectedProjectGroup),
-    [projectGroups, repos, selectedProjectGroup]
-  )
+  const folderTaskSource = useFolderTaskSourceSelection(input)
 
   const parsedFolderTargetHost = parseExecutionHostId(selectedProjectGroup?.executionHostId)
 
@@ -140,7 +137,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
       : requestedRepoId
 
   const selectedRepo = isProjectGroupTarget
-    ? eligibleRepos.find((repo) => repo.id === resolvedRepoId)
+    ? folderTaskSource.selectedFolderSourceRepo
     : selectedWorkspaceTarget.status === 'ready' &&
         selectedWorkspaceTarget.target.repoId === resolvedRepoId
       ? selectedWorkspaceTarget.target.repo
@@ -299,7 +296,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
 
   return {
     isProjectGroupTarget,
-    folderSourceRepos,
+    ...folderTaskSource,
     parsedFolderTargetHost,
     folderTargetRuntimeEnvironmentId,
     folderTargetConnectionId,
