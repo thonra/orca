@@ -8,6 +8,8 @@ export function getProjectGroupHeaderKey(groupId: string | null): string {
   return groupId ? `project-group:${groupId}` : UNGROUPED_PROJECT_GROUP_KEY
 }
 
+export const SCOPED_PROJECT_SECTION_PREFIX = 'scoped-project:'
+
 export const PINNED_GROUP_KEY = 'pinned'
 
 export const BOTS_GROUP_KEY = 'bots'
@@ -17,7 +19,12 @@ export const PROJECTS_SECTION_GROUP_KEY = 'projects-section'
 
 /** Repo, project, and project-group headers; never status, PR, pinned, lineage, or host sections. */
 export function isProjectSectionGroupKey(key: string): boolean {
-  return key.startsWith('repo:') || key.startsWith('project:') || key.startsWith('project-group:')
+  return (
+    key.startsWith('repo:') ||
+    key.startsWith('project:') ||
+    key.startsWith('project-group:') ||
+    key.startsWith(SCOPED_PROJECT_SECTION_PREFIX)
+  )
 }
 
 export function isProjectOrPinnedSectionGroupKey(key: string): boolean {

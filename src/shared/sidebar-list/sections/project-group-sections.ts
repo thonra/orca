@@ -1,3 +1,4 @@
+import { withRepoSectionDisplayLabels } from './project-section-order'
 import type { OccurrenceSectionPath } from '../lineage/worktree-occurrence-plan'
 import type { RenderableFolderWorkspace } from '../folders/folder-workspace-lanes'
 import type { ProjectGroup } from '../../project/groups/project-group-types'
@@ -10,6 +11,20 @@ import type { OrderedGroupEntry } from './worktree-group-entry'
 import { appendWorktreeRows } from './row-builders'
 import { getFolderLaneSectionKey } from '../folders/folder-workspace-occurrences'
 import { walkProjectGroupTree } from './project-group-tree'
+
+export function appendSidebarGroups(
+  ctx: SectionAppendContext,
+  args: Parameters<typeof appendProjectGroupSections>[1]
+): void {
+  if (ctx.groupBy === 'repo' && args.projectGroups.length > 0) {
+    appendProjectGroupSections(ctx, args)
+  } else {
+    appendOrderedGroups(
+      ctx,
+      ctx.groupBy === 'repo' ? withRepoSectionDisplayLabels(args.orderedGroups) : args.orderedGroups
+    )
+  }
+}
 
 export function appendProjectGroupSections(
   ctx: SectionAppendContext,

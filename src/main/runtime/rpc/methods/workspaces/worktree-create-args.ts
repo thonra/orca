@@ -60,6 +60,7 @@ export function buildManagedWorktreeCreateArgs(
     linkedWorkItem: params.linkedWorkItem,
     linkedItems: params.linkedItems,
     linkedTaskSourceContext: params.linkedTaskSourceContext,
+    projectGroupScopeId: params.projectGroupScopeId,
     comment: params.comment,
     displayName: params.displayName,
     displayNameKind: params.displayNameKind,

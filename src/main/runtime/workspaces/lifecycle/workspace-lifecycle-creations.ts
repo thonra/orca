@@ -36,11 +36,15 @@ export class WorkspaceLifecycleCreations<Token> {
   open(start: {
     creationId?: string
     repoId: string
+    projectGroupScopeId?: string | null
     keyOf?: (worktreeId: string) => string
   }): WorkspaceCreationHandle {
     const { port } = this
     const creationId = start.creationId ?? randomUUID()
-    const creation: Creation<Token> = { repoId: start.repoId }
+    const creation: Creation<Token> = {
+      repoId: start.repoId,
+      projectGroupScopeId: start.projectGroupScopeId
+    }
     this.creations.set(creationId, creation)
     port.revision.bump()
     // Identity, not id: a concurrent retry under the same id owns the listing from then on.
@@ -90,8 +94,12 @@ export class WorkspaceLifecycleCreations<Token> {
 
   snapshot(): WorkspaceCreationsSnapshot {
     const creations: WorkspaceCreationsSnapshot['creations'] = {}
-    for (const [creationId, { repoId, worktreeId }] of this.creations) {
-      creations[creationId] = worktreeId === undefined ? { repoId } : { repoId, worktreeId }
+    for (const [creationId, { repoId, worktreeId, projectGroupScopeId }] of this.creations) {
+      creations[creationId] = {
+        repoId,
+        ...(worktreeId === undefined ? {} : { worktreeId }),
+        ...(projectGroupScopeId === undefined ? {} : { projectGroupScopeId })
+      }
     }
     return { revision: this.port.revision.value, creations }
   }

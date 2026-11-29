@@ -79,6 +79,7 @@ export type RuntimeWorktreeAgentRow = {
 }
 
 export type RuntimeWorktreePsSummary = {
+  projectGroupScopeId?: string | null
   workspaceKind?: 'git' | 'folder-workspace'
   worktreeId: string
   repoId: string

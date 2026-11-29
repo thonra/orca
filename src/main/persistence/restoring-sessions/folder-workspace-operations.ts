@@ -2,21 +2,14 @@ import { FOLDER_WORKSPACE_REMOVAL_DOMAINS, type ProfileSaveDomains } from '../pr
 import { randomUUID } from 'node:crypto'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
-import type { Repo } from '../../../shared/repository/repo-types'
-import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
-import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { normalizeFolderWorkspaceName } from '../../../shared/folder-workspaces/folder-workspaces'
-import {
-  getNextProjectGroupOrder,
-  getProjectGroupDefaultWorkingDirectory
-} from '../../../shared/project/groups/project-groups'
+import { getProjectGroupDefaultWorkingDirectory } from '../../../shared/project/groups/project-groups'
 import { normalizeStoredTaskSourceContext } from '../../../shared/work-items/task-source-context'
 import { normalizeWorkspaceLinkedItem } from '../../../shared/workspace-attachments/workspace-linked-item'
 import { isWorkspaceLinkedItemSourceContextMatch } from '../../../shared/workspace-attachments/workspace-linked-item-source-context'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { retireAtRestCommandContext } from '../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { removeWorkspaceSessionOwnerEverywhere } from './session-owner-removal'
-import { findRepoRowForHostScopedWrite } from '../tracking-repos/repo-update-operations'
 import type { WorkspaceAttachmentMutation } from '../../../shared/workspace-attachments/workspace-attachment-mutation'
 import { normalizeWorkspaceAttachmentUpdate } from '../../../shared/workspace-attachments/workspace-attachments'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-list/feed/sidebar-inputs-switch'
@@ -31,7 +24,6 @@ export type FolderWorkspaceMutationOperations = {
   scheduleSave: (domains: ProfileSaveDomains, options?: StateWriteOptions) => void
   removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId: string) => void
   pruneMobileClientTabSelections: (matchesWorktreeId: (worktreeId: string) => boolean) => void
-  hydrateRepo: (repo: Repo) => Repo
 }
 
 export class FolderWorkspacePersistenceOperations {
@@ -284,28 +276,5 @@ export class FolderWorkspacePersistenceOperations {
     )
     this.operations.scheduleSave(FOLDER_WORKSPACE_REMOVAL_DOMAINS)
     return true
-  }
-
-  moveProjectToGroup(target: RepoHostTarget, groupId: string | null, order?: number): Repo | null {
-    const repo = findRepoRowForHostScopedWrite(
-      this.state.repos,
-      target.id,
-      getRepoExecutionHostId(target)
-    )
-    if (!repo) {
-      return null
-    }
-    const normalizedGroupId =
-      groupId && (this.state.projectGroups ?? []).some((group) => group.id === groupId)
-        ? groupId
-        : null
-    const siblingRepos = this.state.repos.filter((entry) => entry !== repo)
-    repo.projectGroupId = normalizedGroupId
-    repo.projectGroupOrder =
-      typeof order === 'number' && Number.isFinite(order)
-        ? order
-        : getNextProjectGroupOrder(siblingRepos, normalizedGroupId)
-    this.operations.scheduleSave(['repos'])
-    return this.operations.hydrateRepo(repo)
   }
 }

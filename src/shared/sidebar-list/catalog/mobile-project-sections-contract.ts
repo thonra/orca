@@ -21,6 +21,7 @@ export type MobileProjectSectionRepo = Pick<Repo, 'id' | 'displayName' | 'path' 
       | 'executionHostId'
       | 'projectGroupId'
       | 'projectGroupOrder'
+      | 'projectGroupMemberships'
       | 'hiddenAt'
     >
   > & { repoIcon?: RepoIcon }
@@ -49,6 +50,9 @@ function sectionRepo(repo: Repo): MobileProjectSectionRepo {
     ...(repo.executionHostId ? { executionHostId: repo.executionHostId } : {}),
     // Why: the phone's list files a project under its group, in the group's order.
     ...(repo.projectGroupId ? { projectGroupId: repo.projectGroupId } : {}),
+    ...(repo.projectGroupMemberships?.length
+      ? { projectGroupMemberships: repo.projectGroupMemberships }
+      : {}),
     ...(typeof repo.projectGroupOrder === 'number'
       ? { projectGroupOrder: repo.projectGroupOrder }
       : {}),

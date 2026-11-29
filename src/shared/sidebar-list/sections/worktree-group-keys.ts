@@ -8,7 +8,8 @@ import {
 } from '../../workspace/status/workspace-statuses'
 import { ALL_GROUP_KEY, getProjectGroupHeaderKey } from './group-keys'
 import { getPRLaneKey } from '../../workspace-view/workspace-pr-groups'
-import { buildProjectGroupingIndex, getProjectGroupingForRepo } from './project-section-grouping'
+import { buildProjectGroupingIndex, getProjectSectionPlacement } from './project-section-grouping'
+import { getWorktreeProjectGroupId } from '../../project/groups/project-group-membership'
 import type { ProjectSectionModel } from './project-section-grouping'
 import type { SidebarPRGroupReader, WorktreeGroupBy } from '../row-types'
 
@@ -28,10 +29,11 @@ export function getGroupKeyForWorktree(
     return getWorkspaceStatusGroupKey(getWorkspaceStatus(worktree, workspaceStatuses))
   }
   if (groupBy === 'repo') {
-    return getProjectGroupingForRepo(
+    return getProjectSectionPlacement(
       worktree.repoId,
       repoMap,
-      buildProjectGroupingIndex(projectGrouping)
+      buildProjectGroupingIndex(projectGrouping),
+      getWorktreeProjectGroupId(repoMap.get(worktree.repoId), worktree.projectGroupScopeId)
     ).key
   }
   return getPRLaneKey(prGroupOf?.(worktree) ?? 'in-progress')
@@ -64,7 +66,7 @@ export function getGroupKeysForWorktree(
   const groupIds: string[] = []
   const groupsById = new Map(projectGroups.map((group) => [group.id, group]))
   const visited = new Set<string>()
-  let currentGroupId = repo?.projectGroupId ?? null
+  let currentGroupId = getWorktreeProjectGroupId(repo, worktree.projectGroupScopeId)
   while (currentGroupId && !visited.has(currentGroupId)) {
     const group = groupsById.get(currentGroupId)
     if (!group) {

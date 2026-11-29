@@ -4,7 +4,13 @@ import {
   computeWorktreeSidebarHeaderDropPreview,
   type WorktreeSidebarHeaderDropPreview
 } from './worktree-sidebar-header-drop-preview'
-import { getHeaderDragRepo, type Row } from '../../../../../../shared/sidebar-list/row-types'
+import { getProjectOrderInGroup } from '../../../../../../shared/project/groups/project-group-membership'
+import {
+  getHeaderDragRepo,
+  getHeaderProjectGroupId,
+  type GroupHeaderRow,
+  type Row
+} from '../../../../../../shared/sidebar-list/row-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 
 export type ProjectHeaderDragBucketKey = string
@@ -27,16 +33,42 @@ export function getProjectHeaderDragBucketKey(
   return repo.projectGroupId ? `group:${repo.projectGroupId}` : 'ungrouped'
 }
 
+export function getProjectHeaderDragOccurrenceKey(repoId: string, bucket: string): string {
+  return JSON.stringify([repoId, bucket])
+}
+
+export function getProjectHeaderDragPlacement(row: GroupHeaderRow, repo: Repo | undefined) {
+  if (!repo) {
+    return {}
+  }
+  const groupId = getHeaderProjectGroupId(row, repo)
+  const bucket = getProjectHeaderDragBucketKey({ projectGroupId: groupId })
+  return { groupId, bucket, occurrence: getProjectHeaderDragOccurrenceKey(repo.id, bucket) }
+}
+
+export function indexProjectHeaderOccurrences(buckets: ReadonlyMap<string, readonly string[]>) {
+  const indexes = new Map<string, number>()
+  for (const [bucket, ids] of buckets) {
+    ids.forEach((id, index) => indexes.set(getProjectHeaderDragOccurrenceKey(id, bucket), index))
+  }
+  return indexes
+}
+
 export function getSidebarOrderedRepoHeaderIdsByBucket(
   rows: readonly Row[]
 ): Map<ProjectHeaderDragBucketKey, string[]> {
   const buckets = new Map<ProjectHeaderDragBucketKey, string[]>()
   for (const row of rows) {
-    const repo = row.type === 'header' ? getHeaderDragRepo(row) : undefined
+    if (row.type !== 'header') {
+      continue
+    }
+    const repo = getHeaderDragRepo(row)
     if (!repo) {
       continue
     }
-    const bucketKey = getProjectHeaderDragBucketKey(repo)
+    const bucketKey = getProjectHeaderDragBucketKey({
+      projectGroupId: getHeaderProjectGroupId(row, repo)
+    })
     const list = buckets.get(bucketKey) ?? []
     list.push(repo.id)
     buckets.set(bucketKey, list)
@@ -48,6 +80,7 @@ export function getProjectGroupOrderForSidebarDrop(args: {
   siblings: readonly Repo[]
   dropIndex: number
   repoOrderRankById?: ReadonlyMap<string, number>
+  groupId?: string | null
 }): number {
   const ordered = args.siblings.slice()
   if (ordered.length === 0) {
@@ -57,7 +90,14 @@ export function getProjectGroupOrderForSidebarDrop(args: {
     if (!repo) {
       return undefined
     }
-    return getEffectiveProjectGroupManualRank(repo, args.repoOrderRankById, fallbackIndex)
+    const rank =
+      args.groupId === undefined
+        ? repo
+        : {
+            id: repo.id,
+            projectGroupOrder: getProjectOrderInGroup(repo, args.groupId)
+          }
+    return getEffectiveProjectGroupManualRank(rank, args.repoOrderRankById, fallbackIndex)
   }
   const before = getEffectiveOrder(ordered[args.dropIndex - 1], args.dropIndex - 1)
   const after = getEffectiveOrder(ordered[args.dropIndex], args.dropIndex)

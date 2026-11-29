@@ -33,11 +33,15 @@ export type RepoHeaderProjectActions = {
   onOpenRepoSettings: (projectId: string, sectionId?: string) => void
   onOpenWorktreeVisibility: (repo: Repo) => void
   onCreateGroupFromRepo: (repo: Repo) => void
-  onMoveProjectToGroup: (repo: Repo, groupId: string) => void
-  onRemoveProjectFromGroup: (repo: Repo) => void
+  onAddProjectToGroup: (repo: Repo, groupId: string) => void
+  onMoveProjectToGroup: (repo: Repo, fromGroupId: string | null, groupId: string) => void
+  onRemoveProjectFromGroup: (repo: Repo, groupId: string) => void
   onRemoveProject: (repo: Repo) => void
   /** `pinHost`: the header's rows all sit on its repo's host, so that registration names the host. */
-  onCreateForRepo: (repo: Repo, options: { pinHost: boolean }) => void
+  onCreateForRepo: (
+    repo: Repo,
+    options: { pinHost: boolean; projectGroupId?: string | null }
+  ) => void
 }
 
 // Memoized: the sidebar re-renders every header row when the active workspace changes.
@@ -46,6 +50,7 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
   hostRepos,
   label,
   projectGroups,
+  projectGroupId,
   actions
 }: {
   repo: Repo
@@ -53,6 +58,7 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
   projectGroups: readonly ProjectGroup[]
+  projectGroupId?: string | null
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
   const t = useTranslate()
@@ -95,6 +101,7 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
             hostRepos={hostRepos}
             label={label}
             projectGroups={projectGroups}
+            projectGroupId={projectGroupId}
             actions={actions}
           />
         </React.Suspense>
@@ -107,11 +114,13 @@ export const RepoHeaderCreateWorkspaceButton = React.memo(function RepoHeaderCre
   repo,
   label,
   pinHost = false,
+  projectGroupId,
   onCreateForRepo
 }: {
   repo: Repo
   label: string
   pinHost?: boolean
+  projectGroupId?: string | null
   onCreateForRepo: RepoHeaderProjectActions['onCreateForRepo']
 }): React.JSX.Element {
   const t = useTranslate()
@@ -161,7 +170,7 @@ export const RepoHeaderCreateWorkspaceButton = React.memo(function RepoHeaderCre
             onClick={(event) => {
               event.preventDefault()
               event.stopPropagation()
-              onCreateForRepo(repo, { pinHost })
+              onCreateForRepo(repo, { pinHost, projectGroupId })
             }}
           >
             <Plus className="size-3" />

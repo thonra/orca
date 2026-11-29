@@ -1,3 +1,4 @@
+import { getProjectGroupIds } from '../../../../../shared/project/groups/project-group-membership'
 // Delta-view copies only: remove still-owned manifest rows; retain groups referenced elsewhere.
 import type { StoreRuntimeState } from '../../../loading-store/store-runtime-state'
 import type { OrcadMigrationManifest } from '../../../../../shared/orcad-migration/orcad-migration-manifest'
@@ -32,7 +33,7 @@ function removeUnreferencedSourceGroups(
   while (removed) {
     removed = false
     const referencedIds = new Set([
-      ...state.repos.flatMap((repo) => (repo.projectGroupId ? [repo.projectGroupId] : [])),
+      ...state.repos.flatMap(getProjectGroupIds),
       ...state.folderWorkspaces.map((workspace) => workspace.projectGroupId),
       ...state.projectGroups.flatMap((group) => (group.parentGroupId ? [group.parentGroupId] : []))
     ])

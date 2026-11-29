@@ -76,3 +76,8 @@ export type ProjectGroupImportResult = {
   alreadyKnownCount: number
   failedCount: number
 }
+export type ProjectGroupMembershipMutation =
+  | { kind: 'add'; groupId: string }
+  | { kind: 'move'; fromGroupId: string | null; groupId: string }
+  | { kind: 'remove'; groupId: string }
+  | { kind: 'reorder'; groupId: string | null; order: number }

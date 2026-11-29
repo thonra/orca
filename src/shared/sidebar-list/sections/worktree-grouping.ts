@@ -1,4 +1,5 @@
 import type { Repo } from '../../repository/repo-types'
+import { getWorktreeProjectGroupId } from '../../project/groups/project-group-membership'
 import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
 import type { WorkspaceStatusDefinition, Worktree } from '../../worktree/types'
 import { getWorktreeHostIdentity } from '../../worktree/host-qualified-identity'
@@ -20,6 +21,7 @@ import type {
   ImportedWorktreesCardCandidate,
   NewExternalWorktreesInboxCandidate,
   PendingCreationRef,
+  RepoOfWorktree,
   SidebarPRGroupReader,
   WorktreeGroupBy
 } from '../row-types'
@@ -30,6 +32,7 @@ export function buildOrderedGroups(args: {
   groupBy: WorktreeGroupBy
   naturalWorktrees: readonly Worktree[]
   repoMap: Map<string, Repo>
+  repoOf?: RepoOfWorktree
   prGroupOf: SidebarPRGroupReader
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
   projectIndex: ProjectGroupingIndex | null
@@ -71,17 +74,33 @@ export function buildOrderedGroups(args: {
       }
       noticeRepos = pairs
     }
+    const projectGroupOf = (worktree: Worktree) =>
+      getWorktreeProjectGroupId(
+        args.repoOf ? args.repoOf(worktree) : repoMap.get(worktree.repoId),
+        worktree.projectGroupScopeId
+      )
+    const groupingRootOf = (worktree: Worktree) =>
+      displayRootByIdentity?.get(getWorktreeHostIdentity(worktree)) ?? worktree
     // Shared with paired-phone Project sections.
     return buildProjectSections({
       items: naturalWorktrees,
       repoIdOf: (worktree) => worktree.repoId,
-      displayRepoIdOf: (worktree) =>
-        (displayRootByIdentity?.get(getWorktreeHostIdentity(worktree)) ?? worktree).repoId,
+      displayRepoIdOf: (worktree) => groupingRootOf(worktree).repoId,
+      projectGroupIdOf: projectGroupOf,
+      displayProjectGroupIdOf: (worktree) => projectGroupOf(groupingRootOf(worktree)),
       repoMap,
       projectIndex,
       placeholderRepoIds,
       noticeRepos,
-      pendingRepoIds: pendingByRepo.keys(),
+      pendingProjects: [...pendingByRepo].flatMap(([repoId, creations]) =>
+        creations.map((creation) => ({
+          repoId,
+          projectGroupId: getWorktreeProjectGroupId(
+            repoMap.get(repoId),
+            creation.projectGroupScopeId
+          )
+        }))
+      ),
       repoOrder,
       projectOrderBy
     })

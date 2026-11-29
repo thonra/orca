@@ -1,12 +1,12 @@
 import { getLogicalRepoOrderRankById } from '../../../../../../shared/sidebar-list/sections/project-section-order'
 import {
   applyAllRepoInsertAt,
-  getProjectHeaderDragBucketKey,
   getProjectGroupOrderForSidebarDrop,
   mapSidebarProjectHeaderDropIndexToSiblingInsertIndex,
   mapSidebarRepoDropIndexToAllRepoInsertAt
 } from './project-header-drop'
 import type { ProjectHeaderDragSession } from './project-header-drag-contract'
+import { hasProjectGroup } from '../../../../../../shared/project/groups/project-group-membership'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { isSameRepoRow } from '@/store/repos/repo-host-identity'
 import type { RootProjectHeaderDrag } from './root-project-header-drop'
@@ -33,7 +33,14 @@ export function commitProjectHeaderDragDrop(
   }
   const draggedRepo = args.liveRepos.find((repo) => isSameRepoRow(repo, args.session.repo))
   // Why: a group change mid-drag (another window or client) moved the row out of this bucket.
-  if (!draggedRepo || getProjectHeaderDragBucketKey(draggedRepo) !== args.session.bucketKey) {
+  const groupId =
+    args.session.groupId === undefined
+      ? (args.session.repo.projectGroupId ?? null)
+      : args.session.groupId
+  if (
+    !draggedRepo ||
+    (groupId ? !hasProjectGroup(draggedRepo, groupId) : draggedRepo.projectGroupId)
+  ) {
     return
   }
 
@@ -67,9 +74,10 @@ export function commitProjectHeaderDragDrop(
     const order = getProjectGroupOrderForSidebarDrop({
       siblings,
       dropIndex: siblingDropIndex,
-      repoOrderRankById
+      repoOrderRankById,
+      groupId
     })
-    args.onCommitProjectGroupOrder(draggedRepo, draggedRepo.projectGroupId ?? null, order)
+    args.onCommitProjectGroupOrder(draggedRepo, groupId, order)
     return
   }
 

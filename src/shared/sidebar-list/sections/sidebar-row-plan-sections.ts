@@ -6,6 +6,7 @@ import type {
   ImportedWorktreesCardCandidate,
   NewExternalWorktreesInboxCandidate,
   PendingCreationRef,
+  RepoOfWorktree,
   SidebarPRGroupReader,
   WorktreeGroupBy
 } from '../row-types'
@@ -35,6 +36,7 @@ export function buildSidebarOccurrenceSections(args: {
   folders: ReturnType<typeof getSidebarFolderOccurrences>
   lineageChildren: ReadonlyMap<string, readonly Worktree[]>
   repoMap: Map<string, Repo>
+  repoOf: RepoOfWorktree
   prGroupOf: SidebarPRGroupReader
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
   projectIndex: ProjectGroupingIndex | null
@@ -81,6 +83,7 @@ export function buildSidebarOccurrenceSections(args: {
           groupBy,
           naturalWorktrees,
           repoMap,
+          repoOf: args.repoOf,
           prGroupOf,
           workspaceStatuses,
           projectIndex,
@@ -101,8 +104,8 @@ export function buildSidebarOccurrenceSections(args: {
   for (let i = 0; i < groups.length; i += 1) {
     const [key, group] = groups[i]
     const revealPath =
-      groupBy === 'repo' && key !== PINNED_GROUP_KEY && group.repo?.projectGroupId
-        ? projectGroupPaths.get(group.repo.projectGroupId)
+      groupBy === 'repo' && key !== PINNED_GROUP_KEY && group.projectGroupId
+        ? projectGroupPaths.get(group.projectGroupId)
         : undefined
     const orderedItems =
       groupBy === 'repo' && key !== PINNED_GROUP_KEY

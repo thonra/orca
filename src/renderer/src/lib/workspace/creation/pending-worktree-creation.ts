@@ -39,6 +39,7 @@ export type WorktreeCreationProgressMode = 'stepped' | 'indeterminate'
 /** Session-only creation intent, including script checks and compatibility planning retained for Retry. */
 export type WorktreeCreationRequest = {
   repoId: string
+  projectGroupScopeId?: string | null
   /** Execution owner retained after script preparation, including retries. */
   executionHostId?: ExecutionHostId
   // Preserve linked-task source ownership separately from execution context so Retry never infers account from run host.
@@ -250,7 +251,7 @@ export function findPendingLinkedWorkItemCreationId(
   pendingCreations: Readonly<Record<string, PendingWorktreeCreation>>,
   request: Pick<
     WorktreeCreationRequest,
-    'repoId' | 'linkedIssue' | 'linkedPR' | 'workspaceRunContext'
+    'repoId' | 'projectGroupScopeId' | 'linkedIssue' | 'linkedPR' | 'workspaceRunContext'
   >
 ): string | null {
   if (request.linkedIssue == null && request.linkedPR == null) {
@@ -261,6 +262,7 @@ export function findPendingLinkedWorkItemCreationId(
     const pending = entry.request
     return (
       pending.repoId === request.repoId &&
+      pending.projectGroupScopeId === request.projectGroupScopeId &&
       pending.linkedIssue === request.linkedIssue &&
       pending.linkedPR === request.linkedPR &&
       (pending.workspaceRunContext?.hostId ?? null) === hostId

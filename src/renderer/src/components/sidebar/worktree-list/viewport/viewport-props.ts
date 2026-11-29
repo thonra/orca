@@ -48,7 +48,10 @@ export type VirtualizedWorktreeViewportProps = {
   toggleGroup: (key: string) => void
   onToggleAllProjects?: () => void
   collapsedGroups: Set<string>
-  handleCreateForRepo: (repo: Repo, options: { pinHost: boolean }) => void
+  handleCreateForRepo: (
+    repo: Repo,
+    options: { pinHost: boolean; projectGroupId?: string | null }
+  ) => void
   handleOpenRepoSettings: (projectId: string, sectionId?: string) => void
   handleOpenWorktreeVisibility: (repo: Repo) => void
   handleShowImportedWorktrees: (projectId: string) => void
@@ -58,8 +61,9 @@ export type VirtualizedWorktreeViewportProps = {
   newExternalWorktreeInboxActionState: ReadonlyMap<string, NewExternalWorktreesInboxActionState>
   handleRemoveProject: (repo: Repo) => void
   handleCreateGroupFromRepo: (repo: Repo) => void
-  handleMoveProjectToGroup: (repo: Repo, groupId: string) => void
-  handleRemoveProjectFromGroup: (repo: Repo) => void
+  handleAddProjectToGroup: (repo: Repo, groupId: string) => void
+  handleMoveProjectToGroup: (repo: Repo, fromGroupId: string | null, groupId: string) => void
+  handleRemoveProjectFromGroup: (repo: Repo, groupId: string) => void
   handleEditProjectGroup: (group: ProjectGroup, focusWorkingDirectory?: boolean) => void
   handleDeleteProjectGroup: (groupId: string, groupName: string, hostId?: ExecutionHostId) => void
   handleRefreshProjectGroup?: (projectGroup: ProjectGroup) => void

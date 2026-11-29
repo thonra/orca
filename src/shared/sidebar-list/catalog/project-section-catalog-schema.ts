@@ -45,6 +45,12 @@ const repoSchema = lazyZodSchema(() =>
     // Older desktops omit both; the project then lists ungrouped, as it did.
     projectGroupId: salvagedOptional('projectGroupId', z.string().nullable()),
     projectGroupOrder: salvagedOptional('projectGroupOrder', z.number()),
+    projectGroupMemberships: salvagedOptional(
+      'projectGroupMemberships',
+      salvagingArray(
+        z.object({ groupId: z.string(), scopeId: z.string(), order: z.number().optional() })
+      )
+    ),
     // Older desktops omit it; the project then stays listed, as it did.
     hiddenAt: salvagedOptional('hiddenAt', z.number()),
     // Decoded where drawn (readMobileRepoIcon), so an arm this build lacks still keeps the row.

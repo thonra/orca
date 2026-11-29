@@ -1,6 +1,7 @@
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { getProjectGroupSubtreeIds } from '../../../../shared/project/groups/project-groups'
+import { getProjectGroupIds } from '../../../../shared/project/groups/project-group-membership'
 import {
   getRepoExecutionHostId,
   type ExecutionHostId
@@ -44,9 +45,10 @@ export function selectProjectGroupRemovalTargets(
   const projects: ProjectGroupRemovalProject[] = []
   for (const repo of repos) {
     const repoHostId = getRepoExecutionHostId(repo)
+    const groupIds = getProjectGroupIds(repo)
     if (
-      repo.projectGroupId &&
-      deletedGroupIds.has(repo.projectGroupId) &&
+      groupIds.length > 0 &&
+      groupIds.every((id) => deletedGroupIds.has(id)) &&
       ownsRowHost(repoHostId)
     ) {
       projectIds.push(repo.id)

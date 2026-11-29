@@ -103,6 +103,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
       branch: worktree.branch,
       isArchived: worktree.isArchived,
       isMainWorktree: worktree.isMainWorktree,
+      projectGroupScopeId: worktree.projectGroupScopeId,
       hasHostSidebarActivity: false,
       ...getWorkspaceRowKindFacts(worktree, repo),
       ...botOf(worktreeWorkspaceKey(worktree.id), worktree),

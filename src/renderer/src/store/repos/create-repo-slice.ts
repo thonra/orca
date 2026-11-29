@@ -80,6 +80,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
     deleteProjectGroupWithContainedProjects:
       projectGroupMutations.deleteProjectGroupWithContainedProjects,
     moveProjectToGroup: projectGroupMutations.moveProjectToGroup,
+    updateProjectGroupMembership: projectGroupMutations.updateProjectGroupMembership,
     addRepoPath: repoAddActions.addRepoPath,
     setupProjectExistingFolder: projectHostSetupActions.setupProjectExistingFolder,
     createProjectHostSetup: projectHostSetupActions.createProjectHostSetup,

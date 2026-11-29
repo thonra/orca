@@ -4,7 +4,14 @@ import {
 } from '../drag/root-project-header-drop'
 import { estimateRenderRowSize } from './virtual-rows'
 import type { RenderRow } from '../listing/render-row'
-import { getHeaderDragRepo } from '../../../../../../shared/sidebar-list/row-types'
+import {
+  getProjectHeaderDragBucketKey,
+  getProjectHeaderDragOccurrenceKey
+} from '../drag/project-header-drop'
+import {
+  getHeaderProjectGroupId,
+  getHeaderDragRepo
+} from '../../../../../../shared/sidebar-list/row-types'
 
 function getEstimatedRenderRowStarts(
   rows: readonly RenderRow[],
@@ -38,13 +45,19 @@ export function getRepoHeaderSectionEndByRepoId(args: {
   const sectionEndByRepoId = new Map<string, number>()
   for (let index = 0; index < args.rows.length; index++) {
     const row = args.rows[index]
-    const repoId = row?.type === 'header' ? getHeaderDragRepo(row)?.id : undefined
-    if (!repoId) {
+    if (row?.type !== 'header') {
+      continue
+    }
+    const repo = getHeaderDragRepo(row)
+    if (!repo) {
       continue
     }
     const endIndex = findNextHeaderRenderRowIndex(args.rows, index + 1)
     sectionEndByRepoId.set(
-      repoId,
+      getProjectHeaderDragOccurrenceKey(
+        repo.id,
+        getProjectHeaderDragBucketKey({ projectGroupId: getHeaderProjectGroupId(row, repo) })
+      ),
       rowStarts[endIndex >= 0 ? endIndex : args.rows.length] ?? rowStarts[args.rows.length] ?? 0
     )
   }

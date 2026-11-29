@@ -14,6 +14,7 @@ export function asHostWorktree(row: Worktree, hostId: ExecutionHostId): HostWork
     branch: row.branch,
     isBare: false,
     isMainWorktree: row.isMainWorktree ?? false,
+    projectGroupScopeId: row.projectGroupScopeId,
     displayName: row.displayName,
     comment: row.comment ?? '',
     linkedIssue: null,

@@ -56,6 +56,7 @@ export const WorktreeCreate = lazyZodSchema(() =>
       linkedWorkItem: WorkspaceLinkedItemSchema.nullable().optional(),
       linkedItems: WorkspaceAttachmentsSchema.optional(),
       linkedTaskSourceContext: TaskSourceContextSchema.nullable().optional(),
+      projectGroupScopeId: z.string().min(1).nullable().optional(),
       comment: OptionalString,
       displayName: OptionalString,
       displayNameKind: z.enum(['generated', 'user']).optional(),

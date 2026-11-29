@@ -8166,6 +8166,7 @@
           "c83968f87f": "Remove Project",
           "64e55f7f01": "Remove from group",
           "4a08fb55f2": "Move to group",
+          "addProjectToGroup": "Add to group",
           "cbfd565f83": "New group from project",
           "e82d3589a1": "Change Project Icon",
           "2cdffbc728": "Project Settings",

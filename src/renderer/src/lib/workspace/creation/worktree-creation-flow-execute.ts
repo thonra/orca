@@ -103,6 +103,7 @@ export async function executeWorktreeCreation(
           ...(preparedRequest.linkedWorkItem !== undefined
             ? { linkedWorkItem: preparedRequest.linkedWorkItem }
             : {}),
+          projectGroupScopeId: preparedRequest.projectGroupScopeId,
           ...(preparedRequest.linkedTaskSourceContext !== undefined
             ? { linkedTaskSourceContext: preparedRequest.linkedTaskSourceContext }
             : {}),

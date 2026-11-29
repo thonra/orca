@@ -38,6 +38,7 @@ export type GroupHeaderRow = {
   count: number
   icon: SidebarHeaderIcon
   repo?: Repo
+  projectGroupId?: string | null
   projectGroup?: ProjectGroup | { id: null; name: 'Ungrouped'; tabOrder: number }
   projectGroupDepth?: number
   hostId?: ExecutionHostId
@@ -132,7 +133,11 @@ export type FolderWorkspaceRow = {
 }
 
 /** Stable create/repo identity only: subscribing to full progress records would rebuild the list on phase/loader churn. */
-export type PendingCreationRef = { creationId: string; repoId: string }
+export type PendingCreationRef = {
+  creationId: string
+  repoId: string
+  projectGroupScopeId?: string | null
+}
 
 export type Row =
   | GroupHeaderRow
@@ -145,6 +150,10 @@ export type Row =
 /** The registration a project header reorders by, or none for a repeated copy. */
 export function getHeaderDragRepo(row: GroupHeaderRow): Repo | undefined {
   return row.repeated ? undefined : (row.anchorRepo ?? row.repo)
+}
+
+export function getHeaderProjectGroupId(row: GroupHeaderRow, repo: Repo): string | null {
+  return row.projectGroupId === undefined ? (repo.projectGroupId ?? null) : row.projectGroupId
 }
 
 /** A project header whose rows all sit on its own repo's host; one spanning hosts still lists them in hostRepos.

@@ -14,6 +14,8 @@ import { toast } from 'sonner'
 import { scheduleComposerCreateHandoff } from '@/lib/workspace/creation/composer-create-handoff'
 
 import type { ComposerModel } from '../composer-model'
+import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
+import { getRepoHostIdentity } from '../../../../../shared/repository/repo-host-identity'
 
 type QuickSubmitActionInput = Pick<
   ComposerModel,
@@ -44,10 +46,11 @@ type QuickSubmitActionInput = Pick<
   | 'submitFolderTarget'
   | 'taskSourceContext'
   | 'telemetrySource'
->
+> & { initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope'] }
 
 export function useQuickSubmitAction(input: QuickSubmitActionInput) {
   const {
+    initialProjectGroupScope,
     effectiveLinkedPR,
     executeQuickCreation,
     fallbackCreatureName,
@@ -96,6 +99,10 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
         showProjectRequiredError()
         return
       }
+      const projectGroupScope =
+        initialProjectGroupScope?.repoIdentity === getRepoHostIdentity(selectedRepo)
+          ? initialProjectGroupScope
+          : undefined
 
       if (
         !workspaceNameSeed ||
@@ -125,6 +132,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
         liveStore.pendingWorktreeCreations,
         {
           repoId,
+          projectGroupScopeId: projectGroupScope?.scopeId,
           ...(parsedLinkedIssueNumber != null ? { linkedIssue: parsedLinkedIssueNumber } : {}),
           ...(effectiveLinkedPR != null ? { linkedPR: effectiveLinkedPR } : {}),
           workspaceRunContext
@@ -152,6 +160,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
       const handoff = scheduleComposerCreateHandoff({
         stagingRequest: {
           repoId,
+          projectGroupScopeId: projectGroupScope?.scopeId,
           workspaceRunContext,
           name: workspaceNameSeed,
           ...(parsedLinkedIssueNumber != null ? { linkedIssue: parsedLinkedIssueNumber } : {}),
@@ -171,6 +180,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
           useAppStore.getState().openModal('new-workspace-composer', {
             prefilledName: name,
             initialRepoId: repoId,
+            initialProjectGroupScope: projectGroupScope,
             linkedWorkItem,
             taskSourceContext,
             telemetrySource
@@ -190,7 +200,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
           workspaceNameSeed,
           workspaceRunContext,
           repoId,
-          options,
+          { ...options, projectGroupScopeId: projectGroupScope?.scopeId },
           handoff
         )
       } catch (error) {
@@ -212,6 +222,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
       effectiveLinkedPR,
       executeQuickCreation,
       fallbackCreatureName,
+      initialProjectGroupScope,
       isProjectGroupTarget,
       isSubmissionCancelled,
       linkedPR,

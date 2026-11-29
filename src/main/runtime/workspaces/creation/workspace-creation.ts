@@ -65,6 +65,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
       const creation = this.workspaceLifecycle?.openCreate({
         creationId: request.creationId,
         repoId: repo.id,
+        projectGroupScopeId: args.projectGroupScopeId,
         keyOf: (worktreeId) => workspaceLifecycleKey(getRepoExecutionHostId(repo), worktreeId)
       })
       return this.createInResolvedProject(request, repo, creation, rearm, events).finally(() =>

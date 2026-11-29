@@ -1,3 +1,4 @@
+import { getProjectGroupIds } from '../../../../shared/project/groups/project-group-membership'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import {
   serializeOrcadMigrationValue,
@@ -166,7 +167,7 @@ function assertCatalogReferences(args: {
     }
   }
   for (const repo of args.repositories) {
-    if (repo.projectGroupId && !groupIds.has(repo.projectGroupId)) {
+    if (getProjectGroupIds(repo).some((id) => !groupIds.has(id))) {
       throw new Error(`orcad_migration_repository_project_group_missing:${repo.id}`)
     }
   }

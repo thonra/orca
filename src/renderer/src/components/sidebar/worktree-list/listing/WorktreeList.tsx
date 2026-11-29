@@ -353,6 +353,7 @@ const WorktreeList = React.memo(function WorktreeList({
         handleRemoveProject={handleRemoveProject}
         handleCreateGroupFromRepo={projectGroupDialogs.handleCreateGroupFromRepo}
         handleMoveProjectToGroup={projectGroupDialogs.handleMoveProjectToGroup}
+        handleAddProjectToGroup={projectGroupDialogs.handleAddProjectToGroup}
         handleRemoveProjectFromGroup={projectGroupDialogs.handleRemoveProjectFromGroup}
         handleEditProjectGroup={projectGroupDialogs.handleEditProjectGroup}
         handleDeleteProjectGroup={projectGroupDialogs.handleDeleteProjectGroup}

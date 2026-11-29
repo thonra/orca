@@ -97,10 +97,11 @@ export type Repo = {
   hiddenAt?: number
   /** Relative paths to APFS-clone on macOS when possible, otherwise symlink, into new worktrees. Absent/empty creates none. */
   symlinkPaths?: string[]
-  /** Durable sidebar-only repo organization. Execution remains repo-scoped. */
+  /** Default Group for checkouts without an explicit workspace scope. */
   projectGroupId?: string | null
-  /** User-authored ordering inside the project group or ungrouped bucket. */
+  /** User-authored ordering in the default Group or at the root. */
   projectGroupOrder?: number
+  projectGroupMemberships?: ProjectGroupMembership[]
   /** Repo-specific source-control AI overrides. Missing fields inherit global settings. */
   sourceControlAi?: RepoSourceControlAiOverrides
   /** Project override of the host's cleanup rules; absent inherits them. */
@@ -113,6 +114,12 @@ export type Repo = {
   dictationTerms?: DictationTerm[]
   /** Browser profile new tabs in this repo use, on the repo's own host. Absent follows the Browser setting. */
   browserProfileId?: string
+}
+
+export type ProjectGroupMembership = {
+  groupId: string
+  scopeId: string
+  order?: number
 }
 
 /** Shared IPC shape for repos:getBaseRefDefault across main/preload/renderer; remoteCount avoids a second hint lookup. */

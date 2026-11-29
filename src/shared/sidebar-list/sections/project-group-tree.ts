@@ -3,6 +3,7 @@
 import type { ProjectGroup } from '../../project/groups/project-group-types'
 import type { ProjectSectionEntry, ProjectSectionRepo } from './project-section-grouping'
 import type { Repo } from '../../repository/repo-types'
+import { getProjectOrderInGroup } from '../../project/groups/project-group-membership'
 import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
 import {
   getDistinctProjectGroups,
@@ -43,7 +44,10 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
 
   const groupByProjectGroupId = new Map<string | null, [string, V][]>()
   for (const entry of entries) {
-    const projectGroupId = entry[1].repo?.projectGroupId ?? null
+    const projectGroupId =
+      entry[1].projectGroupId === undefined
+        ? (entry[1].repo?.projectGroupId ?? null)
+        : entry[1].projectGroupId
     const list = groupByProjectGroupId.get(projectGroupId) ?? []
     list.push(entry)
     groupByProjectGroupId.set(projectGroupId, list)
@@ -61,8 +65,19 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
     }
     // Use projectGroupOrder with repoOrder fallback so drag midpoint ranks match rendered order.
     return [...list].sort((left, right) => {
-      const leftRank = getEffectiveProjectGroupManualRank(left[1].repo, repoOrder)
-      const rightRank = getEffectiveProjectGroupManualRank(right[1].repo, repoOrder)
+      const rank = ({ repo, projectGroupId }: V) =>
+        getEffectiveProjectGroupManualRank(
+          repo && {
+            id: repo.id,
+            projectGroupOrder: getProjectOrderInGroup(
+              repo,
+              projectGroupId === undefined ? (repo.projectGroupId ?? null) : projectGroupId
+            )
+          },
+          repoOrder
+        )
+      const leftRank = rank(left[1])
+      const rightRank = rank(right[1])
       return leftRank - rightRank
     })
   }

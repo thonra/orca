@@ -7,6 +7,7 @@ import type { TaskSourceContext } from '../../../shared/work-items/task-source-c
 import type { WorkspaceSource as WorkspaceCreateTelemetrySource } from '../../../shared/workspace/creation/workspace-source'
 import type { WorkspaceStatus } from '../../../shared/worktree/types'
 import type { WorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
+import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
 import { buildComposerCardProps } from './composer-state/card-projection/composer-card-props'
 import {
   canResolveFolderSmartGitHubSubmit,
@@ -31,6 +32,7 @@ import type {
 
 export type UseComposerStateOptions = {
   initialRepoId?: string
+  initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope']
   initialEphemeralVmRecipeId?: string
   initialProjectGroupId?: string
   initialName?: string
@@ -81,7 +83,12 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
   const target = useComposerTargetState(options, COMPOSER_DECISIONS)
   const external = useComposerExternalSync(target)
   const source = useComposerSourceState(target, external)
-  const submit = useComposerSubmitOrchestration(target, external, source)
+  const submit = useComposerSubmitOrchestration(
+    target,
+    external,
+    source,
+    options.initialProjectGroupScope
+  )
   const model = assembleComposerModel(target, external, source, submit)
   const builtCard = buildComposerCardProps(model)
   const cardProps: ComposerCardProps = builtCard.cardProps

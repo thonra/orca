@@ -66,6 +66,7 @@ export function registerRepoHandlers(
   ipcMain.removeHandler('projectGroups:updateMany')
   ipcMain.removeHandler('projectGroups:delete')
   ipcMain.removeHandler('projectGroups:moveProject')
+  ipcMain.removeHandler('projectGroups:updateMembership')
   ipcMain.removeHandler('projectGroups:scanNested')
   ipcMain.removeHandler('projectGroups:cancelNestedScan')
   ipcMain.removeHandler('projectGroups:importNested')

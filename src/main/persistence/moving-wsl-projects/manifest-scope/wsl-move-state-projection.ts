@@ -1,3 +1,4 @@
+import { getProjectGroupIds } from '../../../../shared/project/groups/project-group-membership'
 // Compare stores independently of mover export so omitted rows remain visible after host/path normalization.
 import { getAutomationRunRepoId } from '../../../../shared/automations/history/automation-run-identity'
 import {
@@ -145,11 +146,10 @@ export function projectWslMoveState(
     scope.repoIds.has(getAutomationRunRepoId(automation))
   )
   const automationIds = new Set(automations.map((automation) => automation.id))
-  const groupIds = new Set(
-    [...repos, ...folderWorkspaces].flatMap((row) =>
-      row.projectGroupId ? [row.projectGroupId] : []
-    )
-  )
+  const groupIds = new Set([
+    ...repos.flatMap(getProjectGroupIds),
+    ...folderWorkspaces.map((folder) => folder.projectGroupId)
+  ])
   // Match reader precedence: identity metadata outranks legacy rows.
   const worktreeMeta = pickKeys(
     getAllWorktreeMetaForHost({ state }, scope.ownerHostId),

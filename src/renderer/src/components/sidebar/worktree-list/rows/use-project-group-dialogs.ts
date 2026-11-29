@@ -6,6 +6,7 @@ import { confirmUnsavedDiscard } from '@/store/slices/worktrees/teardown/removed
 import { translate } from '@/i18n/i18n'
 import { selectProjectGroupRemovalTargets } from '@/store/project-groups/project-group-removal-targets'
 import { getProjectGroupDefaultWorkingDirectory } from '../../../../../../shared/project/groups/project-groups'
+import { getProjectGroupIds } from '../../../../../../shared/project/groups/project-group-membership'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
@@ -80,6 +81,7 @@ export function useProjectGroupDialogs(args: {
 }) {
   const { repos, repoMap, projectGroups } = args
   const moveProjectToGroup = useAppStore((s) => s.moveProjectToGroup)
+  const updateMembership = useAppStore((s) => s.updateProjectGroupMembership)
   const createProjectGroup = useAppStore((s) => s.createProjectGroup)
   const updateProjectGroup = useAppStore((s) => s.updateProjectGroup)
   const deleteProjectGroupWithContainedProjects = useAppStore(
@@ -93,21 +95,33 @@ export function useProjectGroupDialogs(args: {
     setNameDialog({ type: 'create-from-repo', repo })
   }, [])
 
-  const handleMoveProjectToGroup = useCallback(
+  const handleAddProjectToGroup = useCallback(
     (repo: Repo, groupId: string) => {
-      if (repo.projectGroupId === groupId) {
-        return
-      }
-      void moveProjectToGroup(repo, groupId)
+      void updateMembership(repo, { kind: 'add', groupId })
     },
-    [moveProjectToGroup]
+    [updateMembership]
+  )
+
+  const handleMoveProjectToGroup = useCallback(
+    (repo: Repo, fromGroupId: string | null, groupId: string) => {
+      if (!fromGroupId && !repo.projectGroupMemberships?.length) {
+        void moveProjectToGroup(repo, groupId)
+      } else {
+        void updateMembership(repo, { kind: 'move', fromGroupId, groupId })
+      }
+    },
+    [moveProjectToGroup, updateMembership]
   )
 
   const handleRemoveProjectFromGroup = useCallback(
-    (repo: Repo) => {
-      void moveProjectToGroup(repo, null)
+    (repo: Repo, groupId: string) => {
+      if (!repo.projectGroupMemberships?.length && repo.projectGroupId === groupId) {
+        void moveProjectToGroup(repo, null)
+      } else {
+        void updateMembership(repo, { kind: 'remove', groupId })
+      }
     },
-    [moveProjectToGroup]
+    [moveProjectToGroup, updateMembership]
   )
 
   const handleRefreshProjectGroup = useCallback(
@@ -169,7 +183,9 @@ export function useProjectGroupDialogs(args: {
       if (nameDialog.type === 'create-from-repo') {
         const group = await createProjectGroup(name, getRepoExecutionHostId(nameDialog.repo))
         if (group) {
-          await moveProjectToGroup(nameDialog.repo, group.id)
+          await (getProjectGroupIds(nameDialog.repo).length > 0 && nameDialog.repo.kind !== 'folder'
+            ? updateMembership(nameDialog.repo, { kind: 'add', groupId: group.id })
+            : moveProjectToGroup(nameDialog.repo, group.id))
         }
         return
       }
@@ -191,7 +207,7 @@ export function useProjectGroupDialogs(args: {
         throw new Error('project_group_save_unconfirmed')
       }
     },
-    [createProjectGroup, moveProjectToGroup, nameDialog, updateProjectGroup]
+    [createProjectGroup, moveProjectToGroup, nameDialog, updateMembership, updateProjectGroup]
   )
 
   const deleteTargets = useMemo(() => {
@@ -273,6 +289,7 @@ export function useProjectGroupDialogs(args: {
     removeContainedProjects,
     deleteUnsavedTargets,
     handleCreateGroupFromRepo,
+    handleAddProjectToGroup,
     handleMoveProjectToGroup,
     handleRemoveProjectFromGroup,
     handleRefreshProjectGroup,

@@ -8,7 +8,7 @@ import type { WorkspaceStatusDefinition, Worktree } from '../worktree/types'
 import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { HiddenProjects } from '../project/catalog/hidden-projects'
 import { ALL_GROUP_KEY, PINNED_GROUP_KEY } from './sections/group-keys'
-import { appendOrderedGroups, type SectionAppendContext } from './sections/group-sections'
+import type { SectionAppendContext } from './sections/group-sections'
 
 import {
   getLaneHostWorktreeScope,
@@ -17,7 +17,7 @@ import {
 } from './hosts/host-labels'
 import {
   buildProjectGroupingIndex,
-  getProjectGroupingForRepo,
+  getProjectSectionPlacement,
   type ProjectSectionModel
 } from './sections/project-section-grouping'
 import { buildWorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
@@ -25,7 +25,7 @@ import { getWorktreeHostIdentity } from '../worktree/host-qualified-identity'
 import type { OrderedGroupEntry } from './sections/worktree-group-entry'
 
 import {
-  appendProjectGroupSections,
+  appendSidebarGroups,
   getProjectGroupOccurrencePaths
 } from './sections/project-group-sections'
 import { getSidebarLineageChildren } from './lineage/pinned-section-worktrees'
@@ -47,9 +47,10 @@ import type {
   WorktreeGroupBy
 } from './row-types'
 import { appendImportedWorktreeLines } from './sections/imported-worktree-lines'
-import { withRepoSectionDisplayLabels } from './sections/project-section-order'
 import { buildSidebarOccurrenceSections } from './sections/sidebar-row-plan-sections'
 import type { WorkspaceSortBy } from '../workspace-view/workspace-row-sort'
+import { filterProjectGroupLineage } from './lineage/project-group-lineage'
+import { getWorktreeProjectGroupId } from '../project/groups/project-group-membership'
 
 /** Everything the row builder reads. Pure data: no store, clock or client-specific state. */
 export type SidebarRowPlanInputs = {
@@ -135,7 +136,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   const projectGroupPaths = getProjectGroupOccurrencePaths(projectGroups)
   // Folder rows are occurrences too, so a folder parent nests its children like any other row.
   const folders = getSidebarFolderOccurrences(renderableFolderWorkspaces, inputs.hiddenProjects)
-  const lineageChildren = nestLineage
+  const projectedLineage = nestLineage
     ? getSidebarLineageChildren(
         worktrees,
         lineageById,
@@ -145,6 +146,16 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         folders.rows
       )
     : EMPTY_LINEAGE_CHILDREN
+  const lineageChildren =
+    groupBy === 'repo'
+      ? filterProjectGroupLineage(
+          folders.rows.length ? [...worktrees, ...folders.rows] : worktrees,
+          projectedLineage,
+          getWorktreeHostIdentity,
+          repoOf,
+          folders.isFolder
+        )
+      : projectedLineage
   const occurrencePlan = buildWorktreeOccurrencePlan({
     rows: folders.withPlacedRows(worktrees, lineageChildren),
     identityOf: getWorktreeHostIdentity,
@@ -152,7 +163,12 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     isPinned: (worktree) => worktree.isPinned === true && !folders.isFolder(worktree),
     duplicatePinned: pinnedDisplayPolicy === 'duplicate-in-groups',
     owningSectionKeyOf: (worktree) =>
-      getProjectGroupingForRepo(worktree.repoId, repoMap, projectIndex).key,
+      getProjectSectionPlacement(
+        worktree.repoId,
+        repoMap,
+        projectIndex,
+        getWorktreeProjectGroupId(repoOf(worktree), worktree.projectGroupScopeId)
+      ).key,
     projectIdOf: (worktree) => worktree.repoId,
     sectionsOf: ({ pinned, natural, displayRootByIdentity }) =>
       buildSidebarOccurrenceSections({
@@ -164,6 +180,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         folders,
         lineageChildren,
         repoMap,
+        repoOf,
         prGroupOf,
         workspaceStatuses,
         projectIndex,
@@ -284,21 +301,16 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       folderPairByIdentity: folders.pairByIdentity
     }
 
-    if (groupBy !== 'repo' || projectGroups.length === 0) {
-      appendOrderedGroups(
-        sectionContext,
-        groupBy === 'repo' ? withRepoSectionDisplayLabels(orderedGroups) : orderedGroups
-      )
-      return groupBy === 'repo' ? result : withImportedLines(result)
-    }
-
-    appendProjectGroupSections(sectionContext, {
+    appendSidebarGroups(sectionContext, {
       orderedGroups,
       projectGroups,
       folderWorkspaces: renderableFolderWorkspaces,
       projectOrderBy,
       repoOrder
     })
+    if (groupBy !== 'repo') {
+      return withImportedLines(result)
+    }
 
     return result
   }

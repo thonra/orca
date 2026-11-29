@@ -36,7 +36,7 @@ export function getEmptyProjectPlaceholderRepoIds(args: {
       continue
     }
     const hasNoWorktrees = (args.worktreesByRepo[repo.id]?.length ?? 0) === 0
-    if (hasNoWorktrees) {
+    if (hasNoWorktrees || repo.projectGroupMemberships?.length) {
       placeholderRepoIds.add(repo.id)
       continue
     }

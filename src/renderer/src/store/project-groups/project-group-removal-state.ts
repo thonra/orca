@@ -2,6 +2,7 @@ import { projectGroupHookTrustKey } from '../../../../shared/workspace-setup/hoo
 import type { AppState } from '../types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import { getProjectGroupSubtreeIds } from '../../../../shared/project/groups/project-groups'
+import { removeProjectGroupMemberships } from '../../../../shared/project/groups/project-group-membership'
 import {
   getRepoExecutionHostId,
   type ExecutionHostId
@@ -46,10 +47,8 @@ export function applyProjectGroupDeleteCascade(
         !ownsRowHost(getFolderWorkspaceHostId(workspace, state.projectGroups))
     ),
     repos: state.repos.map((repo) =>
-      repo.projectGroupId &&
-      deletedGroupIds.has(repo.projectGroupId) &&
       ownsRowHost(getRepoExecutionHostId(repo))
-        ? { ...repo, projectGroupId: null }
+        ? removeProjectGroupMemberships(repo, deletedGroupIds)
         : repo
     ),
     folderWorkspacePathStatuses: {}

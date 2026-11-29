@@ -2,6 +2,7 @@ import type { ProjectGroup } from '../../../../../../shared/project/groups/proje
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   getProjectGroupHeaderKey,
+  SCOPED_PROJECT_SECTION_PREFIX,
   PROJECTS_SECTION_GROUP_KEY
 } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
@@ -78,6 +79,12 @@ export function getSidebarRowRevealAncestorKeys(args: {
     // Why the last copy: same-id host copies render as that one (getDistinctProjectGroups).
     const group = args.projectGroups.findLast((candidate) => candidate.id === groupId)
     return getProjectGroupAncestorKeys(group?.parentGroupId, args.projectGroups)
+  }
+  if (args.rowKey.startsWith(SCOPED_PROJECT_SECTION_PREFIX)) {
+    const group = args.projectGroups.find(({ id }) =>
+      args.rowKey.endsWith(`,${JSON.stringify(id)}]`)
+    )
+    return getProjectGroupAncestorKeys(group?.id, args.projectGroups)
   }
   const keys = new Set<string>()
   for (const repoId of getRepoIdsFromHeaderRowKey(
