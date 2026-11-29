@@ -4064,6 +4064,10 @@
         "estimateValue": "Estimate {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Task source",
+        "folderTaskSourceHelp": "To use a Git project here, move it into this group from the sidebar.",
+        "folderWorkspaceGroup": "Group {{name}}",
+        "folderGroupUnavailable": "This group is unavailable.",
         "openExistingWorkspace": "Open existing workspace",
         "createMultiple": "Create more",
         "cbb47ee0dc": "Only available for local Git projects.",

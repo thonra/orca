@@ -33,6 +33,8 @@ type ProjectComboboxProps = {
   onAddProject?: () => void
   addProjectMenu?: ProjectComboboxAddProjectMenu
   placeholder?: string
+  ariaLabel?: string
+  disabled?: boolean
   triggerClassName?: string
   invalid?: boolean
   describedBy?: string
@@ -50,6 +52,8 @@ export default function ProjectCombobox({
   onAddProject,
   addProjectMenu,
   placeholder = 'Choose project',
+  ariaLabel,
+  disabled = false,
   triggerClassName,
   invalid = false,
   describedBy
@@ -79,7 +83,6 @@ export default function ProjectCombobox({
     open,
     setOpen,
     close: closeCombobox,
-    handleOpenChange: handleComboboxOpenChange,
     armedKey,
     arm,
     moveArm,
@@ -92,16 +95,9 @@ export default function ProjectCombobox({
     setCascadeOpen(false)
     closeCombobox()
   }, [closeCombobox])
-
-  const handleOpenChange = useCallback(
-    (next: boolean): void => {
-      if (!next) {
-        setCascadeOpen(false)
-      }
-      handleComboboxOpenChange(next)
-    },
-    [handleComboboxOpenChange]
-  )
+  if (disabled && open) {
+    close()
+  }
 
   const matches = useMemo(
     () => rankProjectOptions(options, query, recentIds),
@@ -114,6 +110,7 @@ export default function ProjectCombobox({
   const ambiguous = useMemo(() => getAmbiguousProjectOptionIds(options), [options])
   const selected = options.find((option) => option.id === value) ?? null
   const committed = selected !== null && query.length === 0
+  const selectionDescriptionId = `${listId}-selection`
 
   const commit = useCallback(
     (key: string | null): void => {
@@ -133,6 +130,9 @@ export default function ProjectCombobox({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>): void => {
+      if (event.defaultPrevented) {
+        return
+      }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault()
         setCascadeOpen(false)
@@ -195,16 +195,20 @@ export default function ProjectCombobox({
   )
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
       <Tooltip open={tooltipOpen && committed && !open} onOpenChange={setTooltipOpen}>
         <PopoverAnchor asChild>
           <TooltipTrigger asChild>
             <div
               data-project-combobox-root="true"
-              onClick={() => {
-                inputRef.current?.focus()
-                setOpen(true)
-              }}
+              onClick={
+                disabled
+                  ? undefined
+                  : () => {
+                      inputRef.current?.focus()
+                      setOpen(true)
+                    }
+              }
               className={cn(
                 COMBOBOX_FIELD_SHELL,
                 invalid && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
@@ -220,13 +224,20 @@ export default function ProjectCombobox({
                   type="text"
                   role="combobox"
                   data-project-combobox-root="true"
-                  aria-label={t('auto.components.new.workspace.ProjectCombobox.label', 'Project')}
+                  aria-label={
+                    ariaLabel ?? t('auto.components.new.workspace.ProjectCombobox.label', 'Project')
+                  }
                   aria-expanded={open}
                   aria-controls={listId}
                   aria-autocomplete="list"
                   aria-activedescendant={open && armedKey ? `${listId}-armed` : undefined}
                   aria-invalid={invalid ? true : undefined}
-                  aria-describedby={describedBy}
+                  aria-describedby={
+                    committed
+                      ? [selectionDescriptionId, describedBy].filter(Boolean).join(' ')
+                      : describedBy
+                  }
+                  disabled={disabled}
                   value={query}
                   placeholder={committed ? '' : placeholder}
                   onChange={(event) => {
@@ -254,6 +265,7 @@ export default function ProjectCombobox({
                 />
                 {committed && selected ? (
                   <div
+                    id={selectionDescriptionId}
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 flex min-w-0 items-center text-sm"
                   >
@@ -263,6 +275,7 @@ export default function ProjectCombobox({
               </div>
               <button
                 type="button"
+                disabled={disabled}
                 tabIndex={-1}
                 aria-label={t(
                   'auto.components.new.workspace.ProjectCombobox.browse',

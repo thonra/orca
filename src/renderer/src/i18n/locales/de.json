@@ -4033,6 +4033,10 @@
         "estimateValue": "Schätzung {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Aufgabenquelle",
+        "folderTaskSourceHelp": "Um hier ein Git-Projekt zu verwenden, verschiebe es über die Seitenleiste in diese Gruppe.",
+        "folderWorkspaceGroup": "Gruppe {{name}}",
+        "folderGroupUnavailable": "Diese Gruppe ist nicht verfügbar.",
         "openExistingWorkspace": "Bestehenden Arbeitsbereich öffnen",
         "createMultiple": "Weitere erstellen",
         "cbb47ee0dc": "Nur für lokale Git-Projekte verfügbar.",

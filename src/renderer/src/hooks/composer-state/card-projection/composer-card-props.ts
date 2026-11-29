@@ -73,6 +73,7 @@ export function buildComposerCardProps(state: ComposerModel) {
     handleSmartJiraIssueSelect,
     handleSmartLinearIssueSelect,
     handleSparseSelectPreset,
+    initialProjectGroupId,
     isProjectGroupTarget,
     linkDirectLoading,
     linkItemsLoading,
@@ -159,7 +160,8 @@ export function buildComposerCardProps(state: ComposerModel) {
     onEphemeralVmRecipeChange: setSelectedEphemeralVmRecipeId,
     ephemeralVmRecipeError:
       isProjectGroupTarget || !ephemeralVmsEnabled ? null : ephemeralVmRecipeError,
-    repoBackedSearchRepos: isProjectGroupTarget ? folderSourceRepos : undefined,
+    repoBackedSearchRepos:
+      isProjectGroupTarget && !initialProjectGroupId ? folderSourceRepos : undefined,
     repoBackedSourcesDisabled: isProjectGroupTarget ? folderSourceRepos.length === 0 : false,
     allowSmartNameAddProject: !isProjectGroupTarget,
     smartNameRepoSwitchTarget: isProjectGroupTarget ? 'task-source' : 'project',

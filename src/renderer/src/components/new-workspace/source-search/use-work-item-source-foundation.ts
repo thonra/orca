@@ -19,23 +19,20 @@ import { useJiraUrlSource } from './use-jira-url-source'
 import { useLinearSourceConnection } from './use-linear-source-connection'
 import { useSmartWorkspaceFieldAvailability } from './use-smart-workspace-field-availability'
 import { useWorkItemSourceState } from './use-work-item-source-state'
+import { useRepoBackedWorkItemSearch } from './use-repo-backed-work-item-search'
 import { useJiraComposerProject } from './use-jira-composer-project'
 import { useComposerSourceScope } from './use-composer-source-scope'
 import type { LinearIssueData } from '@/store/slices/linear/linear-issue-read'
 import type { LinearIssueView } from '@/store/slices/linear/linear-issue-read-lifecycle'
 import type { LinearIssue } from '../../../../../shared/linear/issue-types'
 import { localPreflightContextKey } from '../../../runtime/hosts/preflight/local-preflight-context-key'
-import type {
-  NormalizedWorkItemSourceSearchProps,
-  RepoBackedSearchTarget
-} from '../name-field/smart-workspace-name-field-model'
+import type { NormalizedWorkItemSourceSearchProps } from '../name-field/smart-workspace-name-field-model'
 
 export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearchProps) {
   const {
     repos,
     repoId,
     githubSourceContext: githubSourceContextOverride,
-    repoBackedSearchRepos,
     textOnly,
     value,
     disabled,
@@ -113,33 +110,11 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
           : null,
     [props.gitlabSourceContext, selectedRepo]
   )
-  const repoBackedSearchTargets = useMemo<RepoBackedSearchTarget[]>(
-    () =>
-      (repoBackedSearchRepos.length > 0
-        ? repoBackedSearchRepos
-        : selectedRepo
-          ? [selectedRepo]
-          : []
-      ).map((repo) => ({
-        repo,
-        githubSourceContext:
-          repo.id === selectedRepo?.id && githubSourceContext?.provider === 'github'
-            ? githubSourceContext
-            : buildTaskSourceContextFromRepo({
-                provider: 'github',
-                projectId: repo.id,
-                repo
-              }),
-        gitlabSourceContext:
-          repo.id === selectedRepo?.id && gitlabSourceContext?.provider === 'gitlab'
-            ? gitlabSourceContext
-            : buildTaskSourceContextFromRepo({
-                provider: 'gitlab',
-                projectId: repo.id,
-                repo
-              })
-      })),
-    [githubSourceContext, gitlabSourceContext, repoBackedSearchRepos, selectedRepo]
+  const state = useWorkItemSourceState(textOnly, value)
+  const { repoBackedSearchTargets, githubItems, gitlabItems } = useRepoBackedWorkItemSearch(
+    props,
+    state,
+    { selectedRepo, githubSourceContext, gitlabSourceContext }
   )
   const linearSourceContext = useMemo(
     () =>
@@ -154,7 +129,6 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
           : null,
     [props.linearSourceContext, selectedRepo]
   )
-  const state = useWorkItemSourceState(textOnly, value)
   // Why: Linear's status must come from the host the search runs on, not the focused one (#32924).
   const hasLinearSearchSource = linearSourceContext !== null
   const linearConnection = useLinearSourceConnection({
@@ -263,6 +237,8 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
   return {
     ...props,
     ...state,
+    githubItems,
+    gitlabItems,
     linearIssueResult,
     refreshLinearSourceConnection: (
       view: LinearIssueView<LinearIssueData>,

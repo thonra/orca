@@ -3271,6 +3271,10 @@
         "estimateValue": "見積もり {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "タスクのソース",
+        "folderTaskSourceHelp": "ここで Git プロジェクトを使うには、サイドバーからこのグループに移動してください。",
+        "folderWorkspaceGroup": "グループ {{name}}",
+        "folderGroupUnavailable": "このグループは利用できません。",
         "openExistingWorkspace": "既存のワークスペースを開く",
         "cbb47ee0dc": "ローカル Git プロジェクトでのみ使用できます。",
         "d861de981b": "まばらなチェックアウト",

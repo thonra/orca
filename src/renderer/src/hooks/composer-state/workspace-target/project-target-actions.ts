@@ -53,6 +53,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
+import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 import { resolveWorkspaceCreationRepoId } from '@/lib/workspace/creation/project-host-workspace-target'
 
 export function useProjectTargetActions(input: ProjectTargetActionsInput) {
@@ -101,7 +102,7 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
       sourceRepos: readonly Repo[],
       sourceGroups: readonly ProjectGroup[]
     ): void => {
-      const nextSourceRepo = getFolderSourceRepos(sourceRepos, sourceGroups, group)[0]
+      const nextSourceRepo = pickerRepos(getFolderSourceRepos(sourceRepos, sourceGroups, group))[0]
       smartSourceSelectionRef.current = null
       setSelectedProjectGroupId(group.id)
       setProjectError(null)

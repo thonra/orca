@@ -145,7 +145,7 @@ export function useDraftTargetSync(state: DraftTargetSyncInput): void {
     if (repoId && folderSourceRepos.some((repo) => repo.id === repoId)) {
       return
     }
-    setRepoId(folderSourceRepos[0]?.id ?? '')
+    setRepoId(pickerRepos(folderSourceRepos)[0]?.id ?? '')
   }, [folderSourceRepos, repoId, selectedProjectGroup, setRepoId])
 
   // Load presets before sparse mode: its Advanced dropdown is always visible.

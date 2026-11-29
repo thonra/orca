@@ -4033,6 +4033,10 @@
         "estimateValue": "Tahmin {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Görev kaynağı",
+        "folderTaskSourceHelp": "Burada bir Git projesi kullanmak için projeyi kenar çubuğundan bu gruba taşıyın.",
+        "folderWorkspaceGroup": "Grup {{name}}",
+        "folderGroupUnavailable": "Bu grup kullanılamıyor.",
         "openExistingWorkspace": "Mevcut çalışma alanını aç",
         "createMultiple": "Daha fazla oluştur",
         "cbb47ee0dc": "Yalnızca yerel Git projeleri için kullanılabilir.",

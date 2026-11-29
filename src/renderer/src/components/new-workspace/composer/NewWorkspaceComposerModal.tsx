@@ -214,7 +214,12 @@ function QuickTabBody({
       : undefined
   const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
   const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
-  const createDisabled = formDisabled || !launchSelection.ready
+  const folderWorkspaceEntry = Boolean(modalData.initialProjectGroupId)
+  const isFolderWorkspaceTarget = cardProps.projectOptions.some(
+    (option) => option.kind === 'project-group' && option.id === cardProps.selectedProjectId
+  )
+  const createDisabled =
+    formDisabled || !launchSelection.ready || (folderWorkspaceEntry && !isFolderWorkspaceTarget)
 
   const handleQuickAgentChange = useCallback(
     (
@@ -285,10 +290,6 @@ function QuickTabBody({
     modalData,
     cardProps
   ])
-  const selectedProjectOption = cardProps.projectOptions.find(
-    (option) => option.id === cardProps.selectedProjectId
-  )
-  const isFolderWorkspaceTarget = selectedProjectOption?.kind === 'project-group'
   const {
     addProjectOpen,
     addProjectMounted,
@@ -300,15 +301,16 @@ function QuickTabBody({
     preserveTargetOnChange
   } = useComposerHostedAddProject({
     nameInputRef,
-    keepFolderWorkspaceTarget: isFolderWorkspaceTarget,
+    keepFolderWorkspaceTarget: folderWorkspaceEntry || isFolderWorkspaceTarget,
     selectAddedProjectRepo,
     selectAddedProjectGroup
   })
-  const primaryActionLabel = isFolderWorkspaceTarget
-    ? getFolderWorkspacePrimaryActionLabel(t)
-    : cardProps.selectedRepoIsGit
-      ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
-      : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
+  const primaryActionLabel =
+    folderWorkspaceEntry || isFolderWorkspaceTarget
+      ? getFolderWorkspacePrimaryActionLabel(t)
+      : cardProps.selectedRepoIsGit
+        ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
+        : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
 
   // Let Radix own Escape for the topmost layer. This dialog auto-focuses input, so page-style blur-first handling swallowed its first Escape.
   const nestedDialogOpen = agentSettingsOpen || addProjectOpen || nestedDialogCount > 0
@@ -343,7 +345,7 @@ function QuickTabBody({
     <>
       <DialogHeader className="gap-1">
         <DialogTitle className="text-base font-semibold">
-          {isFolderWorkspaceTarget
+          {folderWorkspaceEntry || isFolderWorkspaceTarget
             ? t(
                 'auto.components.sidebar.FolderWorkspaceComposerDialog.title',
                 'Create Folder Workspace'
@@ -373,6 +375,7 @@ function QuickTabBody({
         }
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
+        folderWorkspaceEntry={folderWorkspaceEntry}
         onProjectChange={preserveTargetOnChange(cardProps.onProjectChange)}
         onRepoChange={preserveTargetOnChange(cardProps.onRepoChange)}
         onProjectHostSetupChange={preserveTargetOnChange(cardProps.onProjectHostSetupChange)}
