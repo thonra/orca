@@ -96,7 +96,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
           </SheetHeader>
         </div>
         <div className="min-h-0 overflow-y-auto scrollbar-sleek">
-          <div className="grid gap-5 px-4 py-4">
+          <div className="grid grid-cols-1 gap-5 px-4 py-4">
             {error ? (
               <div className="grid justify-items-start gap-2">
                 <p role="alert" className="text-sm text-destructive">
@@ -156,7 +156,7 @@ function BookmarkContextPreview({
         {t('bookmarks.previewContext', 'Agent startup context for the current workspace')}
       </summary>
       {context ? (
-        <pre className="mt-2 whitespace-pre-wrap break-words rounded-md border bg-muted p-3 text-xs">
+        <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted p-3 text-xs">
           {context}
         </pre>
       ) : (
