@@ -3,6 +3,7 @@ import { FolderPlus, LoaderCircle, PlugZap } from 'lucide-react'
 import type { AddRemoteHostMode } from '@/components/sidebar/host-admission/ssh/AddRemoteHostDialog'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import { AddProjectMenu } from '@/components/sidebar/project-admission/menu/AddProjectMenu'
+import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ProjectCombobox from '@/components/new-workspace/project-selection/ProjectCombobox'
@@ -38,6 +39,10 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   | 'ephemeralVmRecipeError'
 > & {
   disabled?: boolean
+  folderTaskSource?: Pick<
+    NewWorkspaceComposerCardProps,
+    'eligibleRepos' | 'repoId' | 'onRepoChange'
+  >
   projectDescriptionId: string
   onAddProject: () => void
   onAddProjectEntryRequest?: (request: AddRepoDialogEntryRequest) => void
@@ -62,6 +67,7 @@ export function NewWorkspaceComposerProjectSection({
   disabled = false,
   projectOptions = EMPTY_PROJECT_OPTIONS,
   selectedProjectId = null,
+  folderTaskSource,
   onProjectChange,
   projectError,
   showAddProjectButton = true,
@@ -73,7 +79,7 @@ export function NewWorkspaceComposerProjectSection({
   onAddProjectEntryRequest,
   handleOpenRemoteHostDialog,
   focusNameInput,
-  shouldShowRunTargetPicker,
+  shouldShowRunTargetPicker: hasRunTargets,
   projectHostSetupOptions,
   selectedProjectHostSetupId,
   selectedRepoExecutionHostId,
@@ -96,6 +102,63 @@ export function NewWorkspaceComposerProjectSection({
   selectedProjectName
 }: NewWorkspaceComposerProjectSectionProps): React.JSX.Element {
   const t = useTranslate()
+  const folderWorkspaceEntry = folderTaskSource !== undefined
+  const shouldShowRunTargetPicker = !folderWorkspaceEntry && hasRunTargets
+  const folderGroup = folderWorkspaceEntry
+    ? projectOptions.find(
+        (option) => option.kind === 'project-group' && option.id === selectedProjectId
+      )
+    : undefined
+  const projectSectionDisabled = disabled || (folderWorkspaceEntry && !folderGroup)
+  const folderTaskSourceLabel = folderWorkspaceEntry
+    ? t('auto.components.NewWorkspaceComposerCard.folderTaskSource', 'Task source')
+    : undefined
+  const pickerError =
+    folderWorkspaceEntry && !folderGroup
+      ? t(
+          'auto.components.NewWorkspaceComposerCard.folderGroupUnavailable',
+          'This group is unavailable.'
+        )
+      : projectError
+  const folderSourceRepos = folderTaskSource?.eligibleRepos
+  const selectedFolderSourceRepoId = folderTaskSource?.repoId
+  const pickerOptions = useMemo(() => {
+    if (!folderSourceRepos) {
+      return projectOptions
+    }
+    return folderGroup
+      ? pickerRepos(folderSourceRepos, selectedFolderSourceRepoId).map((repo) => ({
+          kind: 'project' as const,
+          id: repo.id,
+          projectId: repo.id,
+          repo,
+          displayName: repo.displayName,
+          badgeColor: repo.badgeColor,
+          detail: repo.path
+        }))
+      : EMPTY_PROJECT_OPTIONS
+  }, [folderSourceRepos, folderGroup, projectOptions, selectedFolderSourceRepoId])
+  const pickerDescription =
+    pickerError ??
+    (folderWorkspaceEntry
+      ? t(
+          'auto.components.NewWorkspaceComposerCard.folderTaskSourceHelp',
+          'To use a Git project here, move it into this group from the sidebar.'
+        )
+      : pickerOptions.length === 0
+        ? (emptyProjectMessage ??
+          t(
+            'auto.components.NewWorkspaceComposerCard.addProjectBeforeWorkspace',
+            'Add a project before creating a workspace.'
+          ))
+        : null)
+  const handlePickerChange = folderTaskSource
+    ? (sourceRepoId: string): void => {
+        if (sourceRepoId !== folderTaskSource.repoId) {
+          folderTaskSource.onRepoChange(sourceRepoId)
+        }
+      }
+    : onProjectChange
   const addProjectLabel = t('auto.components.NewWorkspaceComposerCard.d6b0a96f32', 'Add project')
   const defaultAddProjectHostId = useMemo(
     () =>
@@ -126,12 +189,21 @@ export function NewWorkspaceComposerProjectSection({
     [defaultAddProjectHostId, handleOpenRemoteHostDialog, onAddProjectEntryRequest]
   )
   return (
-    <fieldset disabled={disabled} className="space-y-1">
+    <fieldset disabled={projectSectionDisabled} className="space-y-1">
+      {folderGroup ? (
+        <p className="truncate text-xs text-muted-foreground">
+          {t('auto.components.NewWorkspaceComposerCard.folderWorkspaceGroup', 'Group {{name}}', {
+            name: folderGroup.displayName
+          })}
+        </p>
+      ) : null}
       <div className={cn('grid gap-3', shouldShowRunTargetPicker && 'grid-cols-2')}>
         <div className="min-w-0 space-y-1">
           <div className="flex h-5 items-center justify-between gap-2">
             <label className="text-xs font-medium text-muted-foreground">
-              {projectLabel ?? t('auto.components.NewWorkspaceComposerCard.969a8bff66', 'Project')}
+              {folderTaskSourceLabel ??
+                projectLabel ??
+                t('auto.components.NewWorkspaceComposerCard.969a8bff66', 'Project')}
             </label>
             {showAddProjectButton ? (
               onAddProjectEntryRequest ? (
@@ -177,36 +249,45 @@ export function NewWorkspaceComposerProjectSection({
           </div>
           <div className="space-y-1" data-contextual-tour-target="workspace-creation-project">
             <ProjectCombobox
-              options={projectOptions}
-              value={getSelectedNewWorkspaceProjectOptionId(
-                projectOptions,
-                selectedProjectId,
-                selectedProjectHostSetupId,
-                selectedRepoExecutionHostId
-              )}
-              onValueChange={onProjectChange}
+              options={pickerOptions}
+              value={
+                folderTaskSource
+                  ? selectedFolderSourceRepoId || null
+                  : getSelectedNewWorkspaceProjectOptionId(
+                      projectOptions,
+                      selectedProjectId,
+                      selectedProjectHostSetupId,
+                      selectedRepoExecutionHostId
+                    )
+              }
+              onValueChange={handlePickerChange}
               onValueSelected={focusNameInput}
               onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
               addProjectMenu={comboboxAddProjectMenu}
               placeholder={
-                projectPlaceholder ??
-                t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')
+                folderWorkspaceEntry
+                  ? t(
+                      'auto.components.task.project.source.combobox.chooseSource',
+                      'Choose task source'
+                    )
+                  : (projectPlaceholder ??
+                    t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project'))
               }
+              ariaLabel={folderTaskSourceLabel}
+              disabled={projectSectionDisabled}
               triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
-              invalid={Boolean(projectError)}
-              describedBy={projectDescriptionId}
+              invalid={Boolean(pickerError)}
+              describedBy={pickerDescription ? projectDescriptionId : undefined}
             />
-            {projectError ? (
-              <p id={projectDescriptionId} className="text-[11px] text-destructive">
-                {projectError}
-              </p>
-            ) : projectOptions.length === 0 ? (
-              <p id={projectDescriptionId} className="text-[11px] text-muted-foreground">
-                {emptyProjectMessage ??
-                  t(
-                    'auto.components.NewWorkspaceComposerCard.addProjectBeforeWorkspace',
-                    'Add a project before creating a workspace.'
-                  )}
+            {pickerDescription ? (
+              <p
+                id={projectDescriptionId}
+                className={cn(
+                  'text-2xs',
+                  pickerError ? 'text-destructive' : 'text-muted-foreground'
+                )}
+              >
+                {pickerDescription}
               </p>
             ) : null}
           </div>

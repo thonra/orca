@@ -172,7 +172,10 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
           name: smartGitHubMetadata?.workspaceName ?? name,
           lastAutoName: lastAutoNameRef.current,
           linkedWorkItem: submitLinkedWorkItem,
-          linkedTaskSourceContext: taskSourceContext,
+          linkedTaskSourceContext:
+            smartGitHubResolution.kind === 'metadata-only'
+              ? smartGitHubResolution.sourceContext
+              : taskSourceContext,
           note,
           quickAgent: agent,
           launchChoice: options?.launchChoice,

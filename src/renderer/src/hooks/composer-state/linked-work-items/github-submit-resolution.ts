@@ -4,10 +4,12 @@ type GitHubSubmitResolutionInput = Pick<
   ComposerModel,
   | 'branchAutoNameRef'
   | 'folderSourceRepos'
+  | 'initialProjectGroupId'
   | 'isProjectGroupTarget'
   | 'lastAutoNameRef'
   | 'linkedWorkItem'
   | 'name'
+  | 'repoId'
   | 'selectedRepo'
   | 'selectedRepoGitHubSourceContext'
   | 'selectedRepoIsGit'
@@ -26,7 +28,6 @@ type GitHubSubmitResolutionInput = Pick<
   | 'setName'
   | 'setPushTarget'
   | 'setStartFromResetHint'
-  | 'settings'
   | 'smartSourceSelectionRef'
 >
 
@@ -42,7 +43,6 @@ import {
   lookupSmartGitHubSubmitItem
 } from '@/lib/work-items/github/smart-github-submit'
 import { getForkPushWarning } from '../../../../../shared/new-workspace/fork-push-warning'
-import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { buildTaskSourceContextFromRepo } from '../../../../../shared/work-items/task-source-context'
 import {
   lookupGitHubWorkItemForSource,
@@ -51,6 +51,7 @@ import {
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import {
   type PendingSmartGitHubSubmitResolution,
+  getFolderGitHubItemSourceContext,
   getGitHubLinkedWorkItemIdentity
 } from './source-selection-decisions'
 
@@ -60,10 +61,12 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
   const {
     branchAutoNameRef,
     folderSourceRepos,
+    initialProjectGroupId,
     isProjectGroupTarget,
     lastAutoNameRef,
     linkedWorkItem,
     name,
+    repoId,
     selectedRepo,
     selectedRepoGitHubSourceContext,
     selectedRepoIsGit,
@@ -159,39 +162,43 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
       if (!intent) {
         return { kind: 'none' }
       }
+      const folderLookupRepos =
+        initialProjectGroupId && intent.kind === 'hash-number'
+          ? folderSourceRepos.filter((repo) => repo.id === repoId)
+          : folderSourceRepos
+      if (isProjectGroupTarget && folderLookupRepos.length === 0) {
+        return { kind: 'none' }
+      }
 
       const submitSelection = { kind: 'github-submit-lookup', query: name } as const
       smartSourceSelectionRef.current = submitSelection
+      const lookupItem = (
+        repo: NonNullable<typeof selectedRepo>,
+        sourceContext: typeof selectedRepoGitHubSourceContext
+      ) =>
+        lookupSmartGitHubSubmitItem({
+          repoPath: repo.path,
+          repoId: repo.id,
+          sourceContext,
+          intent,
+          workItem: lookupGitHubWorkItemForSource,
+          workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
+        })
       const item = isProjectGroupTarget
         ? (
             await Promise.all(
-              folderSourceRepos.filter(isGitRepoKind).map((repo) =>
-                lookupSmartGitHubSubmitItem({
-                  repoPath: repo.path,
-                  repoId: repo.id,
-                  sourceContext: buildTaskSourceContextFromRepo({
-                    provider: 'github',
-                    projectId: repo.id,
-                    repo
-                  }),
-                  intent,
-                  workItem: lookupGitHubWorkItemForSource,
-                  workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
-                }).catch(() => null)
+              folderLookupRepos.map((repo) =>
+                lookupItem(
+                  repo,
+                  buildTaskSourceContextFromRepo({ provider: 'github', projectId: repo.id, repo })
+                ).catch(() => null)
               )
             )
           )
             .filter((candidate): candidate is GitHubWorkItem => candidate !== null)
             .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0]
         : selectedRepo && selectedRepoIsGit
-          ? await lookupSmartGitHubSubmitItem({
-              repoPath: selectedRepo.path,
-              repoId: selectedRepo.id,
-              sourceContext: selectedRepoGitHubSourceContext,
-              intent,
-              workItem: lookupGitHubWorkItemForSource,
-              workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
-            })
+          ? await lookupItem(selectedRepo, selectedRepoGitHubSourceContext)
           : null
       if (!item) {
         throw new Error(
@@ -217,6 +224,9 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
             })
           : null
       const smartGitHubMetadata = getSmartGitHubSubmitResolution(item)
+      const sourceContext = isProjectGroupTarget
+        ? getFolderGitHubItemSourceContext(folderSourceRepos, item)
+        : selectedRepoGitHubSourceContext
       const resolution: Exclude<PendingSmartGitHubSubmitResolution, { kind: 'none' }> = prStartPoint
         ? {
             ...smartGitHubMetadata,
@@ -228,10 +238,7 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
               ? { branchNameOverride: prStartPoint.branchNameOverride }
               : {})
           }
-        : {
-            ...smartGitHubMetadata,
-            kind: 'metadata-only'
-          }
+        : { ...smartGitHubMetadata, kind: 'metadata-only', sourceContext }
       if (smartSourceSelectionRef.current !== submitSelection) {
         return resolution
       }
@@ -243,7 +250,7 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
       setLinkedGitLabIssue(null)
       setLinkedGitLabMR(null)
       setLinkedWorkItem(resolution.linkedWorkItem)
-      setLinkedTaskSourceContext(selectedRepoGitHubSourceContext)
+      setLinkedTaskSourceContext(sourceContext)
       setName(resolution.workspaceName)
       lastAutoNameRef.current = resolution.workspaceName
       if (prStartPoint) {
@@ -268,9 +275,11 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
       return resolution
     }, [
       folderSourceRepos,
+      initialProjectGroupId,
       isProjectGroupTarget,
       linkedWorkItem,
       name,
+      repoId,
       selectedRepo,
       selectedRepoGitHubSourceContext,
       selectedRepoIsGit,

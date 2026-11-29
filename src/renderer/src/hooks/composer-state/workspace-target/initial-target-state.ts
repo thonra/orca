@@ -93,8 +93,11 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     actionableHostIds
   })
 
-  const resolvedInitialRepoId =
-    resolvedInitialWorkspaceTarget.status === 'ready'
+  const initialFolderProjectGroupId = initialProjectGroupId ?? draftProjectGroupId
+
+  const resolvedInitialRepoId = initialFolderProjectGroupId
+    ? (initialRepoId ?? draftRepoId ?? '')
+    : resolvedInitialWorkspaceTarget.status === 'ready'
       ? resolvedInitialWorkspaceTarget.target.repoId
       : initialWorkspaceTarget
         ? (draftRepoId ?? initialRepoId ?? '')
@@ -124,8 +127,6 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
         ? resolvedInitialWorkspaceTarget.target.hostId
         : null
     )
-
-  const initialFolderProjectGroupId = initialProjectGroupId ?? draftProjectGroupId
 
   const initialFolderProjectGroup = findActionableFolderProjectGroup({
     projectGroups,

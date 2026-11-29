@@ -122,18 +122,25 @@ export function useWorkItemSourceSearch({
     linearQuery
   })
   const resolveRow = useCallback(
-    (row: (typeof presentation.rows)[number]) =>
-      resolveWorkItemSourceRow(
+    (row: (typeof presentation.rows)[number]) => {
+      const folderTarget =
+        crossRepoSwitchTarget === 'task-source' && row.kind === 'github'
+          ? foundation.repoBackedSearchTargets.find((target) => target.repo.id === row.item.repoId)
+          : undefined
+      return resolveWorkItemSourceRow(
         row,
         {
-          github: foundation.githubSourceContext,
-          gitlab: foundation.gitlabSourceContext ?? null,
+          github: folderTarget?.githubSourceContext ?? foundation.githubSourceContext,
+          gitlab: foundation.gitlabSourceContext,
           linear: foundation.linearSourceContext,
           jira: foundation.jiraSource.boundSourceContext ?? foundation.jiraSourceContext
         },
         foundation.jiraConnectionStatus?.sites
-      ),
+      )
+    },
     [
+      crossRepoSwitchTarget,
+      foundation.repoBackedSearchTargets,
       foundation.githubSourceContext,
       foundation.gitlabSourceContext,
       foundation.linearSourceContext,

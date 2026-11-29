@@ -6,13 +6,13 @@ type GitHubProviderSelectionInput = Pick<
   | 'baseBranchNamesWorkspace'
   | 'branchAutoNameRef'
   | 'eligibleRepos'
+  | 'folderSourceRepos'
   | 'handleBaseBranchPrSelect'
   | 'isProjectGroupTarget'
   | 'lastAutoNameRef'
   | 'linkedWorkItem'
   | 'name'
   | 'selectedRepo'
-  | 'selectedRepoGitHubSourceContext'
   | 'setBaseBranch'
   | 'setBranchNameOverride'
   | 'setBranchNameOverridePreservesNameEdits'
@@ -46,7 +46,10 @@ import { resolveGitHubPrStartPointForRepo } from '@/lib/source-control/review/gi
 import { getForkPushWarning } from '../../../../../shared/new-workspace/fork-push-warning'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import type { SmartGitHubPrStartPointSelection } from './source-selection-decisions'
+import {
+  getFolderGitHubItemSourceContext,
+  type SmartGitHubPrStartPointSelection
+} from './source-selection-decisions'
 
 export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) {
   const {
@@ -54,13 +57,13 @@ export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) 
     baseBranchNamesWorkspace,
     branchAutoNameRef,
     eligibleRepos,
+    folderSourceRepos,
     handleBaseBranchPrSelect,
     isProjectGroupTarget,
     lastAutoNameRef,
     linkedWorkItem,
     name,
     selectedRepo,
-    selectedRepoGitHubSourceContext,
     setBaseBranch,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
@@ -94,7 +97,7 @@ export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) 
         setLinkedGitLabIssue(null)
         setLinkedGitLabMR(null)
         setLinkedWorkItem(linkedItem)
-        setLinkedTaskSourceContext(selectedRepoGitHubSourceContext)
+        setLinkedTaskSourceContext(getFolderGitHubItemSourceContext(folderSourceRepos, item))
         const nextName = getLinkedItemDisplayName(linkedItem)
         if (
           nextName &&
@@ -179,12 +182,12 @@ export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) 
       applyLinkedWorkItem,
       baseBranchNamesWorkspace,
       eligibleRepos,
+      folderSourceRepos,
       handleBaseBranchPrSelect,
       isProjectGroupTarget,
       name,
       linkedWorkItem,
       selectedRepo,
-      selectedRepoGitHubSourceContext,
       branchAutoNameRef,
       lastAutoNameRef,
       setBaseBranch,

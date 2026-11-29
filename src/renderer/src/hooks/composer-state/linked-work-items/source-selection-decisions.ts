@@ -1,6 +1,13 @@
 import type { GitHubPrStartPoint, GitPushTarget } from '../../../../../shared/worktree/types'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
+import type { Repo } from '../../../../../shared/repository/repo-types'
+import {
+  buildTaskSourceContextFromRepo,
+  type TaskSourceContext
+} from '../../../../../shared/work-items/task-source-context'
+import { parseGitHubIssueOrPRLink } from '../../../../../shared/github/repositories/links'
+import { getWorkItemRepo } from '@/lib/work-items/work-item-repo-row'
 import { getWorkspaceSourceProvider } from '../../../../../shared/new-workspace/workspace-source'
 import type { LinkedWorkItemSummary } from '@/lib/workspace/creation/new-workspace'
 import type { SmartGitHubSubmitResolution } from '@/lib/work-items/github/smart-github-submit'
@@ -11,7 +18,10 @@ import {
 
 export type PendingSmartGitHubSubmitResolution =
   | { kind: 'none' }
-  | (SmartGitHubSubmitResolution & { kind: 'metadata-only' })
+  | (SmartGitHubSubmitResolution & {
+      kind: 'metadata-only'
+      sourceContext: TaskSourceContext | null
+    })
   | (SmartGitHubSubmitResolution & {
       kind: 'pr-start-point'
       baseBranch: string
@@ -31,6 +41,23 @@ export type SmartSourceSelection =
   | SmartGitHubPrStartPointSelection
   | { kind: 'gitlab-mr'; repoId: string; item: GitLabWorkItem }
   | { kind: 'github-submit-lookup'; query: string }
+
+export function getFolderGitHubItemSourceContext(
+  repos: readonly Repo[],
+  item: GitHubWorkItem
+): TaskSourceContext | null {
+  const repo = getWorkItemRepo(repos, item)
+  if (!repo) {
+    return null
+  }
+  const link = parseGitHubIssueOrPRLink(item.url)
+  return buildTaskSourceContextFromRepo({
+    provider: 'github',
+    projectId: repo.id,
+    repo,
+    providerIdentity: link ? { provider: 'github', ...link.slug } : null
+  })
+}
 
 export function getGitHubLinkedWorkItemIdentity(
   item: LinkedWorkItemSummary | null | undefined

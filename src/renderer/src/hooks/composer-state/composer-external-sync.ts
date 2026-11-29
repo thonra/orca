@@ -73,10 +73,12 @@ export function useComposerExternalSync(target: ComposerTargetState): ComposerEx
   const githubSubmitResolution = useGitHubSubmitResolution({
     branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
     folderSourceRepos: target.runtimeTargetSelection.folderSourceRepos,
+    initialProjectGroupId: target.composerTargetStore.initialProjectGroupId,
     isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
     lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
     linkedWorkItem: target.sourceContextState.linkedWorkItem,
     name: target.sourceContextState.name,
+    repoId: target.initialTargetState.repoId,
     selectedRepo: target.runtimeTargetSelection.selectedRepo,
     selectedRepoGitHubSourceContext: target.sourceContextState.selectedRepoGitHubSourceContext,
     selectedRepoIsGit: target.runtimeTargetSelection.selectedRepoIsGit,
@@ -96,7 +98,6 @@ export function useComposerExternalSync(target: ComposerTargetState): ComposerEx
     setName: target.sourceContextState.setName,
     setPushTarget: target.workspaceIdentityState.setPushTarget,
     setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    settings: target.composerTargetStore.settings,
     smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
   })
   return {

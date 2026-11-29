@@ -166,8 +166,20 @@ export function useComposerSourceContextState(input: ComposerSourceContextStateI
   }, [linkedWorkItem, projects, selectedRepo, selectedWorkspaceTarget])
 
   const taskSourceContext = linkedTaskSourceContext ?? derivedGitHubTaskSourceContext
+  const folderSourceRepo = isProjectGroupTarget
+    ? folderSourceRepos.find((repo) => repo.id === repoId)
+    : undefined
 
   const selectedRepoGitHubSourceContext = useMemo(() => {
+    if (isProjectGroupTarget) {
+      return folderSourceRepo
+        ? buildTaskSourceContextFromRepo({
+            provider: 'github',
+            projectId: folderSourceRepo.id,
+            repo: folderSourceRepo
+          })
+        : null
+    }
     if (!selectedRepo || !selectedRepoIsGit) {
       return null
     }
@@ -194,15 +206,21 @@ export function useComposerSourceContextState(input: ComposerSourceContextStateI
       projectId: selectedRepo.id,
       repo: selectedRepo
     })
-  }, [projects, selectedRepo, selectedRepoIsGit, selectedWorkspaceTarget, taskSourceContext])
+  }, [
+    folderSourceRepo,
+    isProjectGroupTarget,
+    projects,
+    selectedRepo,
+    selectedRepoIsGit,
+    selectedWorkspaceTarget,
+    taskSourceContext
+  ])
 
   const smartNameJiraSourceContext = useMemo(() => {
     if (!selectedProjectId) {
       return null
     }
-    const sourceRepo = isProjectGroupTarget
-      ? (folderSourceRepos.find((repo) => repo.id === repoId) ?? null)
-      : selectedRepo
+    const sourceRepo = isProjectGroupTarget ? folderSourceRepo : selectedRepo
     return normalizeTaskSourceContext({
       provider: 'jira',
       projectId: selectedProjectGroup?.id ?? selectedProjectId,
@@ -218,9 +236,8 @@ export function useComposerSourceContextState(input: ComposerSourceContextStateI
       accountLabel: null
     })
   }, [
-    folderSourceRepos,
+    folderSourceRepo,
     isProjectGroupTarget,
-    repoId,
     selectedProjectGroup,
     selectedProjectHostSetupId,
     selectedProjectId,

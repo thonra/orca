@@ -19852,6 +19852,10 @@
         }
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Fonte de tarefas",
+        "folderTaskSourceHelp": "Para usar um projeto Git aqui, mova-o para este grupo pela barra lateral.",
+        "folderWorkspaceGroup": "Grupo {{name}}",
+        "folderGroupUnavailable": "Este grupo está indisponível.",
         "openExistingWorkspace": "Abrir espaço de trabalho existente",
         "createMultiple": "Criar mais",
         "cbb47ee0dc": "Disponível apenas para projetos Git locais.",

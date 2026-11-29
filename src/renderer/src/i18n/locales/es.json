@@ -3327,6 +3327,10 @@
         "estimateValue": "Estimación {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Origen de tareas",
+        "folderTaskSourceHelp": "Para usar un proyecto de Git aquí, muévelo a este grupo desde la barra lateral.",
+        "folderWorkspaceGroup": "Grupo {{name}}",
+        "folderGroupUnavailable": "Este grupo no está disponible.",
         "openExistingWorkspace": "Abrir espacio de trabajo existente",
         "cbb47ee0dc": "Solo disponible para proyectos Git locales.",
         "d861de981b": "Sparse checkout",

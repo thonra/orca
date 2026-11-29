@@ -4139,6 +4139,10 @@
         "estimateValue": "Оценка {{estimate}}"
       },
       "NewWorkspaceComposerCard": {
+        "folderTaskSource": "Источник задач",
+        "folderTaskSourceHelp": "Чтобы использовать здесь Git-проект, переместите его в эту группу через боковую панель.",
+        "folderWorkspaceGroup": "Группа {{name}}",
+        "folderGroupUnavailable": "Эта группа недоступна.",
         "openExistingWorkspace": "Открыть существующее рабочее пространство",
         "createMultiple": "Создать ещё",
         "cbb47ee0dc": "Доступно только для локальных Git-проектов.",

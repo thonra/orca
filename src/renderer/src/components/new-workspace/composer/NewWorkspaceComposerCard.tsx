@@ -289,7 +289,7 @@ export default function NewWorkspaceComposerCard(
 
   useContextualTour(
     'workspace-creation',
-    projectOptions.length > 0 && Boolean(selectedProjectId),
+    !props.folderWorkspaceEntry && projectOptions.length > 0 && Boolean(selectedProjectId),
     contextualTourSource ??
       (activeModal === 'new-workspace-composer'
         ? 'workspace_creation_modal'
@@ -316,8 +316,13 @@ export default function NewWorkspaceComposerCard(
       <div className={cn('min-h-0 min-w-0 space-y-4 pt-3', contentClassName)}>
         <NewWorkspaceComposerProjectSection
           {...props}
-          disabled={sparseEditing}
+          disabled={sparseEditing || (props.folderWorkspaceEntry && props.creating)}
           projectOptions={projectOptions}
+          folderTaskSource={
+            props.folderWorkspaceEntry
+              ? { eligibleRepos, repoId, onRepoChange: props.onRepoChange }
+              : undefined
+          }
           projectHostSetupOptions={projectHostSetupOptions}
           ephemeralVmRecipes={ephemeralVmRecipes}
           projectDescriptionId={projectDescriptionId}
