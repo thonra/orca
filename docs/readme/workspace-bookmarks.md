@@ -6,4 +6,4 @@ Choose **Group Info** or **Project Info** from the corresponding sidebar header 
 
 In either Info panel, expand **Agent startup context for the current workspace** to see the text and sources. A Git workspace uses its registered Project and the Group resolved for that workspace. A folder workspace uses its Group. The launch includes the short descriptions and selected links and Slack channel references that fit in the context. The agent can use its existing browser or Slack tools as needed. Launch without an initial prompt to see the context as an editable draft.
 
-The library is stored in the active Orca desktop profile. For Chrome capture, see [Send to Orca](../../extensions/send-to-orca/README.md).
+The library is stored in the active Orca desktop profile. For Chrome capture, see [Send to Orca](../../resources/send-to-orca/README.md).
