@@ -31,6 +31,15 @@ export function BrowserTabTreePageMenu({
   const interactedOutside = useRef(false)
   const hasUrl = Boolean(toDisplayUrl(node.url))
 
+  function restoreTreeFocus(): void {
+    const destination =
+      trigger.current ??
+      tree.current?.querySelector<HTMLElement>('button[aria-current]') ??
+      tree.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]') ??
+      tree.current
+    destination?.focus({ preventScroll: true })
+  }
+
   function run(action: 'close' | 'reload' | 'copy'): void {
     const state = useAppStore.getState()
     const page = readBrowserTabTreePage(state, node)
@@ -39,7 +48,7 @@ export function BrowserTabTreePageMenu({
       return
     }
     if (action === 'close') {
-      closeBrowserTabTreePage(state, page)
+      closeBrowserTabTreePage(state, page, restoreTreeFocus)
       return
     }
     const url = toDisplayUrl(page.url)
@@ -81,12 +90,8 @@ export function BrowserTabTreePageMenu({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (!interactedOutside.current) {
-            const destination =
-              trigger.current ??
-              tree.current?.querySelector<HTMLElement>('button[aria-current]') ??
-              tree.current
-            destination?.focus({ preventScroll: true })
+          if (!interactedOutside.current && !useAppStore.getState().pinnedTabCloseConfirm) {
+            restoreTreeFocus()
           }
         }}
       >

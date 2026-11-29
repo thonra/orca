@@ -29,12 +29,19 @@ export function readBrowserTabTreePage(
   )
 }
 
-export function closeBrowserTabTreePage(state: AppState, page: BrowserPage): void {
+export function closeBrowserTabTreePage(
+  state: AppState,
+  page: BrowserPage,
+  restoreFocus: () => void
+): void {
   const tab = (state.unifiedTabsByWorktree[page.worktreeId] ?? []).find(
     (item) => item.contentType === 'browser' && item.entityId === page.workspaceId
   )
+  const pageOnly = (state.browserPagesByWorkspace[page.workspaceId]?.length ?? 0) > 1
   const whenEmptied = captureWorkspaceEmptiedReaction(page.worktreeId)
   guardPinnedTabClose({
+    ...(pageOnly ? { scope: 'browser-page' } : {}),
+    restoreFocus,
     isPinned: tab?.isPinned === true,
     tabLabel: page.title || page.url || tab?.label || '',
     unsentNotes: (state.browserAnnotationsByPageId[page.id]?.length ?? 0) > 0,
@@ -47,6 +54,11 @@ export function closeBrowserTabTreePage(state: AppState, page: BrowserPage): voi
       }
       if (currentPages.length > 1) {
         current.closeBrowserPage(page.id)
+        return
+      }
+      // Closing the last remaining page needs the whole-tab guard if its siblings closed meanwhile.
+      if (pageOnly) {
+        closeBrowserTabTreePage(current, page, restoreFocus)
         return
       }
       const plan = closeWorkspaceBrowserTab(page.worktreeId, page.workspaceId, tab?.id)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Check,
   FileText,
@@ -43,9 +43,18 @@ type TabStripSearchProps = {
 export function TabStripSearch(props: TabStripSearchProps): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const terminalSelected = useRef(false)
   const label = t('tabStripSearch.title', 'Search tabs')
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          terminalSelected.current = false
+        }
+        setOpen(nextOpen)
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
@@ -72,8 +81,21 @@ export function TabStripSearch(props: TabStripSearchProps): React.JSX.Element {
         sideOffset={6}
         tone="menu"
         className="w-72 max-w-(--radix-popover-content-available-width)"
+        onCloseAutoFocus={(event) => {
+          // The terminal activator already focuses xterm or its chat composer.
+          if (terminalSelected.current) {
+            event.preventDefault()
+          }
+        }}
       >
-        <TabStripSearchList {...props} close={() => setOpen(false)} />
+        <TabStripSearchList
+          {...props}
+          onSelectTab={(type, activate) => {
+            terminalSelected.current = type === 'terminal'
+            setOpen(false)
+            activate()
+          }}
+        />
       </PopoverContent>
     </Popover>
   )
@@ -86,8 +108,10 @@ function TabStripSearchList({
   generatedTitlesEnabled,
   actions,
   activateClientHostedRow,
-  close
-}: TabStripSearchProps & { close: () => void }): React.JSX.Element {
+  onSelectTab
+}: TabStripSearchProps & {
+  onSelectTab: (type: TabBarItem['type'], activate: () => void) => void
+}): React.JSX.Element {
   const t = useTranslate()
   const chatNames = useStructuredChatTabNames()
   const groups = {
@@ -173,10 +197,7 @@ function TabStripSearchList({
               aria-current={current ? 'true' : undefined}
               data-current={current ? 'true' : undefined}
               title={detail && detail !== label ? detail : label}
-              onSelect={() => {
-                close()
-                select()
-              }}
+              onSelect={() => onSelectTab(type, select)}
             >
               <Icon className="size-3.5 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{label}</span>
