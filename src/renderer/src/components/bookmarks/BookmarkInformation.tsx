@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Hash, Link2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { SettingsSearchableSelect } from '@/components/settings/form-controls/SettingsSearchableSelect'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   BookmarkInformation as Information,
@@ -14,14 +14,13 @@ import type {
 import {
   informationForScope,
   isBookmarkReviewed,
-  scopedBookmarkPage,
-  searchGlobalBookmarks
+  scopedBookmarkPage
 } from '../../../../shared/project/bookmarks/bookmark-information'
 import {
+  BookmarkEditorField,
   BookmarkField,
   BookmarkForm,
   BookmarkPageFields,
-  BookmarkSelect,
   bookmarkField,
   bookmarkPageFields
 } from './BookmarkForms'
@@ -95,22 +94,24 @@ export function BookmarkInformation({
           </>
         )}
       </section>
-      <section className="grid gap-2 border-t pt-4">
-        <h3 className="text-sm font-semibold">{t('bookmarks.links', 'Links')}</h3>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setEditor({ type: 'page' })}>
-            <Plus className="size-4" />
-            {t('bookmarks.addLink', 'Add link')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!library.bookmarks.length}
-            onClick={() => setEditor({ type: 'reference' })}
-          >
-            <Link2 className="size-4" />
-            {t('bookmarks.addReference', 'Add from Global Bookmarks')}
-          </Button>
+      <section className="grid min-w-0 gap-2.5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t('bookmarks.links', 'Links')}</h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button size="toolbar" variant="outline" onClick={() => setEditor({ type: 'page' })}>
+              <Plus className="size-4" />
+              {t('bookmarks.addLink', 'Add link')}
+            </Button>
+            <Button
+              size="toolbar"
+              variant="ghost"
+              disabled={!library.bookmarks.length}
+              onClick={() => setEditor({ type: 'reference' })}
+            >
+              <Link2 className="size-4" />
+              {t('bookmarks.addReference', 'Add from Global Bookmarks')}
+            </Button>
+          </div>
         </div>
         {editor?.type === 'page' ? (
           <PageEditor
@@ -129,13 +130,17 @@ export function BookmarkInformation({
             onClose={() => setEditor(null)}
           />
         ) : null}
-        <ul className="divide-y divide-border">
+        <ul
+          aria-label={t('bookmarks.links', 'Links')}
+          className="divide-y divide-border rounded-lg border border-border bg-card/50 empty:hidden"
+        >
           {info?.links.map((link) => {
             const page = scopedBookmarkPage(library, link)
             return page ? (
               <BookmarkLinkRow
                 key={link.id}
                 page={page}
+                linked={link.kind === 'reference'}
                 purpose={link.purpose}
                 source={
                   link.kind === 'reference'
@@ -164,7 +169,7 @@ export function BookmarkInformation({
           })}
         </ul>
       </section>
-      <section className="grid gap-2 border-t pt-4">
+      <section className="grid gap-2 border-t border-border pt-4">
         <h3 className="text-sm font-semibold">{t('bookmarks.slack', 'Slack channels')}</h3>
         <Button
           className="justify-self-start"
@@ -225,11 +230,21 @@ export function BookmarkInformation({
   )
 }
 
-function PurposeField({ purpose }: { purpose?: string }): React.JSX.Element {
+function PurposeField({
+  purpose,
+  optional = false
+}: {
+  purpose?: string
+  optional?: boolean
+}): React.JSX.Element {
   const t = useTranslate()
   return (
     <BookmarkField
-      label={t('bookmarks.purpose', 'Purpose')}
+      label={
+        optional
+          ? t('bookmarks.optionalPurpose', 'Purpose (optional)')
+          : t('bookmarks.purpose', 'Purpose')
+      }
       name="purpose"
       defaultValue={purpose}
       maxLength={240}
@@ -248,6 +263,7 @@ function PageEditor({
 }): React.JSX.Element {
   return (
     <BookmarkForm
+      compact
       onCancel={onClose}
       onSave={async (data) => {
         await changeBookmarkLibrary({
@@ -261,7 +277,7 @@ function PageEditor({
       }}
     >
       <BookmarkPageFields page={entry} />
-      <PurposeField purpose={entry?.purpose} />
+      <PurposeField purpose={entry?.purpose} optional />
     </BookmarkForm>
   )
 }
@@ -278,20 +294,21 @@ function ReferenceEditor({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(entry?.bookmarkId ?? '')
-  const choices = searchGlobalBookmarks(library, query).map((page) => ({
+  const options = library.bookmarks.map((page) => ({
     value: page.id,
-    label: page.title
+    label: page.title,
+    detail: new URL(page.url).hostname,
+    keywords: [page.url]
   }))
   const current = library.bookmarks.find((page) => page.id === selected)
+  const choose = t('bookmarks.chooseBookmark', 'Choose bookmark')
   return (
     <BookmarkForm
+      compact
+      saveDisabled={!current}
       onCancel={onClose}
       onSave={async (data) => {
-        if (!selected) {
-          throw new Error(t('bookmarks.chooseReference', 'Choose a global bookmark.'))
-        }
         await changeBookmarkLibrary({
           type: 'saveReference',
           scope,
@@ -302,31 +319,31 @@ function ReferenceEditor({
       }}
     >
       {entry && current ? (
-        <p className="text-sm">{current.title}</p>
-      ) : (
-        <>
-          <Input
-            type="search"
-            aria-label={t('bookmarks.search', 'Search bookmarks')}
-            placeholder={t('bookmarks.searchPlaceholder', 'Search by title or URL')}
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-          />
-          {choices.length ? (
-            <BookmarkSelect
-              label={t('bookmarks.chooseBookmark', 'Choose bookmark')}
-              value={selected}
-              choices={choices}
-              onChange={setSelected}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t('bookmarks.noMatches', 'No matching bookmarks.')}
+        <BookmarkEditorField label={t('bookmarks.library', 'Global Bookmarks')}>
+          <div className="min-w-0">
+            <p className="line-clamp-2 text-sm font-medium" title={current.title}>
+              {current.title}
             </p>
-          )}
-        </>
+            <p className="truncate text-xs text-muted-foreground" title={current.url}>
+              {new URL(current.url).hostname}
+            </p>
+          </div>
+        </BookmarkEditorField>
+      ) : (
+        <BookmarkEditorField label={t('bookmarks.library', 'Global Bookmarks')}>
+          <SettingsSearchableSelect
+            ariaLabel={choose}
+            placeholder={choose}
+            searchPlaceholder={t('bookmarks.searchPlaceholder', 'Search by title or URL')}
+            emptyText={t('bookmarks.noMatches', 'No matching bookmarks.')}
+            value={selected}
+            groups={[{ key: 'bookmarks', options }]}
+            onValueChange={setSelected}
+            fitValue
+          />
+        </BookmarkEditorField>
       )}
-      <PurposeField purpose={entry?.purpose} />
+      <PurposeField purpose={entry?.purpose} optional />
     </BookmarkForm>
   )
 }

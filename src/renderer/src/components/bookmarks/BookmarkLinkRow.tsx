@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Ellipsis, Link2 } from 'lucide-react'
+import { Bookmark, Ellipsis, Globe, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -21,6 +21,7 @@ export function BookmarkLinkRow({
   page,
   source,
   compact = false,
+  linked = false,
   agentContext,
   purpose,
   onEdit,
@@ -30,6 +31,7 @@ export function BookmarkLinkRow({
   page: BookmarkPage
   source?: string
   compact?: boolean
+  linked?: boolean
   agentContext?: {
     included: boolean
     update: (review: BookmarkAgentReview | null) => Promise<void>
@@ -41,9 +43,11 @@ export function BookmarkLinkRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const [review, setReview] = useState<BookmarkAgentReview | null>(null)
+  const [showDetails, setShowDetails] = useState(false)
   const [pending, setPending] = useState(false)
   const actionsButton = useRef<HTMLButtonElement>(null)
   const includeButton = useRef<HTMLButtonElement>(null)
+  const closeDetailsButton = useRef<HTMLButtonElement>(null)
   const editAfterMenuClose = useRef(false)
   const closeReview = (): void => {
     setReview(null)
@@ -55,14 +59,8 @@ export function BookmarkLinkRow({
     chrome: t('bookmarks.originChrome', 'Saved from Chrome'),
     unrecorded: t('bookmarks.originUnrecorded', 'Original source unrecorded')
   }[page.origin ?? 'unrecorded']
-  const attributes = [
-    source,
-    origin,
-    purpose,
-    agentContext?.included
-      ? t('bookmarks.includedInAgentContext', 'Included in Agent context')
-      : null
-  ].filter(Boolean)
+  const Icon = linked ? Bookmark : Globe
+  const domain = new URL(page.url).hostname
 
   async function updateAgentContext(next: BookmarkAgentReview | null): Promise<void> {
     setPending(true)
@@ -85,21 +83,28 @@ export function BookmarkLinkRow({
   return (
     <li
       className={cn(
-        'flex min-w-0 gap-2 rounded-md hover:bg-accent',
-        compact ? 'items-center pe-1' : 'items-start px-2 py-2'
+        'flex min-w-0 gap-2',
+        compact
+          ? 'items-center rounded-md pe-1 hover:bg-accent'
+          : 'items-start px-3 py-2.5 first:rounded-t-lg last:rounded-b-lg hover:bg-accent/50'
       )}
     >
-      {compact ? null : <Link2 className="mt-1 size-4 shrink-0 text-muted-foreground" />}
+      {compact ? null : (
+        <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+          <Icon aria-hidden="true" className="size-4" />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <button
           type="button"
           className={cn(
-            'block max-w-full truncate text-start text-sm font-medium hover:underline',
-            compact &&
-              'flex h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
+            'max-w-full cursor-pointer rounded-md text-start text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+            compact
+              ? 'flex h-8 w-full items-center justify-between gap-3 truncate px-2'
+              : 'line-clamp-2 wrap-anywhere'
           )}
-          title={page.url}
-          aria-description={compact ? page.url : undefined}
+          title={compact ? page.url : page.title}
+          aria-description={page.url}
           onClick={() =>
             void openBookmarkInCurrentWorkspace(page.url).then(closeBookmarkPanel, (error: Error) =>
               toast.error(error.message)
@@ -110,7 +115,7 @@ export function BookmarkLinkRow({
             <>
               <span className="truncate">{page.title}</span>
               <span className="max-w-[42%] shrink-0 truncate text-xs font-normal text-muted-foreground">
-                {[new URL(page.url).hostname, source].filter(Boolean).join(' · ')}
+                {[domain, source].filter(Boolean).join(' · ')}
               </span>
             </>
           ) : (
@@ -119,14 +124,51 @@ export function BookmarkLinkRow({
         </button>
         {compact ? null : (
           <>
-            <div className="truncate text-xs text-muted-foreground">{page.url}</div>
-            <div className="mt-1 break-words text-xs text-muted-foreground">
-              {attributes.join(' · ')}
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+              <span className="min-w-0 truncate" title={domain}>
+                {domain}
+              </span>
+              {source ? <span>{source}</span> : null}
             </div>
+            {purpose ? (
+              <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{purpose}</p>
+            ) : null}
+            {agentContext?.included ? (
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+                {t('bookmarks.includedInAgentContext', 'Included in Agent context')}
+              </p>
+            ) : null}
           </>
         )}
+        {showDetails ? (
+          <div
+            data-bookmark-inline-editor
+            className="mt-2.5 grid min-w-0 gap-1.5 border-t border-border pt-2 text-xs"
+          >
+            <p className="wrap-anywhere select-text">{page.url}</p>
+            <p className="text-muted-foreground">{origin}</p>
+            <div className="flex justify-end">
+              <Button
+                ref={closeDetailsButton}
+                variant="ghost"
+                size="toolbar"
+                data-bookmark-editor-cancel
+                onClick={() => {
+                  setShowDetails(false)
+                  actionsButton.current?.focus()
+                }}
+              >
+                {t('bookmarks.closeDetails', 'Close details')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
         {review && agentContext && !agentContext.included ? (
-          <div className="mt-2 grid gap-2 rounded-md border p-2 text-sm">
+          <div
+            data-bookmark-inline-editor
+            className="mt-2.5 grid gap-2 border-t border-border pt-2 text-xs"
+          >
             <p>
               {t(
                 'bookmarks.reviewLinkHelp',
@@ -145,7 +187,13 @@ export function BookmarkLinkRow({
               >
                 {t('bookmarks.includeInAgentContext', 'Include in Agent context')}
               </Button>
-              <Button size="sm" variant="ghost" disabled={pending} onClick={closeReview}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                data-bookmark-editor-cancel
+                onClick={closeReview}
+              >
                 {t('bookmarks.cancel', 'Cancel')}
               </Button>
             </div>
@@ -156,7 +204,7 @@ export function BookmarkLinkRow({
         <DropdownMenuTrigger asChild>
           <Button
             ref={actionsButton}
-            variant={compact ? 'ghost-on-accent-inset' : 'ghost'}
+            variant={compact ? 'ghost-on-accent-inset' : 'ghost-inset'}
             size="icon-xs"
             aria-label={t('bookmarks.linkActions', 'Link actions')}
             title={compact ? t('bookmarks.linkActions', 'Link actions') : undefined}
@@ -174,6 +222,9 @@ export function BookmarkLinkRow({
             } else if (includeButton.current) {
               event.preventDefault()
               includeButton.current.focus()
+            } else if (closeDetailsButton.current) {
+              event.preventDefault()
+              closeDetailsButton.current.focus()
             }
           }}
         >
@@ -184,6 +235,16 @@ export function BookmarkLinkRow({
           >
             {t('bookmarks.edit', 'Edit')}
           </DropdownMenuItem>
+          {compact ? null : (
+            <DropdownMenuItem
+              onSelect={() => {
+                setReview(null)
+                setShowDetails(true)
+              }}
+            >
+              {t('bookmarks.linkDetails', 'Link details')}
+            </DropdownMenuItem>
+          )}
           {agentContext ? (
             <DropdownMenuItem
               disabled={pending}
@@ -191,6 +252,7 @@ export function BookmarkLinkRow({
                 if (agentContext.included) {
                   void updateAgentContext(null)
                 } else {
+                  setShowDetails(false)
                   setReview({ title: page.title, url: page.url, purpose: purpose ?? '' })
                 }
               }}

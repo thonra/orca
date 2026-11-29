@@ -85,7 +85,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
         />
       ) : (
         <SheetContent onEscapeKeyDown={cancelActiveBookmarkEditor}>
-          <div className="shrink-0 border-b pr-8">
+          <div className="shrink-0 border-b border-border pr-8">
             <SheetHeader>
               <SheetTitle>{panel.name}</SheetTitle>
               <SheetDescription>
@@ -146,7 +146,7 @@ function BookmarkContextPreview(): React.JSX.Element | null {
     return null
   }
   return (
-    <details className="border-t pt-4">
+    <details className="border-t border-border pt-4">
       <summary className="cursor-pointer text-sm font-medium">
         {workspaceName
           ? t('bookmarks.previewNamedContext', 'Agent startup context for {{workspace}}', {

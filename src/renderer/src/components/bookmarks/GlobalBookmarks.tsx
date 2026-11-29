@@ -38,13 +38,12 @@ export function GlobalBookmarks({
   readError: ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  const foldersId = useId()
   const headingId = useId()
   const searchInput = useRef<HTMLInputElement>(null)
   const resultsList = useRef<HTMLUListElement>(null)
   const resultsPane = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(true)
   const [query, setQuery] = useState('')
   const [folderId, setFolderId] = useState(ALL)
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -119,8 +118,6 @@ export function GlobalBookmarks({
             <Button
               size="toolbar"
               variant={expanded ? 'ghost' : 'outline'}
-              aria-controls={expanded ? foldersId : undefined}
-              aria-expanded={expanded}
               onClick={() => {
                 setExpanded(!expanded)
                 setFolderId(ALL)
@@ -129,7 +126,7 @@ export function GlobalBookmarks({
               }}
             >
               {expanded
-                ? t('bookmarks.collapseManagement', 'Collapse management')
+                ? t('bookmarks.recentlySaved', 'Recently saved')
                 : t('bookmarks.manageAll', 'Manage all')}
             </Button>
           </div>
@@ -173,7 +170,6 @@ export function GlobalBookmarks({
         >
           {expanded ? (
             <nav
-              id={foldersId}
               aria-label={t('bookmarks.folders', 'Bookmark folders')}
               className="flex min-h-0 min-w-0 gap-1 overflow-auto scrollbar-sleek border-b border-border bg-muted/40 p-2 @min-[37rem]/bookmarks:flex-col @min-[37rem]/bookmarks:border-e @min-[37rem]/bookmarks:border-b-0"
             >
@@ -343,6 +339,7 @@ function GlobalBookmarkEditor({
   const [selected, setSelected] = useState((page ? page.folderId : folderId) ?? UNFILED)
   return (
     <BookmarkForm
+      compact
       onCancel={onClose}
       onSave={async (data) => {
         await changeBookmarkLibrary({
