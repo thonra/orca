@@ -1,0 +1,204 @@
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { AtomicSnapshotWriter } from '../persistence/atomic-snapshot-writer'
+import {
+  bookmarkLibrarySchema,
+  bookmarkMutationSchema,
+  type BookmarkDestination,
+  type BookmarkPage,
+  type BookmarkLibrary,
+  type BookmarkMutation
+} from '../../shared/project/bookmarks/bookmark-contract'
+import { informationForScope } from '../../shared/project/bookmarks/bookmark-information'
+
+const FILE_NAME = 'bookmarks-v1.json'
+
+export async function readBookmarkLibrary(directory: string): Promise<BookmarkLibrary> {
+  let raw: string
+  try {
+    raw = await readFile(join(directory, FILE_NAME), 'utf8')
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      throw error
+    }
+    return { version: 1, folders: [], bookmarks: [], information: [] }
+  }
+  return bookmarkLibrarySchema.parse(JSON.parse(raw))
+}
+
+function requireItem<T extends { id: string }>(entries: T[], id: string): T {
+  const item = entries.find((entry) => entry.id === id)
+  if (!item) {
+    throw new Error('This item has been removed. Refresh and try again.')
+  }
+  return item
+}
+
+function removeItem<T extends { id: string }>(entries: T[], id: string): T[] {
+  return entries.filter((entry) => entry.id !== id)
+}
+
+export class BookmarkLibraryStore {
+  private readonly writer: AtomicSnapshotWriter
+  private pending = Promise.resolve()
+
+  constructor(private readonly directory: string) {
+    this.writer = new AtomicSnapshotWriter(() => join(directory, FILE_NAME), { fileMode: 0o600 })
+  }
+
+  read(): Promise<BookmarkLibrary> {
+    return readBookmarkLibrary(this.directory)
+  }
+
+  mutate(raw: BookmarkMutation): Promise<BookmarkLibrary> {
+    const mutation = bookmarkMutationSchema.parse(raw)
+    return this.commit((library) => {
+      applyMutation(library, mutation)
+      return library
+    })
+  }
+
+  capture(
+    destination: BookmarkDestination,
+    page: BookmarkPage
+  ): Promise<'saved' | 'already-saved'> {
+    return this.commit((library) => {
+      if (destination.kind === 'global') {
+        if (library.bookmarks.some((bookmark) => bookmark.url === page.url)) {
+          return 'already-saved'
+        }
+        applyMutation(library, { type: 'saveGlobal', page, folderId: null })
+      } else {
+        const prior = informationForScope(library, destination)?.links.some(
+          (link) => link.kind === 'page' && link.url === page.url
+        )
+        if (prior) {
+          return 'already-saved'
+        }
+        applyMutation(library, { type: 'savePage', scope: destination, page, purpose: '' })
+      }
+      return 'saved'
+    })
+  }
+
+  private commit<T>(mutate: (library: BookmarkLibrary) => T): Promise<T> {
+    const request = this.pending.then(async () => {
+      const library = await this.read()
+      const result = mutate(library)
+      await this.writer.write(() => JSON.stringify(library))
+      return result
+    })
+    this.pending = request.then(
+      () => undefined,
+      () => undefined
+    )
+    return request
+  }
+}
+
+function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): void {
+  switch (mutation.type) {
+    case 'saveGlobal': {
+      if (mutation.folderId !== null) {
+        requireItem(library.folders, mutation.folderId)
+      }
+      const entry = { ...mutation.page, folderId: mutation.folderId }
+      if (mutation.id) {
+        Object.assign(requireItem(library.bookmarks, mutation.id), entry)
+      } else {
+        library.bookmarks.push({ id: randomUUID(), ...entry })
+      }
+      return
+    }
+    case 'deleteGlobal':
+      library.bookmarks = removeItem(library.bookmarks, mutation.id)
+      for (const info of library.information) {
+        info.links = info.links.filter(
+          (link) => link.kind !== 'reference' || link.bookmarkId !== mutation.id
+        )
+      }
+      return
+    case 'saveFolder':
+      if (mutation.id) {
+        requireItem(library.folders, mutation.id).name = mutation.name
+      } else {
+        library.folders.push({ id: randomUUID(), name: mutation.name })
+      }
+      return
+    case 'deleteFolder':
+      library.folders = removeItem(library.folders, mutation.id)
+      for (const bookmark of library.bookmarks) {
+        if (bookmark.folderId === mutation.id) {
+          bookmark.folderId = null
+        }
+      }
+      return
+    case 'describe':
+    case 'savePage':
+    case 'saveReference':
+    case 'deleteLink':
+    case 'saveSlack':
+    case 'deleteSlack':
+      break
+  }
+
+  const info = informationForScope(library, mutation.scope) ?? {
+    scope: mutation.scope,
+    description: '',
+    links: [],
+    slack: []
+  }
+  const wasNew = !library.information.includes(info)
+  switch (mutation.type) {
+    case 'describe':
+      info.description = mutation.description
+      break
+    case 'savePage': {
+      const entry = { ...mutation.page, purpose: mutation.purpose }
+      if (mutation.id) {
+        const page = requireItem(info.links, mutation.id)
+        if (page.kind !== 'page') {
+          throw new Error('Edit shared title and URL in Global Bookmarks.')
+        }
+        Object.assign(page, entry)
+      } else {
+        info.links.push({ id: randomUUID(), kind: 'page', ...entry })
+      }
+      break
+    }
+    case 'saveReference': {
+      requireItem(library.bookmarks, mutation.bookmarkId)
+      const prior = info.links.find(
+        (link) => link.kind === 'reference' && link.bookmarkId === mutation.bookmarkId
+      )
+      if (prior) {
+        prior.purpose = mutation.purpose
+      } else {
+        info.links.push({
+          id: randomUUID(),
+          kind: 'reference',
+          bookmarkId: mutation.bookmarkId,
+          purpose: mutation.purpose
+        })
+      }
+      break
+    }
+    case 'deleteLink':
+      info.links = removeItem(info.links, mutation.id)
+      break
+    case 'saveSlack':
+      if (mutation.id) {
+        Object.assign(requireItem(info.slack, mutation.id), mutation.entry)
+      } else {
+        info.slack.push({ id: randomUUID(), ...mutation.entry })
+      }
+      break
+    case 'deleteSlack':
+      info.slack = removeItem(info.slack, mutation.id)
+      break
+  }
+  if (wasNew) {
+    library.information.push(info)
+  }
+}

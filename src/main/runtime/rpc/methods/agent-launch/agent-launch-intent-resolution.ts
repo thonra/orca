@@ -1,3 +1,5 @@
+import { bookmarkContextForLaunch } from '../../../../bookmarks/bookmark-launch-context'
+import { combineBookmarkContext } from '../../../../../shared/project/bookmarks/workspace-bookmark-context'
 import { decideAgentLaunchIntentMode } from '../../../../agent-launch/agent-launch-intent-mode'
 /** Resolve selectors and validate terminal reuse without creating a surface. */
 
@@ -43,10 +45,21 @@ async function agentLaunchIntent(
   publishedPaneKey: string | undefined
 ): Promise<ResolvedAgentLaunchIntent> {
   const paneKey = publishedPaneKey ?? params.paneKey
+  const target = await agentLaunchTarget(params, runtime)
+  const context =
+    params.launchSource === 'cli' && !params.reuseTerminal && target.kind === 'existing'
+      ? await bookmarkContextForLaunch(runtime.requireStore(), target.worktree)
+      : ''
+  const prompt = context
+    ? {
+        text: combineBookmarkContext(params.prompt?.text ?? '', context),
+        delivery: params.prompt?.delivery ?? ('draft' as const)
+      }
+    : params.prompt
   return {
     agent: params.agent,
-    target: await agentLaunchTarget(params, runtime),
-    ...(params.prompt ? { prompt: params.prompt } : {}),
+    target,
+    ...(prompt ? { prompt } : {}),
     ...(params.sessionOptions ? { sessionOptions: params.sessionOptions } : {}),
     ...(params.chatOptions ? { chatOptions: params.chatOptions } : {}),
     ...(params.reuseTerminal ? { reuseTerminal: params.reuseTerminal } : {}),

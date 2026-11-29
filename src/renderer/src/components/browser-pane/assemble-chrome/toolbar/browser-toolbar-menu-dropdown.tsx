@@ -8,6 +8,7 @@ import {
   Settings,
   SquareCode
 } from 'lucide-react'
+import { BrowserBookmarkMenu } from '@/components/bookmarks/BrowserBookmarkMenu'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -142,6 +143,10 @@ export function BrowserToolbarMenuDropdown({
           ) : null}
           {profile ? <BrowserToolbarProfileSub {...profile} /> : null}
           {cookieImport || profile ? <DropdownMenuSeparator /> : null}
+          <BrowserBookmarkMenu
+            browserPageId={browserPageId}
+            deferUntilClose={overflow.deferUntilClose}
+          />
           {overflow.annotateToolItems}
           {hasPageDisplayItems ? <DropdownMenuSeparator /> : null}
           {onFind ? (

@@ -97,7 +97,10 @@ import type {
 // Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
 type Merged<T> = { [K in keyof T]: T[K] }
 
+import type { bookmarksApi } from './api/bookmarks/bookmarks-bridge'
+
 export type PreloadApi = {
+  bookmarks?: typeof bookmarksApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

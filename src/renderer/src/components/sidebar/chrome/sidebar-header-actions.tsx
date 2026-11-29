@@ -1,3 +1,4 @@
+import { GlobalBookmarksButton } from '@/components/bookmarks/BookmarkPanelHost'
 import React, { useCallback, useRef } from 'react'
 import { FolderPlus, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
@@ -121,6 +122,7 @@ export function SidebarHeaderActions({
           />
         )}
       </div>
+      <GlobalBookmarksButton />
       <AddProjectButton
         preserveWorkspaceBoardOpen
         onMenuOpenChange={(open) => updateMenuOpen('addProject', open)}

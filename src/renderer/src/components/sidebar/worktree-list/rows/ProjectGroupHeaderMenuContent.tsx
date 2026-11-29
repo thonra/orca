@@ -1,5 +1,6 @@
 import React from 'react'
-import { FolderOpen, Pencil, RefreshCw } from 'lucide-react'
+import { openBookmarkInformation } from '@/components/bookmarks/bookmark-state'
+import { FolderOpen, Info, Pencil, RefreshCw } from 'lucide-react'
 import { ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu'
 import { DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -46,6 +47,14 @@ export function ProjectGroupHeaderMenuContent({
         <MenuItem onSelect={onRefresh}>
           <RefreshCw className="size-3.5" />
           {t('auto.components.sidebar.WorktreeList.refreshProjectGroup', 'Refresh projects')}
+        </MenuItem>
+      ) : null}
+      {window.api?.bookmarks ? (
+        <MenuItem
+          onSelect={() => openBookmarkInformation({ kind: 'group', id: group.id }, group.name)}
+        >
+          <Info className="size-3.5" />
+          {t('bookmarks.groupInfo', 'Group Info')}
         </MenuItem>
       ) : null}
       <MenuItem onSelect={() => onEdit(group)}>

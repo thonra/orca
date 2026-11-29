@@ -1,4 +1,6 @@
+import { readBookmarkProjectForRepo } from '@/components/bookmarks/bookmark-workspace-context'
 import React from 'react'
+import { openBookmarkInformation } from '@/components/bookmarks/bookmark-state'
 import {
   CircleX,
   Eye,
@@ -6,6 +8,7 @@ import {
   FolderInput,
   FolderPlus,
   FolderTree,
+  Info,
   // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
   Shapes,
   SlidersHorizontal,
@@ -77,6 +80,7 @@ export function RepoHeaderProjectActionsMenuContent({
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
   const t = useTranslate()
+  const bookmarkProject = window.api?.bookmarks ? readBookmarkProjectForRepo(repo) : undefined
   const projectGroupId = headerGroupId === undefined ? (repo.projectGroupId ?? null) : headerGroupId
   const destinations = projectGroups.filter((group) => !hasProjectGroup(repo, group.id))
   return (
@@ -92,6 +96,19 @@ export function RepoHeaderProjectActionsMenuContent({
       onClick={stopRepoHeaderMenuEvent}
       onKeyDown={stopRepoHeaderMenuEvent}
     >
+      {bookmarkProject ? (
+        <DropdownMenuItem
+          onSelect={() =>
+            openBookmarkInformation(
+              { kind: 'project', id: bookmarkProject.id },
+              bookmarkProject.displayName
+            )
+          }
+        >
+          <Info className="size-3.5" />
+          {t('bookmarks.projectInfo', 'Project Info')}
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem onSelect={() => actions.onOpenRepoSettings(repo.id)}>
         <SlidersHorizontal className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.2cdffbc728', 'Project Settings')}

@@ -43,7 +43,7 @@ export type BrowserOpenResult = {
 }
 
 export type BrowserOpenOutcome =
-  | { status: 'opened'; result: BrowserOpenResult }
+  | { status: 'opened'; result: BrowserOpenResult; reused?: true }
   | { status: 'refused' | 'unsupported' | 'superseded' }
   /** `cause` names a failure the toast can show; only fixed tags, never an error's text. */
   | { status: 'failed'; cause?: 'client-create-rejected' }
@@ -52,6 +52,7 @@ export type BrowserLinkOpenContext = {
   linkIntent: LinkOpenIntent | null
   isCurrentRequest?: () => boolean
   canReveal?: () => boolean
+  reuseWebsite?: boolean
 }
 
 /** Credential-bearing requests cannot use their redacted stored URL as an identity. */
@@ -193,7 +194,8 @@ export function currentBrowserLinkMatch(
 export function selectBrowserLinkDestination(
   state: AppState,
   destination: BrowserLinkDestination,
-  intent: LinkOpenIntent | null
+  intent: LinkOpenIntent | null,
+  reuseWebsite = false
 ):
   | { status: 'ready'; groupId?: string; split?: TabSplitTarget; match: BrowserOpenResult | null }
   | { status: 'refused' } {
@@ -209,6 +211,7 @@ export function selectBrowserLinkDestination(
     return { status: 'refused' }
   }
   const reusePage =
+    reuseWebsite ||
     destination.resource.kind !== 'website' ||
     (destination.browserRuntimeEnvironmentId !== null && !!intent?.targetGroupId)
   if (intent?.targetGroupId && !reusePage) {

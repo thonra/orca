@@ -15,6 +15,7 @@ import { gitBashApi } from './api/terminal/git-bash-bridge'
 import { pluginsApi } from './api/plugins/plugins-bridge'
 import { reposApi } from './api/projects/repos-bridge'
 import { projectsApi } from './api/projects/projects-bridge'
+import { bookmarksApi } from './api/bookmarks/bookmarks-bridge'
 import { projectGroupsApi } from './api/projects/project-groups-bridge'
 import { folderWorkspacesApi } from './api/workspaces/folder-workspaces-bridge'
 import { sparsePresetsApi } from './api/source-control/sparse-presets-bridge'
@@ -127,6 +128,7 @@ const api = {
   repos: reposApi,
   projects: projectsApi,
   projectGroups: projectGroupsApi,
+  bookmarks: bookmarksApi,
   folderWorkspaces: folderWorkspacesApi,
   sparsePresets: sparsePresetsApi,
   worktrees: worktreesApi,

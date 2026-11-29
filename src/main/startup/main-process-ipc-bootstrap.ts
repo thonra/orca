@@ -13,7 +13,13 @@ import {
 } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 
+import { registerBookmarkIpcHandlers } from '../bookmarks/bookmark-ipc'
+
 export function registerMainProcessIpcHandlers(): void {
+  registerBookmarkIpcHandlers(
+    () => state.store,
+    () => state.mainWindow
+  )
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,

@@ -389,6 +389,8 @@ Confirm the draft targets the commit recorded in its notes and review the assets
 
 To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location. The app uses ad hoc signing. If macOS blocks the first launch, select **Open Anyway** in **System Settings → Privacy & Security**. macOS may also ask again for Keychain access. Download future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)
 
+For bookmarks, Group and Project Info, and the Chrome extension, see [Bookmarks and workspace information](docs/readme/workspace-bookmarks.md).
+
 To run a fork release from source, install the development prerequisites and check out its tag in a linked worktree. `pnpm dev` uses a separate profile and ports for that worktree. [Local setup](.github/CONTRIBUTING.md#local-setup) · [Worktree profiles](docs/development.md#dev-profiles-and-parallel-instances)
 
 ```sh

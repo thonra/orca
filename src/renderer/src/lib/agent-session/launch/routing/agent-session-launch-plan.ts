@@ -1,3 +1,4 @@
+import { workspaceBookmarkLaunchPrompt } from '@/components/bookmarks/bookmark-workspace-context'
 import {
   notifyAgentLaunchFailure,
   agentLaunchRecoveryMessage
@@ -142,6 +143,7 @@ function beginStructuredPlanLaunch(
       verdict.agent,
       {
         ...structuredLaunchOptions(verdict),
+        ...workspaceBookmarkLaunchPrompt(verdict, worktreeId, executionHostId),
         ...(target?.surfaceAddress ? { surfaceAddress: target.surfaceAddress } : {}),
         ...(executionHostId ? { executionHostId } : {}),
         ...(target?.seedOptions ? { hostSeedOptions: target.seedOptions } : {})

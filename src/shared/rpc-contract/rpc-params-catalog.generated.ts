@@ -63,6 +63,7 @@ import {
   WorkerApprovalsUnsubscribeParams
 } from '../orchestration/orchestration-crew'
 import { PeerRunCancelParams } from '../orchestration/remote-owned-wire'
+import { chromeCaptureMessageSchema } from '../project/bookmarks/bookmark-contract'
 import {
   OrcadDeclareClientParamsSchema,
   OrcadPeerDesktopsParamsSchema
@@ -1459,6 +1460,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.capture.stop': BrowserTarget,
   'browser.certificate.proceed': CertificateProceed,
   'browser.check': Check,
+  'browser.chromeCapture': chromeCaptureMessageSchema,
   'browser.clear': Element,
   'browser.click': Element,
   'browser.clientHost.attach': BrowserClientHostAttachParams,

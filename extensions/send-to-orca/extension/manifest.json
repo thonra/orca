@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Orca",
+  "version": "1.0.0",
+  "description": "Open or bookmark the current page in the Orca desktop.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqxl+gm+6hucLEpKNzq0ZrBZBieUZe9nasS1RjTFJpUz2y5MUOnwTiMi55ot4VmPIbhM5vnfH5gbu76kSVD+6v2slEIOFiIik+VQi2AlDtcQ691y9xWrdtG5eKBU8LP1gJdlVGlRnvailZkEosAPXXngV76fIrHYQlzmxuFLLaVJ67Klm7nTuFAADDjUWdxyz3uRNdL3V7jL8+3sDLKmSU+kPgMX41aaGlidxnKn89KGYnDzO0jzsVUMGCy29QkoYvJzp5nYFmK05auPH+7mUUkkafyxw2sInlmTesOH6gi/fXpsyN0xdBfvGbQPud8SM0qPdWeMYw7nfECgPRyPEBwIDAQAB",
+  "permissions": ["activeTab", "storage", "nativeMessaging"],
+  "action": {
+    "default_title": "Send to Orca",
+    "default_popup": "popup.html"
+  }
+}
