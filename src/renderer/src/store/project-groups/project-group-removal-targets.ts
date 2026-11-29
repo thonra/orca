@@ -47,7 +47,7 @@ export function selectProjectGroupRemovalTargets(
     const repoHostId = getRepoExecutionHostId(repo)
     const groupIds = getProjectGroupIds(repo)
     if (
-      groupIds.length > 0 &&
+      repo.projectGroupId != null &&
       groupIds.every((id) => deletedGroupIds.has(id)) &&
       ownsRowHost(repoHostId)
     ) {

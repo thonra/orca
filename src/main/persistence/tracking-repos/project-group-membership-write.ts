@@ -34,6 +34,9 @@ export function applyProjectGroupMembership(
   }
   const order = getNextProjectGroupOrder(siblings, groupId)
   if (mutation.kind === 'add') {
+    if (repo.kind === 'folder') {
+      return null
+    }
     return {
       ...repo,
       projectGroupMemberships: [
