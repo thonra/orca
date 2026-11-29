@@ -49,15 +49,20 @@ export const bookmarkPageSchema = lazyZodSchema(() =>
   z.object({ title: bookmarkTitle, url: bookmarkUrl })
 )
 
+const bookmarkOrigin = lazyZodSchema(() => z.enum(['manual', 'orca-browser', 'chrome']))
+const review = lazyZodSchema(() => bookmarkPageSchema.extend({ purpose: bookmarkPurpose }))
+
 const folder = lazyZodSchema(() => z.object({ id, name: bookmarkTitle }))
 const globalBookmark = lazyZodSchema(() =>
-  bookmarkPageSchema.extend({ id, folderId: id.nullable() })
+  bookmarkPageSchema.extend({ id, folderId: id.nullable(), origin: bookmarkOrigin.optional() })
 )
 const scopedPage = lazyZodSchema(() =>
   bookmarkPageSchema.extend({
     kind: z.literal('page'),
     id,
-    purpose: bookmarkPurpose
+    purpose: bookmarkPurpose,
+    origin: bookmarkOrigin.optional(),
+    agentReview: review.optional()
   })
 )
 const scopedReference = lazyZodSchema(() =>
@@ -65,9 +70,17 @@ const scopedReference = lazyZodSchema(() =>
     kind: z.literal('reference'),
     id,
     bookmarkId: id,
-    purpose: bookmarkPurpose
+    purpose: bookmarkPurpose,
+    agentReview: review.optional()
   })
 )
+
+export function isBookmarkSlackChannel(raw: string): boolean {
+  const value = raw.trim()
+  return (
+    value.length <= 300 && (legacyPlaceOf('slack', value) !== null || /^slack:[^\s]+$/.test(value))
+  )
+}
 
 const slackChannel = lazyZodSchema(() =>
   z
@@ -76,7 +89,7 @@ const slackChannel = lazyZodSchema(() =>
     .min(1)
     .max(300)
     .refine(
-      (value) => legacyPlaceOf('slack', value) !== null || /^slack:[^\s]+$/.test(value),
+      isBookmarkSlackChannel,
       'Paste a Slack channel link, channel ID, or Orca Slack reference.'
     )
 )
@@ -112,6 +125,7 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
       type: z.literal('saveGlobal'),
       page: bookmarkPageSchema,
       folderId: id.nullable(),
+      origin: z.literal('orca-browser').optional(),
       id: id.optional()
     }),
     z.object({ type: z.literal('deleteGlobal'), id }),
@@ -127,6 +141,7 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
       scope: bookmarkScopeSchema,
       page: bookmarkPageSchema,
       purpose: bookmarkPurpose,
+      origin: z.literal('orca-browser').optional(),
       id: id.optional()
     }),
     z.object({
@@ -134,6 +149,12 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
       scope: bookmarkScopeSchema,
       bookmarkId: id,
       purpose: bookmarkPurpose
+    }),
+    z.object({
+      type: z.literal('reviewLink'),
+      scope: bookmarkScopeSchema,
+      id,
+      review: review.nullable()
     }),
     z.object({ type: z.literal('deleteLink'), scope: bookmarkScopeSchema, id }),
     z.object({
@@ -149,7 +170,9 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
 export type BookmarkScope = z.infer<typeof bookmarkScopeSchema>
 export type BookmarkDestination = z.infer<typeof bookmarkDestinationSchema>
 export type ChromeCaptureDestination = z.infer<typeof chromeCaptureDestinationSchema>
-export type BookmarkPage = z.infer<typeof bookmarkPageSchema>
+export type BookmarkAgentReview = z.infer<typeof review>
+export type BookmarkOrigin = z.infer<typeof bookmarkOrigin>
+export type BookmarkPage = z.infer<typeof bookmarkPageSchema> & { origin?: BookmarkOrigin }
 export type BookmarkLibrary = z.infer<typeof bookmarkLibrarySchema>
 export type BookmarkMutation = z.infer<typeof bookmarkMutationSchema>
 export type BookmarkInformation = z.infer<typeof information>
@@ -169,4 +192,5 @@ export const chromeCaptureMessageSchema = lazyZodSchema(() =>
 
 export type ChromeCaptureResult =
   | { destinations: { target: ChromeCaptureDestination; label: string }[] }
+  | { outcome: 'destination-unavailable' }
   | { outcome: 'saved' | 'already-saved' | 'opened' | 'reused'; label: string }

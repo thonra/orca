@@ -6,6 +6,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import { canonicalWorktreeIdentity } from '../../../../shared/worktree/identity'
 import {
   composeWorktreeHostIdentity,
@@ -47,13 +48,26 @@ export function pruneUnreferencedWorktreeIdentityMeta(
   return changed
 }
 
+function unambiguousLegacyMeta(
+  state: PersistedState,
+  worktreeId: string,
+  hostId: ExecutionHostId
+): WorktreeMeta | undefined {
+  const row = state.worktreeMeta[worktreeId]
+  if (!row || row.hostId) {
+    return row?.hostId === hostId ? row : undefined
+  }
+  const repoId = getRepoIdFromWorktreeId(worktreeId)
+  return state.repos.filter((repo) => repo.id === repoId).length <= 1 ? row : undefined
+}
+
 function migrateLegacyWorktreeMetadata(
   state: PersistedState,
   worktreeId: string,
   executionHostId: ExecutionHostId
 ): boolean {
-  const meta = state.worktreeMeta[worktreeId]
-  if (!meta || (meta.hostId !== undefined && meta.hostId !== executionHostId)) {
+  const meta = unambiguousLegacyMeta(state, worktreeId, executionHostId)
+  if (!meta) {
     return false
   }
   state.worktreeMetaByIdentity ??= {}
@@ -137,14 +151,22 @@ export function migrateWorktreeMetadataLocator(
   delete state.worktreeIdentityAliases[oldAlias]
   return true
 }
+export type WorktreeMetadataHostQuery = [
+  worktreeId: string,
+  executionHostId: ExecutionHostId,
+  options?: { requireUnambiguous?: true }
+]
+
 export function getWorktreeMetaForHost(
   runtime: MetadataRuntime,
   scheduling: WriteSchedulingOperations,
-  worktreeId: string,
-  requestedHostId: ExecutionHostId
+  ...[worktreeId, requestedHostId, options]: WorktreeMetadataHostQuery
 ): WorktreeMeta | undefined {
   const state = runtime.state
   const executionHostId = worktreeMetaHostFor(worktreeId, requestedHostId)
+  if (options?.requireUnambiguous) {
+    return getUnambiguousWorktreeMetaForHost(state, worktreeId, executionHostId)
+  }
   const changed = migrateLegacyWorktreeMetadata(state, worktreeId, executionHostId)
   const alias = composeWorktreeHostIdentity(executionHostId, worktreeId)
   const identityKey = resolveAliasIdentityKey(state, alias)
@@ -154,8 +176,21 @@ export function getWorktreeMetaForHost(
   if (identityKey) {
     return state.worktreeMetaByIdentity?.[identityKey]
   }
-  const legacy = state.worktreeMeta[worktreeId]
-  return !legacy?.hostId || legacy.hostId === executionHostId ? legacy : undefined
+  return unambiguousLegacyMeta(state, worktreeId, executionHostId)
+}
+
+function getUnambiguousWorktreeMetaForHost(
+  state: MetadataRuntime['state'],
+  worktreeId: string,
+  hostId: ExecutionHostId
+): WorktreeMeta | undefined {
+  const alias = composeWorktreeHostIdentity(hostId, worktreeId)
+  const identities = state.worktreeIdentityAliases?.[alias] ?? []
+  if (identities.length) {
+    const row = identities.length === 1 ? state.worktreeMetaByIdentity?.[identities[0]] : undefined
+    return row?.hostId === hostId ? row : undefined
+  }
+  return unambiguousLegacyMeta(state, worktreeId, hostId)
 }
 
 export { getAllWorktreeMetaForHost } from './worktree-host-meta-projection'
@@ -184,9 +219,7 @@ export function setWorktreeMetaForHost(
     ? state.worktreeMetaByIdentity?.[existingIdentityKey]
     : undefined
   const legacy = state.worktreeMeta[worktreeId]
-  const existing =
-    existingIdentityMeta ??
-    (!legacy?.hostId || legacy.hostId === executionHostId ? legacy : undefined)
+  const existing = existingIdentityMeta ?? unambiguousLegacyMeta(state, worktreeId, executionHostId)
   // Explicit instance IDs rotate identity; otherwise preserve the existing incarnation.
   const instanceId = meta.instanceId ?? existing?.instanceId ?? randomUUID()
   const identityKey = canonicalWorktreeIdentity({ worktreeId, executionHostId, instanceId })

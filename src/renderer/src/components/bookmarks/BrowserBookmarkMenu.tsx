@@ -51,7 +51,12 @@ export function BrowserBookmarkMenu({
           <DropdownMenuPortal>
             <DropdownMenuSubContent data-browser-page-menu-id={browserPageId}>
               <DropdownMenuItem
-                onSelect={() => save({ type: 'saveGlobal', page: entry, folderId: null }, global)}
+                onSelect={() =>
+                  save(
+                    { type: 'saveGlobal', page: entry, folderId: null, origin: 'orca-browser' },
+                    global
+                  )
+                }
               >
                 {global}
               </DropdownMenuItem>
@@ -64,7 +69,16 @@ export function BrowserBookmarkMenu({
                   <DropdownMenuItem
                     key={`${scope.kind}:${scope.id}`}
                     onSelect={() =>
-                      save({ type: 'savePage', scope, page: entry, purpose: '' }, label)
+                      save(
+                        {
+                          type: 'savePage',
+                          scope,
+                          page: entry,
+                          purpose: '',
+                          origin: 'orca-browser'
+                        },
+                        label
+                      )
                     }
                   >
                     {label}

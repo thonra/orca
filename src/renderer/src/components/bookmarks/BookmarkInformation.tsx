@@ -13,6 +13,7 @@ import type {
 } from '../../../../shared/project/bookmarks/bookmark-contract'
 import {
   informationForScope,
+  isBookmarkReviewed,
   scopedBookmarkPage,
   searchGlobalBookmarks
 } from '../../../../shared/project/bookmarks/bookmark-information'
@@ -73,7 +74,6 @@ export function BookmarkInformation({
                 defaultValue={description}
                 rows={3}
                 maxLength={800}
-                autoFocus
               />
             </div>
           </BookmarkForm>
@@ -142,6 +142,16 @@ export function BookmarkInformation({
                     ? t('bookmarks.library', 'Global Bookmarks')
                     : t('bookmarks.scopeOnly', '{{scope}} only', { scope: section })
                 }
+                agentContext={{
+                  included: isBookmarkReviewed(link, page),
+                  update: (review) =>
+                    changeBookmarkLibrary({
+                      type: 'reviewLink',
+                      scope,
+                      id: link.id,
+                      review
+                    })
+                }}
                 onEdit={() =>
                   link.kind === 'page'
                     ? setEditor({ type: 'page', entry: link })

@@ -2,6 +2,7 @@ const host = 'com.thonra.orca_capture'
 const select = document.querySelector('#destination')
 const send = document.querySelector('#send')
 const status = document.querySelector('#status')
+const preferenceStatus = document.querySelector('#preference-status')
 const pageLabel = document.querySelector('#page')
 const key = (target) => `${target.kind}:${target.id ?? ''}`
 
@@ -24,6 +25,19 @@ function showError(error) {
   status.textContent = error.message
 }
 
+function reportPreferenceFailure() {
+  preferenceStatus.textContent = 'Chrome could not remember this destination.'
+}
+
+async function rememberDestination(destination) {
+  try {
+    await chrome.storage.local.set({ destination })
+    preferenceStatus.textContent = ''
+  } catch {
+    reportPreferenceFailure()
+  }
+}
+
 async function start() {
   const [initialTab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!initialTab?.url || !/^https?:\/\//i.test(initialTab.url)) {
@@ -32,35 +46,47 @@ async function start() {
   }
   pageLabel.textContent = initialTab.title || initialTab.url
   pageLabel.title = initialTab.url
-  const { destination } = await chrome.storage.local.get('destination')
+  const { destination } = await chrome.storage.local.get('destination').catch(() => {
+    reportPreferenceFailure()
+    return {}
+  })
   if (destination) {
     select.add(new Option(destination.label, key(destination.target)))
   }
   status.textContent = 'Connecting to Orca…'
-  const { destinations } = await request({ type: 'destinations' })
-  select.replaceChildren()
-  if (destination && !destinations.some(({ target }) => key(target) === key(destination.target))) {
-    const missing = new Option(`${destination.label} (unavailable)`, '')
-    missing.disabled = true
-    select.add(missing)
+  let destinations = []
+  async function refresh(preferred, requireChoice = false) {
+    const catalog = await request({ type: 'destinations' })
+    destinations = catalog.destinations
+    select.replaceChildren()
+    const available =
+      preferred && destinations.some(({ target }) => key(target) === key(preferred.target))
+    if (requireChoice || (preferred && !available)) {
+      const missing = new Option(`${preferred.label} (unavailable)`, '')
+      missing.disabled = true
+      select.add(missing)
+    }
+    for (const { target, label } of destinations) {
+      select.add(new Option(label, key(target)))
+    }
+    select.value = requireChoice
+      ? ''
+      : preferred
+        ? available
+          ? key(preferred.target)
+          : ''
+        : 'open:'
+    status.textContent = select.value ? '' : 'Choose an available destination.'
+    select.disabled = false
+    send.disabled = !select.value
   }
-  for (const { target, label } of destinations) {
-    select.add(new Option(label, key(target)))
-  }
-  select.value = destination
-    ? destinations.some(({ target }) => key(target) === key(destination.target))
-      ? key(destination.target)
-      : ''
-    : 'open:'
-  status.textContent = select.value ? '' : 'Choose an available destination.'
-  select.disabled = false
-  send.disabled = !select.value
+  await refresh(destination)
   select.addEventListener('change', () => {
     const selected = destinations.find(({ target }) => key(target) === select.value)
     send.disabled = !selected
     status.textContent = ''
     if (selected) {
-      void chrome.storage.local.set({ destination: selected }).catch(showError)
+      void rememberDestination(selected)
     }
   })
   send.addEventListener('click', async () => {
@@ -71,6 +97,7 @@ async function start() {
     send.disabled = true
     select.disabled = true
     status.textContent = 'Sending…'
+    let needsRefresh = false
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
       if (tab?.id !== initialTab.id || tab.url !== initialTab.url) {
@@ -82,6 +109,12 @@ async function start() {
         page: { url: tab.url, title: (tab.title || tab.url).slice(0, 256) }
       })
       switch (result.outcome) {
+        case 'destination-unavailable':
+          needsRefresh = true
+          select.replaceChildren()
+          await refresh(selected, true)
+          select.focus()
+          return
         case 'saved':
           status.textContent = `Saved to ${result.label}.`
           break
@@ -97,12 +130,14 @@ async function start() {
         default:
           throw new Error('Orca did not confirm the action. Check Orca before retrying.')
       }
-      await chrome.storage.local.set({ destination: selected })
+      void rememberDestination(selected)
     } catch (error) {
       showError(error)
     } finally {
-      send.disabled = false
-      select.disabled = false
+      if (!needsRefresh) {
+        send.disabled = !select.value
+        select.disabled = false
+      }
     }
   })
 }

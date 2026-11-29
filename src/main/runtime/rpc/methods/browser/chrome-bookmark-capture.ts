@@ -61,7 +61,7 @@ export const CHROME_BOOKMARK_CAPTURE_METHOD = defineMethod({
         ({ target }) => target.kind === destination.kind && target.id === destination.id
       )
       if (!entry) {
-        throw new Error('This destination is unavailable. Choose a destination in Send to Orca.')
+        return { outcome: 'destination-unavailable' }
       }
       return saveChromeBookmark(store, destination, params.page, entry.label)
     }

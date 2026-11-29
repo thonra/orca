@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import type {
   BookmarkLibrary,
   BookmarkMutation,
@@ -10,8 +11,8 @@ type Panel = { kind: 'global' } | { kind: 'info'; scope: BookmarkScope; name: st
 export const useBookmarkState = create<{
   panel: Panel | null
   library: BookmarkLibrary | null
-  error: string | null
-}>(() => ({ panel: null, library: null, error: null }))
+  error: boolean
+}>(() => ({ panel: null, library: null, error: false }))
 
 export function openGlobalBookmarks(): void {
   useBookmarkState.setState({ panel: { kind: 'global' } })
@@ -27,7 +28,7 @@ export function closeBookmarkPanel(): void {
 
 let revision = 0
 export async function loadBookmarkLibrary(): Promise<void> {
-  const api = window.api.bookmarks
+  const api = window.api?.bookmarks
   if (!api) {
     return
   }
@@ -35,25 +36,36 @@ export async function loadBookmarkLibrary(): Promise<void> {
   try {
     const library = await api.list()
     if (request === revision) {
-      useBookmarkState.setState({ library, error: null })
+      useBookmarkState.setState({ library, error: false })
     }
   } catch (error) {
+    console.error('[bookmarks] Could not read the bookmark library', error)
     if (request === revision) {
       useBookmarkState.setState({
-        error: error instanceof Error ? error.message : 'The bookmark library could not be read.'
+        library: null,
+        error: true
       })
     }
   }
 }
 
+export function observeBookmarkLibrary(): () => void {
+  return window.api?.bookmarks?.onChanged(() => void loadBookmarkLibrary()) ?? (() => {})
+}
+
+export function loadBookmarkLibraryBeforeLaunchControls(): Promise<void> {
+  // Keep optional context off the critical path if the IPC bridge never responds.
+  return withTimeout(loadBookmarkLibrary(), 1000, undefined)
+}
+
 export async function changeBookmarkLibrary(mutation: BookmarkMutation): Promise<void> {
-  const api = window.api.bookmarks
+  const api = window.api?.bookmarks
   if (!api) {
     throw new Error('Bookmarks are available in the Orca desktop.')
   }
   const request = ++revision
   const library = await api.mutate(mutation)
   if (request === revision) {
-    useBookmarkState.setState({ library, error: null })
+    useBookmarkState.setState({ library, error: false })
   }
 }

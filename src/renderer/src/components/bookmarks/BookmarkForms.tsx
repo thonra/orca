@@ -1,4 +1,13 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode
+} from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,7 +19,23 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
-import type { BookmarkPage } from '../../../../shared/project/bookmarks/bookmark-contract'
+import {
+  isBookmarkSlackChannel,
+  webBookmarkUrl,
+  type BookmarkPage
+} from '../../../../shared/project/bookmarks/bookmark-contract'
+
+const BookmarkFieldError = createContext<{ name: string; message: string } | null>(null)
+
+export function cancelActiveBookmarkEditor(event: KeyboardEvent): void {
+  const cancel = document.activeElement
+    ?.closest('form')
+    ?.querySelector<HTMLButtonElement>('[data-bookmark-editor-cancel]')
+  if (cancel && !cancel.disabled) {
+    event.preventDefault()
+    cancel.click()
+  }
+}
 
 export function BookmarkSelect({
   label,
@@ -50,6 +75,17 @@ export function BookmarkForm({
 }): React.JSX.Element {
   const t = useTranslate()
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState<{ name: string; message: string } | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const previous = document.activeElement
+    formRef.current?.querySelector<HTMLElement>('input, textarea, [role="combobox"]')?.focus()
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus()
+      }
+    }
+  }, [])
   const [pending, setPending] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -57,24 +93,53 @@ export function BookmarkForm({
     if (pending) {
       return
     }
-    const data = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const url = data.get('url')
+    const channel = data.get('channel')
+    const invalid =
+      typeof url === 'string' && !webBookmarkUrl(url)
+        ? {
+            name: 'url',
+            message: t('bookmarks.invalidUrl', 'Enter an HTTP or HTTPS URL without credentials.')
+          }
+        : typeof channel === 'string' && !isBookmarkSlackChannel(channel)
+          ? {
+              name: 'channel',
+              message: t('bookmarks.invalidSlack', 'Enter a Slack channel ID or permalink.')
+            }
+          : null
+    setFieldError(invalid)
+    if (invalid) {
+      const field = form.elements.namedItem(invalid.name)
+      if (field instanceof HTMLElement) {
+        field.focus()
+      }
+      return
+    }
     setPending(true)
     setError('')
     try {
       await onSave(data)
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : t('bookmarks.saveFailed', 'The change could not be saved.')
-      )
+      console.error('[bookmarks] Could not save the requested change', cause)
+      setError(t('bookmarks.saveFailed', 'The change could not be saved.'))
     }
     setPending(false)
   }
 
   return (
-    <form className="grid gap-3 rounded-md border p-3" onSubmit={(event) => void submit(event)}>
-      {children}
+    <form
+      className="grid gap-3 rounded-md border p-3"
+      ref={formRef}
+      onSubmit={(event) => void submit(event)}
+      onChange={(event) => {
+        if (event.target instanceof HTMLInputElement && event.target.name === fieldError?.name) {
+          setFieldError(null)
+        }
+      }}
+    >
+      <BookmarkFieldError.Provider value={fieldError}>{children}</BookmarkFieldError.Provider>
       {error ? (
         <p role="alert" className="break-words text-sm text-destructive">
           {error}
@@ -85,7 +150,13 @@ export function BookmarkForm({
           {t('bookmarks.save', 'Save')}
         </Button>
         {onCancel ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-bookmark-editor-cancel
+            onClick={onCancel}
+          >
             {t('bookmarks.cancel', 'Cancel')}
           </Button>
         ) : null}
@@ -110,17 +181,27 @@ export function BookmarkField({
   maxLength: number
 }): React.JSX.Element {
   const id = useId()
+  const validation = useContext(BookmarkFieldError)
+  const error = validation?.name === name ? validation.message : null
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         name={name}
-        type={type}
+        type="text"
+        inputMode={type === 'url' ? 'url' : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         defaultValue={defaultValue}
         required={required}
         maxLength={maxLength}
       />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

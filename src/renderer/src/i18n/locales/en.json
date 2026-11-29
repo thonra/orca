@@ -31641,6 +31641,21 @@
     "folderName": "Folder name",
     "emptyLibrary": "No bookmarks here yet.",
     "deleteShared": "Delete bookmark and its references",
-    "bookmarkFolder": "Bookmark folder"
+    "bookmarkFolder": "Bookmark folder",
+    "invalidUrl": "Enter an HTTP or HTTPS URL without credentials.",
+    "invalidSlack": "Enter a Slack channel ID or permalink.",
+    "originManual": "Manual entry",
+    "originOrca": "Saved from Orca browser",
+    "originChrome": "Saved from Chrome",
+    "originUnrecorded": "Original source unrecorded",
+    "includedInAgentContext": "Included in Agent context",
+    "reviewFailed": "Could not update Agent context. Review the current link and try again.",
+    "reviewLinkHelp": "Include this title, URL and purpose in new Agent prompts for this scope.",
+    "includeInAgentContext": "Include in Agent context",
+    "excludeFromAgentContext": "Remove from Agent context",
+    "reviewForAgentContext": "Review for Agent context",
+    "readFailed": "The bookmark library could not be read.",
+    "previewNamedContext": "Agent startup context for {{workspace}}",
+    "topLevel": "Top level"
   }
 }

@@ -17,6 +17,7 @@ import {
   workspaceBookmarkContext,
   workspaceBookmarkSources
 } from '../../../../shared/project/bookmarks/workspace-bookmark-context'
+import { lineageStoreKeyOfRow } from '../../../../shared/worktree/lineage/cross-store-lineage-resolution'
 import { useBookmarkState } from './bookmark-state'
 
 export function bookmarkProjectForRepoRow(state: AppState, repo: Repo) {
@@ -32,31 +33,38 @@ export function bookmarkSourcesForWorkspace(
   const row = findKnownWorktreeById(state, worktreeId, hostId)
   const folderId = folderIdOfSelector(worktreeId)
   const owner = hostId ?? row?.hostId
-  const repos =
-    folderId || !row
-      ? []
-      : state.repos.filter(
-          (repo) => repo.id === row.repoId && (!owner || getRepoExecutionHostId(repo) === owner)
-        )
-  const repo = repos.length === 1 ? repos[0] : undefined
-  const edge =
-    row && !folderId
-      ? state.workspaceLineageByChildKey?.[worktreeWorkspaceKey(worktreeId)]
-      : undefined
+  const registrations = folderId || !row ? [] : state.repos.filter((repo) => repo.id === row.repoId)
+  const owners = owner
+    ? registrations.filter((repo) => getRepoExecutionHostId(repo) === owner)
+    : registrations
+  const repo = owners.length === 1 ? owners[0] : undefined
+  if (!folderId && (!repo || (!hostId && registrations.length !== 1))) {
+    return []
+  }
+  const key = worktreeWorkspaceKey(worktreeId)
+  const storeKey = row ? lineageStoreKeyOfRow(row) : undefined
+  const crossStoreParent =
+    storeKey !== undefined && state.crossStoreLineageByStoreKey?.[storeKey]?.[key]
+  const edge = row && !folderId ? state.workspaceLineageByChildKey?.[key] : undefined
   const parentFolderId =
-    edge && (!edge.childInstanceId || edge.childInstanceId === row?.instanceId)
+    edge &&
+    (edge.childInstanceId ? edge.childInstanceId === row?.instanceId : registrations.length === 1)
       ? folderIdOfSelector(edge.parentWorkspaceKey)
       : undefined
   const actualFolderId = folderId ?? parentFolderId
-  const folder = actualFolderId ? findFolderWorkspaceOwner(state, actualFolderId, hostId) : null
+  const folder = actualFolderId
+    ? findFolderWorkspaceOwner(state, actualFolderId, folderId ? hostId : undefined)
+    : null
+  const parentMatches = folder && (!edge?.parentInstanceId || edge.parentInstanceId === folder.id)
+  const activeFolder = parentMatches && !('isArchived' in folder && folder.isArchived === true)
   return workspaceBookmarkSources({
     repo,
     project: repo ? bookmarkProjectForRepoRow(state, repo) : undefined,
-    membershipScopeId: row?.projectGroupScopeId,
-    parentGroupId:
-      folder && !('isArchived' in folder && folder.isArchived === true)
-        ? folder.projectGroupId
-        : undefined,
+    membershipScopeId:
+      folderId || (row?.instanceId && !crossStoreParent && (!parentFolderId || activeFolder))
+        ? row?.projectGroupScopeId
+        : (row?.projectGroupScopeId ?? null),
+    parentGroupId: activeFolder && !crossStoreParent ? folder.projectGroupId : undefined,
     groupName: (id) => {
       const groups = state.projectGroups?.filter((group) => group.id === id)
       return groups?.length === 1 ? groups[0].name : undefined

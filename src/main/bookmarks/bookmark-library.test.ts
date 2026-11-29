@@ -71,6 +71,16 @@ it('keeps a shared Project linked to its bookmark across restarts without mixing
     if (!alphaLink) {
       throw new Error('Expected shared reference')
     }
+    const projectLink = informationForScope(beforeUnlink, project)?.links[0]
+    if (!projectLink) {
+      throw new Error('Expected shared Project reference')
+    }
+    await restarted.mutate({
+      type: 'reviewLink',
+      scope: project,
+      id: projectLink.id,
+      review: { title: 'New Runbook', url: 'https://example.test/new', purpose: 'Project handoff' }
+    })
     await restarted.mutate({ type: 'deleteLink', scope: alpha, id: alphaLink.id })
     const persisted = await new BookmarkLibraryStore(directory).read()
     expect(searchGlobalBookmarks(persisted, 'beta')).toEqual([])

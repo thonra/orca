@@ -10,7 +10,11 @@ import {
   type BookmarkLibrary,
   type BookmarkMutation
 } from '../../shared/project/bookmarks/bookmark-contract'
-import { informationForScope } from '../../shared/project/bookmarks/bookmark-information'
+import {
+  informationForScope,
+  isBookmarkReviewed,
+  scopedBookmarkPage
+} from '../../shared/project/bookmarks/bookmark-information'
 
 const FILE_NAME = 'bookmarks-v1.json'
 
@@ -68,7 +72,7 @@ export class BookmarkLibraryStore {
         if (library.bookmarks.some((bookmark) => bookmark.url === page.url)) {
           return 'already-saved'
         }
-        applyMutation(library, { type: 'saveGlobal', page, folderId: null })
+        applyMutation(library, { type: 'saveGlobal', page, folderId: null }, 'chrome')
       } else {
         const prior = informationForScope(library, destination)?.links.some(
           (link) => link.kind === 'page' && link.url === page.url
@@ -76,7 +80,11 @@ export class BookmarkLibraryStore {
         if (prior) {
           return 'already-saved'
         }
-        applyMutation(library, { type: 'savePage', scope: destination, page, purpose: '' })
+        applyMutation(
+          library,
+          { type: 'savePage', scope: destination, page, purpose: '' },
+          'chrome'
+        )
       }
       return 'saved'
     })
@@ -97,7 +105,11 @@ export class BookmarkLibraryStore {
   }
 }
 
-function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): void {
+function applyMutation(
+  library: BookmarkLibrary,
+  mutation: BookmarkMutation,
+  origin: 'manual' | 'chrome' = 'manual'
+): void {
   switch (mutation.type) {
     case 'saveGlobal': {
       if (mutation.folderId !== null) {
@@ -105,9 +117,21 @@ function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): vo
       }
       const entry = { ...mutation.page, folderId: mutation.folderId }
       if (mutation.id) {
-        Object.assign(requireItem(library.bookmarks, mutation.id), entry)
+        const stored = requireItem(library.bookmarks, mutation.id)
+        Object.assign(stored, entry)
+        for (const info of library.information) {
+          for (const link of info.links) {
+            if (
+              link.kind === 'reference' &&
+              link.bookmarkId === stored.id &&
+              !isBookmarkReviewed(link, stored)
+            ) {
+              delete link.agentReview
+            }
+          }
+        }
       } else {
-        library.bookmarks.push({ id: randomUUID(), ...entry })
+        library.bookmarks.push({ ...entry, id: randomUUID(), origin: mutation.origin ?? origin })
       }
       return
     }
@@ -137,6 +161,7 @@ function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): vo
     case 'describe':
     case 'savePage':
     case 'saveReference':
+    case 'reviewLink':
     case 'deleteLink':
     case 'saveSlack':
     case 'deleteSlack':
@@ -162,8 +187,16 @@ function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): vo
           throw new Error('Edit shared title and URL in Global Bookmarks.')
         }
         Object.assign(page, entry)
+        if (!isBookmarkReviewed(page, page)) {
+          delete page.agentReview
+        }
       } else {
-        info.links.push({ id: randomUUID(), kind: 'page', ...entry })
+        info.links.push({
+          ...entry,
+          id: randomUUID(),
+          kind: 'page',
+          origin: mutation.origin ?? origin
+        })
       }
       break
     }
@@ -173,6 +206,9 @@ function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): vo
         (link) => link.kind === 'reference' && link.bookmarkId === mutation.bookmarkId
       )
       if (prior) {
+        if (prior.purpose !== mutation.purpose) {
+          delete prior.agentReview
+        }
         prior.purpose = mutation.purpose
       } else {
         info.links.push({
@@ -182,6 +218,19 @@ function applyMutation(library: BookmarkLibrary, mutation: BookmarkMutation): vo
           purpose: mutation.purpose
         })
       }
+      break
+    }
+    case 'reviewLink': {
+      const link = requireItem(info.links, mutation.id)
+      if (mutation.review === null) {
+        delete link.agentReview
+        break
+      }
+      const page = scopedBookmarkPage(library, link)
+      if (!isBookmarkReviewed({ ...link, agentReview: mutation.review }, page)) {
+        throw new Error('The link changed. Review its current title, URL, and purpose.')
+      }
+      link.agentReview = mutation.review
       break
     }
     case 'deleteLink':

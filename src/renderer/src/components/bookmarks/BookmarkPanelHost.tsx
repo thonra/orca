@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Bookmark } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
@@ -23,6 +22,8 @@ import {
   useBookmarkState
 } from './bookmark-state'
 import { bookmarkSourcesForWorkspace } from './bookmark-workspace-context'
+import { cancelActiveBookmarkEditor } from './BookmarkForms'
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 
 export function GlobalBookmarksButton(): React.JSX.Element | null {
   const t = useTranslate()
@@ -55,18 +56,6 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
   const panel = useBookmarkState((state) => state.panel)
   const library = useBookmarkState((state) => state.library)
   const error = useBookmarkState((state) => state.error)
-  const ready = useAppStore((state) => state.persistedUIReady)
-
-  useEffect(() => {
-    const api = window.api.bookmarks
-    if (!api || !ready) {
-      return
-    }
-    const stop = api.onChanged(() => void loadBookmarkLibrary())
-    void loadBookmarkLibrary()
-    return stop
-  }, [ready])
-
   if (!panel) {
     return null
   }
@@ -84,7 +73,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
         }
       }}
     >
-      <SheetContent>
+      <SheetContent onEscapeKeyDown={cancelActiveBookmarkEditor}>
         <div className="shrink-0 border-b pr-8">
           <SheetHeader>
             <SheetTitle>{info?.name ?? t('bookmarks.library', 'Global Bookmarks')}</SheetTitle>
@@ -100,7 +89,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
             {error ? (
               <div className="grid justify-items-start gap-2">
                 <p role="alert" className="text-sm text-destructive">
-                  {error}
+                  {t('bookmarks.readFailed', 'The bookmark library could not be read.')}
                 </p>
                 <Button variant="outline" size="sm" onClick={() => void loadBookmarkLibrary()}>
                   {t('bookmarks.retry', 'Retry')}
@@ -147,13 +136,24 @@ function BookmarkContextPreview({
         )
       : null
   })
+  const workspaceName = useAppStore((state) => {
+    const worktree = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
+    return worktree
+      ? findKnownWorktreeById(state, worktree, state.activeWorkspaceExecutionHostId ?? undefined)
+          ?.displayName
+      : undefined
+  })
   if (context === null) {
     return null
   }
   return (
     <details className="border-t pt-4">
       <summary className="cursor-pointer text-sm font-medium">
-        {t('bookmarks.previewContext', 'Agent startup context for the current workspace')}
+        {workspaceName
+          ? t('bookmarks.previewNamedContext', 'Agent startup context for {{workspace}}', {
+              workspace: workspaceName
+            })
+          : t('bookmarks.previewContext', 'Agent startup context for the current workspace')}
       </summary>
       {context ? (
         <pre className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted p-3 text-xs">

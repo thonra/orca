@@ -5,6 +5,22 @@ import type {
   BookmarkScope
 } from './bookmark-contract'
 
+export type ScopedBookmarkLink = BookmarkInformation['links'][number]
+
+export function isBookmarkReviewed(
+  link: ScopedBookmarkLink,
+  page: BookmarkPage | undefined
+): boolean {
+  const review = link.agentReview
+  return !!(
+    review &&
+    page &&
+    review.title === page.title &&
+    review.url === page.url &&
+    review.purpose === link.purpose
+  )
+}
+
 export const sameBookmarkScope = (left: BookmarkScope, right: BookmarkScope): boolean =>
   left.kind === right.kind && left.id === right.id
 

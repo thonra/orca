@@ -6,6 +6,10 @@ import './assets/main.css'
 import { StrictMode } from 'react'
 import { useTranslation } from 'react-i18next'
 import App from './App'
+import {
+  loadBookmarkLibraryBeforeLaunchControls,
+  observeBookmarkLibrary
+} from './components/bookmarks/bookmark-state'
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
 import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
 import { recordRendererCrashBreadcrumb } from './diagnostics/crash-reporting/crash-breadcrumb-recorder'
@@ -96,14 +100,17 @@ function RendererRoot(): React.JSX.Element {
   )
 }
 
-getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
-  <StrictMode>
-    <I18nProvider>
-      <RendererRoot />
-    </I18nProvider>
-  </StrictMode>
-)
-recordRendererCrashBreadcrumb('renderer_bootstrap_rendered')
-
-// Defer the 243KB WebGL addon until first render; panes need it only much later, keeping it off boot’s import graph.
-void primeTerminalWebglAddon()
+const stopObservingBookmarks = observeBookmarkLibrary()
+import.meta.hot?.dispose(stopObservingBookmarks)
+void loadBookmarkLibraryBeforeLaunchControls().then(() => {
+  getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
+    <StrictMode>
+      <I18nProvider>
+        <RendererRoot />
+      </I18nProvider>
+    </StrictMode>
+  )
+  recordRendererCrashBreadcrumb('renderer_bootstrap_rendered')
+  // Defer the WebGL addon until first render.
+  void primeTerminalWebglAddon()
+})

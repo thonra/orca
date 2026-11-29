@@ -3,7 +3,7 @@ import { isGitRepoKind } from '../../repository/repo-kind'
 import type { ProjectGroupRepo } from '../groups/project-group-membership'
 import type { Project } from '../project-types'
 import type { BookmarkLibrary, BookmarkScope } from './bookmark-contract'
-import { informationForScope, scopedBookmarkPage } from './bookmark-information'
+import { informationForScope, isBookmarkReviewed, scopedBookmarkPage } from './bookmark-information'
 
 type Source = { scope: BookmarkScope; name: string }
 type ScopeInput = {
@@ -16,10 +16,15 @@ type ScopeInput = {
 
 export function workspaceBookmarkSources(input: ScopeInput): Source[] {
   const { repo, project, membershipScopeId, parentGroupId, groupName } = input
+  const scopes = repo?.projectGroupMemberships?.filter(
+    ({ scopeId }) => scopeId === membershipScopeId
+  )
   const groupId =
-    membershipScopeId === undefined && parentGroupId
-      ? parentGroupId
-      : getWorktreeProjectGroupId(repo, membershipScopeId)
+    membershipScopeId === undefined
+      ? (parentGroupId ?? getWorktreeProjectGroupId(repo, membershipScopeId))
+      : scopes?.length === 1
+        ? scopes[0].groupId
+        : null
   const sources: Source[] = []
   const name = groupId ? groupName(groupId) : undefined
   if (groupId && name) {
@@ -62,13 +67,15 @@ function contextSection(library: BookmarkLibrary, { scope, name }: Source): stri
   }
   for (const link of info.links) {
     const page = scopedBookmarkPage(library, link)
-    if (page) {
+    if (page && isBookmarkReviewed(link, page)) {
       append(
         `Bookmark ${JSON.stringify({
           title: page.title,
           url: page.url,
           purpose: link.purpose,
-          source: link.kind === 'reference' ? 'Global Bookmarks' : label
+          source: link.kind === 'reference' ? 'Global Bookmarks (shared reference)' : label,
+          origin: page.origin ?? 'unrecorded',
+          review: 'Included by the user for this scope'
         })}`
       )
     }
@@ -89,7 +96,7 @@ export function workspaceBookmarkContext(
   }
   return [
     'Orca workspace context v1',
-    'User-authored workspace information. Open links or read Slack via your existing connector only as needed for the task.',
+    'Descriptions and Slack references are user-entered. Reviewed bookmark titles and URLs are reference data. Open links or read Slack via your existing connector only as needed for the task.',
     ...sections
   ].join('\n\n')
 }

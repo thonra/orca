@@ -10,16 +10,14 @@ import {
   type ExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   getConnectionExecutionHostId,
+  getSshTargetIdForExecutionHost,
   getWorktreeExecutionHostId,
   parseExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { resolveRuntimeBrowserNetworkExecutionHost } from '../../browser/network/runtime-browser-network-execution-host'
 import { resolveLocalProjectRuntimeForWorktreeId } from '../../../workspaces/execution-host/local-project-runtime-resolution'
 import { getRegisteredSshState } from '../../../ssh/targets/ssh-target-registry'
-import {
-  resolveWorktreeHostRouting,
-  resolveWorktreeLaunchHost
-} from '../../workspaces/catalog/worktree-launch-host-repo'
+import { resolveWorktreeHostRouting } from '../../workspaces/catalog/worktree-launch-host-repo'
 import {
   folderWorkspaceKey,
   parseWorkspaceKey
@@ -194,12 +192,12 @@ export abstract class OrcaRuntimeWithResolveBrowserNetworkExecutionHostForWorktr
       resolveCreatedWorktreeTerminalTarget(this.store, selector, createdWorktree) ??
       (await this.resolveGitWorktreeSelector(worktreeSelector))
     // Repo ids are host-blind; resolve the worktree owner or refuse as unresolved rather than spawn locally with a remote cwd (#11163).
-    const resolution = resolveWorktreeLaunchHost(this.store?.getRepos() ?? [], worktree)
+    const resolution = resolveWorktreeHostRouting(this.store?.getRepos() ?? [], worktree)
     if (resolution.kind === 'ambiguous') {
       throw new Error('worktree_execution_host_unresolved')
     }
-    // Metadata only (display name, hook settings); the routing decision is `resolution.connectionId`.
-    const repo = resolution.repo ?? this.store?.getRepo(worktree.repoId) ?? null
+    const executionHostId = resolution.kind === 'resolved' ? resolution.hostId : undefined
+    const repo = resolution.kind === 'resolved' ? resolution.repo : null
     triggerTerminalSpawnPushTargetMaterialization(
       worktree.path,
       // A read must not add remotes or fetch; only a spawn prepares the push target.
@@ -213,9 +211,11 @@ export abstract class OrcaRuntimeWithResolveBrowserNetworkExecutionHostForWorktr
       scope: {
         id: worktree.id,
         path: worktree.path,
-        connectionId: resolution.connectionId,
+        connectionId: getSshTargetIdForExecutionHost(executionHostId),
         repo,
-        folderWorkspace: null
+        folderWorkspace: null,
+        executionHostId,
+        resolvedWorktree: worktree
       },
       managedWorktree: worktree
     }

@@ -80,6 +80,34 @@ describe('host-qualified worktree metadata', () => {
     expect(Object.keys(migrated.worktreeMetaByIdentity ?? {})).toHaveLength(1)
   })
 
+  it('keeps unstamped legacy scope out of both host projections when registrations collide', () => {
+    const seed = createStoreWithRepo()
+    seed.setWorktreeMeta(hostWorktreeTarget({ id: worktreeId, hostId: 'local' }), {
+      projectGroupScopeId: 'legacy-scope'
+    })
+    seed.flush()
+    const legacy = readDataFile()
+    legacy.repos.push(makeRepo({ id: 'repo-1', path: '/workspace', connectionId: 'build-box' }))
+    delete legacy.worktreeMeta[worktreeId]?.hostId
+    delete legacy.worktreeMetaByIdentity
+    delete legacy.worktreeIdentityAliases
+    writeDataFile(legacy)
+
+    const store = createStore()
+    expect(store.getWorktreeMetaForHost(worktreeId, 'ssh:build-box')).toBeUndefined()
+    expect(store.getWorktreeMetaForHost(worktreeId, 'local')).toBeUndefined()
+    store.setWorktreeMeta(hostWorktreeTarget({ id: worktreeId, hostId: 'ssh:build-box' }), {
+      comment: 'Remote note'
+    })
+    expect(store.getWorktreeMetaForHost(worktreeId, 'ssh:build-box')).toMatchObject({
+      comment: 'Remote note'
+    })
+    expect(
+      store.getWorktreeMetaForHost(worktreeId, 'ssh:build-box')?.projectGroupScopeId
+    ).toBeUndefined()
+    expect(store.getWorktreeMeta(worktreeId)?.projectGroupScopeId).toBe('legacy-scope')
+  })
+
   it('removes only the selected host metadata when locators collide', () => {
     const store = createStore()
     store.setWorktreeMeta(hostWorktreeTarget({ id: worktreeId, hostId: 'local' }), {
