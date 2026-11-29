@@ -4,6 +4,7 @@ import type { ComposerAgentRows } from './composer-agent-rows-target'
 export type ComposerCardSourceProps = Pick<
   ComposerModel,
   | 'eligibleRepos'
+  | 'folderTaskSourcePickerRepos'
   | 'repoId'
   | 'projectOptions'
   | 'selectedProjectId'

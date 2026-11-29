@@ -20,6 +20,8 @@ import type { WorkspaceCreationTargetResolution } from '@/lib/workspace/creation
 export type ComposerRuntimeTargetModel = {
   isProjectGroupTarget: boolean
   folderSourceRepos: Repo[]
+  folderTaskSourcePickerRepos: Repo[]
+  defaultFolderSourceRepoId: string
   parsedFolderTargetHost: ParsedExecutionHost | null
   folderTargetRuntimeEnvironmentId: string | null
   folderTargetConnectionId: string | null

@@ -3285,7 +3285,7 @@
       },
       "NewWorkspaceComposerCard": {
         "folderTaskSource": "任务来源",
-        "folderTaskSourceHelp": "要在这里使用 Git 项目，请从侧栏将它移入此分组。",
+        "folderTaskSourceHelp": "可选。选择一个 Git 项目来查找 Issue 和 PR。",
         "folderWorkspaceGroup": "分组 {{name}}",
         "folderGroupUnavailable": "此分组不可用。",
         "openExistingWorkspace": "打开现有工作区",

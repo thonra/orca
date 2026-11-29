@@ -1,5 +1,5 @@
 import React from 'react'
-import { FolderOpen } from 'lucide-react'
+import { FolderOpen, Search } from 'lucide-react'
 import { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
 import { RepoMark } from '@/components/repo/RepoMark'
 import { cn } from '@/lib/class-names'
@@ -11,8 +11,11 @@ import { translateProjectOptionDetail } from './project-combobox-localized-copy'
 export function ProjectOptionMark({
   option
 }: {
-  option: NewWorkspaceProjectOption
+  option: NewWorkspaceProjectOption | null
 }): React.JSX.Element {
+  if (!option) {
+    return <Search aria-hidden="true" className="size-4 text-muted-foreground" />
+  }
   if (option.kind === 'project-group') {
     return <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
   }

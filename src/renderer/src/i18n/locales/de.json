@@ -4034,7 +4034,7 @@
       },
       "NewWorkspaceComposerCard": {
         "folderTaskSource": "Aufgabenquelle",
-        "folderTaskSourceHelp": "Um hier ein Git-Projekt zu verwenden, verschiebe es über die Seitenleiste in diese Gruppe.",
+        "folderTaskSourceHelp": "Optional. Wähle ein Git-Projekt aus, um Issues und Pull Requests zu finden.",
         "folderWorkspaceGroup": "Gruppe {{name}}",
         "folderGroupUnavailable": "Diese Gruppe ist nicht verfügbar.",
         "openExistingWorkspace": "Bestehenden Arbeitsbereich öffnen",

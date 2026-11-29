@@ -320,7 +320,11 @@ export default function NewWorkspaceComposerCard(
           projectOptions={projectOptions}
           folderTaskSource={
             props.folderWorkspaceEntry
-              ? { eligibleRepos, repoId, onRepoChange: props.onRepoChange }
+              ? {
+                  eligibleRepos: props.folderTaskSourcePickerRepos ?? eligibleRepos,
+                  repoId,
+                  onRepoChange: props.onRepoChange
+                }
               : undefined
           }
           projectHostSetupOptions={projectHostSetupOptions}

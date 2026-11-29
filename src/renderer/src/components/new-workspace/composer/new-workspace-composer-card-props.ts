@@ -59,6 +59,7 @@ export type NewWorkspaceComposerCardProps = {
   projectOptions?: NewWorkspaceProjectOption[]
   selectedProjectId?: string | null
   folderWorkspaceEntry?: boolean
+  folderTaskSourcePickerRepos?: readonly RepoOption[]
   selectedRepoIsGit: boolean
   onRepoChange: (value: string) => void
   onProjectChange: (value: string) => void
