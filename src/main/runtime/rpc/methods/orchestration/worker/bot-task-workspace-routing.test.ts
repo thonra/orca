@@ -11,11 +11,13 @@ import { makeTestBot } from '../../../../../bots/bot.test-fixture'
 import { BotItemsStore } from '../../../../../bots/bot-items-store'
 import {
   botTaskReference,
+  itemLinksBotTaskReference,
   repoMatchesBotTaskProject,
   selectBotTaskReference
 } from '../../../../../bots/bot-task-workspace-reference'
 import { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import type { RuntimeRepoSelector } from '../../../../workspaces/catalog/runtime-repo-selector'
+import { parseItemLink } from '../../bots-items-write-support'
 import { resolveWorkerWorktreeCreationTarget } from './start/placement/worker-worktree-creation'
 import type { WorkerStartInput } from './start/worker-start-input'
 import { dispatchBotTaskWorkspace, previewBotTaskWorkspace } from './bot-task-workspace-routing'
@@ -227,12 +229,12 @@ const request = (
 describe('bot task-workspace routing', () => {
   it('accepts an explicitly linked PR and recognizes the canonical GitHub SSH alias', () => {
     const review = 'https://github.com/owner/delivery/pull/25'
-    const links = [
-      { kind: 'url', ref: ISSUE },
-      { kind: 'pr', ref: review }
-    ]
+    const storedReview = parseItemLink(review)
+    const links = [{ kind: 'url', ref: ISSUE }, storedReview]
     expect(selectBotTaskReference(undefined, links)?.url).toBe(ISSUE)
+    expect(selectBotTaskReference(undefined, [storedReview])?.url).toBe(review)
     expect(selectBotTaskReference(review, links)?.url).toBe(review)
+    expect(itemLinksBotTaskReference([storedReview], botTaskReference(review))).toBe(true)
     expect(
       repoMatchesBotTaskProject(
         {

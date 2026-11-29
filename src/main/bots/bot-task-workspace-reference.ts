@@ -1,3 +1,4 @@
+import { botItemPrUrl } from '../../shared/bots/bot-items'
 import { getWorkspaceAttachments } from '../../shared/workspace-attachments/workspace-attachments'
 import {
   normalizeGitRemoteUrl,
@@ -57,7 +58,8 @@ function linkedBotTaskReferences(links: readonly ItemLink[]): Map<string, BotTas
       continue
     }
     try {
-      const task = botTaskReference(link.ref)
+      const url = link.kind === 'pr' ? (botItemPrUrl(link.ref) ?? link.ref) : link.ref
+      const task = botTaskReference(url)
       linked.set(JSON.stringify(task.query), task)
     } catch {
       // Items also link to documents, conversations and other material.
