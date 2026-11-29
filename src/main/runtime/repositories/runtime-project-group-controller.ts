@@ -198,7 +198,10 @@ export class RuntimeProjectGroupController {
     }
     const createFolder = store.createFolderWorkspace.bind(store)
     const projectGroups = store.getProjectGroups?.() ?? []
-    const group = projectGroups.find((entry) => entry.id === input.projectGroupId)
+    const [group, duplicate] = projectGroups.filter((entry) => entry.id === input.projectGroupId)
+    if (duplicate) {
+      throw new FolderWorkspaceCreateRefusedError('selector_ambiguous')
+    }
     const folderPath =
       typeof input.folderPath === 'string' && input.folderPath.trim().length > 0
         ? input.folderPath
@@ -235,11 +238,8 @@ export class RuntimeProjectGroupController {
     input.onWorkspaceCreated?.(`folder:${workspace.id}`)
     this.deps.notifyReposChanged()
     try {
-      return (
-        (await this.deps.finishFolderCreation?.(input, group, workspace)) ?? {
-          folderWorkspace: workspace
-        }
-      )
+      const startup = await this.deps.finishFolderCreation?.(input, group, workspace)
+      return startup ?? { folderWorkspace: workspace }
     } catch (error) {
       console.warn('[hooks] group workspace startup failed:', error)
       return {

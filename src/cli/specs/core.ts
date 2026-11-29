@@ -89,6 +89,19 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     examples: ['orca worktree children --json', 'orca worktree children --worktree folder:<id>']
   },
   WORKTREE_CREATE_COMMAND_SPEC,
+  {
+    path: ['worktree', 'create-folder'],
+    summary: 'Create a Folder Workspace in a Group',
+    usage:
+      'orca worktree create-folder --group <id-or-name> --name <name> [--path <folder>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'group', 'name', 'path'],
+    notes: [
+      '--group accepts an exact Group ID or a unique Group name on the selected Orca.',
+      'The workspace uses the Group folder unless --path selects a different existing directory. Relative local paths use the caller’s directory. Remote paths must be absolute on the selected host.',
+      'The result includes the folder:<id> selector for use with --worktree or --parent-worktree.'
+    ],
+    examples: ['orca worktree create-folder --group MyGroup --name Delivery --json']
+  },
   WORKTREE_SET_COMMAND_SPEC,
   {
     path: ['worktree', 'rm'],
