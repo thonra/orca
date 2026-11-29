@@ -5,6 +5,8 @@ import type { AppState } from '../../types'
  *  `onConfirm` runs the original close once the user accepts; the label is shown in the dialog. */
 export type PinnedTabCloseConfirmRequest = {
   tabLabel: string
+  scope?: 'browser-page'
+  restoreFocus?: () => void
   /** Set when the prompt warns about unsent browser notes instead of a pin. */
   unsentNotes?: true
   onConfirm: () => void

@@ -8,6 +8,7 @@ import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/git
 type CheckStatus = CoarseCheckStatus | 'cancelled'
 import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { openKeyboardContextMenu } from '@/components/ui/keyboard-context-menu'
 import { RIGHT_SIDEBAR_HEADER_NO_DRAG_CLASS_NAME } from '../layout/right-sidebar-titlebar-drag-regions'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -59,22 +60,6 @@ export const ACTIVITY_BAR_STATUS_DOT_COLOR: Record<CheckStatus, string> = {
   pending: 'bg-amber-500',
   neutral: 'bg-muted-foreground',
   cancelled: 'bg-muted-foreground'
-}
-
-export function openKeyboardContextMenu(event: React.KeyboardEvent<HTMLElement>): void {
-  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) {
-    return
-  }
-  event.preventDefault()
-  const rect = event.currentTarget.getBoundingClientRect()
-  event.currentTarget.dispatchEvent(
-    new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-      clientX: rect.left,
-      clientY: rect.bottom
-    })
-  )
 }
 
 export function TopActivityOverflowMenu({

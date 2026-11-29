@@ -24,6 +24,7 @@ import {
   BrowserTabTreeGroupActions,
   NewBrowserTabTreeGroupButton
 } from './browser-tab-tree-group-controls'
+import { BrowserTabTreePageMenu } from './BrowserTabTreePageMenu'
 
 type DropPosition = 'before' | 'inside' | 'after'
 type DropIndicator = { nodeId: string; position: DropPosition }
@@ -75,7 +76,11 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
             {t('browser.tabTree.empty', 'No browser tabs in this workspace tree')}
           </p>
         ) : (
-          <ul aria-label={t('browser.tabTree.title', 'Browser Tabs')}>
+          <ul
+            data-browser-tab-tree
+            tabIndex={-1}
+            aria-label={t('browser.tabTree.title', 'Browser Tabs')}
+          >
             <BrowserTabTreeRows
               nodes={nodes}
               parentNodeId={null}
@@ -139,7 +144,53 @@ function BrowserTabTreeRow({
   const title = isGroup
     ? node.title
     : node.title || node.url || t('browser.tabTree.newTab', 'New tab')
+  const titleWithWorkspace = t('browser.tabTree.titleWithWorkspace', '{{title}} ({{workspace}})', {
+    title,
+    workspace: node.workspaceName
+  })
   const position = dropIndicator?.nodeId === nodeId ? dropIndicator.position : null
+  const rowButton = (
+    <Button
+      type="button"
+      variant="ghost-inset"
+      size="tree-row"
+      className="min-w-0 flex-1 justify-start"
+      aria-current={active ? 'true' : undefined}
+      aria-label={titleWithWorkspace}
+      title={titleWithWorkspace}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData(BROWSER_TAB_TREE_DRAG_TYPE, nodeId)
+        event.dataTransfer.effectAllowed = 'copyMove'
+        beginBrowserTabTreeDrag(nodeId)
+      }}
+      onClick={() => {
+        if (isGroup) {
+          toggleCollapsed(nodeId)
+          return
+        }
+        const result = activateBrowserPagePaletteResult(node)
+        if (result.status === 'activated') {
+          requestBrowserFocus({ pageId: result.pageId, target: result.focusTarget })
+        } else if (result.status === 'failed') {
+          toast.error(t('browser.tabTree.unavailable', 'Browser tab is no longer available'))
+        }
+      }}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-1 font-normal">
+        {isGroup ? (
+          <Folder className="size-3" aria-hidden="true" />
+        ) : (
+          <BrowserFavicon
+            faviconUrl={node.faviconUrl}
+            className="size-3"
+            fallbackClassName="text-muted-foreground"
+          />
+        )}
+        <span className="min-w-0 flex-1 truncate text-start">{title}</span>
+      </span>
+    </Button>
+  )
 
   return (
     <li
@@ -222,48 +273,11 @@ function BrowserTabTreeRow({
         ) : (
           <span className="w-6 shrink-0" aria-hidden />
         )}
-        <Button
-          type="button"
-          variant="ghost-inset"
-          size="tree-row"
-          className="min-w-0 flex-1 justify-start"
-          aria-current={active ? 'true' : undefined}
-          title={title}
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.setData(BROWSER_TAB_TREE_DRAG_TYPE, nodeId)
-            event.dataTransfer.effectAllowed = 'copyMove'
-            beginBrowserTabTreeDrag(nodeId)
-          }}
-          onClick={() => {
-            if (isGroup) {
-              toggleCollapsed(nodeId)
-              return
-            }
-            const result = activateBrowserPagePaletteResult(node)
-            if (result.status === 'activated') {
-              requestBrowserFocus({ pageId: result.pageId, target: result.focusTarget })
-            } else if (result.status === 'failed') {
-              toast.error(t('browser.tabTree.unavailable', 'Browser tab is no longer available'))
-            }
-          }}
-        >
-          <span className="flex min-w-0 flex-1 items-center gap-1 font-normal">
-            {isGroup ? (
-              <Folder className="size-3" aria-hidden="true" />
-            ) : (
-              <BrowserFavicon
-                faviconUrl={node.faviconUrl}
-                className="size-3"
-                fallbackClassName="text-muted-foreground"
-              />
-            )}
-            <span className="min-w-0 flex-1 truncate text-start">{title}</span>
-            <span className="max-w-1/3 truncate text-xs text-muted-foreground">
-              {node.workspaceName}
-            </span>
-          </span>
-        </Button>
+        {isGroup ? (
+          rowButton
+        ) : (
+          <BrowserTabTreePageMenu node={node}>{rowButton}</BrowserTabTreePageMenu>
+        )}
         {isGroup ? <BrowserTabTreeGroupActions groupId={node.groupId} title={title} /> : null}
       </div>
       {node.children.length > 0 && !collapsed && (

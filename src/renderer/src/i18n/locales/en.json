@@ -350,6 +350,14 @@
       "expandBranch": "Expand {{title}}",
       "collapseBranch": "Collapse {{title}}",
       "unavailable": "Browser tab is no longer available",
+      "titleWithWorkspace": "{{title}} ({{workspace}})",
+      "closePage": "Close Page",
+      "confirmClosePageTitle": "Close this page?",
+      "confirmClosePageNotes": "Closing this page discards its unsent notes.",
+      "confirmClosePinnedPage": "This page is in a pinned tab. The tab and its other pages will stay open.",
+      "copyLink": "Copy Link",
+      "copyLinkFailed": "Could not copy the link",
+      "reloadFailed": "Could not reload the page",
       "pinnedBranches": "Pinned browser tabs",
       "unpinBranch": "Unpin browser branch",
       "openPinnedFailed": "Could not open the browser tab"
@@ -26291,6 +26299,17 @@
         "antigravityFailed": "Antigravity could not name this chat. Try generating the name again."
       }
     }
+  },
+  "tabStripSearch": {
+    "title": "Search tabs",
+    "placeholder": "Filter by title or type…",
+    "empty": "No matching tabs",
+    "terminals": "Terminals",
+    "editors": "Editors",
+    "browsers": "Browser",
+    "chats": "Chats",
+    "rooms": "Rooms",
+    "simulators": "Simulators"
   },
   "updates": {
     "installOnQuit": {

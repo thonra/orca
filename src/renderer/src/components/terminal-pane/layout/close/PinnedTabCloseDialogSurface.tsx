@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -25,6 +25,14 @@ export default function PinnedTabCloseDialogSurface(): React.JSX.Element {
 
   const tabLabel = request?.tabLabel.trim()
   const unsentNotes = request?.unsentNotes === true
+  const pageOnly = request?.scope === 'browser-page'
+  const restoreFocus = useRef(request?.restoreFocus)
+
+  useLayoutEffect(() => {
+    if (request) {
+      restoreFocus.current = request.restoreFocus
+    }
+  }, [request])
 
   // Reset new requests before paint without reviving a cancelled request’s checkbox state.
   if (request !== previousRequest) {
@@ -35,7 +43,7 @@ export default function PinnedTabCloseDialogSurface(): React.JSX.Element {
   }
 
   const handleConfirm = (): void => {
-    if (dontAskAgain) {
+    if (dontAskAgain && !pageOnly && !unsentNotes) {
       void updateSettings({ confirmClosePinnedTab: false })
     }
     confirmPinnedTabClose()
@@ -50,29 +58,52 @@ export default function PinnedTabCloseDialogSurface(): React.JSX.Element {
         }
       }}
     >
-      <DialogContent className="max-w-sm" showCloseButton={false}>
+      <DialogContent
+        className="max-w-sm"
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          const restore = restoreFocus.current
+          restoreFocus.current = undefined
+          if (restore) {
+            event.preventDefault()
+            restore()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="text-sm">
-            {unsentNotes
-              ? t(
-                  'auto.components.terminal.pane.PinnedTabCloseDialog.unsent_notes_title',
-                  'Discard unsent notes?'
-                )
-              : t(
-                  'auto.components.terminal.pane.PinnedTabCloseDialog.6c190f295a',
-                  'Close pinned tab?'
-                )}
+            {pageOnly
+              ? t('browser.tabTree.confirmClosePageTitle', 'Close this page?')
+              : unsentNotes
+                ? t(
+                    'auto.components.terminal.pane.PinnedTabCloseDialog.unsent_notes_title',
+                    'Discard unsent notes?'
+                  )
+                : t(
+                    'auto.components.terminal.pane.PinnedTabCloseDialog.6c190f295a',
+                    'Close pinned tab?'
+                  )}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {unsentNotes
-              ? t(
-                  'auto.components.terminal.pane.PinnedTabCloseDialog.unsent_notes_description',
-                  "This tab has notes you haven't sent. Closing it discards them."
-                )
-              : t(
-                  'auto.components.terminal.pane.PinnedTabCloseDialog.0d1963f4a6',
-                  'This tab is pinned. Are you sure you want to close it?'
-                )}
+            {pageOnly
+              ? unsentNotes
+                ? t(
+                    'browser.tabTree.confirmClosePageNotes',
+                    'Closing this page discards its unsent notes.'
+                  )
+                : t(
+                    'browser.tabTree.confirmClosePinnedPage',
+                    'This page is in a pinned tab. The tab and its other pages will stay open.'
+                  )
+              : unsentNotes
+                ? t(
+                    'auto.components.terminal.pane.PinnedTabCloseDialog.unsent_notes_description',
+                    "This tab has notes you haven't sent. Closing it discards them."
+                  )
+                : t(
+                    'auto.components.terminal.pane.PinnedTabCloseDialog.0d1963f4a6',
+                    'This tab is pinned. Are you sure you want to close it?'
+                  )}
           </DialogDescription>
         </DialogHeader>
         {tabLabel ? (
@@ -80,7 +111,7 @@ export default function PinnedTabCloseDialogSurface(): React.JSX.Element {
             {tabLabel}
           </p>
         ) : null}
-        {unsentNotes ? null : (
+        {unsentNotes || pageOnly ? null : (
           <div className="flex items-center gap-2">
             <Checkbox
               id={checkboxId}
@@ -100,7 +131,9 @@ export default function PinnedTabCloseDialogSurface(): React.JSX.Element {
             {t('auto.components.terminal.pane.PinnedTabCloseDialog.0b38ee2f86', 'Cancel')}
           </Button>
           <Button type="button" variant="destructive" size="sm" autoFocus onClick={handleConfirm}>
-            {t('auto.components.terminal.pane.PinnedTabCloseDialog.c337c9d75c', 'Close')}
+            {pageOnly
+              ? t('browser.tabTree.closePage', 'Close Page')
+              : t('auto.components.terminal.pane.PinnedTabCloseDialog.c337c9d75c', 'Close')}
           </Button>
         </DialogFooter>
       </DialogContent>

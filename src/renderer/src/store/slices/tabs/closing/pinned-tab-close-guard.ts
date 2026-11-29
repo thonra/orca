@@ -32,12 +32,14 @@ export function shouldConfirmPinnedTabClose(state: AppState): boolean {
 export function guardPinnedTabClose(params: {
   isPinned: boolean
   tabLabel: string
+  scope?: 'browser-page'
+  restoreFocus?: () => void
   onClose: () => void
   onCancel?: () => void
   /** The tab holds browser notes the user has not sent; closing discards them. */
   unsentNotes?: boolean
 }): (() => void) | undefined {
-  const { isPinned, tabLabel, onClose, onCancel, unsentNotes } = params
+  const { isPinned, tabLabel, scope, restoreFocus, onClose, onCancel, unsentNotes } = params
   const state = useAppStore.getState()
   if (!unsentNotes && (!isPinned || !shouldConfirmPinnedTabClose(state))) {
     onClose()
@@ -47,6 +49,8 @@ export function guardPinnedTabClose(params: {
   const request = {
     tabLabel,
     onConfirm: onClose,
+    ...(scope ? { scope } : {}),
+    ...(restoreFocus ? { restoreFocus } : {}),
     ...(onCancel ? { onCancel } : {}),
     ...(unsentNotes ? { unsentNotes: true as const } : {})
   }
