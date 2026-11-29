@@ -1,3 +1,8 @@
+import type { ExecutionHostId } from '../../../../../../../../shared/execution-host/execution-host'
+import {
+  hostQualifiedRepoSelector,
+  type RuntimeRepoSelector
+} from '../../../../../../workspaces/catalog/runtime-repo-selector'
 import type { RuntimeTerminalCreate } from '../../../../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 /** Create PTY worktrees agent-first; structured workers create sessions afterwards without startup agents. Setup/default tabs/lineage stay identical. */
 
@@ -20,7 +25,7 @@ import type { WorkspaceAttachment } from '../../../../../../../../shared/worktre
 
 /** The repo a new worker worktree is created in, and its parent for `new-child`. */
 export type WorkerWorktreeCreationTarget = {
-  repoSelector: string
+  repoSelector: RuntimeRepoSelector
   parentWorktreeId?: string
   /** Set instead of `parentWorktreeId` when the caller is a folder workspace (a bot's home, say). */
   parentFolderWorkspace?: WorkspaceKey
@@ -34,11 +39,15 @@ export async function resolveWorkerWorktreeCreationTarget(args: {
   repo: string | undefined
   callerWorktreeId: string
   taskParentFolder?: `folder:${string}`
+  taskRepoHostId?: ExecutionHostId
   crossStoreParent?: CrossStoreParentRef
 }): Promise<WorkerWorktreeCreationTarget> {
   const { requestedWorktree, repo } = args
   if (requestedWorktree === 'new-child' && args.taskParentFolder && repo) {
-    return { repoSelector: repo, parentFolderWorkspace: args.taskParentFolder }
+    return {
+      repoSelector: hostQualifiedRepoSelector(repo, args.taskRepoHostId),
+      parentFolderWorkspace: args.taskParentFolder
+    }
   }
   // An explicit repo is all a top-level worktree needs, so callers outside a worktree can use it.
   if (requestedWorktree === 'new-top-level' && repo) {
@@ -94,12 +103,12 @@ export async function resolveWorkerWorktreeName(
       repoSelector: undefined,
       limit: number
     ): Promise<{ worktrees: readonly { path: string }[] }>
-    listRetiredWorktreeNames(repoSelector: string): Promise<{
+    listRetiredWorktreeNames(repoSelector: RuntimeRepoSelector): Promise<{
       retiredNamesByRepo: Record<string, readonly string[]>
       retiredNameTiersByRepo: Record<string, number>
     }>
   },
-  repoSelector: string,
+  repoSelector: RuntimeRepoSelector,
   name: string | undefined
 ): Promise<{ name: string; nameWasGenerated?: true }> {
   if (name) {

@@ -23,6 +23,7 @@ export type FolderWorkspace = {
   executionHostId?: ExecutionHostId | null
   /** Authenticated client that created this workspace. Missing means unknown legacy origin. */
   creatorProvenance?: WorkspaceCreatorProvenance
+  botTaskItemId?: string
   linkedTask: WorkspaceLinkedItem | null
   linkedItems?: WorkspaceAttachment[]
   linkedTaskSourceContext?: TaskSourceContext | null

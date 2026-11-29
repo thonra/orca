@@ -1,24 +1,22 @@
 import type { z } from 'zod'
 import type { WorkerTaskWorkspacePreviewParams } from '../../../../../../shared/rpc-contract/orchestration/orchestration-worker-start-params'
 import type { TaskWorkspacePlan } from '../../../../../../shared/rpc-contract/orchestration/task-workspace-routing-params'
-import { isOpenBotItemStatus } from '../../../../../../shared/bots/bot-items'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { folderIdOfSelector } from '../../../../../../shared/workspace/identity/workspace-scope'
-import {
-  itemLinksBotTaskReference,
-  selectBotTaskReference
-} from '../../../../../bots/bot-task-workspace-reference'
+import { itemLinksBotTaskReference } from '../../../../../bots/bot-task-workspace-reference'
 import { resolveBotTaskWorkspace } from '../../../../../bots/bot-task-workspace-placement'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
-import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
-import { findBotTaskWorkspaceDelivery } from '../../../../orchestration/db/worker-dispatch/bot-task-workspace-delivery'
+import {
+  findBotTaskWorkspaceDelivery,
+  listBotTaskWorktreeClaims
+} from '../../../../orchestration/db/worker-dispatch/bot-task-workspace-delivery'
+import { runKeyedSerializedOperation } from '../../../../../../shared/concurrency/keyed-serialized-operations'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import { resolveWorkerLineage } from '../../../../orchestration/db/dispatch-context/worker-follow-up-lineage'
 import { hostQualifiedRepoSelector } from '../../../../workspaces/catalog/runtime-repo-selector'
 import type { RpcContext } from '../../../core'
 import { BOT_ITEM_ORIGIN_PREFIX } from '../../bots-items-worker-origin'
-import { itemsWriter } from '../../bots-items-caller'
-import { resolveItem } from '../../bots-items-write-support'
+import { resolveRoutingTask } from './bot-task-workspace-identity'
 import type { WorkerStartInput } from './start/worker-start-input'
 
 type RoutingParams = z.infer<typeof WorkerTaskWorkspacePreviewParams>
@@ -30,47 +28,6 @@ type RoutingTask = Awaited<ReturnType<typeof resolveRoutingTask>>
 
 function refuse(message: string): never {
   throw new OrchestrationError('invalid_argument', message, { effectsApplied: false })
-}
-
-async function resolveRoutingTask(params: RoutingParams, ctx: RoutingContext) {
-  const sessionId = sessionCallerOf(ctx.orchestrationCaller)?.sessionId
-  const writer = itemsWriter(sessionId, { runtime: ctx.runtime, pairedDeviceId: undefined })
-  const origin = params.origin
-  if (origin !== undefined && !origin.startsWith(BOT_ITEM_ORIGIN_PREFIX)) {
-    refuse('Select a Bot Item with --item.')
-  }
-  const store = ctx.runtime.botItems.store()
-  const item = origin
-    ? await resolveItem(store, origin.slice(BOT_ITEM_ORIGIN_PREFIX.length))
-    : undefined
-  if (item && item.ownerBotId !== writer.bot.id) {
-    refuse('Task routing requires an Item owned by this bot.')
-  }
-  let reference
-  try {
-    reference = selectBotTaskReference(
-      params.taskWorkspace.reference,
-      item ? await store.links(item.uid) : []
-    )
-  } catch (error) {
-    refuse(error instanceof Error ? error.message : String(error))
-  }
-  if (!reference && !item) {
-    refuse('Provide the full task URL with --task-reference or select the bot’s Item with --item.')
-  }
-  // A URL-only call and an Item with that URL belong to the same task.
-  const taskId = reference?.query ?? item?.uid
-  return {
-    botId: writer.bot.id,
-    reference,
-    label: item ? `Item ${item.number} (${item.title})` : reference!.url,
-    folderName: [reference?.label, item?.title].filter(Boolean).join(' '),
-    lock: JSON.stringify(taskId),
-    key: JSON.stringify([writer.bot.id, taskId, params.taskWorkspace.delivery]),
-    enabled: writer.bot.routeWorkersByTaskWorkspace === true,
-    open: !item || isOpenBotItemStatus(item.status),
-    origin: item && `${BOT_ITEM_ORIGIN_PREFIX}${item.uid}`
-  }
 }
 
 async function matchesDeliveryOrigin(
@@ -104,7 +61,7 @@ async function resolvePlan(
   task: RoutingTask,
   db: OrchestrationDb
 ): Promise<TaskWorkspacePlan> {
-  const delivery = findBotTaskWorkspaceDelivery(db, task.key)
+  const delivery = findBotTaskWorkspaceDelivery(db, task)
   if (!delivery) {
     if (!task.enabled) {
       refuse('Enable Route workers by task workspace in this bot’s settings to use task routing.')
@@ -112,10 +69,23 @@ async function resolvePlan(
     if (!task.open) {
       refuse('The Item must be open to dispatch new work.')
     }
+    if (task.referenceConflict) {
+      refuse(task.referenceConflict)
+    }
     const placement = await resolveBotTaskWorkspace(
       ctx.runtime,
       { ...params.taskWorkspace, worktree: params.worktree, repo: params.repo },
-      task
+      {
+        ...task,
+        isClaimedByAnotherTask: (id, hostId) =>
+          listBotTaskWorktreeClaims(db, id, hostId).some(
+            (claim) =>
+              claim.bot_id !== task.botId ||
+              (typeof claim.origin_ref === 'string' && task.itemOrigins.length
+                ? !task.itemOrigins.includes(claim.origin_ref)
+                : !task.reference || claim.task_identity !== JSON.stringify(task.reference.query))
+          )
+      }
     )
     return { ...placement, action: 'start' }
   }
@@ -197,9 +167,9 @@ export async function previewBotTaskWorkspace(params: RoutingParams, ctx: Routin
   return resolvePlan(params, ctx, task, ctx.runtime.getOrchestrationDb())
 }
 
-const pending = new WeakMap<OrchestrationDb, Map<string, Promise<unknown>>>()
+const pending = new WeakMap<OrchestrationDb, Map<string, Promise<void>>>()
 
-/** Recheck placement inside the task's queue so concurrent deliveries can reuse the same new child. */
+/** Recheck inside one routing queue so different tasks cannot claim the same unbound child. */
 export async function dispatchBotTaskWorkspace(
   params: WorkerStartInput,
   ctx: RoutingContext,
@@ -216,7 +186,7 @@ export async function dispatchBotTaskWorkspace(
   const routing = { ...params, taskWorkspace: params.taskWorkspace }
   const task = await resolveRoutingTask(routing, ctx)
   const db = ctx.runtime.getOrchestrationDb()
-  const queues = pending.get(db) ?? new Map<string, Promise<unknown>>()
+  const queues = pending.get(db) ?? new Map<string, Promise<void>>()
   pending.set(db, queues)
   const execute = async () => {
     ctx.signal?.throwIfAborted()
@@ -245,19 +215,12 @@ export async function dispatchBotTaskWorkspace(
         : {}),
       taskWorkspaceDelivery: {
         key: task.key,
+        urlAlias: task.itemId ? task.urlKey : undefined,
         placement: plan,
         selectors: { worktree: params.worktree }
       }
     })
     return { ...(started && typeof started === 'object' ? started : {}), taskWorkspacePlan: plan }
   }
-  const operation = (queues.get(task.lock) ?? Promise.resolve()).then(execute, execute)
-  queues.set(task.lock, operation)
-  try {
-    return await operation
-  } finally {
-    if (queues.get(task.lock) === operation) {
-      queues.delete(task.lock)
-    }
-  }
+  return runKeyedSerializedOperation(queues, 'routing', execute)
 }

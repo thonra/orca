@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from '../../../../../../workspaces/catalog/runtime-repo-selector'
 import {
   prepareFederationConfiguredWorkerStart,
   resolveWorkerConfiguredAgentParams
@@ -34,7 +35,7 @@ export async function resolveLocalWorkerStartLaunch(args: {
   existingWorktree: string
   targetLabel: WorkerStartSelectorLabel
   runtime: OrcaRuntimeService
-  resolveTarget: () => Promise<{ repo?: string; worktree?: string }>
+  resolveTarget: () => Promise<{ repo?: RuntimeRepoSelector; worktree?: string }>
 }) {
   const { createsWorktree, existingWorktree, targetLabel, runtime, resolveTarget } = args
   const launchParams = await refuseUnmatchedWorkerSelector(targetLabel, () =>

@@ -9,6 +9,7 @@ export type FolderWorkspaceCreateInput = {
   name?: string
   folderPath?: string | null
   connectionId?: string | null
+  botTaskItemId?: string
   linkedTask?: FolderWorkspace['linkedTask']
   linkedItems?: FolderWorkspace['linkedItems']
   linkedTaskSourceContext?: FolderWorkspace['linkedTaskSourceContext']

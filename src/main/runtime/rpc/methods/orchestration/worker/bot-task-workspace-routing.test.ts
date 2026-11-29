@@ -28,6 +28,7 @@ const writer = vi.hoisted(() => ({ bot: { id: 'bot-1', routeWorkersByTaskWorkspa
 vi.mock('../../bots-items-caller', () => ({ itemsWriter: () => writer }))
 
 const ISSUE = 'https://github.com/owner/delivery/issues/7'
+const ISSUE_ALIAS = 'https://www.github.com/OWNER/DELIVERY/issues/7/?source=fixture#discussion'
 const folder: FolderWorkspace = {
   id: 'story',
   projectGroupId: 'engineering',
@@ -153,7 +154,10 @@ function fixture(folders = [folder], children: Child[] = []) {
           store: () => ({
             byNumber: async (n: number) => items.byNumber(n),
             get: async (uid: string) => items.get(uid),
-            links: async (uid: string) => items.links(uid)
+            links: async (uid: string) => items.links(uid),
+            itemsLinkingTaskReference: async (
+              ...args: Parameters<BotItemsStore['itemsLinkingTaskReference']>
+            ) => items.itemsLinkingTaskReference(...args)
           })
         },
         listVisibleProjectGroups: () => [group],
@@ -206,7 +210,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.recordWorkerStage({
       dispatchId: dispatch.id,
       stage: 'worktree_created',
-      worktreeId: createdId ?? input.worktree,
+      worktreeId: createdId ?? input.worktree?.replace(/^id:/, ''),
       ...(createdId
         ? { effects: [{ kind: 'worktree', id: createdId, name: 'Created child' }] }
         : {})
@@ -214,7 +218,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.markWorkerDispatchReady(dispatch.id)
     return { dispatchId: dispatch.id, state: 'ready' }
   })
-  return { context, start, db, repos, addItem }
+  return { context, start, db, repos, addItem, items }
 }
 
 const request = (
@@ -313,6 +317,210 @@ describe('bot task-workspace routing', () => {
         name: 'Created child'
       }
     })
+  })
+
+  it('routes an ungrouped repo under the task Folder without taking a child linked to another task', async () => {
+    const other = child('other-task')
+    other.linkedItems = [botTaskReference('https://github.com/owner/delivery/issues/8').attachment]
+    const { context, repos } = fixture([folder], [other])
+    repos[1].projectGroupId = null
+    const home = context('home')
+    const params = request('repo')
+    const expected = {
+      action: 'start',
+      workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
+    }
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject(expected)
+    await expect(
+      previewBotTaskWorkspace({ ...params, repo: 'id:delivery' }, home)
+    ).resolves.toMatchObject(expected)
+    await expect(
+      previewBotTaskWorkspace({ ...params, worktree: `id:${other.id}` }, home)
+    ).rejects.toThrow(/linked to another task/)
+  })
+
+  it('protects a child claimed by an Item and replays the delivery after the Item gains a task URL', async () => {
+    const selected = child('item-child')
+    const { context, start, addItem, items, db } = fixture([folder], [selected])
+    const item = addItem(null)
+    const sibling = addItem(null)
+    const params = {
+      ...request('repo'),
+      origin: `bot-item:${item.uid}`,
+      repo: 'id:delivery',
+      taskWorkspace: { ...request('repo').taskWorkspace, folder: 'folder:story' }
+    }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    const another = { ...params, origin: `bot-item:${sibling.uid}` }
+    await expect(previewBotTaskWorkspace(another, home)).resolves.toMatchObject({
+      workspace: { kind: 'new-child', parent: 'folder:story' }
+    })
+    await expect(
+      previewBotTaskWorkspace({ ...another, worktree: `id:${selected.id}` }, home)
+    ).rejects.toThrow(/linked to another task/)
+    items.link(item.uid, [{ kind: 'url', ref: ISSUE }], {
+      kind: 'bot',
+      botId: 'bot-1',
+      chatId: 'home'
+    })
+    await expect(dispatchBotTaskWorkspace(params, home, start)).resolves.toMatchObject({
+      dispatchId,
+      taskWorkspacePlan: { action: 'continue' }
+    })
+    await expect(
+      previewBotTaskWorkspace(
+        {
+          ...params,
+          origin: undefined,
+          taskWorkspace: { scope: 'repo', delivery: 'implementation', reference: ISSUE }
+        },
+        home
+      )
+    ).resolves.toMatchObject({ dispatchId, action: 'continue' })
+
+    const formerUrl = botTaskReference('https://github.com/owner/delivery/issues/80')
+    db.db
+      .prepare(`UPDATE worker_dispatches
+      SET start_options = json_set(start_options, '$.taskWorkspaceDelivery.key', ?)
+      WHERE dispatch_id = ?`)
+      .run(JSON.stringify(['bot-1', formerUrl.query, 'implementation']), dispatchId)
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      dispatchId,
+      action: 'continue'
+    })
+  })
+
+  it.each([
+    [ISSUE_ALIAS, ISSUE],
+    [ISSUE, ISSUE_ALIAS]
+  ])('replays an Item linked with %s using %s', async (stored, supplied) => {
+    const { context, start, addItem, items } = fixture()
+    const item = addItem(null)
+    const params = {
+      ...request('folder'),
+      origin: `bot-item:${item.uid}`,
+      taskWorkspace: { ...request('folder').taskWorkspace, folder: 'folder:story' }
+    }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    items.link(item.uid, [{ kind: 'url', ref: stored }], {
+      kind: 'bot',
+      botId: 'bot-1',
+      chatId: 'home'
+    })
+    await expect(
+      dispatchBotTaskWorkspace(
+        {
+          ...params,
+          origin: undefined,
+          taskWorkspace: { scope: 'folder', delivery: 'implementation', reference: supplied }
+        },
+        home,
+        start
+      )
+    ).resolves.toMatchObject({ dispatchId, taskWorkspacePlan: { action: 'continue' } })
+  })
+
+  it('requires an Item when the legacy URL key and a different Item delivery match the same task URL', async () => {
+    const { context, start, db, addItem } = fixture()
+    const second = addItem(ISSUE_ALIAS)
+    const old = request('folder')
+    const current = { ...old, origin: `bot-item:${second.uid}` }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(old, home, start)
+    const legacy = await start.mock.results[0]!.value
+    db.db
+      .prepare(`UPDATE worker_dispatches
+      SET start_options = json_set(start_options, '$.taskWorkspaceDelivery.key', ?)
+      WHERE dispatch_id = ?`)
+      .run(
+        JSON.stringify(['bot-1', botTaskReference(ISSUE).query, 'implementation']),
+        legacy.dispatchId
+      )
+    await dispatchBotTaskWorkspace(current, home, start)
+    const recent = await start.mock.results[1]!.value
+    await expect(
+      previewBotTaskWorkspace(
+        {
+          ...old,
+          origin: undefined,
+          taskWorkspace: { scope: 'folder', delivery: 'implementation', reference: ISSUE }
+        },
+        home
+      )
+    ).rejects.toThrow(/Multiple Items.*--item/)
+    await expect(previewBotTaskWorkspace(old, home)).resolves.toMatchObject({
+      dispatchId: legacy.dispatchId
+    })
+    await expect(previewBotTaskWorkspace(current, home)).resolves.toMatchObject({
+      dispatchId: recent.dispatchId
+    })
+  })
+
+  it('uses a bound Folder host for duplicate repo IDs and defers competing Item links only for replays', async () => {
+    const folders = [{ ...folder, linkedTask: null }]
+    const { context, start, repos, items, addItem } = fixture(folders)
+    const item = addItem(null)
+    folders[0] = { ...folder, linkedTask: null, botTaskItemId: item.uid }
+    repos.push({ ...repo('delivery'), executionHostId: 'ssh:elsewhere' })
+    const params = { ...request('repo'), origin: `bot-item:${item.uid}`, repo: 'id:delivery' }
+    const home = context('home')
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      group: { hostId: 'local' },
+      workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
+    })
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    items.link(
+      item.uid,
+      [
+        { kind: 'url', ref: ISSUE },
+        { kind: 'url', ref: `${ISSUE}1` }
+      ],
+      { kind: 'bot', botId: 'bot-1', chatId: 'home' }
+    )
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      dispatchId,
+      action: 'continue'
+    })
+    await expect(
+      previewBotTaskWorkspace(
+        { ...params, taskWorkspace: { scope: 'repo', delivery: 'independent' } },
+        home
+      )
+    ).rejects.toThrow(/competing task references/)
+  })
+
+  it('uses a visible cross-Group child and refuses hidden projects and ambiguous URL matches', async () => {
+    const selected = child('scoped-task')
+    selected.linkedItems = [botTaskReference(ISSUE).attachment]
+    const { context, repos } = fixture([folder], [selected])
+    repos[1].projectGroupId = 'outside'
+    const home = context('home')
+    const params = request('repo')
+    const explicit = { ...params, worktree: `id:${selected.id}` }
+    await expect(previewBotTaskWorkspace(explicit, home)).resolves.toMatchObject({
+      workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
+    })
+    repos.push({ ...repos[1], id: 'also-delivery', path: '/projects/fork' })
+    await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/multiple repos match/i)
+    repos[1].projectGroupMemberships = [{ groupId: group.id, scopeId: 'added-scope' }]
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
+    })
+    repos[1].projectGroupMemberships = []
+    repos[1].executionHostId = 'ssh:elsewhere'
+    await expect(previewBotTaskWorkspace(explicit, home)).rejects.toThrow(/no eligible Git repo/i)
+    repos[1].executionHostId = 'local'
+    repos[1].hiddenAt = 1
+    await expect(previewBotTaskWorkspace({ ...params, repo: 'id:delivery' }, home)).rejects.toThrow(
+      /must be a visible Git Project/
+    )
+    repos[2].upstream = { owner: 'fork-owner', repo: 'delivery' }
+    await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/no eligible Git repo/i)
   })
 
   it('reuses the live repo child and rejects a worktree with unrelated lineage', async () => {
@@ -449,7 +657,7 @@ describe('bot task-workspace routing', () => {
     )
     folders.splice(0)
     await expect(previewBotTaskWorkspace(request('repo'), context('home'))).rejects.toThrow(
-      /No task Folder.*Engineering.*reference add/
+      /No task Folder.*Engineering.*create-folder.*--item 1/
     )
   })
 

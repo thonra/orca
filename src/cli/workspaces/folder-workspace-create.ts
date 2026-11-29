@@ -15,6 +15,8 @@ export const createFolderWorkspace: CommandHandler = async ({ flags, client, cwd
   const group = getRequiredStringFlag(flags, 'group')
   const name = getRequiredStringFlag(flags, 'name')
   const path = getOptionalStringFlag(flags, 'path')
+  const item = getOptionalStringFlag(flags, 'item')
+  const taskReference = getOptionalStringFlag(flags, 'task-reference')
   const {
     result: { groups }
   } = await client.call<{ groups: ProjectGroup[] }>('projectGroup.list')
@@ -34,10 +36,13 @@ export const createFolderWorkspace: CommandHandler = async ({ flags, client, cwd
     (client.isRemote && client.environmentSelector !== 'local') ||
     getRepoExecutionHostId(target) !== LOCAL_EXECUTION_HOST_ID
   const folderPath = path && resolveRepoPathArgument(path, cwd, remote, 'Remote Folder Workspace')
-  const response = await client.call<FolderWorkspaceCreateResult>('folderWorkspace.create', {
+  const method = item || taskReference ? 'orchestration.taskFolderCreate' : 'folderWorkspace.create'
+  const response = await client.call<FolderWorkspaceCreateResult>(method, {
     projectGroupId: target.id,
     name,
-    ...(folderPath ? { folderPath } : {})
+    ...(folderPath ? { folderPath } : {}),
+    ...(item ? { taskItem: item } : {}),
+    ...(taskReference ? { taskReference } : {})
   })
   const { folderWorkspace } = response.result
   const selector = folderWorkspaceKey(folderWorkspace.id)

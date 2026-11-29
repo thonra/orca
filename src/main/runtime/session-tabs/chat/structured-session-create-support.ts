@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { resolveStructuredAgentSessionForkIntent } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-intent'
 import {
@@ -46,7 +47,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
   /** A workspace, or a repo a workspace is about to be created in, which runs where the repo does.
    *  `requireInstalledChatProgram` is for launches with no chat tab to offer Orca's install. */
   async getStructuredAgentSessionCreateSupport(
-    place: string | { repo: string },
+    place: string | { repo: RuntimeRepoSelector },
     agent: StructuredAgentId,
     options?: CreateSupportOptions
   ): Promise<CreateSupport> {

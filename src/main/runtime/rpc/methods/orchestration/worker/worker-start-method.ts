@@ -35,6 +35,7 @@ import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
 import { dispatchBotTaskWorkspace, previewBotTaskWorkspace } from './bot-task-workspace-routing'
+import { BOT_TASK_FOLDER_CREATE_METHOD } from './bot-task-folder-create'
 
 type WorkerStartContext = Pick<
   RpcContext,
@@ -70,7 +71,8 @@ export const ORCHESTRATION_WORKER_START_METHODS = [
     permission: 'workspace',
     params: WorkerTaskWorkspacePreviewParams,
     handler: previewBotTaskWorkspace
-  })
+  }),
+  BOT_TASK_FOLDER_CREATE_METHOD
 ]
 
 /** worker-start, and a follow-up sent to a finished worker, which is worker-start run for the sender. */

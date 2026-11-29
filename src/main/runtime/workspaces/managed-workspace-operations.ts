@@ -1,3 +1,4 @@
+import type { RuntimeRepoSelector } from './catalog/runtime-repo-selector'
 import {
   parseWorkspaceKey,
   worktreeWorkspaceKey
@@ -41,7 +42,7 @@ export abstract class OrcaRuntimeWithListManagedWorktrees extends RuntimeWorkspa
     return this.managedWorktreeQueries.list(repoSelector, limit, sourceDefaultsSupported)
   }
 
-  listRetiredWorktreeNames(repoSelector: string) {
+  listRetiredWorktreeNames(repoSelector: RuntimeRepoSelector) {
     return this.managedWorktreeQueries.listRetiredNames(repoSelector)
   }
 

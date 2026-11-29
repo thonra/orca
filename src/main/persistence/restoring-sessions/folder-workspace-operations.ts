@@ -48,6 +48,7 @@ export class FolderWorkspacePersistenceOperations {
     projectGroupId: string
     name?: string
     folderPath?: string | null
+    botTaskItemId?: string
     linkedTask?: FolderWorkspace['linkedTask']
     linkedItems?: FolderWorkspace['linkedItems']
     linkedTaskSourceContext?: FolderWorkspace['linkedTaskSourceContext']
@@ -85,6 +86,7 @@ export class FolderWorkspacePersistenceOperations {
       folderPath,
       connectionId: input.connectionId ?? group.connectionId ?? null,
       ...(input.creatorProvenance ? { creatorProvenance: input.creatorProvenance } : {}),
+      ...(input.botTaskItemId ? { botTaskItemId: input.botTaskItemId } : {}),
       linkedTask: attachmentUpdates ? (attachmentUpdates.linkedWorkItem ?? null) : linkedTask,
       ...(attachmentUpdates ? { linkedItems: attachmentUpdates.linkedItems } : {}),
       linkedTaskSourceContext: attachmentUpdates
