@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type DragEvent, type SetStateAction } from 'react'
-import { ChevronDown, ChevronRight, Folder } from 'lucide-react'
+import { ChevronRight, Folder } from 'lucide-react'
 import { toast } from 'sonner'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
@@ -69,9 +69,9 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
           disabled={!activeWorktreeId}
         />
       </div>
-      <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 py-2">
+      <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2 pe-1">
         {nodes.length === 0 ? (
-          <p className="px-3 py-3 text-sm text-muted-foreground">
+          <p className="py-3 ps-4 pe-3 text-sm text-muted-foreground">
             {t('browser.tabTree.empty', 'No browser tabs in this workspace tree')}
           </p>
         ) : (
@@ -148,7 +148,7 @@ function BrowserTabTreeRow({
     >
       <div
         className={cn(
-          'relative flex min-w-0 items-center rounded-md',
+          'relative flex min-w-0 items-center rounded-sm',
           (active || position === 'inside') && 'bg-accent text-accent-foreground',
           position === 'inside' && 'ring-1 ring-inset ring-ring'
         )}
@@ -201,9 +201,8 @@ function BrowserTabTreeRow({
         {canExpand ? (
           <Button
             type="button"
-            variant="ghost-muted"
+            variant="disclosure"
             size="icon-xs"
-            className="w-5"
             aria-expanded={!collapsed}
             aria-label={
               collapsed
@@ -212,14 +211,16 @@ function BrowserTabTreeRow({
             }
             onClick={() => toggleCollapsed(nodeId)}
           >
-            {collapsed ? (
-              <ChevronRight className="size-3.5" />
-            ) : (
-              <ChevronDown className="size-3.5" />
-            )}
+            <ChevronRight
+              className={cn(
+                'ms-1 size-3 text-muted-foreground motion-safe:transition-transform',
+                !collapsed && 'rotate-90'
+              )}
+              aria-hidden="true"
+            />
           </Button>
         ) : (
-          <span className="w-5 shrink-0" aria-hidden />
+          <span className="w-6 shrink-0" aria-hidden />
         )}
         <Button
           type="button"
@@ -249,11 +250,11 @@ function BrowserTabTreeRow({
         >
           <span className="flex min-w-0 flex-1 items-center gap-1 font-normal">
             {isGroup ? (
-              <Folder className="size-3.5" aria-hidden="true" />
+              <Folder className="size-3" aria-hidden="true" />
             ) : (
               <BrowserFavicon
                 faviconUrl={node.faviconUrl}
-                className="size-3.5"
+                className="size-3"
                 fallbackClassName="text-muted-foreground"
               />
             )}
@@ -266,7 +267,7 @@ function BrowserTabTreeRow({
         {isGroup ? <BrowserTabTreeGroupActions groupId={node.groupId} title={title} /> : null}
       </div>
       {node.children.length > 0 && !collapsed && (
-        <ul className="ms-2.5 border-s border-border ps-1.5">
+        <ul className="relative ps-4 before:pointer-events-none before:absolute before:inset-y-0 before:start-3.5 before:w-px before:bg-border">
           <BrowserTabTreeRows
             nodes={node.children}
             parentNodeId={nodeId}
