@@ -204,7 +204,13 @@ function BrowserBookmarks({
     return pages.length ? (
       <ul ref={results} aria-label={label}>
         {pages.map(({ id, page, source }) => (
-          <BookmarkLinkRow key={id} page={page} source={source} compact onOpened={onOpened} />
+          <BookmarkLinkRow
+            key={id}
+            page={page}
+            source={source}
+            variant="tree"
+            onOpened={onOpened}
+          />
         ))}
       </ul>
     ) : (
@@ -243,7 +249,7 @@ function BrowserBookmarks({
     <>
       <div className="grid shrink-0 gap-2 border-b border-border p-2">
         <div className="flex flex-wrap items-center justify-between gap-1 px-1">
-          <h2 className="text-sm font-semibold">{libraryLabel}</h2>
+          <h2 className="text-xs font-semibold">{libraryLabel}</h2>
           <Button variant="ghost" size="toolbar" onClick={onManage}>
             {t('bookmarks.manageAll', 'Manage all')}
           </Button>

@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 
 export function BookmarkSearchInput({
   inputRef,
@@ -21,7 +22,10 @@ export function BookmarkSearchInput({
     <div className="relative">
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className={cn(
+          'pointer-events-none absolute inset-s-3 top-1/2 -translate-y-1/2 text-muted-foreground',
+          compact ? 'size-3' : 'size-4'
+        )}
       />
       <Input
         ref={inputRef}

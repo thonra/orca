@@ -289,7 +289,7 @@ export function GlobalBookmarks({
                     <BookmarkLinkRow
                       key={page.id}
                       page={page}
-                      compact
+                      variant="compact"
                       source={searching ? folderNames.get(page.folderId) : undefined}
                       onEdit={() => setEditor({ kind: 'bookmark', page })}
                       onRemove={() => changeBookmarkLibrary({ type: 'deleteGlobal', id: page.id })}

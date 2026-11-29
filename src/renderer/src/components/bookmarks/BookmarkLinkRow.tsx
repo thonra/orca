@@ -20,7 +20,7 @@ import { openBookmarkInCurrentWorkspace } from './open-bookmark'
 export function BookmarkLinkRow({
   page,
   source,
-  compact = false,
+  variant = 'info',
   linked = false,
   agentContext,
   purpose,
@@ -31,7 +31,7 @@ export function BookmarkLinkRow({
 }: {
   page: BookmarkPage
   source?: string
-  compact?: boolean
+  variant?: 'info' | 'compact' | 'tree'
   linked?: boolean
   agentContext?: {
     included: boolean
@@ -44,6 +44,8 @@ export function BookmarkLinkRow({
   removeLabel?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const compact = variant !== 'info'
+  const tree = variant === 'tree'
   const [review, setReview] = useState<BookmarkAgentReview | null>(null)
   const [showDetails, setShowDetails] = useState(false)
   const [pending, setPending] = useState(false)
@@ -100,11 +102,11 @@ export function BookmarkLinkRow({
         <button
           type="button"
           className={cn(
-            'max-w-full cursor-pointer rounded-md text-start text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-            compact
-              ? 'flex min-h-8 w-full flex-col justify-center px-2'
-              : 'line-clamp-2 wrap-anywhere',
-            compact && source && 'py-1'
+            'max-w-full cursor-pointer text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+            tree ? 'rounded-sm text-xs font-normal' : 'rounded-md text-sm font-medium',
+            compact ? 'flex w-full flex-col justify-center px-2' : 'line-clamp-2 wrap-anywhere',
+            compact && (tree ? 'min-h-6' : 'min-h-8'),
+            compact && source && (tree ? 'py-0.5' : 'py-1')
           )}
           title={compact ? page.url : page.title}
           aria-description={page.url}
@@ -116,7 +118,12 @@ export function BookmarkLinkRow({
         >
           {compact ? (
             <>
-              <span className="flex w-full min-w-0 items-baseline justify-between gap-3">
+              <span
+                className={cn(
+                  'flex w-full min-w-0 items-baseline justify-between',
+                  tree ? 'gap-2' : 'gap-3'
+                )}
+              >
                 <span className="truncate">{page.title}</span>
                 <span className="max-w-[42%] shrink-0 truncate text-xs font-normal text-muted-foreground">
                   {domain}
