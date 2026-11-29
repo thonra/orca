@@ -45,9 +45,21 @@ export function searchGlobalBookmarks(
   query: string,
   folderNames?: ReadonlyMap<string | null, string>
 ) {
-  const words = query.trim().toLowerCase().split(/\s+/)
-  return library.bookmarks.filter(({ title, url, folderId }) => {
-    const haystack = `${title}\n${url}\n${folderNames?.get(folderId) ?? ''}`.toLowerCase()
-    return words.every((word) => haystack.includes(word))
-  })
+  const words = bookmarkSearchWords(query)
+  return library.bookmarks.filter((page) =>
+    bookmarkMatchesSearch(page, words, [folderNames?.get(page.folderId) ?? ''])
+  )
+}
+
+export function bookmarkSearchWords(query: string): string[] {
+  return query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+}
+
+export function bookmarkMatchesSearch(
+  page: BookmarkPage,
+  words: readonly string[],
+  labels: readonly string[]
+): boolean {
+  const text = [page.title, page.url, ...labels].join('\n').toLowerCase()
+  return words.every((word) => text.includes(word))
 }

@@ -26,6 +26,7 @@ export function BookmarkLinkRow({
   purpose,
   onEdit,
   onRemove,
+  onOpened = closeBookmarkPanel,
   removeLabel
 }: {
   page: BookmarkPage
@@ -37,8 +38,9 @@ export function BookmarkLinkRow({
     update: (review: BookmarkAgentReview | null) => Promise<void>
   }
   purpose?: string
-  onEdit: () => void
-  onRemove: () => Promise<void>
+  onEdit?: () => void
+  onRemove?: () => Promise<void>
+  onOpened?: () => void
   removeLabel?: string
 }): React.JSX.Element {
   const t = useTranslate()
@@ -107,7 +109,7 @@ export function BookmarkLinkRow({
           title={compact ? page.url : page.title}
           aria-description={page.url}
           onClick={() =>
-            void openBookmarkInCurrentWorkspace(page.url).then(closeBookmarkPanel, (error: Error) =>
+            void openBookmarkInCurrentWorkspace(page.url).then(onOpened, (error: Error) =>
               toast.error(error.message)
             )
           }
@@ -211,76 +213,78 @@ export function BookmarkLinkRow({
           </div>
         ) : null}
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            ref={actionsButton}
-            variant={compact ? 'ghost-on-accent-inset' : 'ghost-inset'}
-            size="icon-xs"
-            aria-label={t('bookmarks.linkActions', 'Link actions')}
-            title={compact ? t('bookmarks.linkActions', 'Link actions') : undefined}
-          >
-            <Ellipsis className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onCloseAutoFocus={(event) => {
-            if (editAfterMenuClose.current) {
-              editAfterMenuClose.current = false
-              // Let the menu restore its trigger before the form captures focus.
-              queueMicrotask(onEdit)
-            } else if (includeButton.current) {
-              event.preventDefault()
-              includeButton.current.focus()
-            } else if (closeDetailsButton.current) {
-              event.preventDefault()
-              closeDetailsButton.current.focus()
-            }
-          }}
-        >
-          <DropdownMenuItem
-            onSelect={() => {
-              editAfterMenuClose.current = true
+      {onEdit && onRemove ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={actionsButton}
+              variant={compact ? 'ghost-on-accent-inset' : 'ghost-inset'}
+              size="icon-xs"
+              aria-label={t('bookmarks.linkActions', 'Link actions')}
+              title={compact ? t('bookmarks.linkActions', 'Link actions') : undefined}
+            >
+              <Ellipsis className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (editAfterMenuClose.current) {
+                editAfterMenuClose.current = false
+                // Let the menu restore its trigger before the form captures focus.
+                queueMicrotask(onEdit)
+              } else if (includeButton.current) {
+                event.preventDefault()
+                includeButton.current.focus()
+              } else if (closeDetailsButton.current) {
+                event.preventDefault()
+                closeDetailsButton.current.focus()
+              }
             }}
           >
-            {t('bookmarks.edit', 'Edit')}
-          </DropdownMenuItem>
-          {compact ? null : (
             <DropdownMenuItem
               onSelect={() => {
-                setReview(null)
-                setShowDetails(true)
+                editAfterMenuClose.current = true
               }}
             >
-              {t('bookmarks.linkDetails', 'Link details')}
+              {t('bookmarks.edit', 'Edit')}
             </DropdownMenuItem>
-          )}
-          {agentContext ? (
+            {compact ? null : (
+              <DropdownMenuItem
+                onSelect={() => {
+                  setReview(null)
+                  setShowDetails(true)
+                }}
+              >
+                {t('bookmarks.linkDetails', 'Link details')}
+              </DropdownMenuItem>
+            )}
+            {agentContext ? (
+              <DropdownMenuItem
+                disabled={pending}
+                onSelect={() => {
+                  if (agentContext.included) {
+                    void updateAgentContext(null)
+                  } else {
+                    setShowDetails(false)
+                    setReview({ title: page.title, url: page.url, purpose: purpose ?? '' })
+                  }
+                }}
+              >
+                {agentContext.included
+                  ? t('bookmarks.excludeFromAgentContext', 'Remove from Agent context')
+                  : t('bookmarks.reviewForAgentContext', 'Review for Agent context')}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem
-              disabled={pending}
-              onSelect={() => {
-                if (agentContext.included) {
-                  void updateAgentContext(null)
-                } else {
-                  setShowDetails(false)
-                  setReview({ title: page.title, url: page.url, purpose: purpose ?? '' })
-                }
-              }}
+              variant="destructive"
+              onSelect={() => void onRemove().catch((error: Error) => toast.error(error.message))}
             >
-              {agentContext.included
-                ? t('bookmarks.excludeFromAgentContext', 'Remove from Agent context')
-                : t('bookmarks.reviewForAgentContext', 'Review for Agent context')}
+              {removeLabel ?? t('bookmarks.delete', 'Delete')}
             </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => void onRemove().catch((error: Error) => toast.error(error.message))}
-          >
-            {removeLabel ?? t('bookmarks.delete', 'Delete')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </li>
   )
 }

@@ -68,23 +68,20 @@ export function BookmarkSelect({
   label,
   value,
   choices,
-  onChange
+  onChange,
+  size
 }: {
   label: string
   value: string
   choices: { value: string; label: string }[]
   onChange: (value: string) => void
+  size?: 'xs'
 }): React.JSX.Element {
   const compact = useContext(CompactBookmarkEditor)
   const id = useId()
   const select = (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger
-        id={id}
-        className="w-full"
-        size={compact ? 'xs' : 'default'}
-        aria-label={label}
-      >
+      <SelectTrigger id={id} className="w-full" size={compact ? 'xs' : size} aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>

@@ -31605,6 +31605,7 @@
     "addLink": "Add link",
     "addReference": "Add from Global Bookmarks",
     "library": "Global Bookmarks",
+    "browse": "Browse bookmarks",
     "scopeOnly": "{{scope}} only",
     "removeFromInfo": "Remove from Info",
     "slack": "Slack channels",

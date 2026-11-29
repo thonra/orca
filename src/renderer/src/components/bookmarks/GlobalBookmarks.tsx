@@ -1,8 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { BookmarkPlus, FolderPlus, Pencil, Search, Trash2 } from 'lucide-react'
+import { BookmarkPlus, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Toggle } from '@/components/ui/toggle'
 import { SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
@@ -23,6 +22,7 @@ import {
   cancelActiveBookmarkEditor
 } from './BookmarkForms'
 import { BookmarkLinkRow } from './BookmarkLinkRow'
+import { BookmarkSearchInput } from './BookmarkSearchInput'
 
 const ALL = 'all'
 const UNFILED = 'unfiled'
@@ -133,30 +133,15 @@ export function GlobalBookmarks({
           <SheetDescription className="sr-only">
             {t('bookmarks.librarySummary', 'Saved pages and folders for this Orca profile.')}
           </SheetDescription>
-          <div className="relative">
-            <Search className="pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchInput}
-              type="search"
-              inset="leadingIcon"
-              aria-label={t('bookmarks.search', 'Search bookmarks')}
-              placeholder={t('bookmarks.globalSearchPlaceholder', 'Search title, URL, or folder')}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.currentTarget.value)
-                resetScroll()
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown' && !event.nativeEvent.isComposing) {
-                  const firstResult = resultsList.current?.querySelector('button')
-                  if (firstResult) {
-                    event.preventDefault()
-                    firstResult.focus()
-                  }
-                }
-              }}
-            />
-          </div>
+          <BookmarkSearchInput
+            inputRef={searchInput}
+            resultsRef={resultsList}
+            query={query}
+            onChange={(value) => {
+              setQuery(value)
+              resetScroll()
+            }}
+          />
         </SheetHeader>
       </div>
       {readError}
