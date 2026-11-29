@@ -1,4 +1,5 @@
 import { withFolderSetupSupportWarning } from './folder-setup-support-warning'
+import { createFolderWorkspace } from './folder-workspace-create'
 import { withWorktreeSelectorRecovery } from './worktree-selector-recovery'
 import { cliCaller } from '../automations/automation-caller-chat'
 import type {
@@ -80,6 +81,7 @@ function getOptionalStartupAgent(flags: Map<string, string | boolean>): TuiAgent
 }
 
 export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
+  'worktree create-folder': createFolderWorkspace,
   'worktree ps': runWorktreePs,
   'worktree children': runWorktreeChildren,
   'worktree list': async ({ flags, client, json }) => {
