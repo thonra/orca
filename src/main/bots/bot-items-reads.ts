@@ -19,6 +19,7 @@ import {
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
 import { BotItemsTables } from './bot-items-tables'
+import { itemLinksBotTaskReference, type BotTaskReference } from './bot-task-workspace-reference'
 
 export type BotItemListQuery = {
   botId: string
@@ -37,6 +38,22 @@ export type BotItemListQuery = {
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
 
 export class BotItemsReads extends BotItemsTables {
+  itemsLinkingTaskReference(botId: string, query: BotTaskReference['query']): string[] {
+    const links = this.db
+      .prepare(`SELECT item_links.* FROM items
+      JOIN item_links ON item_links.item_uid = items.uid
+      WHERE items.owner_bot_id = ? AND item_links.kind IN ('url', 'pr')`)
+      .all(botId)
+    const matches = new Set<string>()
+    for (const row of links) {
+      const link = linkRecordOf(row)
+      if (link && itemLinksBotTaskReference([link], { query })) {
+        matches.add(link.itemUid)
+      }
+    }
+    return [...matches]
+  }
+
   /** Links of a kind to any of these refs, across items. */
   linksTo(kind: BotItemLinkKind, refs: readonly string[]): BotItemLinkRecord[] {
     if (refs.length === 0) {

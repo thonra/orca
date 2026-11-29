@@ -51,6 +51,12 @@ export function botTaskReference(value: string): BotTaskReference {
 
 type ItemLink = { kind: string; ref: string }
 
+export class CompetingBotTaskReferencesError extends Error {
+  constructor() {
+    super('This Item has competing task references. Select the task with --task-reference.')
+  }
+}
+
 function linkedBotTaskReferences(links: readonly ItemLink[]): Map<string, BotTaskReference> {
   const linked = new Map<string, BotTaskReference>()
   for (const link of links) {
@@ -70,7 +76,7 @@ function linkedBotTaskReferences(links: readonly ItemLink[]): Map<string, BotTas
 
 export function itemLinksBotTaskReference(
   links: readonly ItemLink[],
-  reference: BotTaskReference
+  reference: Pick<BotTaskReference, 'query'>
 ): boolean {
   return linkedBotTaskReferences(links).has(JSON.stringify(reference.query))
 }
@@ -91,9 +97,7 @@ export function selectBotTaskReference(
   const issues = references.filter((ref) => ref.issue)
   const candidates = issues.length ? issues : references
   if (candidates.length > 1) {
-    throw new Error(
-      'This Item has competing task references. Select the task with --task-reference.'
-    )
+    throw new CompetingBotTaskReferencesError()
   }
   return candidates[0]
 }

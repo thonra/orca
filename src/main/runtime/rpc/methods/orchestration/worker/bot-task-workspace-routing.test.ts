@@ -28,6 +28,7 @@ const writer = vi.hoisted(() => ({ bot: { id: 'bot-1', routeWorkersByTaskWorkspa
 vi.mock('../../bots-items-caller', () => ({ itemsWriter: () => writer }))
 
 const ISSUE = 'https://github.com/owner/delivery/issues/7'
+const ISSUE_ALIAS = 'https://www.github.com/OWNER/DELIVERY/issues/7/?source=fixture#discussion'
 const folder: FolderWorkspace = {
   id: 'story',
   projectGroupId: 'engineering',
@@ -154,8 +155,9 @@ function fixture(folders = [folder], children: Child[] = []) {
             byNumber: async (n: number) => items.byNumber(n),
             get: async (uid: string) => items.get(uid),
             links: async (uid: string) => items.links(uid),
-            itemsLinking: async (...args: Parameters<BotItemsStore['itemsLinking']>) =>
-              items.itemsLinking(...args)
+            itemsLinkingTaskReference: async (
+              ...args: Parameters<BotItemsStore['itemsLinkingTaskReference']>
+            ) => items.itemsLinkingTaskReference(...args)
           })
         },
         listVisibleProjectGroups: () => [group],
@@ -388,6 +390,108 @@ describe('bot task-workspace routing', () => {
       dispatchId,
       action: 'continue'
     })
+  })
+
+  it.each([
+    [ISSUE_ALIAS, ISSUE],
+    [ISSUE, ISSUE_ALIAS]
+  ])('replays an Item linked with %s using %s', async (stored, supplied) => {
+    const { context, start, addItem, items } = fixture()
+    const item = addItem(null)
+    const params = {
+      ...request('folder'),
+      origin: `bot-item:${item.uid}`,
+      taskWorkspace: { ...request('folder').taskWorkspace, folder: 'folder:story' }
+    }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    items.link(item.uid, [{ kind: 'url', ref: stored }], {
+      kind: 'bot',
+      botId: 'bot-1',
+      chatId: 'home'
+    })
+    await expect(
+      dispatchBotTaskWorkspace(
+        {
+          ...params,
+          origin: undefined,
+          taskWorkspace: { scope: 'folder', delivery: 'implementation', reference: supplied }
+        },
+        home,
+        start
+      )
+    ).resolves.toMatchObject({ dispatchId, taskWorkspacePlan: { action: 'continue' } })
+  })
+
+  it('requires an Item when the legacy URL key and a different Item delivery match the same task URL', async () => {
+    const { context, start, db, addItem } = fixture()
+    const second = addItem(ISSUE_ALIAS)
+    const old = request('folder')
+    const current = { ...old, origin: `bot-item:${second.uid}` }
+    const home = context('home')
+    await dispatchBotTaskWorkspace(old, home, start)
+    const legacy = await start.mock.results[0]!.value
+    db.db
+      .prepare(`UPDATE worker_dispatches
+      SET start_options = json_set(start_options, '$.taskWorkspaceDelivery.key', ?)
+      WHERE dispatch_id = ?`)
+      .run(
+        JSON.stringify(['bot-1', botTaskReference(ISSUE).query, 'implementation']),
+        legacy.dispatchId
+      )
+    await dispatchBotTaskWorkspace(current, home, start)
+    const recent = await start.mock.results[1]!.value
+    await expect(
+      previewBotTaskWorkspace(
+        {
+          ...old,
+          origin: undefined,
+          taskWorkspace: { scope: 'folder', delivery: 'implementation', reference: ISSUE }
+        },
+        home
+      )
+    ).rejects.toThrow(/Multiple Items.*--item/)
+    await expect(previewBotTaskWorkspace(old, home)).resolves.toMatchObject({
+      dispatchId: legacy.dispatchId
+    })
+    await expect(previewBotTaskWorkspace(current, home)).resolves.toMatchObject({
+      dispatchId: recent.dispatchId
+    })
+  })
+
+  it('uses a bound Folder host for duplicate repo IDs and defers competing Item links only for replays', async () => {
+    const folders = [{ ...folder, linkedTask: null }]
+    const { context, start, repos, items, addItem } = fixture(folders)
+    const item = addItem(null)
+    folders[0] = { ...folder, linkedTask: null, botTaskItemId: item.uid }
+    repos.push({ ...repo('delivery'), executionHostId: 'ssh:elsewhere' })
+    const params = { ...request('repo'), origin: `bot-item:${item.uid}`, repo: 'id:delivery' }
+    const home = context('home')
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      group: { hostId: 'local' },
+      workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
+    })
+    await dispatchBotTaskWorkspace(params, home, start)
+    const { dispatchId } = await start.mock.results[0]!.value
+    items.link(
+      item.uid,
+      [
+        { kind: 'url', ref: ISSUE },
+        { kind: 'url', ref: `${ISSUE}1` }
+      ],
+      { kind: 'bot', botId: 'bot-1', chatId: 'home' }
+    )
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      dispatchId,
+      action: 'continue'
+    })
+    await expect(
+      previewBotTaskWorkspace(
+        { ...params, taskWorkspace: { scope: 'repo', delivery: 'independent' } },
+        home
+      )
+    ).rejects.toThrow(/competing task references/)
   })
 
   it('uses a visible cross-Group child and refuses hidden projects and ambiguous URL matches', async () => {

@@ -61,13 +61,16 @@ async function resolvePlan(
   task: RoutingTask,
   db: OrchestrationDb
 ): Promise<TaskWorkspacePlan> {
-  const delivery = findBotTaskWorkspaceDelivery(db, task.key, task.urlKey, task.itemOrigins)
+  const delivery = findBotTaskWorkspaceDelivery(db, task)
   if (!delivery) {
     if (!task.enabled) {
       refuse('Enable Route workers by task workspace in this bot’s settings to use task routing.')
     }
     if (!task.open) {
       refuse('The Item must be open to dispatch new work.')
+    }
+    if (task.referenceConflict) {
+      refuse(task.referenceConflict)
     }
     const placement = await resolveBotTaskWorkspace(
       ctx.runtime,

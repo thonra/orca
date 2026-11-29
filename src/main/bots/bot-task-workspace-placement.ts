@@ -102,9 +102,12 @@ export async function resolveBotTaskWorkspace(
       ? [{ row, group }]
       : []
   })
+  const repoFolders = folderId
+    ? folders
+    : folders.filter(({ row }) => row.botTaskItemId && task.itemIds.includes(row.botTaskItemId))
   const explicitHost =
-    folderId && folders.length === 1
-      ? folders[0]?.group.hostId
+    repoFolders.length === 1
+      ? repoFolders[0]?.group.hostId
       : selectedGroup && selectedGroup.length === 1
         ? getRepoExecutionHostId(selectedGroup[0]!)
         : undefined

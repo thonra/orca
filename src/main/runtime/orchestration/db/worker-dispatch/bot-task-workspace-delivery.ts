@@ -51,45 +51,64 @@ function createdWorktreeName(effects: string, worktreeId: string): string | unde
   return undefined
 }
 
-export function findBotTaskWorkspaceDelivery(
+type DeliveryLookup = {
+  key: string
+  urlKey?: string
+  origin?: string
+  itemOrigins: readonly string[]
+}
+
+function dispatchIdForDelivery(
   db: OrchestrationDb,
-  key: string,
-  urlKey?: string,
-  itemOrigins: readonly string[] = []
-) {
-  const exact = db.db
-    .prepare(`SELECT dispatch_id FROM worker_dispatches WHERE ${taskWorkspaceDeliveryKeySql} = ?`)
-    .get(key)?.dispatch_id
-  const historical =
-    typeof exact === 'string' || !itemOrigins.length
-      ? []
-      : db.db
-          .prepare(`SELECT worker_dispatches.dispatch_id FROM worker_dispatches
-      JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
-      WHERE origin_ref IN (SELECT value FROM json_each(?))
-        AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[0]') = json_extract(?, '$[0]')
-        AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[2]') = json_extract(?, '$[2]')
-      GROUP BY origin_ref ORDER BY MIN(worker_dispatches.rowid) LIMIT 2`)
-          .all(JSON.stringify(itemOrigins), key, key)
-  const alternatives =
-    typeof exact === 'string' || historical.length || !urlKey
-      ? historical
-      : db.db
-          .prepare(`SELECT worker_dispatches.dispatch_id FROM worker_dispatches
-      JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
-      WHERE json_valid(start_options) AND (
-        ${taskWorkspaceDeliveryKeySql} = ? OR json_extract(start_options, '$.taskWorkspaceDelivery.urlAlias') = ?
-      ) AND (origin_ref IS NULL OR ? = '[]' OR origin_ref IN (SELECT value FROM json_each(?)))
-      LIMIT 2`)
-          .all(urlKey, urlKey, JSON.stringify(itemOrigins), JSON.stringify(itemOrigins))
-  if (alternatives.length > 1) {
+  { key, urlKey, origin, itemOrigins }: DeliveryLookup
+): unknown {
+  if (origin) {
+    const exact = db.db
+      .prepare(`SELECT dispatch_id FROM worker_dispatches WHERE ${taskWorkspaceDeliveryKeySql} = ?`)
+      .get(key)?.dispatch_id
+    if (typeof exact === 'string') {
+      return exact
+    }
+  }
+  const historical = itemOrigins.length
+    ? db.db
+        .prepare(`SELECT worker_dispatches.dispatch_id, origin_ref
+    FROM worker_dispatches JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
+    WHERE origin_ref IN (SELECT value FROM json_each(?))
+      AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[0]') = json_extract(?, '$[0]')
+      AND json_extract(${taskWorkspaceDeliveryKeySql}, '$[2]') = json_extract(?, '$[2]')
+    GROUP BY origin_ref ORDER BY MIN(worker_dispatches.rowid) LIMIT 2`)
+        .all(JSON.stringify(itemOrigins), key, key)
+    : []
+  if (origin && historical.length) {
+    return historical[0]?.dispatch_id
+  }
+  const byUrl = urlKey
+    ? db.db
+        .prepare(`SELECT worker_dispatches.dispatch_id, origin_ref
+    FROM worker_dispatches JOIN dispatch_contexts ON dispatch_contexts.id = worker_dispatches.dispatch_id
+    WHERE json_valid(start_options) AND (
+      ${taskWorkspaceDeliveryKeySql} = ? OR json_extract(start_options, '$.taskWorkspaceDelivery.urlAlias') = ?
+    ) AND (? IS NULL OR origin_ref IS NULL OR origin_ref = ?)
+    GROUP BY COALESCE(origin_ref, worker_dispatches.dispatch_id)
+    ORDER BY MIN(worker_dispatches.rowid) LIMIT 2`)
+        .all(urlKey, urlKey, origin ?? null, origin ?? null)
+    : []
+  const candidates = new Map(
+    [...byUrl, ...historical].map((row) => [row.origin_ref ?? row.dispatch_id, row.dispatch_id])
+  )
+  if (candidates.size > 1) {
     throw new OrchestrationError(
       'invalid_argument',
       'Multiple Items use this task delivery. Select one with --item.',
       { effectsApplied: false }
     )
   }
-  const id = exact ?? alternatives[0]?.dispatch_id
+  return candidates.values().next().value
+}
+
+export function findBotTaskWorkspaceDelivery(db: OrchestrationDb, lookup: DeliveryLookup) {
+  const id = dispatchIdForDelivery(db, lookup)
   const row = typeof id === 'string' ? db.getWorkerDispatch(id) : undefined
   if (!row) {
     return undefined

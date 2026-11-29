@@ -38,6 +38,11 @@ async function createOrReuseBotTaskFolder(
         { effectsApplied: false }
       )
     }
+    if (task.referenceConflict) {
+      throw new OrchestrationError('invalid_argument', task.referenceConflict, {
+        effectsApplied: false
+      })
+    }
     const groups = runtime
       .listVisibleProjectGroups()
       .filter((group) => group.id === input.projectGroupId)
