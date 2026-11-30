@@ -335,7 +335,7 @@ const SidebarFilter = React.memo(function SidebarFilter({
           {hasAnyFilter ? (
             <button
               type="button"
-              onClick={clearSidebarFiltersKeepingActiveRow}
+              onClick={() => clearSidebarFiltersKeepingActiveRow()}
               className="rounded-[5px] px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {t('auto.components.sidebar.SidebarFilter.92a23e6d07', 'Reset filters')}

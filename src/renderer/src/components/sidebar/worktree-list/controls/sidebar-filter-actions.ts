@@ -14,6 +14,7 @@ export type SidebarFilterState = {
   showSleepingWorkspaces: boolean
   filterRepoIds: readonly string[]
   hideDefaultBranchWorkspace: boolean
+  hideStandaloneGitProjects?: boolean
   hideAutomationGeneratedWorkspaces: boolean
   hideCliCreatedWorkspaces: boolean
   hideDetachedHeadWorkspaces: boolean
@@ -52,6 +53,7 @@ export function selectSidebarFilterState(
     cachedSidebarFilterState.showSleepingWorkspaces === state.showSleepingWorkspaces &&
     cachedSidebarFilterState.filterRepoIds === state.filterRepoIds &&
     cachedSidebarFilterState.hideDefaultBranchWorkspace === state.hideDefaultBranchWorkspace &&
+    cachedSidebarFilterState.hideStandaloneGitProjects === state.hideStandaloneGitProjects &&
     cachedSidebarFilterState.hideAutomationGeneratedWorkspaces ===
       state.hideAutomationGeneratedWorkspaces &&
     cachedSidebarFilterState.hideCliCreatedWorkspaces === state.hideCliCreatedWorkspaces &&
@@ -69,6 +71,7 @@ export function selectSidebarFilterState(
     showSleepingWorkspaces: state.showSleepingWorkspaces,
     filterRepoIds: state.filterRepoIds,
     hideDefaultBranchWorkspace: state.hideDefaultBranchWorkspace,
+    hideStandaloneGitProjects: state.hideStandaloneGitProjects,
     hideAutomationGeneratedWorkspaces: state.hideAutomationGeneratedWorkspaces,
     hideCliCreatedWorkspaces: state.hideCliCreatedWorkspaces,
     hideDetachedHeadWorkspaces: state.hideDetachedHeadWorkspaces,

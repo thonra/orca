@@ -20,9 +20,18 @@ export function useEmptyProjectPlaceholderRepoIds(args: {
   visibleRepos: readonly Repo[]
   visibleWorktrees: readonly Worktree[]
   filterRepoIds: readonly string[]
+  hideStandaloneGitProjects: boolean
   defaultHostId: ExecutionHostId
 }): Set<string> {
-  const { groupBy, repos, visibleRepos, visibleWorktrees, filterRepoIds, defaultHostId } = args
+  const {
+    groupBy,
+    repos,
+    visibleRepos,
+    visibleWorktrees,
+    filterRepoIds,
+    hideStandaloneGitProjects,
+    defaultHostId
+  } = args
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
   const hiddenVmCheckouts = useSyncExternalStore(subscribeHiddenVmCheckouts, readHiddenVmCheckouts)
   return useMemo(
@@ -33,6 +42,7 @@ export function useEmptyProjectPlaceholderRepoIds(args: {
         worktreesByRepo,
         visibleWorktrees,
         filterRepoIds,
+        hideStandaloneGitProjects,
         hiddenProjects: indexHiddenProjects(repos, defaultHostId),
         pendingVmRepoIds: hiddenVmCheckouts.repoIds
       }),
@@ -43,6 +53,7 @@ export function useEmptyProjectPlaceholderRepoIds(args: {
       worktreesByRepo,
       visibleWorktrees,
       filterRepoIds,
+      hideStandaloneGitProjects,
       defaultHostId,
       hiddenVmCheckouts
     ]

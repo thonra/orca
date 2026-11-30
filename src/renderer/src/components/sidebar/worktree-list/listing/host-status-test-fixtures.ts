@@ -95,6 +95,7 @@ export const visibilityArgs: Parameters<typeof useVisibleSidebarWorktrees>[0] = 
     showSleepingWorkspaces: true,
     filterRepoIds: [],
     hideDefaultBranchWorkspace: false,
+    hideStandaloneGitProjects: false,
     hideAutomationGeneratedWorkspaces: false,
     hideCliCreatedWorkspaces: false,
     hideDetachedHeadWorkspaces: false,
@@ -133,6 +134,7 @@ export function sectionArgs(): Parameters<typeof useSidebarSectionRows>[0] {
     importedWorktreesByRepo: new Map(),
     newExternalWorktreesInboxByRepo: new Map(),
     filterRepoIds: [],
+    hideStandaloneGitProjects: false,
     visibleWorkspaceHostIds: null,
     workspaceHostScope: 'all'
   }

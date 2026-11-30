@@ -1,7 +1,9 @@
 import { getFolderWorkspaceWorktree } from '../../folder-workspaces/folder-workspace-worktree'
 import { getWorktreeHostIdentity } from '../../worktree/host-qualified-identity'
 import { NO_HIDDEN_PROJECTS, type HiddenProjects } from '../../project/catalog/hidden-projects'
+import { isGitRepoKind } from '../../repository/repo-kind'
 import type { Worktree } from '../../worktree/types'
+import type { RepoOfWorktree } from '../row-types'
 import type { OccurrenceSectionPath } from '../lineage/worktree-occurrence-plan'
 import { getVisibleLineagePlacement } from '../lineage/worktree-lineage-placement'
 import {
@@ -81,16 +83,29 @@ export function keepHiddenRowsBelowFolders<Row>(args: {
  * follow it there. */
 export function getSidebarFolderOccurrences(
   renderable: readonly RenderableFolderWorkspace[],
-  hiddenProjects: HiddenProjects = NO_HIDDEN_PROJECTS
+  options: { hiddenProjects?: HiddenProjects; standaloneCheckoutRepoOf?: RepoOfWorktree }
 ) {
+  const { hiddenProjects = NO_HIDDEN_PROJECTS, standaloneCheckoutRepoOf } = options
+  const hideOutsideFolder = standaloneCheckoutRepoOf
+    ? (row: Worktree) => {
+        if (hiddenProjects.isRowHidden(row)) {
+          return true
+        }
+        if (!row.isMainWorktree || row.ephemeralVmCheckoutMode === 'provisioned-root') {
+          return false
+        }
+        const repo = standaloneCheckoutRepoOf(row)
+        return repo !== undefined && isGitRepoKind(repo)
+      }
+    : hiddenProjects.isRowHidden
   if (renderable.length === 0) {
     return {
       rows: EMPTY_WORKTREES,
       pairByIdentity: EMPTY_FOLDER_PAIR_MAP,
       isFolder: returnFalse,
       withPlacedRows: (worktrees: readonly Worktree[]): readonly Worktree[] =>
-        hiddenProjects.any
-          ? worktrees.filter((row) => !hiddenProjects.isRowHidden(row))
+        hiddenProjects.any || standaloneCheckoutRepoOf
+          ? worktrees.filter((row) => !hideOutsideFolder(row))
           : worktrees,
       projectRows: (rows: readonly Worktree[], projectGrouping: boolean): Worktree[] =>
         projectGrouping && hiddenProjects.any
@@ -129,7 +144,7 @@ export function getSidebarFolderOccurrences(
         folderRows,
         childrenByParentIdentity,
         identityOf: getWorktreeHostIdentity,
-        isHidden: hiddenProjects.isRowHidden
+        isHidden: hideOutsideFolder
       }),
     /** The rows that count in their own projects. Under project grouping a hidden project's rows
      * never do: they show only in their folder's lane (#43083). */

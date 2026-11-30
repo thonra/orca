@@ -43,6 +43,7 @@ export function buildOrderedGroups(args: {
   pendingByRepo: ReadonlyMap<string, PendingCreationRef[]>
   repoOrder: Map<string, number> | undefined
   projectOrderBy: ProjectOrderBy
+  hideStandaloneGitProjects?: boolean
   folderWorkspaces?: readonly RenderableFolderWorkspace[]
 }): OrderedGroupEntry[] {
   const {
@@ -64,7 +65,10 @@ export function buildOrderedGroups(args: {
 
   if (groupBy === 'repo') {
     let noticeRepos: readonly (readonly [string, Repo])[] = EMPTY_NOTICE_REPOS
-    if (importedWorktreesByRepo.size > 0 || newExternalWorktreesInboxByRepo.size > 0) {
+    if (
+      !args.hideStandaloneGitProjects &&
+      (importedWorktreesByRepo.size > 0 || newExternalWorktreesInboxByRepo.size > 0)
+    ) {
       const pairs: (readonly [string, Repo])[] = []
       for (const [repoId, candidate] of importedWorktreesByRepo) {
         pairs.push([repoId, candidate.repo])

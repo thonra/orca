@@ -37,6 +37,9 @@ import {
 } from '../../../../../../shared/workspace-view/workspace-creator-visibility'
 import { createSleepingSweepHiddenCheck } from './sleeping-sweep-visibility'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { worktreePassesSidebarFilters } from './worktree-filter-visibility'
+
+const clearProjectsFilters = () => clearSidebarFiltersKeepingActiveRow(true)
 
 export type SidebarWorktreeFilters = ReturnType<typeof useSidebarWorktreeFilters>
 
@@ -135,12 +138,22 @@ export function useSidebarWorktreeFilters() {
     for (const key of activeWorkspaceRowFilterKeys(sidebarWorkspaceRowFilters(state))) {
       REVEAL_WORKSPACE[key](context)
     }
+    if (
+      state.hideStandaloneGitProjects &&
+      worktree.isMainWorktree &&
+      worktreePassesSidebarFilters(worktree.id, context.targetHostId, {
+        ignoreStandaloneGitProjects: true
+      }) &&
+      !worktreePassesSidebarFilters(worktree.id, context.targetHostId)
+    ) {
+      state.setHideStandaloneGitProjects(false)
+    }
   }, [])
 
   return {
     filterState,
-    hasFilters: sidebarHasActiveFilters(filterState),
-    clearFilters: clearSidebarFiltersKeepingActiveRow,
+    hasFilters: filterState.hideStandaloneGitProjects || sidebarHasActiveFilters(filterState),
+    clearFilters: clearProjectsFilters,
     revealWorkspaceFilters
   }
 }

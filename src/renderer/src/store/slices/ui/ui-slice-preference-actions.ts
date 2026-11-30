@@ -103,6 +103,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
 
     hideDefaultBranchWorkspace: false,
     setHideDefaultBranchWorkspace: (v) => set({ hideDefaultBranchWorkspace: v }),
+    hideStandaloneGitProjects: false,
+    setHideStandaloneGitProjects: (v) => set({ hideStandaloneGitProjects: v }),
     hideAutomationGeneratedWorkspaces: false,
     setHideAutomationGeneratedWorkspaces: (v) => set({ hideAutomationGeneratedWorkspaces: v }),
     hideCliCreatedWorkspaces: false,

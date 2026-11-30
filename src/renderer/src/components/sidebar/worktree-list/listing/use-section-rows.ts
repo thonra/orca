@@ -114,6 +114,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     visibleRepos: args.visibleReposForRows,
     visibleWorktrees: worktrees,
     filterRepoIds: args.filterRepoIds,
+    hideStandaloneGitProjects: args.hideStandaloneGitProjects,
     defaultHostId
   })
 
@@ -175,6 +176,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         defaultHostId,
         pinnedDisplayPolicy: args.pinnedDisplayPolicy,
         filterRepoIds: args.filterRepoIds,
+        hideStandaloneGitProjects: args.hideStandaloneGitProjects,
         hiddenProjects: indexHiddenProjects(repos, defaultHostId)
       }),
     [
@@ -201,6 +203,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       pendingCreations,
       hostLabelById,
       args.pinnedDisplayPolicy,
+      args.hideStandaloneGitProjects,
       args.filterRepoIds
     ]
   )
@@ -212,7 +215,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     groupBy: args.groupBy,
     pinnedDisplayPolicy: args.pinnedDisplayPolicy,
     worktrees,
-    visibleWorktrees: worktrees,
+    visibleWorktrees: rowPlan.visibleWorktrees,
     filterRepoIds: args.filterRepoIds,
     repoMap,
     worktreeMap: args.worktreeMap,
@@ -283,6 +286,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   const headerHostOptions: readonly ExecutionHostRegistryEntry[] = hostOptions
   return {
     occurrencePlan: rowPlan.occurrencePlan,
+    visibleWorktrees: rowPlan.visibleWorktrees,
     hostOptions: headerHostOptions,
     effectiveCollapsedGroups,
     rows,

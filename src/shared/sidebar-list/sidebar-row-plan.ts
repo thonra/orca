@@ -1,6 +1,7 @@
 import type { FolderWorkspace } from '../folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../project/groups/project-group-types'
 import type { Repo } from '../repository/repo-types'
+import { groupedBy } from '../collections/grouped-by'
 import type { ProjectOrderBy } from '../ui-chrome/ui-chrome-types'
 import type { WorktreeLineage } from '../worktree/lineage-types'
 import type { SidebarLineageParentIdentities } from './lineage/worktree-lineage-projection'
@@ -81,6 +82,7 @@ export type SidebarRowPlanInputs = {
   defaultHostId: ExecutionHostId
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
   filterRepoIds: readonly string[]
+  hideStandaloneGitProjects?: boolean
   /** A hidden project's rows reach the plan only under a folder workspace; they never make its section. */
   hiddenProjects?: HiddenProjects
 }
@@ -120,22 +122,16 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   const repoOf = repoOfWorktree ?? ((worktree: Worktree) => repoMap.get(worktree.repoId))
   // Resolve folder membership before groupBy; every mode renders the same set (#15362).
   const renderableFolderWorkspaces = getRenderableFolderWorkspaces(folderWorkspaces, projectGroups)
-  let pendingByRepo = EMPTY_PENDING_BY_REPO
-  if (pendingCreations.length > 0) {
-    pendingByRepo = new Map<string, PendingCreationRef[]>()
-    for (const creation of pendingCreations) {
-      const list = pendingByRepo.get(creation.repoId)
-      if (list) {
-        list.push(creation)
-      } else {
-        pendingByRepo.set(creation.repoId, [creation])
-      }
-    }
-  }
+  const pendingByRepo = pendingCreations.length
+    ? groupedBy(pendingCreations, (creation) => creation.repoId)
+    : EMPTY_PENDING_BY_REPO
 
   const projectGroupPaths = getProjectGroupOccurrencePaths(projectGroups)
   // Folder rows are occurrences too, so a folder parent nests its children like any other row.
-  const folders = getSidebarFolderOccurrences(renderableFolderWorkspaces, inputs.hiddenProjects)
+  const folders = getSidebarFolderOccurrences(renderableFolderWorkspaces, {
+    hiddenProjects: inputs.hiddenProjects,
+    standaloneCheckoutRepoOf: inputs.hideStandaloneGitProjects ? repoOf : undefined
+  })
   const projectedLineage = nestLineage
     ? getSidebarLineageChildren(
         worktrees,
@@ -156,8 +152,9 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
           folders.isFolder
         )
       : projectedLineage
+  const sidebarRows = folders.withPlacedRows(worktrees, lineageChildren)
   const occurrencePlan = buildWorktreeOccurrencePlan({
-    rows: folders.withPlacedRows(worktrees, lineageChildren),
+    rows: sidebarRows,
     identityOf: getWorktreeHostIdentity,
     childrenByParentIdentity: lineageChildren,
     isPinned: (worktree) => worktree.isPinned === true && !folders.isFolder(worktree),
@@ -190,6 +187,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         pendingByRepo,
         repoOrder,
         projectOrderBy,
+        hideStandaloneGitProjects: inputs.hideStandaloneGitProjects,
         renderableFolderWorkspaces,
         projectGroupPaths
       })
@@ -314,5 +312,8 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
 
     return result
   }
-  return { occurrencePlan, render }
+  const visibleWorktrees = inputs.hideStandaloneGitProjects
+    ? sidebarRows.filter((row) => !folders.isFolder(row))
+    : worktrees
+  return { occurrencePlan, render, visibleWorktrees }
 }

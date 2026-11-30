@@ -60,8 +60,14 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     importedWorktreesByRepo: externalWorktreeCards.importedWorktreesByRepo,
     newExternalWorktreesInboxByRepo: externalWorktreeCards.newExternalWorktreesInboxByRepo,
     filterRepoIds: filterState.filterRepoIds,
+    hideStandaloneGitProjects: filterState.hideStandaloneGitProjects,
     visibleWorkspaceHostIds: filterState.visibleWorkspaceHostIds,
     workspaceHostScope: filterState.workspaceHostScope
   })
-  return { visibleWorktrees, visibleScope, externalWorktreeCards, rowModel }
+  return {
+    visibleWorktrees: rowModel.visibleWorktrees,
+    visibleScope,
+    externalWorktreeCards,
+    rowModel
+  }
 }

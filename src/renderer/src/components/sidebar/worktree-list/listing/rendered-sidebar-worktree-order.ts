@@ -39,6 +39,7 @@ import {
 } from '../../../../../../shared/sidebar-list/hosts/host-filtering'
 import { selectWorkspaceBoardStatuses } from '@/store/workspaces/status/host-workspace-status-columns'
 import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
+import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 
 const EMPTY_REPO_ID_SET: ReadonlySet<string> = Object.freeze(new Set<string>())
 const EMPTY_IMPORTED_BY_REPO: ReadonlyMap<string, ImportedWorktreesCardCandidate> = new Map()
@@ -60,7 +61,8 @@ export function computeRenderedSidebarWorktrees(
 export function computeRenderedSidebarRows(
   state: AppState,
   statuses: RuntimeStatuses,
-  visibleWorktrees: readonly Worktree[]
+  visibleWorktrees: readonly Worktree[],
+  collapsedGroups = state.collapsedGroups
 ): HostSectionRow[] {
   const defaultHostId = getSettingsFocusedExecutionHostId(state.settings)
   const pinnedDisplayPolicy = getPinnedWorktreeDisplayPolicy(state.settings)
@@ -82,6 +84,9 @@ export function computeRenderedSidebarRows(
     sortBy: state.sortBy,
     worktrees: [...visibleWorktrees],
     repoMap,
+    repoOfWorktree: state.hideStandaloneGitProjects
+      ? createHostScopedRepoOf(state.repos, repoMap)
+      : undefined,
     prGroupOf: createSidebarPRGroupReader(repoMap, prCache),
     repoOrder: getLogicalRepoOrderRankById(state.repos.map((repo) => repo.id)),
     workspaceStatuses: selectWorkspaceBoardStatuses(state),
@@ -111,8 +116,9 @@ export function computeRenderedSidebarRows(
     defaultHostId,
     pinnedDisplayPolicy,
     filterRepoIds: state.filterRepoIds,
+    hideStandaloneGitProjects: state.hideStandaloneGitProjects,
     hiddenProjects: indexHiddenProjects(state.repos, defaultHostId)
-  }).render(state.collapsedGroups)
+  }).render(collapsedGroups)
 
   // Build the host registry only when sections may affect order; zero/one-host cases still safely no-op.
   const needsHostSections =
@@ -136,7 +142,7 @@ export function computeRenderedSidebarRows(
         visibleWorkspaceHostIds: state.visibleWorkspaceHostIds,
         defaultHostId,
         localHostLabel: getLocalExecutionHostLabel(),
-        collapsedHostKeys: state.collapsedGroups,
+        collapsedHostKeys: collapsedGroups,
         forceCollapseHosts: false,
         preferProjectGrouping: true
       })

@@ -33,7 +33,7 @@ const SidebarWorkspaceOptionsMenu = React.memo(function SidebarWorkspaceOptionsM
 }: SidebarWorkspaceOptionsMenuProps) {
   const t = useTranslate()
   useUiLanguageRevision()
-  const { hasAnyFilter, activeFilterCount } = useWorkspaceOptionsFilterBadge()
+  const { hasAnyFilter, activeFilterCount } = useWorkspaceOptionsFilterBadge(true)
   const keptHintOpen = useAppStore((s) => s.worktreeCardsIntroKeptHintOpen)
 
   return (

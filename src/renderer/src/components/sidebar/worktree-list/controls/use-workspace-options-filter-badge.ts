@@ -6,7 +6,7 @@ import { selectSidebarFilterState, sidebarWorkspaceRowFilters } from './sidebar-
 
 const EMPTY_REPO_IDS: readonly string[] = []
 
-export function useWorkspaceOptionsFilterBadge(): {
+export function useWorkspaceOptionsFilterBadge(includeProjectsFilter = false): {
   hasAnyFilter: boolean
   activeFilterCount: number
 } {
@@ -20,8 +20,8 @@ export function useWorkspaceOptionsFilterBadge(): {
         filterState.filterRepoIds.length === 0
           ? EMPTY_REPO_IDS
           : withoutHiddenRepos(repos).map((repo) => repo.id)
-      ),
-    [filterState, repos]
+      ) + (includeProjectsFilter && filterState.hideStandaloneGitProjects ? 1 : 0),
+    [filterState, includeProjectsFilter, repos]
   )
   return {
     hasAnyFilter: activeFilterCount > 0,

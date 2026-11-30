@@ -55,9 +55,12 @@ export function setShowSleepingWorkspacesKeepingActiveRow(show: boolean): void {
   keepActiveRowInView(show, () => useAppStore.getState().setShowSleepingWorkspaces(show))
 }
 
-export function clearSidebarFiltersKeepingActiveRow(): void {
+export function clearSidebarFiltersKeepingActiveRow(includeProjectsFilter = false): void {
   keepActiveRowInView(true, () => {
     const state = useAppStore.getState()
     clearSidebarFilters(selectSidebarFilterState(state), state)
+    if (includeProjectsFilter && state.hideStandaloneGitProjects) {
+      state.setHideStandaloneGitProjects(false)
+    }
   })
 }

@@ -201,6 +201,7 @@ export function usePersistedUIWriter(): void {
       workspaceHostScope: s.workspaceHostScope,
       visibleWorkspaceHostIds: s.visibleWorkspaceHostIds,
       hideDefaultBranchWorkspace: s.hideDefaultBranchWorkspace,
+      hideStandaloneGitProjects: s.hideStandaloneGitProjects,
       hideAutomationGeneratedWorkspaces: s.hideAutomationGeneratedWorkspaces,
       hideCliCreatedWorkspaces: s.hideCliCreatedWorkspaces,
       hideDetachedHeadWorkspaces: s.hideDetachedHeadWorkspaces,

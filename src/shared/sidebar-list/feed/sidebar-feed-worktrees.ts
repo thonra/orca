@@ -49,6 +49,7 @@ type FeedRowFields = Pick<
     Pick<
       WorkspaceRow,
       | 'isMainWorktree'
+      | 'ephemeralVmCheckoutMode'
       | 'projectGroupScopeId'
       | 'removing'
       | 'removalRecorded'
@@ -109,6 +110,9 @@ function readFeedRow(
     linkedPR: null,
     linkedLinearIssue: null,
     isMainWorktree: row.isMainWorktree ?? false,
+    ...(row.ephemeralVmCheckoutMode
+      ? { ephemeralVmCheckoutMode: row.ephemeralVmCheckoutMode }
+      : {}),
     projectGroupScopeId: row.projectGroupScopeId,
     isArchived: row.isArchived,
     ...(row.removing ? { removing: true } : {}),

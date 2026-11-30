@@ -269,7 +269,10 @@ const WorktreeList = React.memo(function WorktreeList({
     visibleWorktreeCount: visibleWorktrees.length,
     visibleFolderWorkspaceCount: visibleScope.visibleFolderWorkspacesForRows.length,
     placeholderRepoCount: rowModel.placeholderRepoIds.size,
-    importedWorktreeCardCount: externalWorktreeCards.importedWorktreesByRepo.size
+    importedWorktreeCardCount:
+      filterState.hideStandaloneGitProjects && groupBy === 'repo'
+        ? 0
+        : externalWorktreeCards.importedWorktreesByRepo.size
   })
   useProjectsCollapseShortcut(
     projectCollapseKeys.length > 0 && !filtersHideAllRows,
