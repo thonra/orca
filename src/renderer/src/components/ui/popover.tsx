@@ -18,7 +18,7 @@ const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu'
 
 const popoverPanelClass =
-  'overflow-hidden rounded-md border border-black/14 text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:border-white/14 dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
+  'overflow-hidden rounded-md border border-floating-border text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
 
 const popoverToneVariants = cva('', {
   variants: {
