@@ -19,6 +19,8 @@ import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
+import { WINDOWS_CLAUDE_SESSION_START_ARG } from '../agent-hooks/installation/commands/windows-native-hook-executable'
+import { getWindowsManagedLifecycleHook } from '../claude/hooks/claude-windows-hook-command'
 import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   readHooksJsonRemote,
@@ -28,6 +30,7 @@ import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/ma
 import { buildCommandCodeManagedScript } from './command-code-managed-script'
 
 const COMMAND_CODE_EVENTS = [
+  { eventName: 'SessionStart', definition: { hooks: [{ type: 'command', command: '' }] } },
   {
     eventName: 'PreToolUse',
     definition: { matcher: '.*', hooks: [{ type: 'command', command: '' }] }
@@ -51,10 +54,13 @@ function getManagedScriptPath(): string {
   return getSharedManagedScriptPath(getManagedScriptFileName())
 }
 
-function getManagedCommand(scriptPath: string): string {
+function getManagedCommand(scriptPath: string): (eventName: string) => string {
   return process.platform === 'win32'
-    ? wrapWindowsBatchHookCommand(scriptPath)
-    : getPosixManagedCommand(scriptPath)
+    ? (eventName) =>
+        eventName === 'SessionStart'
+          ? getWindowsManagedLifecycleHook(scriptPath, WINDOWS_CLAUDE_SESSION_START_ARG).command
+          : wrapWindowsBatchHookCommand(scriptPath)
+    : () => getPosixManagedCommand(scriptPath)
 }
 
 function getPosixManagedCommand(scriptPath: string): string {
@@ -63,7 +69,7 @@ function getPosixManagedCommand(scriptPath: string): string {
 
 function buildInstalledConfig(
   config: NonNullable<ReturnType<typeof readHooksJson>>,
-  command: string,
+  command: (eventName: string) => string,
   scriptFileName: string
 ): void {
   const nextHooks = { ...config.hooks }
@@ -88,7 +94,7 @@ function buildInstalledConfig(
     const cleaned = removeManagedCommands(current, isManagedCommand)
     const definition: HookDefinition = {
       ...event.definition,
-      hooks: [buildManagedCommandHook(command)]
+      hooks: [buildManagedCommandHook(command(event.eventName))]
     }
     nextHooks[event.eventName] = [...cleaned, definition]
   }
@@ -123,7 +129,7 @@ export class CommandCodeHookService {
         ? config.hooks![event.eventName]!
         : []
       const hasCommand = definitions.some((definition) =>
-        (definition.hooks ?? []).some((hook) => hook.command === command)
+        (definition.hooks ?? []).some((hook) => hook.command === command(event.eventName))
       )
       if (hasCommand) {
         presentCount += 1
@@ -184,7 +190,11 @@ export class CommandCodeHookService {
         }
       }
 
-      buildInstalledConfig(config, getPosixManagedCommand(remoteScriptPath), 'command-code-hook.sh')
+      buildInstalledConfig(
+        config,
+        () => getPosixManagedCommand(remoteScriptPath),
+        'command-code-hook.sh'
+      )
       await writeManagedScriptRemote(sftp, remoteScriptPath, buildCommandCodeManagedScript('posix'))
       await writeHooksJsonRemote(sftp, remoteConfigPath, config)
 

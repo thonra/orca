@@ -10,23 +10,52 @@ export const WORKSPACE_BROWSER_SESSION_START_OUTPUT = JSON.stringify({
 })
 export const WORKSPACE_BROWSER_SESSION_START_ENV = 'ORCA_WORKSPACE_BROWSER_SESSION_START'
 export const WORKSPACE_BROWSER_SESSION_START_HEADER = 'x-orca-workspace-browser-context'
+export const COPILOT_WORKSPACE_BROWSER_SESSION_START_OUTPUT = JSON.stringify({
+  additionalContext: WORKSPACE_BROWSER_GUIDANCE
+})
+export const COPILOT_WORKSPACE_BROWSER_SESSION_START_ENV =
+  'ORCA_COPILOT_WORKSPACE_BROWSER_SESSION_START'
+export const ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT = JSON.stringify({
+  injectSteps: [{ systemMessage: { systemMessage: WORKSPACE_BROWSER_GUIDANCE } }]
+})
+export const ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_ENV =
+  'ORCA_ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START'
 
-export function buildWindowsWorkspaceBrowserSessionStartLines(): string[] {
+export function buildWindowsWorkspaceBrowserSessionStartLines({
+  provider = 'claude-compatible',
+  printNeutral = true
+}: {
+  provider?: 'claude-compatible' | 'copilot' | 'antigravity'
+  printNeutral?: boolean
+} = {}): string[] {
+  const copilot = provider === 'copilot'
+  const antigravity = provider === 'antigravity'
+  const replyEnv = copilot
+    ? COPILOT_WORKSPACE_BROWSER_SESSION_START_ENV
+    : antigravity
+      ? ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_ENV
+      : WORKSPACE_BROWSER_SESSION_START_ENV
   return [
-    `if not "%~1"=="${WINDOWS_CLAUDE_SESSION_START_ARG}" goto :neutral_reply`,
+    ...(provider === 'claude-compatible'
+      ? [`if not "%~1"=="${WINDOWS_CLAUDE_SESSION_START_ARG}" goto :neutral_reply`]
+      : []),
     'if not defined ORCA_WORKTREE_ID goto :neutral_reply',
     'if not defined ORCA_PANE_KEY goto :neutral_reply',
     'if defined CLAUDE_JOB_DIR goto :neutral_reply',
     'if defined GROK_HOOK_EVENT goto :neutral_reply',
     'if defined DEVIN_PROJECT_DIR goto :neutral_reply',
-    `if not defined ${WORKSPACE_BROWSER_SESSION_START_ENV} goto :neutral_reply`,
+    `if not defined ${replyEnv} goto :neutral_reply`,
     // cmd expands the JSON after parsing operators, so its text cannot execute a command.
     'setlocal EnableDelayedExpansion',
-    `echo(!${WORKSPACE_BROWSER_SESSION_START_ENV}!`,
+    ...(copilot
+      ? ['if not "!ORCA_COPILOT_HOOK_EVENT!"=="SessionStart" goto :restore_neutral_reply']
+      : []),
+    `echo(!${replyEnv}!`,
     'endlocal',
     'goto :reply_sent',
+    ...(copilot ? [':restore_neutral_reply', 'endlocal'] : []),
     ':neutral_reply',
-    'echo {}',
+    ...(printNeutral ? ['echo {}'] : []),
     ':reply_sent'
   ]
 }

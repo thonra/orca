@@ -4,14 +4,14 @@ import { isPlainObject } from './hooks-json-read'
 export function readManagedHookEventsFromJson(
   parsed: unknown,
   events: readonly string[],
-  isManagedCommand: (command: string | undefined) => boolean
+  isManagedCommand: (command: string | undefined, eventName: string) => boolean
 ): Set<string> {
   const hooks = isPlainObject(parsed) && isPlainObject(parsed.hooks) ? parsed.hooks : {}
   return new Set(
     events.filter((event) =>
       asArray(hooks[event]).some((definition) =>
         asArray(isPlainObject(definition) ? definition.hooks : null).some((hook) =>
-          isManagedCommand(readCommand(hook))
+          isManagedCommand(readCommand(hook), event)
         )
       )
     )

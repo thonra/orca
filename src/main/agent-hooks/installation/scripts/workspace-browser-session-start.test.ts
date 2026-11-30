@@ -8,7 +8,7 @@ it.skipIf(process.platform === 'win32')(
   () => {
     for (const script of [
       claudeHook('posix', { decidesPreToolUse: true }),
-      claudeHook('posix', { source: 'qwen-code' }),
+      claudeHook('posix', { source: 'qwen-code', workspaceBrowserContext: true }),
       codexHook('posix')
     ]) {
       const run = (hookEventName: string, worktree?: string) =>

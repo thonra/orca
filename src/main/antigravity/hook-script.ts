@@ -7,6 +7,11 @@ import {
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/installation/scripts/hook-stdin-contract'
 import { WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME } from '../agent-hooks/installation/commands/windows-native-hook-executable'
+import {
+  ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT,
+  buildWindowsWorkspaceBrowserSessionStartLines
+} from '../agent-hooks/installation/scripts/workspace-browser-session-start'
+import { quotePosixShell } from '../../shared/shell/launch/shell-argument-quoting'
 
 // Matches ANTIGRAVITY_HANDLED_EXIT_CODE in native/windows-agent-hook/src/main.rs.
 const ANTIGRAVITY_NATIVE_HANDLED_EXIT_CODE = 17
@@ -20,11 +25,16 @@ export function getManagedScript(
       '@echo off',
       // Delayed expansion corrupts literal ! characters in paths and hook coordinates.
       'setlocal DisableDelayedExpansion',
+      'if /I "%ORCA_ANTIGRAVITY_EVENT%"=="SessionStart" goto :session_start_reply',
       'if /I "%ORCA_ANTIGRAVITY_EVENT%"=="Stop" (',
       '  echo {"decision":""}',
       ') else if /I not "%ORCA_ANTIGRAVITY_EVENT%"=="PreToolUse" (',
       '  echo {}',
       ')',
+      'goto :post_event',
+      ':session_start_reply',
+      ...buildWindowsWorkspaceBrowserSessionStartLines({ provider: 'antigravity' }),
+      ':post_event',
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
       ...buildWindowsHookEnvironmentGuardLines(),
       // The native reader skips an Electron start, whose cost under load hit agy's 10 s kill (#41298).
@@ -47,6 +57,11 @@ export function getManagedScript(
   return [
     '#!/bin/sh',
     'case "$ORCA_ANTIGRAVITY_EVENT" in',
+    '  SessionStart)',
+    '    if [ -n "${ORCA_PANE_KEY:-}" ] && [ -n "${ORCA_WORKTREE_ID:-}" ]; then',
+    `      printf '%s\\n' ${quotePosixShell(ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT)}`,
+    '    else printf "{}\\n"; fi',
+    '    ;;',
     '  Stop)',
     '    printf \'{"decision":""}\\n\'',
     '    ;;',

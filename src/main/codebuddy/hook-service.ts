@@ -28,7 +28,8 @@ export const codebuddyHookService = new ClaudeHookService({
     configDirName: '.codebuddy',
     scriptBaseName: 'codebuddy-hook',
     // No `shell: 'powershell'`: CodeBuddy runs that as bare `pwsh`, absent on stock Windows (#27182).
-    usesWindowsCompatLauncher: true
+    usesWindowsCompatLauncher: true,
+    workspaceBrowserContext: true
   },
   hookPlan: CODEBUDDY_MANAGED_HOOK_PLAN
 })

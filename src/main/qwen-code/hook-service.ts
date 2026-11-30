@@ -31,7 +31,8 @@ export const qwenCodeHookService = new ClaudeHookService({
     configDirName: '.qwen',
     scriptBaseName: 'qwen-code-hook',
     usesWindowsCompatLauncher: true,
-    windowsHookShell: 'powershell'
+    windowsHookShell: 'powershell',
+    workspaceBrowserContext: true
   },
   hookPlan: QWEN_CODE_MANAGED_HOOK_PLAN
 })

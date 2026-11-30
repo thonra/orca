@@ -9,6 +9,7 @@ import { getClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
   applyManagedHooks,
   CLAUDE_HOOK_SETTINGS,
+  OPENCLAUDE_HOOK_SETTINGS,
   removeManagedHooks,
   type ClaudeCompatibleHookSettings
 } from './hook-settings'
@@ -19,7 +20,8 @@ const QWEN_SETTINGS: ClaudeCompatibleHookSettings = {
   configDirName: '.qwen',
   scriptBaseName: 'qwen-code-hook',
   usesWindowsCompatLauncher: true,
-  windowsHookShell: 'powershell'
+  windowsHookShell: 'powershell',
+  workspaceBrowserContext: true
 }
 const PROFILES = [
   'C:\\Users\\dev',
@@ -32,7 +34,13 @@ const FORMS = [
   { name: 'exec form', settings: CLAUDE_HOOK_SETTINGS, exe: true, execForm: true },
   { name: 'pre-exec-form Claude', settings: CLAUDE_HOOK_SETTINGS, exe: true, execForm: false },
   { name: 'missing exe', settings: CLAUDE_HOOK_SETTINGS, exe: false, execForm: true },
-  { name: 'Qwen PowerShell', settings: QWEN_SETTINGS, exe: false, execForm: false }
+  { name: 'Qwen PowerShell', settings: QWEN_SETTINGS, exe: false, execForm: false },
+  {
+    name: 'OpenClaude runtime home',
+    settings: OPENCLAUDE_HOOK_SETTINGS,
+    exe: false,
+    execForm: false
+  }
 ]
 
 describe('Windows Claude-compatible hook ownership', () => {

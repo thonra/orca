@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { basename, extname, join } from 'node:path'
+import { extname, join, win32 } from 'node:path'
 import {
   buildManagedCommandHook,
   MANAGED_HOOK_TIMEOUT_SECONDS,
@@ -43,18 +43,21 @@ export type ClaudeCompatibleHookSettings = {
     | 'codebuddy-hook'
   usesWindowsCompatLauncher: boolean
   windowsHookShell?: 'powershell'
+  workspaceBrowserContext?: boolean
 }
 
 export const CLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   configDirName: '.claude',
   scriptBaseName: 'claude-hook',
-  usesWindowsCompatLauncher: true
+  usesWindowsCompatLauncher: true,
+  workspaceBrowserContext: true
 }
 
 export const OPENCLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   configDirName: '.openclaude',
   scriptBaseName: 'openclaude-hook',
-  usesWindowsCompatLauncher: false
+  usesWindowsCompatLauncher: false,
+  workspaceBrowserContext: true
 }
 
 /** Exec form (`args`) is only valid for Claude versions that support it. */
@@ -101,14 +104,14 @@ export function getRemoteConfigPath(remoteHome: string, settings = CLAUDE_HOOK_S
 }
 
 function getScriptBaseName(scriptPath: string): string {
-  const scriptFileName = basename(scriptPath)
+  const scriptFileName = win32.basename(scriptPath)
   const extension = extname(scriptFileName)
   return extension ? scriptFileName.slice(0, -extension.length) : scriptFileName
 }
 
 export function getManagedCommand(
   scriptPath: string,
-  options: { neutralJsonWhenMissing?: boolean } = {}
+  options: Parameters<typeof wrapRuntimeHomeHookCommand>[1] = {}
 ): string {
   return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), options)
 }
@@ -127,7 +130,14 @@ export function getManagedLifecycleHook(
   options: NativeHookFormOptions = {}
 ): HookCommandConfig {
   if (process.platform !== 'win32' || !settings.usesWindowsCompatLauncher) {
-    return buildManagedCommandHook(getManagedCommand(scriptPath, { neutralJsonWhenMissing: true }))
+    return buildManagedCommandHook(
+      getManagedCommand(scriptPath, {
+        neutralJsonWhenMissing: true,
+        ...(options.workspaceBrowserContext && {
+          windowsScriptArg: WINDOWS_CLAUDE_SESSION_START_ARG
+        })
+      })
+    )
   }
   // Native exe plus agent name launches consistently across Git Bash, PowerShell and CreateProcess.
   const nativeCommand = nativeHookPath ? wrapWindowsDirectCmdHookCommand(nativeHookPath) : null

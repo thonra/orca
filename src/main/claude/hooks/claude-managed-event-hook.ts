@@ -25,8 +25,7 @@ export function getManagedEventHook(
     return getManagedLifecycleHook(scriptPath, settings, nativeHookPath, {
       ...options,
       workspaceBrowserContext:
-        eventName === 'SessionStart' &&
-        (settings.configDirName === '.claude' || settings.configDirName === '.qwen')
+        eventName === 'SessionStart' && settings.workspaceBrowserContext === true
     })
   }
   const hook = getPosixManagedEventHook(eventName, scriptPath)

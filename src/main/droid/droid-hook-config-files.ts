@@ -30,6 +30,7 @@ export const DROID_EVENTS = [
 
 /** Droid's hook map: hooks.json holds it at the top level, settings.json under its `hooks` key. */
 export type DroidHookEvents = Record<string, unknown>
+export type DroidManagedHookCommand = (eventName: string) => string
 
 /** Orca rewrites only plain-JSON files, so a JSONC or unreadable file is never clobbered. */
 export type DroidHooksFile = {
@@ -51,7 +52,7 @@ export type DroidHooksFile = {
 export function nextDroidHookEvents(
   events: unknown,
   scriptFileName: string,
-  command: string | null,
+  command: DroidManagedHookCommand | null,
   file: 'settings' | 'hooks'
 ): DroidHookEvents | null {
   if (!isPlainObject(events) && command === null) {
@@ -77,7 +78,10 @@ export function nextDroidHookEvents(
         continue
       }
       const kept = next[event.eventName]
-      const definition = { ...event.definition, hooks: [buildManagedCommandHook(command)] }
+      const definition = {
+        ...event.definition,
+        hooks: [buildManagedCommandHook(command(event.eventName))]
+      }
       next[event.eventName] = [...(Array.isArray(kept) ? kept : []), definition]
     }
   }

@@ -31,7 +31,8 @@ export const qoderHookService = new ClaudeHookService({
     configDirName: '.qoder',
     scriptBaseName: 'qoder-hook',
     usesWindowsCompatLauncher: true,
-    windowsHookShell: 'powershell'
+    windowsHookShell: 'powershell',
+    workspaceBrowserContext: true
   },
   hookPlan: QODER_MANAGED_HOOK_PLAN
 })
@@ -44,7 +45,8 @@ export const qoderCnHookService = new ClaudeHookService({
     configDirName: '.qoder-cn',
     scriptBaseName: 'qoder-cn-hook',
     usesWindowsCompatLauncher: true,
-    windowsHookShell: 'powershell'
+    windowsHookShell: 'powershell',
+    workspaceBrowserContext: true
   },
   hookPlan: QODER_MANAGED_HOOK_PLAN
 })

@@ -2,6 +2,11 @@ export const ANTIGRAVITY_HOOK_BUNDLE_NAME = 'orca-status'
 
 export const ANTIGRAVITY_EVENTS = [
   {
+    eventName: 'SessionStart',
+    schema: 'direct',
+    windowsWrapperFileName: 'antigravity-session-start.cmd'
+  },
+  {
     eventName: 'PreInvocation',
     schema: 'direct',
     windowsWrapperFileName: 'antigravity-pre-invocation.cmd'

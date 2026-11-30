@@ -44,6 +44,7 @@ export function getManagedScript(
     skipWhenDevinImportsClaude?: boolean
     skipWhenGrokImportsClaude?: boolean
     skipWhenCursorImportsClaude?: boolean
+    workspaceBrowserContext?: boolean
     // Only Claude Code itself reads PreToolUse decisions; compatible CLIs keep print-then-post.
     decidesPreToolUse?: boolean
   } = {}
@@ -56,7 +57,7 @@ export function getManagedScript(
       // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard reads it.
       ...buildWindowsScrubSafeEnvRestoreLines(),
       // Permission hooks fail closed on empty stdout, including skip paths.
-      ...(source === 'claude' || source === 'qwen-code'
+      ...(options.workspaceBrowserContext
         ? buildWindowsWorkspaceBrowserSessionStartLines()
         : ['echo {}']),
       // Refresh endpoint coordinates for PTYs surviving an Orca restart.
@@ -80,18 +81,16 @@ export function getManagedScript(
   }
 
   const decides = options.decidesPreToolUse === true
-  const addsQwenStartContext = source === 'qwen-code'
+  const addsStartContext = options.workspaceBrowserContext === true && !decides
   return [
     '#!/bin/sh',
     // Permission hooks fail closed on empty stdout, including skip paths.
-    ...(decides || addsQwenStartContext
-      ? buildPosixClaudeDecisionPreludeLines()
-      : ['printf "{}\\n"']),
+    ...(decides || addsStartContext ? buildPosixClaudeDecisionPreludeLines() : ['printf "{}\\n"']),
     // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard or spool reads it.
     ...buildPosixScrubSafeEnvRestoreLines(),
     ...buildPosixHookPayloadCapture('exit', POSIX_HOOK_STDIN_EXEC),
     ...(decides ? buildPosixClaudeDecisionModeLines() : []),
-    ...(addsQwenStartContext ? buildWorkspaceBrowserSessionStartLines('set-answer') : []),
+    ...(addsStartContext ? buildWorkspaceBrowserSessionStartLines('set-answer') : []),
     ...(options.skipWhenGrokImportsClaude ? buildPosixGrokReplayGuardLines() : []),
     ...(options.skipWhenCursorImportsClaude ? buildPosixCursorReplayGuardLines() : []),
     ...buildPosixHookSpoolLines(source),
