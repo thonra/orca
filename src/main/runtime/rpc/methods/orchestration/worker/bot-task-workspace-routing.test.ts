@@ -123,6 +123,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.close()
   }
   const repos = [repo('docs'), repo('delivery')]
+  const retainedRepos: Repo[] = []
   const addItem = (url: string | null, ownerBotId = 'bot-1') =>
     items.add(
       {
@@ -165,7 +166,7 @@ function fixture(folders = [folder], children: Child[] = []) {
         listVisibleRepos: () => repos,
         showRepo: async (target: RuntimeRepoSelector) => {
           const selector = typeof target === 'string' ? target : target.selector
-          const matches = repos.filter(
+          const matches = [...repos, ...retainedRepos].filter(
             (entry) =>
               (typeof target === 'string' || target.hostId === getRepoExecutionHostId(entry)) &&
               [`id:${entry.id}`, `name:${entry.displayName}`, `path:${entry.path}`].includes(
@@ -218,7 +219,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.markWorkerDispatchReady(dispatch.id)
     return { dispatchId: dispatch.id, state: 'ready' }
   })
-  return { context, start, db, repos, addItem, items }
+  return { context, start, db, repos, retainedRepos, addItem, items }
 }
 
 const request = (
@@ -275,8 +276,9 @@ describe('bot task-workspace routing', () => {
     )
   })
 
-  it('previews Folder scope and selects the canonical task repo despite the Folder’s project hint', async () => {
-    const { context, start } = fixture()
+  it.each([undefined, 1])('creates a child with hiddenAt %s', async (hiddenAt) => {
+    const { context, start, repos } = fixture()
+    repos[1].hiddenAt = hiddenAt
     const home = context('home')
     await expect(previewBotTaskWorkspace(request('folder'), home)).resolves.toMatchObject({
       action: 'start',
@@ -285,24 +287,33 @@ describe('bot task-workspace routing', () => {
       workspace: { kind: 'folder', selector: 'folder:story' }
     })
     const repoScope = request('repo')
-    await expect(previewBotTaskWorkspace(repoScope, home)).resolves.toMatchObject({
+    const explicit = {
+      ...repoScope,
+      repo: 'id:delivery',
+      taskWorkspace: { ...repoScope.taskWorkspace, folder: 'folder:story' }
+    }
+    const expected = {
       action: 'start',
+      group: { hostId: 'local' },
       workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
-    })
+    }
+    await expect(previewBotTaskWorkspace(repoScope, home)).resolves.toMatchObject(expected)
+    await expect(previewBotTaskWorkspace(explicit, home)).resolves.toMatchObject(expected)
     await expect(previewBotTaskWorkspace({ ...repoScope, repo: 'id:docs' }, home)).rejects.toThrow(
       /does not match the repository/
     )
     await expect(
-      dispatchBotTaskWorkspace(repoScope, home, async (input) => {
+      dispatchBotTaskWorkspace(explicit, home, async (input) => {
         const target = await resolveWorkerWorktreeCreationTarget({
           runtime: home.runtime,
           requestedWorktree: input.worktree!,
           callerWorktreeId: 'folder:bot-home',
           repo: input.repo,
-          taskParentFolder: input.taskParentFolder
+          taskParentFolder: input.taskParentFolder,
+          taskRepoHostId: input.taskWorkspaceDelivery?.placement.group.hostId
         })
         expect(target).toEqual({
-          repoSelector: 'id:delivery',
+          repoSelector: { selector: 'id:delivery', hostId: 'local' },
           parentFolderWorkspace: 'folder:story'
         })
         expect(input.taskWorkspaceReference?.url).toBe(ISSUE)
@@ -317,6 +328,7 @@ describe('bot task-workspace routing', () => {
         name: 'Created child'
       }
     })
+    expect(repos[1].hiddenAt).toBe(hiddenAt)
   })
 
   it('routes an ungrouped repo under the task Folder without taking a child linked to another task', async () => {
@@ -494,18 +506,19 @@ describe('bot task-workspace routing', () => {
     ).rejects.toThrow(/competing task references/)
   })
 
-  it('uses a visible cross-Group child and refuses hidden projects and ambiguous URL matches', async () => {
+  it('applies host, task and catalog eligibility to a hidden cross-Group repo', async () => {
     const selected = child('scoped-task')
     selected.linkedItems = [botTaskReference(ISSUE).attachment]
-    const { context, repos } = fixture([folder], [selected])
+    const { context, repos, retainedRepos } = fixture([folder], [selected])
     repos[1].projectGroupId = 'outside'
+    repos[1].hiddenAt = 1
     const home = context('home')
     const params = request('repo')
     const explicit = { ...params, worktree: `id:${selected.id}` }
     await expect(previewBotTaskWorkspace(explicit, home)).resolves.toMatchObject({
       workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
     })
-    repos.push({ ...repos[1], id: 'also-delivery', path: '/projects/fork' })
+    repos.push({ ...repos[1], id: 'also-delivery', path: '/projects/fork', hiddenAt: undefined })
     await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/multiple repos match/i)
     repos[1].projectGroupMemberships = [{ groupId: group.id, scopeId: 'added-scope' }]
     await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
@@ -515,31 +528,49 @@ describe('bot task-workspace routing', () => {
     repos[1].executionHostId = 'ssh:elsewhere'
     await expect(previewBotTaskWorkspace(explicit, home)).rejects.toThrow(/no eligible Git repo/i)
     repos[1].executionHostId = 'local'
-    repos[1].hiddenAt = 1
-    await expect(previewBotTaskWorkspace({ ...params, repo: 'id:delivery' }, home)).rejects.toThrow(
-      /must be a visible Git Project/
-    )
-    repos[2].upstream = { owner: 'fork-owner', repo: 'delivery' }
+    const repoRequest = { ...params, repo: 'id:delivery' }
+    const [deliveryRepo] = repos.splice(1, 1)
+    repos[1].upstream = { owner: 'fork-owner', repo: 'delivery' }
+    retainedRepos.push(deliveryRepo)
+    await expect(previewBotTaskWorkspace(repoRequest, home)).rejects.toThrow(/eligible Git Project/)
+    await expect(previewBotTaskWorkspace(explicit, home)).rejects.toThrow(/no eligible Git repo/i)
     await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/no eligible Git repo/i)
+
+    retainedRepos.pop()
+    await expect(previewBotTaskWorkspace(repoRequest, home)).rejects.toThrow(/repo_not_found/)
+    repos.push({ ...deliveryRepo, upstream: { owner: 'different', repo: 'delivery' } })
+    await expect(previewBotTaskWorkspace(repoRequest, home)).rejects.toThrow(
+      /does not match the repository/
+    )
+    await expect(previewBotTaskWorkspace(explicit, home)).rejects.toThrow(/no eligible Git repo/i)
   })
 
-  it('reuses the live repo child and rejects a worktree with unrelated lineage', async () => {
-    const { context, start } = fixture(
+  it.each([undefined, 1])('reuses a child with hiddenAt %s', async (hiddenAt) => {
+    const { context, start, repos } = fixture(
       [folder],
       [child('right'), child('wrong', 'delivery', 'elsewhere')]
     )
+    repos[1].hiddenAt = hiddenAt
+    const params = request('repo')
+    const worktree = 'id:delivery::/worktrees/right'
+    const expected = { action: 'start', workspace: { kind: 'worktree', selector: worktree } }
+    const automation = context('automation')
+    await expect(previewBotTaskWorkspace(params, automation)).resolves.toMatchObject(expected)
     await expect(
-      previewBotTaskWorkspace(request('repo'), context('automation'))
-    ).resolves.toMatchObject({
-      workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/right' }
-    })
+      previewBotTaskWorkspace({ ...params, worktree }, automation)
+    ).resolves.toMatchObject(expected)
+    await expect(
+      previewBotTaskWorkspace({ ...params, worktree, repo: 'id:delivery' }, automation)
+    ).resolves.toMatchObject(expected)
     await expect(
       previewBotTaskWorkspace(
         { ...request('repo'), worktree: 'id:delivery::/worktrees/wrong' },
         context('home')
       )
     ).rejects.toThrow(/must be a live child/)
-    await dispatchBotTaskWorkspace(request('repo'), context('home'), start)
+    await expect(
+      dispatchBotTaskWorkspace({ ...params, worktree }, context('home'), start)
+    ).resolves.toMatchObject({ state: 'ready', taskWorkspacePlan: expected })
     await expect(
       previewBotTaskWorkspace(
         { ...request('repo'), worktree: 'path:/worktrees/right' },

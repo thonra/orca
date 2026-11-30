@@ -4,7 +4,6 @@ import {
 } from '../../shared/execution-host/execution-host'
 import { hostQualifiedRepoSelector } from '../runtime/workspaces/catalog/runtime-repo-selector'
 import { folderWorkspaceToWorktree } from '../../shared/folder-workspaces/folder-workspace-worktree'
-import { isRepoHidden } from '../../shared/project/catalog/hidden-projects'
 import { isFolderRepo } from '../../shared/repository/repo-kind'
 import type {
   TaskWorkspacePlacement,
@@ -90,9 +89,8 @@ export async function resolveBotTaskWorkspace(
       `Group ${input.group} was not found. Choose from ${describeGroups(groups) || 'the Groups on this Orca'}.`
     )
   }
-  const repos = runtime
-    .listVisibleRepos()
-    .filter((repo) => !isFolderRepo(repo) && !isRepoHidden(repo))
+  // The runtime catalog excludes retained migration sources. Sidebar hiding is a display preference.
+  const repos = runtime.listVisibleRepos().filter((repo) => !isFolderRepo(repo))
   const folders = runtime.listVisibleFolderWorkspaces().flatMap((row) => {
     const group = groupForFolder(row, groups)
     return group &&
@@ -124,7 +122,7 @@ export async function resolveBotTaskWorkspace(
         getRepoExecutionHostId(repo) === getRepoExecutionHostId(explicitRepo)
     )
   ) {
-    refuse(`Repo ${explicitRepo.displayName} must be a visible Git Project.`)
+    refuse(`Repo ${explicitRepo.displayName} must be an eligible Git Project in Orca’s catalog.`)
   }
   if (explicitRepo && project && !repoMatchesBotTaskProject(explicitRepo, project)) {
     refuse(
@@ -238,7 +236,7 @@ export async function resolveBotTaskWorkspace(
     refuse(
       targets.length
         ? `Multiple repos match ${label}. Use --repo to select one: ${describeRepos(targets)}.`
-        : `No eligible Git repo matches ${label} on ${folder.group.hostId}. ${reference ? 'Check --repo and the task URL.' : 'Use orca repo list to find a visible Git Project there, then pass --repo <selector>.'}`
+        : `No eligible Git repo matches ${label} on ${folder.group.hostId}. ${reference ? 'Check --repo and the task URL.' : 'Use orca repo list to find a registered Git Project there, then pass --repo <selector>.'}`
     )
   }
   const repo = targets[0]!
