@@ -45,6 +45,25 @@ describe('existing-profile default cohorts', () => {
     workspaceSession: {}
   })
 
+  it('requires a stored browser grant and preserves each explicit choice across restart', async () => {
+    expect(createStore().getSettings().agentBrowserUseEnabled).toBe(false)
+    await closeTestStores()
+    writeDataFile(legacyProfile({ browserUseEnabled: true }))
+
+    const upgraded = createStore()
+    expect(upgraded.getSettings().agentBrowserUseEnabled).toBe(false)
+    upgraded.updateSettings({ agentBrowserUseEnabled: true })
+    await upgraded.flushAsync()
+    await closeTestStores()
+
+    const enabled = createStore()
+    expect(enabled.getSettings().agentBrowserUseEnabled).toBe(true)
+    enabled.updateSettings({ agentBrowserUseEnabled: false })
+    await enabled.flushAsync()
+    await closeTestStores()
+    expect(createStore().getSettings().agentBrowserUseEnabled).toBe(false)
+  })
+
   it('defaults on for a new profile, persists across restart, and keeps an opt-out', async () => {
     const store = createStore()
     expect(store.getSettings().experimentalAppRail).toBe(true)

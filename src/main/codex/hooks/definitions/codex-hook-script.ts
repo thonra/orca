@@ -11,6 +11,10 @@ import {
   POSIX_HOOK_STDIN_EXEC
 } from '../../../agent-hooks/installation/scripts/hook-stdin-contract'
 import { buildWindowsAgentHookCurlPostCommand } from '../../../agent-hooks/installation/commands/windows-agent-hook-post-command'
+import {
+  buildWorkspaceBrowserSessionStartLines,
+  WORKSPACE_BROWSER_SESSION_START_HEADER
+} from '../../../agent-hooks/installation/scripts/workspace-browser-session-start'
 
 export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
@@ -21,7 +25,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
       ...buildWindowsHookEnvironmentGuardLines(),
       WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
-      buildWindowsAgentHookCurlPostCommand('codex'),
+      buildWindowsAgentHookCurlPostCommand('codex', WORKSPACE_BROWSER_SESSION_START_HEADER),
       'exit /b 0',
       ''
     ].join('\r\n')
@@ -34,6 +38,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     ...buildHookTmuxPaneCapture(),
     ...buildPosixHookSpoolLines('codex'),
     ...buildPosixClaudeBackgroundJobGuardLines(),
+    ...buildWorkspaceBrowserSessionStartLines('print'),
     // Reload endpoint state so surviving PTYs keep reporting after restart.
     'load_hook_endpoint() {',
     '  endpoint_path="$1"',

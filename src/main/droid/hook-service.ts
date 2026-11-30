@@ -27,6 +27,12 @@ import {
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/installation/scripts/hook-stdin-contract'
 import { posixCurlCommand } from '../agent-hooks/installation/scripts/hook-post-command'
+import {
+  buildWindowsWorkspaceBrowserSessionStartLines,
+  buildWorkspaceBrowserSessionStartLines
+} from '../agent-hooks/installation/scripts/workspace-browser-session-start'
+import { WINDOWS_CLAUDE_SESSION_START_ARG } from '../agent-hooks/installation/commands/windows-native-hook-executable'
+import { getWindowsManagedLifecycleHook } from '../claude/hooks/claude-windows-hook-command'
 import { readManagedHookEventsFromJson } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
 import {
   DROID_EVENTS,
@@ -35,7 +41,8 @@ import {
   readDroidHooksFileRemote,
   nextDroidHookEvents,
   type DroidHookEvents,
-  type DroidHooksFile
+  type DroidHooksFile,
+  type DroidManagedHookCommand
 } from './droid-hook-config-files'
 
 function getFactoryDir(): string {
@@ -50,18 +57,22 @@ function getManagedScriptPath(): string {
   return getSharedManagedScriptPath(getManagedScriptFileName())
 }
 
-function getManagedCommand(scriptPath: string): string {
+function getManagedCommand(scriptPath: string): DroidManagedHookCommand {
   // Factory runs hooks through cmd.exe, where unquoted profile spaces split the path.
   return process.platform === 'win32'
-    ? wrapWindowsBatchHookCommand(scriptPath)
-    : wrapPosixHookCommand(scriptPath)
+    ? (eventName) =>
+        eventName === 'SessionStart'
+          ? getWindowsManagedLifecycleHook(scriptPath, WINDOWS_CLAUDE_SESSION_START_ARG).command
+          : wrapWindowsBatchHookCommand(scriptPath)
+    : () => wrapPosixHookCommand(scriptPath)
 }
 
 function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
-      'setlocal',
+      'setlocal DisableDelayedExpansion',
+      ...buildWindowsWorkspaceBrowserSessionStartLines({ printNeutral: false }),
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
       ...buildWindowsHookEnvironmentGuardLines(),
       buildWindowsAgentHookPostCommand('droid'),
@@ -73,6 +84,7 @@ function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   return [
     '#!/bin/sh',
     ...buildPosixHookPayloadCapture(),
+    ...buildWorkspaceBrowserSessionStartLines('print'),
     ...buildPosixHookSpoolLines('droid'),
     'if [ -n "$ORCA_AGENT_HOOK_ENDPOINT" ] && [ -r "$ORCA_AGENT_HOOK_ENDPOINT" ]; then',
     '  . "$ORCA_AGENT_HOOK_ENDPOINT" 2>/dev/null || :',
@@ -128,7 +140,7 @@ type DroidConfigUpdate = {
 function nextDroidConfigFiles(
   files: DroidConfigFiles,
   scriptFileName: string,
-  command: string | null
+  command: DroidManagedHookCommand | null
 ): DroidConfigUpdate {
   const { hooksFile, settings } = files
   const hooks = hooksFile.editable
@@ -146,7 +158,10 @@ function nextDroidConfigFiles(
   }
 }
 
-function writeDroidConfigFiles(files: DroidConfigFiles, command: string | null): DroidConfigFiles {
+function writeDroidConfigFiles(
+  files: DroidConfigFiles,
+  command: DroidManagedHookCommand | null
+): DroidConfigFiles {
   const { hooks, settingsHooks, next } = nextDroidConfigFiles(
     files,
     getManagedScriptFileName(),
@@ -171,7 +186,7 @@ function describeUneditableHooksFile(hooksFile: DroidHooksFile, missing: string[
 
 function buildStatus(
   { hooksFile, settingsPath, settings }: DroidConfigFiles,
-  command: string,
+  command: DroidManagedHookCommand,
   scriptFileName: string
 ): AgentHookInstallStatus {
   // Droid's merge: each hooks-file key replaces the same settings.json key.
@@ -183,7 +198,7 @@ function buildStatus(
   const present = readManagedHookEventsFromJson(
     { hooks: effective },
     eventNames,
-    (hookCommand) => hookCommand === command
+    (hookCommand, eventName) => hookCommand === command(eventName)
   )
   const missing = eventNames.filter((eventName) => !present.has(eventName))
   const presentCount = DROID_EVENTS.length - missing.length
@@ -248,7 +263,7 @@ export class DroidHookService {
     const remoteSettingsPath = `${remoteFactoryDir}/settings.json`
     const remoteScriptPath = `${home}/.orca/agent-hooks/droid-hook.sh`
     try {
-      const command = wrapPosixHookCommand(remoteScriptPath)
+      const command = () => wrapPosixHookCommand(remoteScriptPath)
       // Publish the script before config so interrupted installs cannot reference a missing file.
       await writeManagedScriptRemote(sftp, remoteScriptPath, getManagedScript('posix'))
 

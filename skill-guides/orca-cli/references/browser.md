@@ -93,6 +93,8 @@ Common recoveries:
 
 - `browser_no_tab`: open a tab with `ORCA tab create --url <url> --json`.
 - `browser_stale_ref`: run `ORCA snapshot --page <browserPageId> --json` and retry on the same page with fresh refs.
+- `agent_browser_use_disabled` or `browser_use_disabled`: the host or team denied agent browser access. Report the reason and stop the browser action. Do not switch tools to work around the refusal.
+- `browser_unavailable`: this runtime has no available browser capability. Report that limit and use an authorized fallback where appropriate.
 - `browser_element_not_interactable`: the element can't take that command, and the message says why (not a text field, disabled, read-only, not a `<select>`, opened no file picker). Re-snapshot and pick the right ref; for a custom dropdown, click it and then click the option.
 - `browser_tab_not_found`: run `ORCA tab list --json` before switching or closing.
 - `browser_dialog_open` / `browser_dialog_opened`: the page has a JavaScript alert, confirm or prompt open, and the error quotes it. Answer it with `ORCA dialog accept` (`--text` for a prompt; without it a prompt takes its default) or `ORCA dialog dismiss` before any other command on that page; a command that opened it may already have taken effect, so check before repeating it.

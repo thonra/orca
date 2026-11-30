@@ -6,6 +6,7 @@ import {
   observeActiveTeamSession
 } from '../orca-profiles/cloud-auth/active-team-capabilities'
 import { assertTeamAllowsBrowserRpc, assertTeamAllowsBrowserUse } from './browser-team-policy'
+import { assertAgentBrowserUseAllowed } from './agent-browser-use-permission'
 
 const ROOT = '/orca-browser-policy-test'
 
@@ -46,6 +47,9 @@ describe('browser-team-policy', () => {
     setTeamBrowserUseFlag(false)
 
     expect(() => assertTeamAllowsBrowserUse()).toThrow('Browser Use is turned off by your team.')
+    expect(() => assertAgentBrowserUseAllowed({ agentBrowserUseEnabled: true })).toThrow(
+      'Browser Use is turned off by your team.'
+    )
     expect(() => assertTeamAllowsBrowserRpc('browser.goto', { kind: 'local-cli' })).toThrow(
       'Browser Use is turned off by your team.'
     )

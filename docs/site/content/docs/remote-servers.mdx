@@ -37,6 +37,8 @@ orca account add --agent codex
 orca account list
 ```
 
+Agent browser use starts off on a new profile and on an upgrade that has no saved permission. To configure a headless host, start or restart its service with `ORCA_AGENT_BROWSER_USE=1` to allow agent access, or `ORCA_AGENT_BROWSER_USE=0` to revoke it. The host saves the choice in its profile. Remove the environment value once the service has started if you want future starts to use the saved choice. The desktop's **Settings → Browser → Agent browser use** controls the desktop's own browser. A request through an SSH bridge needs permission on the server and the desktop and still needs the existing team and SSH routing permissions.
+
 Install or refresh agent skills without a Settings UI:
 
 ```bash

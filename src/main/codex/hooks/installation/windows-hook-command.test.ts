@@ -29,7 +29,7 @@ const windowsPwsh = (process.env.PATH ?? '')
 
 describe.skipIf(process.platform !== 'win32')('Codex hook delivery through PowerShell', () => {
   it.each([windowsPowerShell, ...(windowsPwsh ? [windowsPwsh] : [])])(
-    'delivers all eight events exactly once from a Unicode profile through %s',
+    'delivers each event exactly once from a Unicode profile through %s',
     async (shell) => {
       const root = mkdtempSync(join(tmpdir(), 'orca-codex-cjk-'))
       const home = join(root, "测试 사용자 O'Brien")
@@ -43,8 +43,20 @@ describe.skipIf(process.platform !== 'win32')('Codex hook delivery through Power
         req.on('data', (chunk) => chunks.push(chunk))
         req.on('end', () => {
           tokens.push(req.headers['x-orca-agent-hook-token'])
-          posts.push(new URLSearchParams(Buffer.concat(chunks).toString('utf8')))
-          res.writeHead(204).end()
+          const post = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
+          posts.push(post)
+          if (
+            req.headers['x-orca-workspace-browser-context'] === '1' &&
+            JSON.parse(post.get('payload') ?? '{}').hook_event_name === 'SessionStart'
+          ) {
+            res
+              .writeHead(200)
+              .end(
+                '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"fixture"}}'
+              )
+          } else {
+            res.writeHead(204).end()
+          }
         })
       })
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -84,8 +96,15 @@ describe.skipIf(process.platform !== 'win32')('Codex hook delivery through Power
               .slice(offset, offset + 4)
               .map((payload) => invoke(getManagedCommand(scriptPath), payload))
           )
-          for (const result of results) {
-            expect(result).toMatchObject({ code: 0, stdout: '', stderr: '', timedOut: false })
+          for (const [index, result] of results.entries()) {
+            expect(result).toMatchObject({ code: 0, stderr: '', timedOut: false })
+            if (CODEX_EVENTS[offset + index] === 'SessionStart') {
+              expect(JSON.parse(result.stdout)).toEqual({
+                hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'fixture' }
+              })
+            } else {
+              expect(result.stdout).toBe('')
+            }
           }
         }
         expect(posts).toHaveLength(CODEX_EVENTS.length)

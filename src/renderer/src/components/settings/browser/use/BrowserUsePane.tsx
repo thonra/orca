@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ORCA_CLI_SKILL_NAME } from '@/lib/skills/installation/agent-feature-skill-names'
-import { BROWSER_USE_ENABLED_STORAGE_KEY } from '@/lib/browser/browser-use-setup-state'
 import {
   GLOBAL_AGENT_SKILL_SOURCE_KINDS,
   useInstalledAgentSkill
@@ -30,6 +29,8 @@ import { useTranslate } from '@/i18n/use-translate'
 type BrowserUseSetupProps = {
   /** The host the pane's host picker shows; the skill is checked and installed there. */
   hostId: ExecutionHostId
+  enabled: boolean
+  onToggle?: (enabled: boolean) => void
   onConfigureMoreBrowsers?: () => void
   onOpenComputerUse?: () => void
 }
@@ -52,6 +53,8 @@ export function BrowserUseSetup(props: BrowserUseSetupProps): React.JSX.Element 
 
 function BrowserUseSetupContent({
   hostId,
+  enabled,
+  onToggle,
   onConfigureMoreBrowsers,
   onOpenComputerUse
 }: BrowserUseSetupProps): React.JSX.Element {
@@ -64,24 +67,9 @@ function BrowserUseSetupContent({
 
   const skillRuntime = useActiveProjectSkillRuntime(hostId)
 
-  const [browserUseEnabled, setBrowserUseEnabled] = useState<boolean>(() => {
-    return localStorage.getItem(BROWSER_USE_ENABLED_STORAGE_KEY) === '1'
-  })
-
-  const toggleBrowserUse = (value: boolean): void => {
-    setBrowserUseEnabled(value)
-    localStorage.setItem(BROWSER_USE_ENABLED_STORAGE_KEY, value ? '1' : '0')
-    if (value) {
-      useAppStore.getState().recordFeatureInteraction('agent-browser-setup')
-    }
-  }
-
   useEffect(() => {
-    if (!browserUseEnabled) {
-      return
-    }
     void fetchBrowserSessionProfiles()
-  }, [browserUseEnabled, fetchBrowserSessionProfiles])
+  }, [fetchBrowserSessionProfiles])
 
   const defaultProfile = browserSessionProfiles.find((p) => p.id === 'default')
   const cookiesImported = !!defaultProfile?.source
@@ -92,7 +80,6 @@ function BrowserUseSetupContent({
     error: skillError,
     refresh: refreshSkill
   } = useInstalledAgentSkill(ORCA_CLI_SKILL_NAME, {
-    enabled: browserUseEnabled,
     runtimeTarget: skillRuntime.discoveryRuntimeTarget,
     discoveryTarget: skillRuntime.discoveryTarget,
     sourceKinds: GLOBAL_AGENT_SKILL_SOURCE_KINDS
@@ -114,31 +101,6 @@ function BrowserUseSetupContent({
     ? `${BROWSER_FAMILY_LABELS[defaultProfile.source.browserFamily] ?? defaultProfile.source.browserFamily}${defaultProfile.source.profileName ? ` (${defaultProfile.source.profileName})` : ''}`
     : null
 
-  if (!browserUseEnabled) {
-    return (
-      <div
-        id={BROWSER_USE_SETTINGS_TARGET_ID}
-        className="flex items-center justify-between gap-4 py-3"
-      >
-        <div className="space-y-0.5">
-          <p className="text-sm font-medium">
-            {t('auto.components.settings.BrowserUsePane.507fdae102', 'Agent browser use')}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'auto.components.settings.BrowserUsePane.96b91c6349',
-              'Let coding agents drive this browser with your logins.'
-            )}
-          </p>
-        </div>
-        <BrowserUseEnableSwitch
-          enabled={browserUseEnabled}
-          onToggle={() => toggleBrowserUse(!browserUseEnabled)}
-        />
-      </div>
-    )
-  }
-
   return (
     <div id={BROWSER_USE_SETTINGS_TARGET_ID} className="space-y-3 py-4">
       <div className="flex items-center justify-between gap-3">
@@ -147,10 +109,15 @@ function BrowserUseSetupContent({
             {t('auto.components.settings.BrowserUsePane.507fdae102', 'Agent browser use')}
           </p>
           <p className="text-xs text-muted-foreground">
-            {t(
-              'auto.components.settings.BrowserUsePane.finishSteps',
-              'Let coding agents drive this browser with your logins. Finish the steps below.'
-            )}
+            {onToggle
+              ? t(
+                  'settings.browserUse.authorizationDescription',
+                  'Let agents drive this Orca host’s browser with your logins.'
+                )
+              : t(
+                  'settings.browserUse.authorizationReadOnly',
+                  'Manage this permission on the desktop or at server startup.'
+                )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -163,10 +130,7 @@ function BrowserUseSetupContent({
           >
             {completedCount}/{steps.length}
           </span>
-          <BrowserUseEnableSwitch
-            enabled={browserUseEnabled}
-            onToggle={() => toggleBrowserUse(!browserUseEnabled)}
-          />
+          <BrowserUseEnableSwitch enabled={enabled} onToggle={onToggle} />
         </div>
       </div>
 
@@ -181,8 +145,8 @@ function BrowserUseSetupContent({
             'Install browser use skill'
           )}
           description={t(
-            'auto.components.settings.BrowserUsePane.68ea76eb71',
-            "Install the Browser Use skill so agents can operate Orca's browser."
+            'settings.browserUse.skillDescription',
+            'Install the browser command guide for your agents.'
           )}
           keywords={getBrowserUsePaneSearchEntries()[0].keywords}
           className={cn(

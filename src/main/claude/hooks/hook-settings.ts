@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { basename, extname, join, win32 } from 'node:path'
+import { extname, join, win32 } from 'node:path'
 import {
   buildManagedCommandHook,
   MANAGED_HOOK_TIMEOUT_SECONDS,
@@ -13,15 +13,19 @@ import {
 } from '../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import { isPlainObject } from '../../agent-hooks/installation/configuration/hooks-json-read'
-import { isSafeUnicodeWindowsBatchHookPath } from '../../agent-hooks/installation/commands/windows-hook-command'
-import { wrapWindowsPowerShellEncodedCommand } from '../../agent-hooks/installation/commands/windows-powershell-hook-launcher'
-import { quotePowerShellLiteral } from '../../../shared/shell/launch/powershell-native-argument'
-import { getWindowsNativeHookAgent } from '../../agent-hooks/installation/commands/windows-native-hook-executable'
+import {
+  getWindowsNativeHookAgent,
+  WINDOWS_CLAUDE_SESSION_START_ARG
+} from '../../agent-hooks/installation/commands/windows-native-hook-executable'
 import {
   wrapRuntimeHomeHookCommand,
   wrapRuntimeHomePosixHookCommand
 } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
 import { wrapWindowsDirectCmdHookCommand } from '../../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
+import {
+  getWindowsManagedLifecycleHook,
+  getWindowsPowerShellLifecycleCommand
+} from './claude-windows-hook-command'
 import { withPlannedAsync, type ClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
   claudeManagedHookForms,
@@ -39,22 +43,25 @@ export type ClaudeCompatibleHookSettings = {
     | 'codebuddy-hook'
   usesWindowsCompatLauncher: boolean
   windowsHookShell?: 'powershell'
+  workspaceBrowserContext?: boolean
 }
 
 export const CLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   configDirName: '.claude',
   scriptBaseName: 'claude-hook',
-  usesWindowsCompatLauncher: true
+  usesWindowsCompatLauncher: true,
+  workspaceBrowserContext: true
 }
 
 export const OPENCLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   configDirName: '.openclaude',
   scriptBaseName: 'openclaude-hook',
-  usesWindowsCompatLauncher: false
+  usesWindowsCompatLauncher: false,
+  workspaceBrowserContext: true
 }
 
 /** Exec form (`args`) is only valid for Claude versions that support it. */
-export type NativeHookFormOptions = { execForm?: boolean }
+export type NativeHookFormOptions = { execForm?: boolean; workspaceBrowserContext?: boolean }
 
 export function getConfigPath(settings = CLAUDE_HOOK_SETTINGS, configDir?: string): string {
   return join(configDir ?? join(homedir(), settings.configDirName), 'settings.json')
@@ -97,14 +104,14 @@ export function getRemoteConfigPath(remoteHome: string, settings = CLAUDE_HOOK_S
 }
 
 function getScriptBaseName(scriptPath: string): string {
-  const scriptFileName = basename(scriptPath)
+  const scriptFileName = win32.basename(scriptPath)
   const extension = extname(scriptFileName)
   return extension ? scriptFileName.slice(0, -extension.length) : scriptFileName
 }
 
 export function getManagedCommand(
   scriptPath: string,
-  options: { neutralJsonWhenMissing?: boolean } = {}
+  options: Parameters<typeof wrapRuntimeHomeHookCommand>[1] = {}
 ): string {
   return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), options)
 }
@@ -123,15 +130,23 @@ export function getManagedLifecycleHook(
   options: NativeHookFormOptions = {}
 ): HookCommandConfig {
   if (process.platform !== 'win32' || !settings.usesWindowsCompatLauncher) {
-    return buildManagedCommandHook(getManagedCommand(scriptPath, { neutralJsonWhenMissing: true }))
+    return buildManagedCommandHook(
+      getManagedCommand(scriptPath, {
+        neutralJsonWhenMissing: true,
+        ...(options.workspaceBrowserContext && {
+          windowsScriptArg: WINDOWS_CLAUDE_SESSION_START_ARG
+        })
+      })
+    )
   }
   // Native exe plus agent name launches consistently across Git Bash, PowerShell and CreateProcess.
   const nativeCommand = nativeHookPath ? wrapWindowsDirectCmdHookCommand(nativeHookPath) : null
+  const contextArg = options.workspaceBrowserContext ? WINDOWS_CLAUDE_SESSION_START_ARG : null
   if (nativeCommand) {
     const agent = getWindowsNativeHookAgent(scriptPath)
     return {
       type: 'command',
-      command: `${nativeCommand} ${agent}`,
+      command: `${nativeCommand} ${agent}${contextArg ? ` ${contextArg}` : ''}`,
       timeout: MANAGED_HOOK_TIMEOUT_SECONDS
     }
   }
@@ -140,45 +155,20 @@ export function getManagedLifecycleHook(
     return {
       type: 'command',
       command: nativeHookPath,
-      // The exe ignores argv[2]; the script path lets builds without exec-form support replace this entry.
-      args: [getWindowsNativeHookAgent(scriptPath), scriptPath],
+      // The script path helps older builds recognize the default managed entry.
+      args: [getWindowsNativeHookAgent(scriptPath), contextArg ?? scriptPath],
       timeout: MANAGED_HOOK_TIMEOUT_SECONDS
     }
   }
   if (settings.windowsHookShell === 'powershell') {
     return {
       type: 'command',
-      command: getWindowsPowerShellLifecycleCommand(scriptPath),
+      command: getWindowsPowerShellLifecycleCommand(scriptPath, contextArg),
       shell: 'powershell',
       timeout: MANAGED_HOOK_TIMEOUT_SECONDS
     }
   }
-  return getWindowsManagedLifecycleHook(scriptPath)
-}
-
-// Some compatible consumers ignore args, so keep the invocation self-contained.
-export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandConfig {
-  const directCommand = wrapWindowsDirectCmdHookCommand(scriptPath)
-  if (directCommand) {
-    return { type: 'command', command: directCommand, timeout: MANAGED_HOOK_TIMEOUT_SECONDS }
-  }
-  return {
-    type: 'command',
-    command: wrapWindowsPowerShellEncodedCommand(getWindowsPowerShellLifecycleCommand(scriptPath), {
-      useProcessPolicyEnvironment: isSafeUnicodeWindowsBatchHookPath(scriptPath)
-    }),
-    timeout: MANAGED_HOOK_TIMEOUT_SECONDS
-  }
-}
-
-function getWindowsPowerShellLifecycleCommand(scriptPath: string): string {
-  const scriptFileName = win32.basename(scriptPath)
-  const quotedRelativePath = quotePowerShellLiteral(`.orca\\agent-hooks\\${scriptFileName}`)
-  return (
-    `$scriptPath = Join-Path $env:USERPROFILE ${quotedRelativePath}; ` +
-    'if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; ' +
-    "[Console]::In.ReadToEnd() | Out-Null; Write-Output '{}'; exit 0"
-  )
+  return getWindowsManagedLifecycleHook(scriptPath, contextArg)
 }
 
 export function hasSameManagedHookInvocation(

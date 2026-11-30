@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildAgentStartupPlan } from './tui-agent-startup'
-import type { AgentStartupShell } from './tui-agent-startup-shell'
+import { quoteStartupArg, type AgentStartupShell } from './tui-agent-startup-shell'
+import { withWorkspaceBrowserGuidance } from '../../browser/automation/workspace-browser-guidance'
 import type { TuiAgent } from '../catalog/tui-agent'
 
 function promptLaunch(
@@ -9,14 +10,19 @@ function promptLaunch(
   agent: TuiAgent = 'claude',
   cmdOverride?: string
 ): string | undefined {
-  return buildAgentStartupPlan({
+  const prompt = 'Reply OK'
+  const plan = buildAgentStartupPlan({
     agent,
-    prompt: 'Reply OK',
+    prompt,
     cmdOverrides: cmdOverride ? { [agent]: cmdOverride } : {},
     platform: shell === 'posix' ? 'darwin' : 'win32',
     shell,
     agentArgs
-  })?.launchCommand
+  })
+  return plan?.launchCommand.replace(
+    quoteStartupArg(withWorkspaceBrowserGuidance(prompt), shell),
+    quoteStartupArg(prompt, shell)
+  )
 }
 
 describe('argv prompt separator (#48072)', () => {

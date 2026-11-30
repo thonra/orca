@@ -5,12 +5,13 @@ export function BrowserUseEnableSwitch({
   onToggle
 }: {
   enabled: boolean
-  onToggle: () => void
+  onToggle?: (enabled: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
     <Switch
       checked={enabled}
+      disabled={!onToggle}
       aria-label={t(
         'auto.components.settings.BrowserUseEnableSwitch.ce4d6f80d8',
         'Enable agent browser use'

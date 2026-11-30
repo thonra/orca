@@ -268,6 +268,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   floatingTerminalEnabled: boolean
   /** Main-side new-page kill switch for paired Electron client-hosted browser placement. */
   browserClientHostedRemoteEnabled?: boolean
+  /** Allow agent automation of the Orca browser on this runtime. */
+  agentBrowserUseEnabled?: boolean
   /** No longer read: Orca's Antigravity ACP server is retired. Kept so older clients' updates of
    *  this host-owned key are still accepted. */
   antigravityServerAutoUpdateEnabled?: boolean

@@ -1,4 +1,7 @@
-import { getWindowsNativeHookAgent } from './windows-native-hook-executable'
+import {
+  getWindowsNativeHookAgent,
+  WINDOWS_CLAUDE_SESSION_START_ARG
+} from './windows-native-hook-executable'
 import {
   isManagedScriptPathValue,
   isOwnedManagedHookCommand,
@@ -38,7 +41,9 @@ export function createManagedCommandMatcher(scriptFileName: string): ManagedComm
   const execForm = ([agent, scriptPath, ...extra]: readonly string[]): boolean =>
     agent === agentName &&
     extra.length === 0 &&
-    (scriptPath === undefined || isManagedScriptPathValue(scriptPath, scriptNames))
+    (scriptPath === undefined ||
+      (agent === 'claude' && scriptPath === WINDOWS_CLAUDE_SESSION_START_ARG) ||
+      isManagedScriptPathValue(scriptPath, scriptNames))
   return Object.assign(matches, { execForm })
 }
 

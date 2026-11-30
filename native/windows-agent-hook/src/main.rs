@@ -80,11 +80,24 @@ fn agent(name: &str) -> Option<Agent> {
 }
 
 fn main() {
-    let agent = env::args_os().nth(1).and_then(|arg| agent(arg.to_str()?));
-    let reply = agent.as_ref().map_or(CLAUDE_REPLY, |agent| agent.reply);
+    let mut args = env::args_os().skip(1);
+    let agent = args.next().and_then(|arg| agent(arg.to_str()?));
+    let session_start = args.next().is_some_and(|arg| arg == "session-start");
+    let context = match &agent {
+        Some(agent) if session_start && agent.source == "claude" => claude_session_start(agent),
+        _ => String::new(),
+    };
+    let reply = if context.is_empty() {
+        agent.as_ref().map_or(CLAUDE_REPLY, |agent| agent.reply)
+    } else {
+        context.as_bytes()
+    };
     if !reply.is_empty() {
         let mut stdout = io::stdout();
         let _ = stdout.write_all(reply);
+        if !context.is_empty() {
+            let _ = stdout.write_all(b"\r\n");
+        }
         let _ = stdout.flush();
     }
     // Why no stdin for an unknown agent: a newer Orca may register one this copy predates.
@@ -94,6 +107,16 @@ fn main() {
     }
     // Why never a failure code: a hook failure must never block or fail the agent's tool call.
     std::process::exit(exit_code);
+}
+
+fn claude_session_start(agent: &Agent) -> String {
+    if var("ORCA_WORKTREE_ID").is_empty()
+        || (var("ORCA_PANE_KEY").is_empty() && var("ORCA_AGENT_PANE").is_empty())
+        || agent.exit_vars.iter().any(|name| !var(name).is_empty())
+    {
+        return String::new();
+    }
+    var("ORCA_WORKSPACE_BROWSER_SESSION_START")
 }
 
 fn run(agent: &Agent) {

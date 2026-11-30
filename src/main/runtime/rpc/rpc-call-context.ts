@@ -7,7 +7,9 @@ import {
   type RpcDispatchStreamingOptions
 } from './dispatch/dispatcher-stream-options'
 import { assertLookAroundMayCall } from './look-around-rpc-guard'
-import { assertTeamAllowsBrowserRpc } from '../../browser/browser-team-policy'
+import { requiresAgentBrowserUsePermission } from '../../browser/browser-team-policy'
+import { assertAgentBrowserUseAllowed } from '../../browser/agent-browser-use-permission'
+import { isBrowserEngineSidecarLaunch } from './callers/browser-engine-sidecar-launch'
 
 /** A call's context. Handlers see the scope admission checked, which a pinned dispatcher sets for every call. */
 export function rpcCallContext(
@@ -20,7 +22,17 @@ export function rpcCallContext(
 ): RpcContext {
   const scoped = pinned ? { ...options, callerScope: pinned } : options
   const context = rpcContextFromTransport(runtime, request, scoped, caller, params)
-  assertTeamAllowsBrowserRpc(request.method, context.caller)
+  if (requiresAgentBrowserUsePermission(request.method, context.caller)) {
+    // The private engine serves an orcad that has already checked the owning profile.
+    const check = () =>
+      assertAgentBrowserUseAllowed(
+        isBrowserEngineSidecarLaunch() && context.caller?.kind === 'local-cli'
+          ? { agentBrowserUseEnabled: true }
+          : runtime.getAgentBrowserUseSettings()
+      )
+    check()
+    context.assertAgentBrowserUse = check
+  }
   return context
 }
 

@@ -19,6 +19,7 @@ import type { SessionOptionValue } from '../../native-chat/input/native-chat-ses
 import { resolveAgentLaunchCommand } from './tui-agent-launch-command'
 import { argvPromptSeparator } from './argv-prompt-separator'
 import { appliedSessionOptionProps, buildFlagPromptStartupPlan } from './flag-prompt-startup'
+import { withWorkspaceBrowserGuidance } from '../../browser/automation/workspace-browser-guidance'
 
 export type AgentStartupPlan = {
   agent: TuiAgent
@@ -52,7 +53,7 @@ export function buildAgentStartupPlan(args: {
 }): AgentStartupPlan | null {
   const { agent, prompt, cmdOverrides, platform, allowEmptyPromptLaunch = false } = args
   const shell = resolveStartupShell(platform, args.shell)
-  const trimmedPrompt = prompt.trim()
+  const trimmedPrompt = withWorkspaceBrowserGuidance(prompt.trim())
   const config = TUI_AGENT_CONFIG[agent]
   const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
   const baseCommand = resolveAgentLaunchCommand({

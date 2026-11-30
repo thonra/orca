@@ -8,6 +8,14 @@ import {
   ORCA_HOOK_RAW_JSON_TRANSPORT
 } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { AgentHookServerIngestRemote } from './server-ingest-remote'
+import {
+  ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_ENV,
+  ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT,
+  COPILOT_WORKSPACE_BROWSER_SESSION_START_ENV,
+  COPILOT_WORKSPACE_BROWSER_SESSION_START_OUTPUT,
+  WORKSPACE_BROWSER_SESSION_START_ENV,
+  WORKSPACE_BROWSER_SESSION_START_OUTPUT
+} from '../installation/scripts/workspace-browser-session-start'
 
 export abstract class AgentHookServerRuntimeEnv extends AgentHookServerIngestRemote {
   buildPtyEnv(): Record<string, string> {
@@ -21,6 +29,13 @@ export abstract class AgentHookServerRuntimeEnv extends AgentHookServerIngestRem
       ORCA_AGENT_HOOK_VERSION: ORCA_HOOK_PROTOCOL_VERSION,
       ORCA_AGENT_HOOK_OPENCODE_TUI: '1',
       ORCA_AGENT_HOOK_TRANSPORT: ORCA_HOOK_RAW_JSON_TRANSPORT
+    }
+    if (process.platform === 'win32') {
+      env[WORKSPACE_BROWSER_SESSION_START_ENV] = WORKSPACE_BROWSER_SESSION_START_OUTPUT
+      env[COPILOT_WORKSPACE_BROWSER_SESSION_START_ENV] =
+        COPILOT_WORKSPACE_BROWSER_SESSION_START_OUTPUT
+      env[ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_ENV] =
+        ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT
     }
     // Hooks read the endpoint on invocation; dev instances must not steal each other's hooks.
     if (this.endpointFileWritten && this.endpointFilePathCache) {

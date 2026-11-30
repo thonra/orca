@@ -193,6 +193,7 @@ export function installDesktopBrowserBridge(options: {
         request,
         {
           environmentId: candidate.environmentId,
+          getAgentBrowserUseSettings: () => runtime.getAgentBrowserUseSettings(),
           targetId: candidate.targetId,
           hostLabel: candidate.hostLabel,
           resolveWorkspace: (scope) =>

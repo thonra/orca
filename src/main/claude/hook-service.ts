@@ -98,6 +98,7 @@ export class ClaudeHookService {
   private managedScript(target: 'local' | 'posix' = 'local'): string {
     return getManagedScript(target, {
       source: this.options.source,
+      workspaceBrowserContext: this.options.settings.workspaceBrowserContext,
       skipWhenDevinImportsClaude: this.options.agent === 'claude',
       skipWhenGrokImportsClaude: this.options.agent === 'claude',
       skipWhenCursorImportsClaude: this.options.agent === 'claude',

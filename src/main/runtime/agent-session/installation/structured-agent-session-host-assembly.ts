@@ -31,6 +31,7 @@ import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-sessi
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
 import { withWorkspaceChildWorktreeContext } from './workspace-child-worktree-turn-context'
+import { withWorkspaceBrowserTurnContext } from './workspace-browser-turn-context'
 import { toolFreeSession } from '../../../bots/bot-look-around-policy'
 
 export async function installOnJournal(
@@ -74,12 +75,16 @@ export async function installOnJournal(
     logger: deps.logger
   })
   const nameProvider = (record: AgentSessionRecord): void => void providerNaming.push(record)
-  const turnContext = deps.listWorkspaceChildWorktrees
+  const workspaceContext = deps.listWorkspaceChildWorktrees
     ? withWorkspaceChildWorktreeContext(
         { getRecord: store.getRecord, listChildren: deps.listWorkspaceChildWorktrees },
         deps.turnContext
       )
     : deps.turnContext
+  const turnContext = withWorkspaceBrowserTurnContext(
+    (sessionId) => (deps.readOnlySession?.(sessionId) ? null : store.getRecord(sessionId)),
+    workspaceContext
+  )
   host = new StructuredAgentSessionHost({
     store,
     adapter,
@@ -110,7 +115,7 @@ export async function installOnJournal(
     ...(deps.conversationNaming
       ? { conversationNaming: withProviderNaming(deps.conversationNaming, nameProvider) }
       : {}),
-    ...(turnContext ? { turnContext } : {}),
+    turnContext,
     ...(deps.hasOpenDispatch ? { hasOpenDispatch: deps.hasOpenDispatch } : {}),
     ...(deps.quietTurnEnd ? { quietTurnEnd: deps.quietTurnEnd } : {}),
     ...(deps.isBotHome ? { isBotHome: deps.isBotHome } : {}),

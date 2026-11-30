@@ -1,5 +1,6 @@
 import { CLAUDE_PRE_TOOL_USE_DECISION } from '../../agent-hooks/tool-events/agent-tool-plugin-hooks'
 import { CLAUDE_PERMISSION_REQUEST_DECISION } from '../../agent-hooks/server/claude-permission-hook-hold'
+import { buildWorkspaceBrowserSessionStartLines } from '../../agent-hooks/installation/scripts/workspace-browser-session-start'
 
 /** How long the POSIX script's PreToolUse curl waits for Orca's answer. */
 export const CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS = 8
@@ -7,7 +8,7 @@ export const CLAUDE_PRE_TOOL_USE_ANSWER_WAIT_SECONDS = 8
 /**
  * Lets Claude Code's PreToolUse hook print Orca's answer (plugins' `agent.tool.before`), and its
  * PermissionRequest hook print a coordinator's or person's answer, instead of a fixed `{}`. Every
- * other event still prints `{}` before it posts. The answer is printed only when it is a decision
+ * other event prints its SessionStart context or `{}` before it posts. A decision prints only
  * for that same event; a timeout, an error or no answer prints `{}`, so Claude asks as usual.
  */
 export function buildPosixClaudeDecisionPreludeLines(): string[] {
@@ -28,7 +29,10 @@ export function buildPosixClaudeDecisionPreludeLines(): string[] {
  *  PermissionRequest included, has the only `"tool_name":` key, so any other event costs one failed search.
  *  Matches bytes: the patterns are ASCII, and UTF-8 matching decodes the whole payload for every pattern. */
 export function buildPosixClaudeDecisionModeLines(): string[] {
+  const print = `printf '%s\\n' "\${orca_hook_answer:-$orca_hook_default_output}"; orca_hook_printed=1`
   return [
+    ...buildWorkspaceBrowserSessionStartLines('set-answer'),
+    "orca_hook_default_output='{}'",
     'orca_hook_tool_event= orca_hook_lc=${LC_ALL+1} orca_hook_lc_all=${LC_ALL-}',
     // Only a key is followed by a colon; a quoted value never is. Elsewhere `*` matches at once, so hosts that
     // never reuse the record run main's searches. dash sets no OSTYPE; /proc, which macOS lacks, tells Linux apart.
@@ -41,9 +45,9 @@ export function buildPosixClaudeDecisionModeLines(): string[] {
     // Why 126 s: Orca answers within its 122 s hold; the managed entry's 130 s timeout outlasts both.
     // An async entry's output is ignored, so it answers `{}` first like any other event.
     `      *'"hook_event_name":"PermissionRequest"'*|*'"hook_event_name": "PermissionRequest"'*) if [ -n "\${ORCA_HOOK_ASYNC:-}" ]; then printf '{}\\n'; orca_hook_printed=1; else orca_hook_decides=${CLAUDE_PERMISSION_REQUEST_DECISION}; max_time=126; fi ;;`,
-    "      *) printf '{}\\n'; orca_hook_printed=1 ;;",
+    `      *) ${print} ;;`,
     '    esac ;;',
-    "  *) printf '{}\\n'; orca_hook_printed=1 ;;",
+    `  *) ${print} ;;`,
     'esac',
     'if [ -n "$orca_hook_lc" ]; then LC_ALL=$orca_hook_lc_all; else unset LC_ALL; fi'
   ]

@@ -1,3 +1,5 @@
+import { WORKSPACE_BROWSER_GUIDANCE } from '../../shared/browser/automation/workspace-browser-guidance'
+
 export const AMP_PLUGIN_FILE = 'orca-agent-status.ts'
 export const AMP_PLUGIN_MARKER = 'Managed by Orca. Do not edit; changes may be overwritten.'
 
@@ -161,6 +163,9 @@ export function getAmpPluginSource(): string {
     '      id: event.id,',
     '      message: event.message',
     '    })',
+    '    if (process.env.ORCA_PANE_KEY && process.env.ORCA_WORKTREE_ID && !process.env.ORCA_STRUCTURED_SESSION) {',
+    `      return { message: { content: ${JSON.stringify(WORKSPACE_BROWSER_GUIDANCE)}, display: false } }`,
+    '    }',
     '  })',
     '',
     "  amp.on('tool.call', (event) => {",

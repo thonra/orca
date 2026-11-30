@@ -251,6 +251,12 @@ export function BrowserPane({
         <SettingsGroup>
           <BrowserUseSetup
             hostId={selectedBrowserSessionHostId}
+            enabled={settings.agentBrowserUseEnabled === true}
+            onToggle={
+              isWebClientLocation()
+                ? undefined
+                : (enabled) => updateSettings({ agentBrowserUseEnabled: enabled })
+            }
             onConfigureMoreBrowsers={scrollToSessionCookies}
             onOpenComputerUse={onOpenComputerUse}
           />

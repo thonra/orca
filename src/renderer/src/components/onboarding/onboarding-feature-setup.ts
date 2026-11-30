@@ -8,7 +8,6 @@ import {
   ORCA_CLI_SKILL_NAME,
   ORCHESTRATION_SKILL_NAME
 } from '@/lib/skills/installation/agent-feature-skill-names'
-import { BROWSER_USE_ENABLED_STORAGE_KEY } from '@/lib/browser/browser-use-setup-state'
 import { e2eConfig } from '@/app-shell/startup/e2e-config'
 import {
   ORCHESTRATION_ENABLED_STORAGE_KEY,
@@ -191,7 +190,6 @@ export async function runOnboardingFeatureSetup(
   const skillNames = onboardingFeatureSetupSkillNames(selection)
   let computerUsePermissionsOpened = false
 
-  deps.setStorageItem(BROWSER_USE_ENABLED_STORAGE_KEY, selection.browserUse ? '1' : '0')
   deps.setStorageItem(ORCHESTRATION_ENABLED_STORAGE_KEY, selection.orchestration ? '1' : '0')
   if (selection.orchestration) {
     deps.removeStorageItem(ORCHESTRATION_SETUP_DISMISSED_STORAGE_KEY)

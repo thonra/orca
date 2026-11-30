@@ -7,6 +7,7 @@ type ActiveRpcCall = {
   agentSessionId: string | undefined
   /** The desktop installation a paired device's socket declared, when it declared one. */
   clientInstanceId?: string
+  assertAgentBrowserUse?: () => void
 }
 
 // Lets code far below a handler tell an agent's CLI call from a person's relayed input.
@@ -16,7 +17,8 @@ export function runWithActiveRpcCaller<T>(
   caller: RpcCallerIdentity | undefined,
   run: () => T,
   claimedAgentSessionId?: string,
-  clientInstanceId?: string
+  clientInstanceId?: string,
+  assertAgentBrowserUse?: () => void
 ): T {
   // Only this host's CLI can name a chat here; as in the handoff card, other callers act for a person.
   const agentSessionId =
@@ -24,9 +26,22 @@ export function runWithActiveRpcCaller<T>(
       ? claimedAgentSessionId
       : undefined
   return activeCall.run(
-    { caller, agentSessionId, ...(clientInstanceId ? { clientInstanceId } : {}) },
+    {
+      caller,
+      agentSessionId,
+      ...(clientInstanceId ? { clientInstanceId } : {}),
+      ...(assertAgentBrowserUse ? { assertAgentBrowserUse } : {})
+    },
     run
   )
+}
+
+export function assertActiveRpcAgentBrowserUse(): void {
+  activeCall.getStore()?.assertAgentBrowserUse?.()
+}
+
+export function hasActiveRpcAgentBrowserUseCheck(): boolean {
+  return activeCall.getStore()?.assertAgentBrowserUse !== undefined
 }
 
 /** The caller of the RPC handler this code runs under; undefined outside any handler. */

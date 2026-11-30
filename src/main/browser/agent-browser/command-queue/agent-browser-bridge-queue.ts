@@ -254,6 +254,7 @@ export abstract class AgentBrowserBridgeQueue extends AgentBrowserBridgeActionEf
       if (options.ensureSession !== false) {
         await this.ensureSession(sessionName, browserPageId, target.webContentsId)
       }
+      this.assertCommandAdmission()
       return await execute(sessionName, target)
     } finally {
       releaseGuest()

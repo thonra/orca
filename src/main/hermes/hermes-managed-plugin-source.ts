@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { WORKSPACE_BROWSER_GUIDANCE } from '../../shared/browser/automation/workspace-browser-guidance'
 import {
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ORCA_SCRUB_SAFE_PANE_ENV
@@ -200,10 +201,7 @@ def _endpoint_env(env: dict[str, str]) -> dict[str, str]:
     return env
 
 
-def _post_to_orca(payload: dict[str, Any]) -> None:
-    pane_env = _pane_env()
-    if pane_env is None:
-        return
+def _post_to_orca(payload: dict[str, Any], pane_env: dict[str, str]) -> None:
     env = _endpoint_env(pane_env)
     port = env.get("ORCA_AGENT_HOOK_PORT", "")
     token = env.get("ORCA_AGENT_HOOK_TOKEN", "")
@@ -289,9 +287,19 @@ def _session_env(session_id: str) -> dict[str, Any]:
     return env
 
 
-def _make_hook(event_name: str) -> Callable[..., None]:
-    def _hook(**kwargs: Any) -> None:
-        _post_to_orca(_payload_for_event(event_name, kwargs))
+def _make_hook(event_name: str) -> Callable[..., Optional[str]]:
+    def _hook(**kwargs: Any) -> Optional[str]:
+        pane_env = _pane_env()
+        if pane_env is None:
+            return None
+        adds_context = (
+            event_name == "pre_llm_call"
+            and pane_env.get("ORCA_PANE_KEY")
+            and pane_env.get("ORCA_WORKTREE_ID")
+            and not pane_env.get("ORCA_STRUCTURED_SESSION")
+        )
+        _post_to_orca(_payload_for_event(event_name, kwargs), pane_env)
+        return ${JSON.stringify(WORKSPACE_BROWSER_GUIDANCE)} if adds_context else None
 
     return _hook
 

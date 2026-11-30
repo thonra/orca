@@ -2,6 +2,7 @@ import {
   getOpenCode2ModuleSource,
   getOpenCode2EventNormalizationSource
 } from '../../../opencode2/status-plugin-setup-source'
+import { WORKSPACE_BROWSER_GUIDANCE } from '../../../../shared/browser/automation/workspace-browser-guidance'
 
 export function getStatusPluginFactorySource(options: {
   emitSessionStart: boolean
@@ -23,6 +24,15 @@ export function getStatusPluginFactorySource(options: {
     '  let disposed = false;',
     ...(options.emitNextEvents ? ['  const nextTextByMessageID = new Map();'] : []),
     '  return {',
+    ...(expectedAgent === 'opencode'
+      ? [
+          '  "experimental.chat.system.transform": async (_input, output) => {',
+          '    if (!process.env.ORCA_WORKTREE_ID || !process.env.ORCA_PANE_KEY || process.env.ORCA_STRUCTURED_SESSION) return;',
+          `    const guidance = ${JSON.stringify(WORKSPACE_BROWSER_GUIDANCE)};`,
+          '    if (!output.system.includes(guidance)) output.system.push(guidance);',
+          '  },'
+        ]
+      : []),
     '  event: async ({ event }) => {',
     '    if (disposed || !event?.type) return;',
     '    const authorityRevision = stateArrivalRevision;',

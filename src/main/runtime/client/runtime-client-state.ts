@@ -243,6 +243,10 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
     return this.store.recordFeatureInteraction(id)
   }
 
+  getAgentBrowserUseSettings() {
+    return { agentBrowserUseEnabled: this.store?.getSettings().agentBrowserUseEnabled === true }
+  }
+
   getClientSettings() {
     return this.clientSettings.get()
   }
