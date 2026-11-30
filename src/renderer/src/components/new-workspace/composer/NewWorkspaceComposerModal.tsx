@@ -106,7 +106,6 @@ function ComposerModalBody({
           modalData={modalData}
           onClose={onClose}
           isSubmissionCancelled={isSubmissionCancelled}
-          active
         />
       </DialogContent>
     </Dialog>
@@ -116,13 +115,11 @@ function ComposerModalBody({
 function QuickTabBody({
   modalData,
   onClose,
-  isSubmissionCancelled,
-  active
+  isSubmissionCancelled
 }: {
   modalData: ComposerModalData
   onClose: () => void
   isSubmissionCancelled: () => boolean
-  active: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
@@ -172,13 +169,12 @@ function QuickTabBody({
     agentChoicePending(useAppStore.getState(), agent, launchWorkspace, detected)
   const observation = useAgentMenuObservation(
     cardProps.agentRows?.target ?? null,
-    active && Boolean(cardProps.agentRows),
+    Boolean(cardProps.agentRows),
     cardProps.agentRows?.detectionTarget,
     { wakeOnOpen: true }
   )
-  // The rows' host list governs picks; until a paired server states it, preselect by this client's list.
+  // The rows' host preferences govern Agent availability once the host responds.
   const disabledTuiAgents = observation.preferences.disabledTuiAgents
-  // Pending discovery preserves the existing catalog fallback; current facts settle the default.
   const preferredQuickAgent = pickQuickWorkspaceAgent(
     settings?.defaultTuiAgent,
     cardProps.detectedAgentIds,
@@ -186,8 +182,7 @@ function QuickTabBody({
     offeredAgentIds,
     choicePending
   )
-  // An explicit pick stays valid where it opens as a chat without its CLI.
-  const resolvedQuickAgentSelection = resolveQuickWorkspaceAgentSelection({
+  const { quickAgent, quickAgentOverride: validOverride } = resolveQuickWorkspaceAgentSelection({
     quickAgentOverride,
     preferredQuickAgent,
     detectedAgentIds: cardProps.detectedAgentIds,
@@ -195,11 +190,9 @@ function QuickTabBody({
     selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
     disabledTuiAgents
   })
-  if (resolvedQuickAgentSelection.quickAgentOverride !== quickAgentOverride) {
-    // Repair invalid picks before children render an unavailable option.
-    setQuickAgentOverride(resolvedQuickAgentSelection.quickAgentOverride)
+  if (validOverride !== quickAgentOverride) {
+    setQuickAgentOverride(validOverride)
   }
-  const quickAgent = resolvedQuickAgentSelection.quickAgent
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
@@ -233,13 +226,15 @@ function QuickTabBody({
     [observation.contextKey]
   )
 
+  const setupOnly =
+    (quickAgentOverride === null && quickAgentPick.agent === null) ||
+    settings?.defaultTuiAgent === 'blank'
   const handleCreate = useCallback(async (): Promise<void> => {
     if (createDisabled) {
       return
     }
     await submitQuick(quickAgent, {
-      // Blank Terminal is the setup-only create: no agent, and no extra shell beside setup.
-      setupOnly: quickAgent === null,
+      setupOnly,
       launchChoice: launchSelection.choice,
       onLegacyPreparationFailure: (error) => {
         if (isSubmissionCancelled()) {
@@ -281,6 +276,7 @@ function QuickTabBody({
   }, [
     createDisabled,
     quickAgent,
+    setupOnly,
     launchSelection.choice,
     submitQuick,
     pickerDraft,
@@ -314,7 +310,7 @@ function QuickTabBody({
   // Let Radix own Escape for the topmost layer. This dialog auto-focuses input, so page-style blur-first handling swallowed its first Escape.
   const nestedDialogOpen = agentSettingsOpen || addProjectOpen || nestedDialogCount > 0
   useEffect(() => {
-    if (!active || nestedDialogOpen) {
+    if (nestedDialogOpen) {
       // Nested dialogs own input; never submit the underlying composer through this capture handler.
       return
     }
@@ -338,7 +334,7 @@ function QuickTabBody({
     }
     addAppKeyListener('keydown', onKeyDown)
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [active, composerRef, createDisabled, handleCreate, nestedDialogOpen])
+  }, [composerRef, createDisabled, handleCreate, nestedDialogOpen])
 
   return (
     <>
