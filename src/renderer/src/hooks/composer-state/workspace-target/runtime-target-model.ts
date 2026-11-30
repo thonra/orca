@@ -52,6 +52,7 @@ export type ComposerRuntimeTargetModel = {
   selectedProjectId: string | null
   selectedProjectHostSetupId: string | null
   projectHostSetupOptions: ProjectHostSetupOption[]
+  projectPickerRepos: Repo[]
   projectOptions: NewWorkspaceProjectOption[]
   /** Runtime that owns the selected repo; an unstamped repo follows focus. */
   selectedRepoRuntimeEnvironmentId: string | null

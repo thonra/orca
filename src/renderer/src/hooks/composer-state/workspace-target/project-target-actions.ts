@@ -1,12 +1,15 @@
 import { useAppStore } from '@/store/index'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import {
+  getRepoHostIdentity,
+  getRepoHostIdentityForParts
+} from '../../../../../shared/repository/repo-host-identity'
 import type { ComposerModel } from '../composer-model'
 
 type ProjectTargetActionsInput = Pick<
   ComposerModel,
   | 'actionableHostIds'
-  | 'eligibleRepos'
   | 'handleRepoChange'
   | 'initialProjectGroupAppliedRef'
   | 'isProjectGroupTarget'
@@ -14,6 +17,7 @@ type ProjectTargetActionsInput = Pick<
   | 'projectGroups'
   | 'projectHostSetups'
   | 'projectOptions'
+  | 'projectPickerRepos'
   | 'projects'
   | 'repos'
   | 'setBaseBranch'
@@ -54,12 +58,11 @@ import { translate } from '@/i18n/i18n'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
 import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
-import { resolveWorkspaceCreationRepoId } from '@/lib/workspace/creation/project-host-workspace-target'
+import { resolveWorkspaceCreationTarget } from '@/lib/workspace/creation/project-host-workspace-target'
 
 export function useProjectTargetActions(input: ProjectTargetActionsInput) {
   const {
     actionableHostIds,
-    eligibleRepos,
     handleRepoChange,
     initialProjectGroupAppliedRef,
     isProjectGroupTarget,
@@ -67,6 +70,7 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
     projectGroups,
     projectHostSetups,
     projectOptions,
+    projectPickerRepos,
     projects,
     repos,
     setBaseBranch,
@@ -209,22 +213,27 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
       const preferredHostId =
         selectedWorkspaceTarget.status === 'ready' ? selectedWorkspaceTarget.target.hostId : null
       // Prefer focusedHostScope rather than hard-pin hostId, so projects available only on another host remain selectable.
-      const nextRepoId = resolveWorkspaceCreationRepoId({
-        eligibleRepos,
+      const eligibleRepos = new Set(projectPickerRepos.map(getRepoHostIdentity))
+      const nextTarget = resolveWorkspaceCreationTarget({
+        eligibleRepos: projectPickerRepos,
         projects,
-        projectHostSetups: getProjectRowHostSetups(projectOptions, projectHostSetups),
+        projectHostSetups: getProjectRowHostSetups(projectOptions, projectHostSetups).filter(
+          (setup) => eligibleRepos.has(getRepoHostIdentityForParts(setup.repoId, setup.hostId))
+        ),
         projectId: option?.kind === 'project' ? option.projectId : projectId,
         focusedHostScope: preferredHostId ?? workspaceHostScope,
         actionableHostIds
       })
-      if (!nextRepoId) {
+      if (nextTarget.status !== 'ready') {
         return
       }
-      handleRepoChange(nextRepoId, { forceResetStartFrom: isProjectGroupTarget })
+      handleRepoChange(nextTarget.target.repoId, { forceResetStartFrom: isProjectGroupTarget })
+      setSelectedProjectHostSetupOverrideId(nextTarget.target.projectHostSetupId)
+      setSelectedProjectHostSetupOverrideHostId(nextTarget.target.hostId)
     },
     [
       applyProjectGroupSelection,
-      eligibleRepos,
+      projectPickerRepos,
       actionableHostIds,
       handleRepoChange,
       isProjectGroupTarget,

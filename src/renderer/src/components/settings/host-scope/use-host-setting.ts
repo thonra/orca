@@ -36,7 +36,7 @@ const HOST_SETTINGS_TIMEOUT_MS = 15_000
 // Rows of one pane mount together; they share one settings.get per host.
 const inFlightReads = new Map<string, Promise<HostSettings>>()
 
-function readHostSettings(environmentId: string): Promise<HostSettings> {
+export function readHostSettings(environmentId: string): Promise<HostSettings> {
   const pending = inFlightReads.get(environmentId)
   if (pending) {
     return pending

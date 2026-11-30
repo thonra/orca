@@ -3,37 +3,49 @@ import { getRepoExecutionHostId } from '../../../../../shared/execution-host/exe
 import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
 import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
+import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { ComposerRuntimeTargetSelectionInput } from '../composer-target-input-contracts'
 
-export function useFolderTaskSourceSelection({
-  eligibleRepos,
-  initialProjectGroupId,
-  projectGroups,
-  repoId: requestedRepoId,
-  repos,
-  selectedProjectGroup
-}: Pick<
-  ComposerRuntimeTargetSelectionInput,
-  | 'eligibleRepos'
-  | 'initialProjectGroupId'
-  | 'projectGroups'
-  | 'repoId'
-  | 'repos'
-  | 'selectedProjectGroup'
->) {
+export function useFolderTaskSourceSelection(
+  {
+    eligibleRepos,
+    initialProjectGroupId,
+    projectGroups,
+    repoId: requestedRepoId,
+    repos,
+    selectedProjectGroup
+  }: Pick<
+    ComposerRuntimeTargetSelectionInput,
+    | 'eligibleRepos'
+    | 'initialProjectGroupId'
+    | 'projectGroups'
+    | 'repoId'
+    | 'repos'
+    | 'selectedProjectGroup'
+  >,
+  includeHiddenProject: (repo: Repo) => boolean
+) {
   const groupSourceRepos = useMemo(
     () => getFolderSourceRepos(repos, projectGroups, selectedProjectGroup),
     [projectGroups, repos, selectedProjectGroup]
   )
   const folderTaskSourcePickerRepos = useMemo(() => {
     if (!initialProjectGroupId || !selectedProjectGroup) {
-      return groupSourceRepos
+      return pickerRepos(groupSourceRepos, requestedRepoId, includeHiddenProject)
     }
     const hostId = getRepoExecutionHostId(selectedProjectGroup)
-    return eligibleRepos.filter(
+    const onHost = eligibleRepos.filter(
       (repo) => isGitRepoKind(repo) && getRepoExecutionHostId(repo) === hostId
     )
-  }, [eligibleRepos, groupSourceRepos, initialProjectGroupId, selectedProjectGroup])
+    return pickerRepos(onHost, requestedRepoId, includeHiddenProject)
+  }, [
+    eligibleRepos,
+    groupSourceRepos,
+    includeHiddenProject,
+    initialProjectGroupId,
+    requestedRepoId,
+    selectedProjectGroup
+  ])
   const selectedFolderSourceRepo = folderTaskSourcePickerRepos.find(
     (repo) => repo.id === requestedRepoId
   )

@@ -31,6 +31,11 @@ export function BotItemsSettingsGroup({
       <SettingsInsetRow
         icon={<FolderTree />}
         title={routing}
+        detail={t(
+          'bots.settingsView.taskWorkspaceHiddenProjects',
+          'Automatic routing skips hidden projects by default. To include them, turn on Include hidden projects in Settings → General → Workspace folder on the bot’s host.'
+        )}
+        wrapDetail
         end={
           <BotSettingsSwitch
             checked={bot.routeWorkersByTaskWorkspace === true}

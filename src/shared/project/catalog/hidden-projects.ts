@@ -160,20 +160,25 @@ export function hiddenProjectRowFacts(hidden: HiddenProjects): {
   return { isInHiddenProject: hidden.isRowHidden, isProjectHidden: hidden.isProjectHidden }
 }
 
-/** A picker's list: hidden projects drop out, except the one already chosen, so an explicit target still shows. */
+/** A picker's list includes the current choice and any hidden projects the picker opts into. */
 export function pickerRepos<R extends Pick<Repo, 'id' | 'hiddenAt'>>(
   repos: R[],
-  chosenRepoId?: string | null
+  chosenRepoId?: string | null,
+  includeHidden?: (repo: R) => boolean
 ): R[]
 export function pickerRepos<R extends Pick<Repo, 'id' | 'hiddenAt'>>(
   repos: readonly R[],
-  chosenRepoId?: string | null
+  chosenRepoId?: string | null,
+  includeHidden?: (repo: R) => boolean
 ): readonly R[]
 export function pickerRepos<R extends Pick<Repo, 'id' | 'hiddenAt'>>(
   repos: readonly R[],
-  chosenRepoId?: string | null
+  chosenRepoId?: string | null,
+  includeHidden?: (repo: R) => boolean
 ): readonly R[] {
   return repos.some(isRepoHidden)
-    ? repos.filter((repo) => !isRepoHidden(repo) || repo.id === chosenRepoId)
+    ? repos.filter(
+        (repo) => !isRepoHidden(repo) || repo.id === chosenRepoId || includeHidden?.(repo)
+      )
     : repos
 }

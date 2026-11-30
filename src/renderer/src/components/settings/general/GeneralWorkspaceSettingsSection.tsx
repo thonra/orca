@@ -27,7 +27,7 @@ type GeneralWorkspaceSettingsSectionProps = {
   updateSettingsOrThrow?: (updates: Partial<GlobalSettings>) => void | Promise<void>
   defaultsSupported?: boolean
   sourceDefaultsSupported?: boolean
-  /** The host whose workspace creates read Folder per project. */
+  /** The host that owns the workspace preferences. */
   hostScope?: SettingsHostScope
 }
 
@@ -100,6 +100,11 @@ export function GeneralWorkspaceSettingsSection({
               onChange={() => void nestWorkspaces.update(!nested)}
             />
           </SearchableSetting>
+          <IncludeHiddenProjectsSetting
+            hostScope={hostScope}
+            settings={settings}
+            updateSettings={updateSettingsOrThrow}
+          />
         </div>
       ) : page === 'worktrees' ? (
         <div
@@ -179,5 +184,50 @@ export function GeneralWorkspaceSettingsSection({
         </div>
       )}
     </SettingsGroup>
+  )
+}
+
+function IncludeHiddenProjectsSetting({
+  hostScope,
+  settings,
+  updateSettings
+}: {
+  hostScope: SettingsHostScope
+  settings: GlobalSettings
+  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const { setting, update } = useHostSetting({
+    owner: hostScope.target,
+    settingKey: 'includeHiddenProjects',
+    localSettings: settings,
+    updateLocalSettings: updateSettings,
+    updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
+  })
+  const title = t('settings.general.folder.includeHiddenProjects', 'Include hidden projects')
+  const description = t(
+    'settings.general.folder.includeHiddenProjectsDescription',
+    'Include manually hidden Git projects on this host in worktree creation search and automatic bot repo selection.'
+  )
+  const checked = setting.state === 'ready' && setting.value
+  return (
+    <SearchableSetting
+      id={GENERAL_SETTING_ANCHORS.includeHiddenProjects}
+      title={title}
+      description={description}
+    >
+      <SettingsSwitchRow
+        label={title}
+        description={
+          setting.state === 'unsupported'
+            ? getHostSettingUnsupportedNote(hostLabel, t)
+            : description
+        }
+        checked={checked}
+        disabled={setting.state !== 'ready' || !hostScope.available}
+        onChange={() => void update(!checked)}
+      />
+    </SearchableSetting>
   )
 }

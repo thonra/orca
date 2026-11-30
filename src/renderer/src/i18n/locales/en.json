@@ -1514,6 +1514,8 @@
         "worktrees": "Worktrees from other tools"
       },
       "folder": {
+        "includeHiddenProjects": "Include hidden projects",
+        "includeHiddenProjectsDescription": "Include manually hidden Git projects on this host in worktree creation search and automatic bot repo selection.",
         "oneFolder": "One folder",
         "perProject": "Folder per project"
       },
@@ -30739,6 +30741,7 @@
       "rename": "Rename {{name}}",
       "agent": "Agent and model",
       "computer": "Computer",
+      "taskWorkspaceHiddenProjects": "Automatic routing skips hidden projects by default. To include them, turn on Include hidden projects in Settings → General → Workspace folder on the bot’s host.",
       "taskWorkspaceRouting": "Route workers by task workspace",
       "deleteBot": "Delete bot…",
       "openAsFile": "Open as file",
