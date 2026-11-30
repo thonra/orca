@@ -3,6 +3,7 @@ import { AGENT_MAIL_ANSWER_RULE } from '../../../../../shared/orchestration/mail
 import type { RuntimeAgentPromptWriteOptions } from '../../../terminal/input/agent-prompt-write-options'
 import { ORCA_DISPATCH_PROMPT_LEAD_LINE } from '../../../../../shared/orchestration/workers/orca-dispatch-status-prompt'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
+import { WORKSPACE_BROWSER_GUIDANCE } from '../../../../../shared/browser/automation/workspace-browser-guidance'
 
 export type PreambleParams = {
   taskId: string
@@ -151,6 +152,8 @@ ${postDoneInstructions}`
     : ''
 
   return `${header}${drift}${subDispatch}
+
+${WORKSPACE_BROWSER_GUIDANCE}
 
 === TASK ===
 ${params.taskSpec}`

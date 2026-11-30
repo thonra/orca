@@ -12,6 +12,7 @@ import {
 } from '../../../terminal/wait/launched-agent-composer-readiness'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import { assertAgentPromptRequestActive } from '../../../terminal/input/agent-prompt-signals'
+import { withWorkspaceBrowserGuidance } from '../../../../../shared/browser/automation/workspace-browser-guidance'
 import {
   createLaunchedAgentWriteGuard,
   type LaunchedAgentWriteGuardRuntime,
@@ -116,7 +117,8 @@ export async function deliverTerminalAgentLaunchPrompt(args: {
       )
       return false
     }
-    const sent = await args.runtime.sendTerminalAgentPrompt(args.handle, args.text, {
+    const prompt = withWorkspaceBrowserGuidance(args.text)
+    const sent = await args.runtime.sendTerminalAgentPrompt(args.handle, prompt, {
       inputKind: 'launch',
       // A fresh launch's composer was just seen ready; a reused pane's state is only inferred.
       composerReady: args.freshLaunch,
