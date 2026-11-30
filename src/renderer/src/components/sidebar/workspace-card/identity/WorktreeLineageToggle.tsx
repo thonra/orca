@@ -25,6 +25,7 @@ export function WorktreeLineageToggle({
   ariaLabel,
   label,
   count,
+  iconOnly = false,
   onToggle
 }: {
   childWorktreeIds?: readonly string[]
@@ -32,6 +33,7 @@ export function WorktreeLineageToggle({
   ariaLabel: string
   label: string
   count: number
+  iconOnly?: boolean
   onToggle?: MouseEventHandler<HTMLButtonElement>
 }) {
   const t = useTranslate()
@@ -45,65 +47,88 @@ export function WorktreeLineageToggle({
   const description = summary
     .map((status) => `${counts.get(status)} ${getWorktreeStatusLabel(status)}`)
     .join(', ')
+  const chevron = (
+    <ChevronDown
+      aria-hidden="true"
+      className={cn(
+        'shrink-0 transition-transform motion-reduce:transition-none',
+        iconOnly ? 'size-3.5' : 'size-2.5',
+        collapsed && '-rotate-90'
+      )}
+    />
+  )
 
   return (
-    <div className="@container relative mt-1 flex min-w-0 justify-start">
+    <div
+      className={
+        iconOnly
+          ? 'shrink-0 text-muted-foreground'
+          : '@container relative mt-1 flex min-w-0 justify-start'
+      }
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="outline"
-            size="chip"
-            className="relative z-10 h-auto min-h-4 max-w-full"
+            variant={iconOnly ? 'ghost-inset' : 'outline'}
+            size={iconOnly ? 'icon-xs' : 'chip'}
+            className={iconOnly ? 'size-5' : 'relative z-10 h-auto min-h-4 max-w-full'}
             aria-label={ariaLabel}
             aria-describedby={description ? descriptionId : undefined}
             aria-expanded={!collapsed}
+            data-worktree-card-identity-indicator={iconOnly ? '' : undefined}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
             onClick={onToggle}
           >
-            <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 py-px">
-              <span className="inline-flex shrink-0 items-center gap-1">
-                <Workflow className="size-2.5" />
-                <span
-                  className={cn('tabular-nums', summary.length > 0 && 'hidden @min-[13rem]:inline')}
-                >
-                  {label}
-                </span>
-                {summary.length > 0 ? (
-                  <span className="tabular-nums @min-[13rem]:hidden">{count}</span>
-                ) : null}
-              </span>
-              <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-                {summary.length > 0 ? (
-                  <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-border pl-1 text-muted-foreground @max-[13rem]:pl-0.5">
-                    {summary.map((status) => (
-                      <span
-                        key={status}
-                        className="inline-flex shrink-0 items-center gap-0.5 tabular-nums @max-[13rem]:gap-0"
-                        data-child-worktree-status={status}
-                        aria-hidden="true"
-                      >
-                        <StatusIndicator status={status} showTooltip={false} />
-                        <span>{counts.get(status)}</span>
-                      </span>
-                    ))}
+            {iconOnly ? (
+              chevron
+            ) : (
+              <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 py-px">
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <Workflow className="size-2.5" />
+                  <span
+                    className={cn(
+                      'tabular-nums',
+                      summary.length > 0 && 'hidden @min-[13rem]:inline'
+                    )}
+                  >
+                    {label}
                   </span>
-                ) : null}
-                <ChevronDown
-                  className={cn(
-                    'size-2.5 shrink-0 transition-transform motion-reduce:transition-none',
-                    collapsed && '-rotate-90'
-                  )}
-                />
+                  {summary.length > 0 ? (
+                    <span className="tabular-nums @min-[13rem]:hidden">{count}</span>
+                  ) : null}
+                </span>
+                <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
+                  {summary.length > 0 ? (
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-border pl-1 text-muted-foreground @max-[13rem]:pl-0.5">
+                      {summary.map((status) => (
+                        <span
+                          key={status}
+                          className="inline-flex shrink-0 items-center gap-0.5 tabular-nums @max-[13rem]:gap-0"
+                          data-child-worktree-status={status}
+                          aria-hidden="true"
+                        >
+                          <StatusIndicator status={status} showTooltip={false} />
+                          <span>{counts.get(status)}</span>
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                  {chevron}
+                </span>
               </span>
-            </span>
+            )}
           </Button>
         </TooltipTrigger>
-        {/* One line: the children's states when any runs or waits, else what a click does. */}
         <TooltipContent side="right" sideOffset={8}>
-          {description ||
-            (collapsed
-              ? t('auto.components.sidebar.WorktreeCard.8cb634cda6', 'Show child workspaces')
-              : t('auto.components.sidebar.WorktreeCard.57eaa61b55', 'Hide child workspaces'))}
+          {iconOnly
+            ? ariaLabel
+            : description ||
+              (collapsed
+                ? t('auto.components.sidebar.WorktreeCard.8cb634cda6', 'Show child workspaces')
+                : t('auto.components.sidebar.WorktreeCard.57eaa61b55', 'Hide child workspaces'))}
+          {iconOnly && description && <div>{description}</div>}
         </TooltipContent>
       </Tooltip>
       {description ? (

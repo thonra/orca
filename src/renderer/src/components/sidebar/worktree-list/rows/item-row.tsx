@@ -62,6 +62,7 @@ export function renderWorktreeItemRow(
   const { left: surfaceInset, right, contentIndent: cardContentIndent } = frame
   const worktreeDragGroupKey = ctx.groupKeyByRowKey.get(itemRow.rowKey)
   const worktreeIdentity = getWorktreeHostIdentity(itemRow.worktree)
+  const showProjectName = itemRow.depth > 0
   const isMultiSelected = ctx.selectedWorktreeIds.has(worktreeIdentity)
   const isLineageDropTarget =
     ctx.worktreeDragState.draggingWorktreeId &&
@@ -132,10 +133,9 @@ export function renderWorktreeItemRow(
         onContextMenuSelect={ctx.onContextMenuSelect}
         onCardDragStart={ctx.onCardDragStart}
         onCardDragEnd={ctx.onCardDragEnd}
-        hideRepoBadge={ctx.groupBy === 'repo' && !itemRow.showProjectName}
-        // Why: pinned worktrees mix repos; cross-repo children opt into the existing project-name badge.
+        hideRepoBadge={ctx.groupBy === 'repo' && !showProjectName}
         hostContextLabel={itemRow.hostContextLabel}
-        showProjectName={itemRow.showProjectName}
+        showProjectName={showProjectName}
         inPinnedSection={itemRow.sectionKey === PINNED_GROUP_KEY}
         renameRowKey={itemRow.rowKey}
         lineageChildCount={itemRow.lineageChildCount}

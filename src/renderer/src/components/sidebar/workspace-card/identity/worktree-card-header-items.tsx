@@ -18,10 +18,12 @@ import { DetachedHeadIcon } from './worktree-card-glyphs'
 export function WorktreeCardRepoChip({
   repo,
   card,
+  showName = false,
   hasHoverDetails = false
 }: {
   repo: Repo
   card?: IdentityBadgeProps['card']
+  showName?: boolean
   hasHoverDetails?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -36,7 +38,6 @@ export function WorktreeCardRepoChip({
   }
   return (
     <ProjectPeekPopover repo={repo} onOpenChange={handleEditorOpenChange}>
-      {/* Why: the name squeezed titles out of narrow cards; the mark is kept distinct per project instead. */}
       <button
         type="button"
         aria-haspopup="dialog"
@@ -58,9 +59,15 @@ export function WorktreeCardRepoChip({
           }
         }}
         onFocus={hover?.onFocus}
-        className="inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          'inline-flex h-4 shrink-0 items-center rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          showName
+            ? 'max-w-1/3 min-w-4 gap-1 text-2xs text-muted-foreground hover:text-foreground'
+            : 'w-4 justify-center'
+        )}
       >
         <RepoMark repo={repo} />
+        {showName && <span className="min-w-0 truncate">{repo.displayName}</span>}
       </button>
     </ProjectPeekPopover>
   )
