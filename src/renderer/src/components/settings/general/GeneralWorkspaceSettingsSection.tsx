@@ -10,6 +10,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { GlobalWorktreeVisibilitySourcesSetting } from './GlobalWorktreeVisibilitySourcesSetting'
 import { GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { useAppStore } from '@/store/index'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
 import {
@@ -197,9 +199,18 @@ function IncludeHiddenProjectsSetting({
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const web = isWebClientLocation()
+  const pairedEnvironmentId = useAppStore((state) =>
+    web ? state.runtimeEnvironments[0]?.id : undefined
+  )
+  // The web client's default creation host can be unset while it is paired.
+  const owner = pairedEnvironmentId
+    ? { kind: 'environment' as const, environmentId: pairedEnvironmentId }
+    : hostScope.target
+  const available = web ? Boolean(pairedEnvironmentId) : hostScope.available
+  const hostLabel = useSettingsHostLabel(owner)
   const { setting, update } = useHostSetting({
-    owner: hostScope.target,
+    owner,
     settingKey: 'includeHiddenProjects',
     localSettings: settings,
     updateLocalSettings: updateSettings,
@@ -225,7 +236,7 @@ function IncludeHiddenProjectsSetting({
             : description
         }
         checked={checked}
-        disabled={setting.state !== 'ready' || !hostScope.available}
+        disabled={setting.state !== 'ready' || !available}
         onChange={() => void update(!checked)}
       />
     </SearchableSetting>
