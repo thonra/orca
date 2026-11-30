@@ -54,11 +54,11 @@ const baselineSource = (
   )
 ).stdout
 // Both versions inspect this checkout and load the same parser and source inventory.
-// Rebase the checker's relative imports before running its copy from the artifact directory.
+// The baseline runs from the output directory, so its sibling and parent imports resolve from the source's.
 writeFileSync(
   baselinePath,
   baselineSource.replace(
-    /from '(\.{1,2}\/[^']+)'/g,
+    /from '(\.\.?\/[^']+)'/g,
     (_, specifier) =>
       `from '${pathToFileURL(path.resolve(root, path.dirname(sourcePath), specifier)).href}'`
   )
