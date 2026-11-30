@@ -36,8 +36,9 @@ describe('upcomingShort', () => {
   })
 
   it('puts the weekday on tomorrow, so it never reads as today', () => {
-    expect(upcomingShort(at(19, 3), now)).toBe('Thu 3 AM')
-    expect(upcomingShort(at(19, 18, 15), now)).toBe('Thu 6:15 PM')
+    // ICU versions can put a comma between the weekday and the time.
+    expect(upcomingShort(at(19, 3), now)).toMatch(/^Thu,? 3 AM$/)
+    expect(upcomingShort(at(19, 18, 15), now)).toMatch(/^Thu,? 6:15 PM$/)
   })
 
   it('says only the weekday within six days, then the date', () => {
