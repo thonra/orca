@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { PersistedUIState } from '../../../src/shared/orca-profiles/persisted-ui-state-types'
 import type { RepoIcon } from '../../../src/shared/repository/appearance/repo-icon'
+import { PROJECT_ORDER_BY_VALUES } from '../../../src/shared/ui-chrome/ui-chrome-types'
 import {
   hostUnionArms,
   salvagedOptional,
@@ -22,10 +23,6 @@ export const WORKSPACE_SORT_BY_ARMS = hostUnionArms<PersistedUIState['sortBy']>(
   manual: true
 })
 
-const WORKSPACE_PROJECT_ORDER_ARMS = hostUnionArms<PersistedUIState['projectOrderBy']>({
-  manual: true,
-  recent: true
-})
 const WORKSPACE_AGENT_ACTIVITY_LAYOUT_ARMS = hostUnionArms<
   NonNullable<PersistedUIState['agentActivityDisplayMode']>
 >({ compact: true, full: true })
@@ -136,7 +133,7 @@ export const hostViewSettingsSchema = z
         'hideWorkspacesFromOtherDevices',
         z.boolean()
       ),
-      projectOrderBy: salvagedOptional('projectOrderBy', z.enum(WORKSPACE_PROJECT_ORDER_ARMS)),
+      projectOrderBy: salvagedOptional('projectOrderBy', z.enum(PROJECT_ORDER_BY_VALUES)),
       // Kept as strings: a property a newer desktop adds is carried back unchanged on write.
       worktreeCardProperties: salvagedOptional('worktreeCardProperties', z.array(z.string())),
       agentActivityDisplayMode: salvagedOptional(

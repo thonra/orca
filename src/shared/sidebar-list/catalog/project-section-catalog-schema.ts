@@ -6,7 +6,7 @@ import type {
   ProjectGroupCreatedFrom
 } from '../../project/groups/project-group-types'
 import type { RepoKind } from '../../repository/repo-types'
-import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
+import { PROJECT_ORDER_BY_VALUES } from '../../ui-chrome/ui-chrome-types'
 import { hostUnionArms, salvagedOptional, salvagingArray } from '../../validation/zod-salvage'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
@@ -19,7 +19,6 @@ const SETUP_METHOD_ARMS = hostUnionArms<ProjectHostSetupMethod>({
   provisioned: true
 })
 const REPO_KIND_ARMS = hostUnionArms<RepoKind>({ git: true, folder: true })
-const PROJECT_ORDER_BY_ARMS = hostUnionArms<ProjectOrderBy>({ manual: true, recent: true })
 
 // A host id the desktop spells; normalized, so a spelling this build cannot read drops.
 const hostIdSchema = lazyZodSchema(() =>
@@ -103,7 +102,7 @@ export const ProjectSectionCatalogSchema = lazyZodSchema(() =>
     projects: salvagingArray(z.object({ id: z.string(), displayName: z.string() })),
     setups: salvagingArray(setupSchema),
     // Until the phone has read the shared UI value (projectOrderBy, ui.get), it orders by this.
-    projectOrderBy: z.enum(PROJECT_ORDER_BY_ARMS).catch('manual'),
+    projectOrderBy: z.enum(PROJECT_ORDER_BY_VALUES).catch('manual'),
     // Every host's project groups, which the phone's list nests under; older desktops omit it.
     projectGroups: salvagedOptional('projectGroups', salvagingArray(ProjectGroupSchema))
   })

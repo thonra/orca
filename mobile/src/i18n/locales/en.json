@@ -1024,6 +1024,8 @@
       "manualWorkspaceOrderDescription": "Drag workspaces to arrange them within each group.",
       "manualProjectOrderDescription": "Drag projects to arrange them",
       "recentProjectOrderDescription": "Most recent workspace activity",
+      "groupRecent": "Group Recent",
+      "groupRecentDescription": "Groups with recent workspace activity first",
       "detailed": "Detailed",
       "compact": "Compact",
       "fullList": "Full list",

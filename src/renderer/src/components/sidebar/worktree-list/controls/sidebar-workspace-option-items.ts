@@ -86,7 +86,12 @@ export const PROJECT_ORDER_OPTIONS = localizeChoices<
   ChoiceId<typeof WORKSPACE_PROJECT_ORDER_CHOICES>
 >(
   WORKSPACE_PROJECT_ORDER_CHOICES,
-  { manual: manualLabel, recent: recentLabel },
+  {
+    manual: manualLabel,
+    recent: recentLabel,
+    'group-recent': () =>
+      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.groupRecent', 'Group Recent')
+  },
   {
     manual: () =>
       translate(
@@ -97,6 +102,11 @@ export const PROJECT_ORDER_OPTIONS = localizeChoices<
       translate(
         'auto.components.sidebar.SidebarWorkspaceOptionsMenu.af9249c505',
         'Most recent workspace activity'
+      ),
+    'group-recent': () =>
+      translate(
+        'auto.components.sidebar.SidebarWorkspaceOptionsMenu.groupRecentDescription',
+        'Groups with recent workspace activity first'
       )
   }
 )

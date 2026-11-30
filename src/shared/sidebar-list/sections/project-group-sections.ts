@@ -1,6 +1,7 @@
 import { withRepoSectionDisplayLabels } from './project-section-order'
 import type { OccurrenceSectionPath } from '../lineage/worktree-occurrence-plan'
 import type { RenderableFolderWorkspace } from '../folders/folder-workspace-lanes'
+import type { FolderWorkspace } from '../../folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../project/groups/project-group-types'
 import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
 import { getDistinctProjectGroups } from '../../project/groups/project-groups'
@@ -37,17 +38,17 @@ export function appendProjectGroupSections(
   }
 ): void {
   const { result, collapsedGroups } = ctx
-  // Folder membership is already resolved above grouping; only count here (#15362).
-  const folderCountByGroupId = new Map<string, number>()
-  for (const pair of args.folderWorkspaces) {
-    const groupId = pair.folderWorkspace.projectGroupId
-    folderCountByGroupId.set(groupId, (folderCountByGroupId.get(groupId) ?? 0) + 1)
+  const folderWorkspacesByGroupId = new Map<string, FolderWorkspace[]>()
+  for (const { folderWorkspace } of args.folderWorkspaces) {
+    const folders = folderWorkspacesByGroupId.get(folderWorkspace.projectGroupId) ?? []
+    folders.push(folderWorkspace)
+    folderWorkspacesByGroupId.set(folderWorkspace.projectGroupId, folders)
   }
   walkProjectGroupTree(
     {
       entries: args.orderedGroups,
       projectGroups: args.projectGroups,
-      folderCountByGroupId,
+      folderWorkspacesByGroupId,
       projectOrderBy: args.projectOrderBy,
       repoOrder: args.repoOrder
     },

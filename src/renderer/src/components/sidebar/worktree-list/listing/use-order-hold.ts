@@ -130,19 +130,20 @@ export function useOrderHeldWhileEngaged(
   return enabled ? next.ids : ids
 }
 
-/** As above for project sections in Recent order: they keep the stamps they had at engagement. */
+/** Keep project and Group recency stamps steady while the sidebar is engaged. */
 export function useProjectRecencyHeldWhileEngaged(
   index: SidebarFeedIndex,
   projectOrderBy: ProjectOrderBy
 ): SidebarFeedIndex {
-  const holds = useListEngaged('projects') && projectOrderBy === 'recent'
+  const includeFolders = projectOrderBy === 'group-recent'
+  const holds = useListEngaged('projects') && (projectOrderBy === 'recent' || includeFolders)
   const [heldFrom, setHeldFrom] = useState<SidebarFeedIndex | null>(null)
   const nextHeldFrom = holds ? (heldFrom ?? index) : null
   if (nextHeldFrom !== heldFrom) {
     setHeldFrom(nextHeldFrom)
   }
   return useMemo(
-    () => (nextHeldFrom ? withHeldProjectRecency(index, nextHeldFrom) : index),
-    [index, nextHeldFrom]
+    () => (nextHeldFrom ? withHeldProjectRecency(index, nextHeldFrom, includeFolders) : index),
+    [index, nextHeldFrom, includeFolders]
   )
 }

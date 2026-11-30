@@ -100,7 +100,8 @@ export function useWorktreeSidebarHeaderDrag(args: {
     getAppStoreState()
   const hasProjectGroups = projectGroups.length > 0
   const canReorderRepoHeaders = groupBy === 'repo' && projectOrderBy === 'manual'
-  const canReorderProjectGroupHeaders = groupBy === 'repo' && hasProjectGroups
+  const canReorderProjectGroupHeaders =
+    groupBy === 'repo' && hasProjectGroups && projectOrderBy !== 'group-recent'
   const rootProjectHeaderKeys = useMemo(
     () =>
       hasProjectGroups

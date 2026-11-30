@@ -9,6 +9,7 @@ import {
 } from '../../worktree/row-display/card-properties'
 import { isPluginPanelTabKey } from '../../plugins/frames/plugin-tab-key'
 import {
+  PROJECT_ORDER_BY_VALUES,
   STATIC_RIGHT_SIDEBAR_TABS,
   type StaticRightSidebarTab
 } from '../../ui-chrome/ui-chrome-types'
@@ -137,7 +138,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       groupBy: z.enum(['none', 'workspace-status', 'repo', 'pr-status']).optional(),
       showWorkspaceLineage: z.boolean().optional(),
       sortBy: z.enum(['name', 'smart', 'recent', 'repo', 'manual']).optional(),
-      projectOrderBy: z.enum(['manual', 'recent']).optional(),
+      projectOrderBy: z.enum(PROJECT_ORDER_BY_VALUES).optional(),
       showActiveOnly: z.boolean().optional(),
       hideSleepingWorkspaces: z.boolean().optional(),
       showSleepingWorkspaces: z.boolean().optional(),
