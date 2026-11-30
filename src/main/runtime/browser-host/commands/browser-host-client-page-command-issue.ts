@@ -8,6 +8,7 @@ import type { BrowserClientHostCommandEvent } from '../../../../shared/browser/c
 import type { BrowserClientAutomationResult as BrowserClientHostCommandResult } from '../../../../shared/browser/client-hosting/browser-client-automation-protocol'
 import { assertBrowserHostPageCommandAdmission } from './browser-host-page-command-admission'
 import type { BrowserClientPageAuthority } from '../reconciliation/browser-host-page-placement'
+import { assertActiveRpcAgentBrowserUse } from '../../rpc/callers/active-call'
 
 /** Issues one page command against the lease generation the caller claims, never a newer one. */
 export function issueBrowserHostClientPageCommand(
@@ -18,6 +19,7 @@ export function issueBrowserHostClientPageCommand(
   event: BrowserClientHostCommandEvent
   result: Promise<BrowserClientHostCommandResult>
 } {
+  assertActiveRpcAgentBrowserUse()
   const state = leasesByClientId.get(authority.browserHostClientId)
   const ledger = state?.commandLedger
   if (!state || state.lease.browserHostGeneration !== authority.browserHostGeneration || !ledger) {

@@ -2,7 +2,10 @@ import { execFile } from 'node:child_process'
 import type { WebContents } from 'electron'
 import { BrowserError } from '../../browser-error'
 import { assertTeamAllowsBrowserUse } from '../../browser-team-policy'
-import { getActiveRpcCaller } from '../../../runtime/rpc/callers/active-call'
+import {
+  assertActiveRpcAgentBrowserUse,
+  getActiveRpcCaller
+} from '../../../runtime/rpc/callers/active-call'
 import { isAgentRpcCaller } from '../../../runtime/rpc/callers/rpc-caller-identity'
 import {
   isCdpProxyRejectedError,
@@ -77,6 +80,7 @@ export abstract class AgentBrowserBridgeExecution extends AgentBrowserBridgeTabs
     if (this.shutdownStarted) {
       throw new BrowserError('browser_owner_unavailable', 'Browser runtime is shutting down')
     }
+    assertActiveRpcAgentBrowserUse()
     if (isAgentRpcCaller(getActiveRpcCaller())) {
       assertTeamAllowsBrowserUse()
     }
@@ -167,6 +171,7 @@ export abstract class AgentBrowserBridgeExecution extends AgentBrowserBridgeTabs
     commandArgs: string[],
     execOptions?: AgentBrowserExecOptions
   ): Promise<string> {
+    this.assertCommandAdmission()
     const args = ['--session', sessionName]
     // Every invocation must pin CDP ownership or a restarted daemon may launch Chrome.
     // The endpoint carries the proxy token, so it goes through env: argv is visible to other users.

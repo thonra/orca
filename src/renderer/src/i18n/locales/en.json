@@ -2151,7 +2151,10 @@
       "teamDisabled": "Computer Use is turned off by your team."
     },
     "browserUse": {
-      "teamDisabled": "Browser Use is turned off by your team."
+      "teamDisabled": "Browser Use is turned off by your team.",
+      "authorizationDescription": "Let agents drive this Orca host’s browser with your logins.",
+      "authorizationReadOnly": "Manage this permission on the desktop or at server startup.",
+      "skillDescription": "Install the browser command guide for your agents."
     },
     "keepAwake": {
       "teamDisabled": "Keep computer awake is turned off by your team."
@@ -9416,14 +9419,11 @@
           "112f70adc4": "Last imported from {{value0}}",
           "72d4815523": "Bring your existing logins into Orca so agents can reach authenticated pages. Imports into the default profile.",
           "af8c83ed61": "Import cookies from Chrome, Edge, or other browsers so agents can reuse your logins.",
-          "68ea76eb71": "Install the Browser Use skill so agents can operate Orca's browser.",
-          "96b91c6349": "Let coding agents drive this browser with your logins.",
           "2ea4617e3a": "Imported {{value0}} cookies from {{value1}}{{value2}}.",
           "2ccfc9cff8": "Import",
           "0462565413": "Re-import",
           "8f2675c2f3": "Imported {{value0}} cookies from file.",
           "5301857d88": "From {{value0}}",
-          "finishSteps": "Let coding agents drive this browser with your logins. Finish the steps below.",
           "b3e79d1c51": "Import browser cookies",
           "507fdae102": "Agent browser use",
           "4ab048c0b8": "From file…",

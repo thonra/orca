@@ -91,10 +91,17 @@ export function assertTeamAllowsBrowserRpc(
   method: string,
   caller: RpcCallerIdentity | undefined
 ): void {
-  if (!method.startsWith('browser.') || !isTeamBrowserUseBlocked()) {
-    return
+  if (requiresAgentBrowserUsePermission(method, caller)) {
+    assertTeamAllowsBrowserUse()
   }
-  if (isAgentRpcCaller(caller) || !HUMAN_VIEWER_BROWSER_RPC_METHODS.has(method)) {
-    throw new BrowserError('browser_use_disabled', 'Browser Use is turned off by your team.')
-  }
+}
+
+export function requiresAgentBrowserUsePermission(
+  method: string,
+  caller: RpcCallerIdentity | undefined
+): boolean {
+  return (
+    method.startsWith('browser.') &&
+    (isAgentRpcCaller(caller) || !HUMAN_VIEWER_BROWSER_RPC_METHODS.has(method))
+  )
 }

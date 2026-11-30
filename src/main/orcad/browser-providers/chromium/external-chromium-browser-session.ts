@@ -4,6 +4,12 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { BrowserError } from '../../../browser/browser-error'
+import { assertActiveRpcAgentBrowserUse } from '../../../runtime/rpc/callers/active-call'
+import {
+  AgentBrowserBatch,
+  runPermissionCheckedBrowserSteps,
+  type AgentBrowserStep
+} from './external-chromium-permission-checked-steps'
 import {
   AGENT_BROWSER_BATCH_ARGS,
   agentBrowserBatchInput,
@@ -42,20 +48,6 @@ const AgentBrowserTab = lazyZodSchema(() =>
 const AgentBrowserTabsResult = lazyZodSchema(() =>
   z.object({ tabs: z.array(AgentBrowserTab).optional() })
 )
-const AgentBrowserStep = lazyZodSchema(() =>
-  z.object({
-    success: z.boolean(),
-    result: z.unknown().optional(),
-    error: z.string().nullable().optional()
-  })
-)
-const AgentBrowserBatch = lazyZodSchema(() =>
-  z.object({
-    success: z.boolean().optional(),
-    data: z.array(AgentBrowserStep).optional(),
-    error: z.string().nullable().optional()
-  })
-)
 const AgentBrowserEnvelope = lazyZodSchema(() =>
   z.object({
     success: z.boolean(),
@@ -65,7 +57,7 @@ const AgentBrowserEnvelope = lazyZodSchema(() =>
 )
 
 export type AgentBrowserTab = z.infer<typeof AgentBrowserTab>
-export type AgentBrowserStep = z.infer<typeof AgentBrowserStep>
+export type { AgentBrowserStep } from './external-chromium-permission-checked-steps'
 
 function classifyAgentBrowserError(message: string): string {
   if (isAgentBrowserStaleRefError(message)) {
@@ -254,11 +246,15 @@ export class ExternalChromiumBrowserSession {
     return envelope.data
   }
 
-  /** Runs commands in one helper process; `bail` stops at the first failed step. */
+  /** Agent steps cross the live permission check separately. */
   async runSteps(
     commands: readonly (readonly string[])[],
     { bail = false }: { bail?: boolean } = {}
   ): Promise<AgentBrowserStep[]> {
+    const checked = runPermissionCheckedBrowserSteps(this, commands, bail)
+    if (checked) {
+      return checked
+    }
     const { envelope, stderr } = await this.execute(
       [...AGENT_BROWSER_BATCH_ARGS, ...(bail ? ['--bail'] : [])],
       agentBrowserBatchInput(...commands),
@@ -283,6 +279,7 @@ export class ExternalChromiumBrowserSession {
     signal?.throwIfAborted()
     const configPath = await this.configPath()
     signal?.throwIfAborted()
+    assertActiveRpcAgentBrowserUse()
     // Pinned per command so a daemon started headed by an older environment relaunches headless.
     const args = ['--session', this.sessionName, '--profile', profilePath, '--headed', 'false']
     if (this.launch.browserArgs?.length) {

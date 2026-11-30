@@ -54,6 +54,13 @@ export async function createOrcadProfileStateStartup(
     migrated: result.migrated
   }
   try {
+    const agentBrowserUse = process.env.ORCA_AGENT_BROWSER_USE
+    delete process.env.ORCA_AGENT_BROWSER_USE
+    if (agentBrowserUse === '0' || agentBrowserUse === '1') {
+      await result.store.runDurableMutation(() => ({
+        value: result.store.updateSettings({ agentBrowserUseEnabled: agentBrowserUse === '1' })
+      }))
+    }
     initSshHostKeyStoreFile(profile.dataFile)
     initOrcadHeldFenceTokenFile(profile.dataFile)
     emitOrcadProfileStateAuthoritySelected(authority)

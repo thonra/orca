@@ -131,6 +131,7 @@ function createHost(options: { advertiseScreencast?: boolean; tabShowError?: Err
     certificateFailure: null
   })
   const runtime = {
+    getAgentBrowserUseSettings: () => ({ agentBrowserUseEnabled: true }),
     getRuntimeId: () => 'runtime-fixture',
     getStartedAt: () => 1,
     recordFeatureInteraction: () => {},

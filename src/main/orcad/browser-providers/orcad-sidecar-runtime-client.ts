@@ -8,6 +8,7 @@ import {
 } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { BROWSER_UNAVAILABLE_ERROR_CODE } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { BrowserError } from '../../browser/browser-error'
+import { assertActiveRpcAgentBrowserUse } from '../../runtime/rpc/callers/active-call'
 import { daemonSocketDirIsTrusted } from '../../daemon/endpoint/publication/daemon-socket-endpoint-path'
 const SIDECAR_MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 
@@ -30,6 +31,9 @@ export async function sendOrcadSidecarRequest(
   params: unknown,
   timeoutMs = 90_000
 ): Promise<unknown> {
+  if (method.startsWith('browser.')) {
+    assertActiveRpcAgentBrowserUse()
+  }
   const transport = findTransport(metadata, 'unix', 'named-pipe')
   if (!transport) {
     throw new BrowserError(

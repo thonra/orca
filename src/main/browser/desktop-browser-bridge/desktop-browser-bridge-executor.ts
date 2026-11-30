@@ -12,7 +12,10 @@ import {
 import { normalizeBrowserNavigationUrl } from '../../../shared/browser/navigation/browser-url'
 import type { RpcResponse } from '../../runtime/rpc/core'
 import { BrowserError } from '../browser-error'
-import { assertTeamAllowsBrowserUse } from '../browser-team-policy'
+import {
+  assertAgentBrowserUseAllowed,
+  type AgentBrowserUseSettings
+} from '../agent-browser-use-permission'
 import { runInRemoteCliBrowserScope } from '../../runtime/desktop-browser-bridge/remote-cli-browser-scope'
 import { isPasteChord } from '../cdp/input/browser-paste-chord'
 import type { DesktopBrowserBridgeHostChannel } from './desktop-browser-bridge-connection'
@@ -34,6 +37,7 @@ export type DesktopBrowserBridgeAuditEntry = {
 }
 
 export type DesktopBrowserBridgeExecutorDeps = {
+  getAgentBrowserUseSettings(): AgentBrowserUseSettings
   environmentId: string
   /** The SSH host the bridge serves; its tabs say it is controlling them. */
   targetId: string
@@ -85,7 +89,7 @@ export async function executeDesktopBrowserBridgeRequest(
     urlOrigin: urlOrigin(request.params.url)
   }
   try {
-    assertTeamAllowsBrowserUse()
+    assertAgentBrowserUseAllowed(deps.getAgentBrowserUseSettings())
     const { params, workspaceId, page } = await scopeRequest(request, deps)
     audit.urlOrigin = urlOrigin(params.url)
     audit.workspaceId = workspaceId
@@ -135,6 +139,7 @@ function dispatchForHost(
   deps: DesktopBrowserBridgeExecutorDeps,
   host: DesktopBrowserBridgeHostChannel | undefined
 ): Promise<RpcResponse> {
+  assertAgentBrowserUseAllowed(deps.getAgentBrowserUseSettings())
   if (method !== 'browser.upload' && method !== 'browser.download') {
     return deps.dispatch(method, params)
   }

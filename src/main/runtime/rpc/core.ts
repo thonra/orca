@@ -132,6 +132,7 @@ export type LegacyCoordinatorAuthorityProof = Readonly<{
 
 export type RpcContext = {
   runtime: OrcaRuntimeService
+  assertAgentBrowserUse?: () => void
   // Release long-poll handlers immediately when the client disconnects.
   signal?: AbortSignal
   // Cleanup is socket-scoped so sibling sockets sharing a device token survive.

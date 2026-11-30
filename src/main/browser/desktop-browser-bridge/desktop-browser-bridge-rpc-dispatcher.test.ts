@@ -3,7 +3,8 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   DESKTOP_BROWSER_BRIDGE_NOT_FORWARDED_CODE,
-  DESKTOP_BROWSER_BRIDGE_UNAVAILABLE_CODE
+  DESKTOP_BROWSER_BRIDGE_UNAVAILABLE_CODE,
+  DESKTOP_BROWSER_BRIDGE_UNROUTED_CODE
 } from '../../../shared/browser/client-hosting/desktop-browser-bridge-protocol'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { executeDesktopBrowserBridgeRequest } from './desktop-browser-bridge-executor'
@@ -15,6 +16,9 @@ import {
 
 function bridge() {
   const runtime = new OrcaRuntimeService(null)
+  const settings = { agentBrowserUseEnabled: true }
+  const route = { allowed: true }
+  vi.spyOn(runtime, 'getAgentBrowserUseSettings').mockReturnValue(settings)
   const tabList = vi.spyOn(runtime, 'browserTabList').mockResolvedValue({ tabs: [] })
   const cookieGet = vi
     .spyOn(runtime, 'browserCookieGet')
@@ -34,13 +38,14 @@ function bridge() {
     executeDesktopBrowserBridgeRequest(
       { type: 'request', requestId: 'r1', method, workspaceId: 'wt-1', params: {} },
       {
+        getAgentBrowserUseSettings: () => settings,
         environmentId: 'env-1',
         targetId: 'ssh-1',
         hostLabel: 'host',
         resolveWorkspace: async () => 'wt-1',
         worktreeIdForPage: () => null,
         markWorkspaceDriven: () => {},
-        isHostBrowsingRouted: () => true,
+        isHostBrowsingRouted: () => route.allowed,
         isGuestRoutedThroughHost: () => true,
         dispatch,
         hostFiles,
@@ -48,10 +53,26 @@ function bridge() {
       },
       signal
     )
-  return { dispatcher, dispatch, execute, tabList, cookieGet, tabCreate }
+  return { dispatcher, dispatch, execute, tabList, cookieGet, tabCreate, settings, route }
 }
 
 describe('desktop browser bridge restricted dispatcher', () => {
+  it('requires both live desktop permission and the SSH host route', async () => {
+    const { execute, tabList, settings, route } = bridge()
+    settings.agentBrowserUseEnabled = false
+    await expect(execute('browser.tabList')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'agent_browser_use_disabled' }
+    })
+    settings.agentBrowserUseEnabled = true
+    route.allowed = false
+    await expect(execute('browser.tabList')).resolves.toMatchObject({
+      ok: false,
+      error: { code: DESKTOP_BROWSER_BRIDGE_UNROUTED_CODE }
+    })
+    expect(tabList).not.toHaveBeenCalled()
+  })
+
   it('serves an allowed browser method from its lazy group', async () => {
     const { execute, tabList } = bridge()
     await expect(execute('browser.tabList')).resolves.toEqual({ ok: true, result: { tabs: [] } })

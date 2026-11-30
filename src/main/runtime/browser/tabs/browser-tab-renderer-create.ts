@@ -1,5 +1,5 @@
 import { getRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
-import { captureActiveRpcCall } from '../../rpc/callers/active-call'
+import { assertActiveRpcAgentBrowserUse, captureActiveRpcCall } from '../../rpc/callers/active-call'
 import { retainBrowserMemoryPageForAgent } from '../../../browser/guest-lifecycle/browser-page-memory'
 import type { RuntimeBrowserCommandHost } from '../commands/browser-command-contracts'
 import type { BrowserTabSplitDirection } from '../../../../shared/browser/workspaces/browser-tab-split-direction'
@@ -18,6 +18,7 @@ export async function createBrowserTabInRenderer(
   split?: { direction: BrowserTabSplitDirection; fromTabId?: string },
   agentSession?: BrowserTabCreateRequest['agentSession']
 ): Promise<{ browserPageId: string }> {
+  assertActiveRpcAgentBrowserUse()
   const windowId = host.getAuthoritativeWindowId()
   const desktop = getRuntimeDesktopSurface()
   const withCaller = captureActiveRpcCall()

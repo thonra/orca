@@ -159,11 +159,24 @@ export class RpcDispatcher {
       reply
     )
     try {
-      const result = await method.handler(
-        params,
-        rpcCallContext(this.runtime, request, options, this.pinnedCallerScope, caller, params),
-        emit
+      const context = rpcCallContext(
+        this.runtime,
+        request,
+        options,
+        this.pinnedCallerScope,
+        caller,
+        params
       )
+      const run = () => method.handler(params, context, emit)
+      const result = await (context.assertAgentBrowserUse
+        ? runWithActiveRpcCaller(
+            context.caller,
+            run,
+            undefined,
+            undefined,
+            context.assertAgentBrowserUse
+          )
+        : run())
       recordRuntimeFeatureInteraction(
         this.runtime,
         request.method,
@@ -283,7 +296,8 @@ export class RpcDispatcher {
               orchestrationCompatibilityEvidence: request.orchestrationCompatibilityEvidence
             }),
           request.orchestrationCompatibilityEvidence?.agentSessionId,
-          context.deviceSelf?.clientInstanceId()
+          context.deviceSelf?.clientInstanceId(),
+          context.assertAgentBrowserUse
         )
       }
     )

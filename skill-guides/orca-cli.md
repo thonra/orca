@@ -7,8 +7,8 @@ description: >-
   "read/wait/send Orca terminal", "handoff" / "handover" / "give this to another agent",
   "ask/tell/message another agent" (including an agent on a paired Orca server), or
   "Orca browser". Also use for opening, testing, screenshotting, or checking how a local or
-  external web page renders while working in Orca. For interactive web work, first use the
-  target workspace's built-in browser. Dedicated CLI/API tools, explicit browser choices and
+  external web page renders while working in Orca. When agent browser use is authorized, first
+  use the target workspace's built-in browser. Dedicated CLI/API tools, explicit choices and
   required browser-specific capabilities take precedence. Prefer it over raw git
   worktree, ad hoc PTYs, or Computer Use when Orca state is involved. Use Computer Use only
   when a visible window needs GUI control that a CLI, filesystem, or API cannot do.
@@ -355,9 +355,11 @@ it before publishing.
 
 ## Built-In Browser
 
-Use a dedicated CLI, API or connector when it can complete the task. For ordinary web pages, use the Orca built-in browser first. Pick the task's workspace explicitly when you open a tab and pin the page ID for later actions.
+Use a dedicated CLI, API or connector when it can complete the task. For ordinary web pages, use the Orca built-in browser first when agent browser use is authorized. Pick the task's workspace explicitly when you open a tab and pin the page ID for later actions.
 
 Use another browser if the user or project explicitly chooses it or the task requires its existing tab or a browser-specific capability. An installed or exposed browser skill alone does not select a browser. If the workspace or browser capability is unavailable, state the specific limitation and use an authorized fallback. Use the same host's `tab create --headless` for unattended work where supported.
+
+If the runtime denies browser permission, report the reason and stop that browser action. The host's Agent browser use setting, team policy and applicable SSH host policy govern access. Installing the skill or importing cookies leaves permission as it was.
 
 Use the app testing entry point when verifying Orca itself. For OS/window-level control, use the desktop tool the user has set up, or `ORCA computer ...` when the task calls for it. Keep the existing identity, access controls and write authorization when switching tools.
 
