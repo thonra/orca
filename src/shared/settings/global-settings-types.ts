@@ -329,7 +329,7 @@ export type GlobalSettings = GlobalSettingsBase & {
   terminalHiddenDeliveryGate?: boolean
   /** Kill switch for main's model query responder (Phase 5); active only when both Phase-4 gates are also on. */
   terminalModelQueryAuthority?: boolean
-  /** New-workspace agent: null chooses first detected, blank launches no agent, otherwise select that TuiAgent. */
+  /** Saved agent preference. Manual workspace creation leaves the agent unset for null or blank. */
   defaultTuiAgent: TuiAgent | 'blank' | null
   /** @deprecated Retained for older peers; setup-only is now a per-create choice. */
   newWorkspaceSetupOnly?: boolean

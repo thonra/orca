@@ -1,7 +1,8 @@
 import type { TuiAgent } from './tui-agent'
-import { isTuiAgentEnabled, pickTuiAgent, TUI_AGENT_AUTO_PICK_ORDER } from './tui-agent-selection'
+import { isTuiAgent } from './tui-agent-config'
+import { isTuiAgentEnabled } from './tui-agent-selection'
 
-/** `offeredAgentIds`: chosen agents that open as a chat without a CLI; auto-picks stay detected. */
+/** A saved agent can open as a chat even when its CLI is absent. */
 export function pickQuickWorkspaceAgent(
   preferred: TuiAgent | 'blank' | null | undefined,
   detectedAgentIds: Iterable<TuiAgent> | null,
@@ -9,10 +10,15 @@ export function pickQuickWorkspaceAgent(
   offeredAgentIds?: ReadonlySet<TuiAgent> | null,
   chosenUsable?: (agent: TuiAgent) => boolean
 ): TuiAgent | null {
-  const candidates = detectedAgentIds ?? TUI_AGENT_AUTO_PICK_ORDER
-  return pickTuiAgent(preferred, candidates, disabledTuiAgents, (agent) =>
-    Boolean(offeredAgentIds?.has(agent) || chosenUsable?.(agent))
-  )
+  if (!isTuiAgent(preferred) || !isTuiAgentEnabled(preferred, disabledTuiAgents)) {
+    return null
+  }
+  return detectedAgentIds === null ||
+    hasDetectedAgent(detectedAgentIds, preferred) ||
+    offeredAgentIds?.has(preferred) ||
+    chosenUsable?.(preferred)
+    ? preferred
+    : null
 }
 
 function hasDetectedAgent(detectedAgentIds: Iterable<TuiAgent>, agent: TuiAgent): boolean {
