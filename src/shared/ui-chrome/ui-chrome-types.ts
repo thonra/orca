@@ -114,7 +114,8 @@ export type ActiveRightSidebarTab = Exclude<RightSidebarTab, 'search'>
 export type RightSidebarExplorerView = 'files' | 'search'
 export type ActivityBarPosition = 'top' | 'side'
 
-export type ProjectOrderBy = 'manual' | 'recent'
+export const PROJECT_ORDER_BY_VALUES = ['manual', 'recent', 'group-recent'] as const
+export type ProjectOrderBy = (typeof PROJECT_ORDER_BY_VALUES)[number]
 export type WorkspaceHostScope = 'all' | 'local' | `ssh:${string}` | `runtime:${string}`
 export type VisibleWorkspaceHostIds = Exclude<WorkspaceHostScope, 'all'>[] | null
 export type WorkspaceHostOrder = Exclude<WorkspaceHostScope, 'all'>[]

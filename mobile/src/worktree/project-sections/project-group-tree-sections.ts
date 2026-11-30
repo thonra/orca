@@ -113,10 +113,10 @@ export function planProjectGroupTree<S extends object>(args: {
     {
       entries: args.entries,
       projectGroups: args.catalog.projectGroups,
-      folderCountByGroupId: new Map(
+      folderWorkspacesByGroupId: new Map(
         [...args.folderRowsByGroupId].map(([groupId, rows]) => [
           groupId,
-          rows.filter((row) => row.workspaceKind === 'folder-workspace').length
+          rows.filter((row) => row.workspaceKind === 'folder-workspace')
         ])
       ),
       projectOrderBy: args.catalog.projectOrderBy,

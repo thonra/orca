@@ -1,6 +1,7 @@
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import { getDefaultUIState } from '../../../shared/orca-profiles/constants'
 import { isPluginPanelTabKey } from '../../../shared/plugins/manifest/plugin-manifest'
+import { PROJECT_ORDER_BY_VALUES } from '../../../shared/ui-chrome/ui-chrome-types'
 
 export function normalizeGroupBy(groupBy: unknown): PersistedState['ui']['groupBy'] {
   if (
@@ -64,10 +65,10 @@ export function normalizeSortBy(sortBy: unknown): PersistedState['ui']['sortBy']
 export function normalizeProjectOrderBy(
   projectOrderBy: unknown
 ): PersistedState['ui']['projectOrderBy'] {
-  if (projectOrderBy === 'manual' || projectOrderBy === 'recent') {
-    return projectOrderBy
-  }
-  return getDefaultUIState().projectOrderBy
+  return (
+    PROJECT_ORDER_BY_VALUES.find((value) => value === projectOrderBy) ??
+    getDefaultUIState().projectOrderBy
+  )
 }
 
 export function normalizeRightSidebarTab(tab: unknown): PersistedState['ui']['rightSidebarTab'] {

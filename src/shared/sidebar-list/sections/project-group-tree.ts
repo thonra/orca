@@ -12,6 +12,7 @@ import {
 import {
   compareRecentRank,
   createRecentRankLookup,
+  latestWorkspaceActivity,
   withRepoSectionDisplayLabels,
   type ActivityItem
 } from './project-section-order'
@@ -33,14 +34,13 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
   args: {
     entries: readonly [string, V][]
     projectGroups: readonly ProjectGroup[]
-    /** Folder workspaces per group; they count toward its header. */
-    folderCountByGroupId: ReadonlyMap<string, number>
+    folderWorkspacesByGroupId: ReadonlyMap<string, readonly ActivityItem[]>
     projectOrderBy: ProjectOrderBy
     repoOrder: ReadonlyMap<string, number> | undefined
   },
   visit: ProjectGroupTreeVisitor<V>
 ): void {
-  const { entries, projectGroups, folderCountByGroupId, projectOrderBy, repoOrder } = args
+  const { entries, projectGroups, folderWorkspacesByGroupId, projectOrderBy, repoOrder } = args
 
   const groupByProjectGroupId = new Map<string | null, [string, V][]>()
   for (const entry of entries) {
@@ -92,9 +92,28 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
     children.push(group)
     childGroupsByParentId.set(parentId, children)
   }
+  const groupActivityById = new Map<string, number>()
+  const getGroupActivity = (groupId: string): number => {
+    const cached = groupActivityById.get(groupId)
+    if (cached !== undefined) {
+      return cached
+    }
+    let latest = Math.max(0, latestWorkspaceActivity(folderWorkspacesByGroupId.get(groupId) ?? []))
+    for (const [, entry] of groupByProjectGroupId.get(groupId) ?? []) {
+      latest = Math.max(latest, latestWorkspaceActivity(entry.activityItems ?? entry.items))
+    }
+    for (const child of childGroupsByParentId.get(groupId) ?? []) {
+      latest = Math.max(latest, getGroupActivity(child.id))
+    }
+    groupActivityById.set(groupId, latest)
+    return latest
+  }
   for (const groups of childGroupsByParentId.values()) {
     groups.sort(
       (left, right) =>
+        (projectOrderBy === 'group-recent'
+          ? getGroupActivity(right.id) - getGroupActivity(left.id)
+          : 0) ||
         left.tabOrder - right.tabOrder ||
         compareSidebarText(left.name, right.name) ||
         compareCodePoints(left.executionHostId ?? '', right.executionHostId ?? '') ||
@@ -104,7 +123,7 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
 
   const getProjectGroupSubtreeCount = (groupId: string): number => {
     const directCount = groupByProjectGroupId.get(groupId)?.length ?? 0
-    const folderWorkspaceCount = folderCountByGroupId.get(groupId) ?? 0
+    const folderWorkspaceCount = folderWorkspacesByGroupId.get(groupId)?.length ?? 0
     const children = childGroupsByParentId.get(groupId) ?? []
     return children.reduce(
       (count, child) => count + getProjectGroupSubtreeCount(child.id),

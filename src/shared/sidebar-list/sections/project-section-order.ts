@@ -42,16 +42,21 @@ export function withRepoSectionDisplayLabels<
 /** Visible activity always beats placeholder addedAt; within each tier, newest timestamps rank first. */
 type RecentRank = { hasActivity: boolean; ts: number }
 
-export function recentRankForEntry(
-  entry: readonly [string, ProjectSectionEntry<ActivityItem, ProjectSectionRepo>]
-): RecentRank {
+export function latestWorkspaceActivity(items: readonly ActivityItem[]): number {
   let max = Number.NEGATIVE_INFINITY
-  for (const worktree of entry[1].activityItems ?? entry[1].items) {
+  for (const worktree of items) {
     // Why: phone rows from older hosts may omit the timestamp; the desktop's always carry one.
     if ((worktree.lastActivityAt ?? Number.NEGATIVE_INFINITY) > max) {
       max = worktree.lastActivityAt ?? max
     }
   }
+  return max
+}
+
+export function recentRankForEntry(
+  entry: readonly [string, ProjectSectionEntry<ActivityItem, ProjectSectionRepo>]
+): RecentRank {
+  const max = latestWorkspaceActivity(entry[1].activityItems ?? entry[1].items)
   if (max !== Number.NEGATIVE_INFINITY) {
     // Use timestamps because incoming rows are no longer presorted once project order is independent of workspace sort.
     return { hasActivity: true, ts: max }

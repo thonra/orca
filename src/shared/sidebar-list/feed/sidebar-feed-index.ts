@@ -8,6 +8,7 @@ import {
 } from '../../execution-host/execution-host'
 import { buildExecutionHostRegistry } from '../../execution-host/execution-host-registry'
 import type { FolderWorkspace } from '../../folder-workspaces/folder-workspace-types'
+import { getFolderWorkspaceHostIdentity } from '../../folder-workspaces/folder-workspace-worktree'
 import type { Repo } from '../../repository/repo-types'
 import {
   getWorktreeHostIdentity,
@@ -207,22 +208,31 @@ export function rankSidebarFeedWorktrees(
 /** Keep prior Recent stamps for existing rows during project recency hold; new rows retain live stamps. */
 export function withHeldProjectRecency(
   live: SidebarFeedIndex,
-  heldFrom: SidebarFeedIndex
+  heldFrom: SidebarFeedIndex,
+  includeFolders: boolean
 ): SidebarFeedIndex {
-  const heldAt = new Map(
-    heldFrom.worktrees.map((worktree) => [
-      getWorktreeHostIdentity(worktree),
-      worktree.lastActivityAt
-    ])
-  )
-  let changed = false
-  const worktrees = live.worktrees.map((worktree) => {
-    const lastActivityAt = heldAt.get(getWorktreeHostIdentity(worktree)) ?? worktree.lastActivityAt
-    if (lastActivityAt === worktree.lastActivityAt) {
-      return worktree
-    }
-    changed = true
-    return { ...worktree, lastActivityAt }
-  })
-  return changed ? { ...live, worktrees } : live
+  function holdActivity<T extends { lastActivityAt: number }>(
+    rows: T[],
+    heldRows: T[],
+    keyOf: (row: T) => string
+  ): T[] {
+    const heldAt = new Map(heldRows.map((row) => [keyOf(row), row.lastActivityAt]))
+    let changed = false
+    const next = rows.map((row) => {
+      const lastActivityAt = heldAt.get(keyOf(row)) ?? row.lastActivityAt
+      if (lastActivityAt === row.lastActivityAt) {
+        return row
+      }
+      changed = true
+      return { ...row, lastActivityAt }
+    })
+    return changed ? next : rows
+  }
+  const worktrees = holdActivity(live.worktrees, heldFrom.worktrees, getWorktreeHostIdentity)
+  const folderWorkspaces = includeFolders
+    ? holdActivity(live.folderWorkspaces, heldFrom.folderWorkspaces, getFolderWorkspaceHostIdentity)
+    : live.folderWorkspaces
+  return worktrees === live.worktrees && folderWorkspaces === live.folderWorkspaces
+    ? live
+    : { ...live, worktrees, folderWorkspaces }
 }
