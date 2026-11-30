@@ -257,8 +257,12 @@ export function WorkspaceOptionsMenuItems({
               </Fragment>
             )
           })}
-          {/* Desktop-only: bots live on this computer, so it stays out of the shared option list. */}
-          {section === 'filters' && <HideBotCreatedFilterRow />}
+          {section === 'filters' && (
+            <>
+              <WorkspaceFilterOptionRow optionKey="hideStandaloneGitProjects" />
+              <HideBotCreatedFilterRow />
+            </>
+          )}
         </Fragment>
       ))}
     </>

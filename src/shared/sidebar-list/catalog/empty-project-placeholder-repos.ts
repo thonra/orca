@@ -1,4 +1,5 @@
 import type { Repo } from '../../repository/repo-types'
+import { isGitRepoKind } from '../../repository/repo-kind'
 import {
   isRepoHidden,
   withoutHiddenFilterRepoIds,
@@ -15,6 +16,7 @@ export function getEmptyProjectPlaceholderRepoIds(args: {
   filterRepoIds: readonly string[]
   /** Over every loaded repo row: a filter id with no listed copy is ignored, as the row filter does. */
   hiddenProjects: HiddenProjects
+  hideStandaloneGitProjects?: boolean
   /** Repos whose checkout a VM create in progress has not adopted; its pending row stands for them. */
   pendingVmRepoIds?: ReadonlySet<string>
 }): Set<string> {
@@ -31,7 +33,8 @@ export function getEmptyProjectPlaceholderRepoIds(args: {
     if (
       (filterSet && !filterSet.has(repo.id)) ||
       args.pendingVmRepoIds?.has(repo.id) ||
-      isRepoHidden(repo)
+      isRepoHidden(repo) ||
+      (args.hideStandaloneGitProjects && isGitRepoKind(repo))
     ) {
       continue
     }

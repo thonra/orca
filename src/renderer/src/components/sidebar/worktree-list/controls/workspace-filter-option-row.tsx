@@ -5,6 +5,7 @@ import {
   GitCommitHorizontal,
   MonitorSmartphone,
   Moon,
+  FolderGit2,
   SquareTerminal
 } from 'lucide-react'
 import { useAppStore } from '@/store'
@@ -14,16 +15,18 @@ import type { WorkspaceViewOptionKey } from '../../../../../../shared/workspace-
 import { FilterToggleRow } from './FilterToggleRow'
 import { setShowSleepingWorkspacesKeepingActiveRow } from './sleeping-workspaces-visibility'
 
-export type WorkspaceFilterOptionKey = Extract<
-  WorkspaceViewOptionKey,
-  | 'hideSleepingWorkspaces'
-  | 'alwaysShowDefaultBranchWorkspace'
-  | 'hideDefaultBranchWorkspace'
-  | 'hideAutomationGeneratedWorkspaces'
-  | 'hideCliCreatedWorkspaces'
-  | 'hideWorkspacesFromOtherDevices'
-  | 'hideDetachedHeadWorkspaces'
->
+type WorkspaceFilterOptionKey =
+  | 'hideStandaloneGitProjects'
+  | Extract<
+      WorkspaceViewOptionKey,
+      | 'hideSleepingWorkspaces'
+      | 'alwaysShowDefaultBranchWorkspace'
+      | 'hideDefaultBranchWorkspace'
+      | 'hideAutomationGeneratedWorkspaces'
+      | 'hideCliCreatedWorkspaces'
+      | 'hideWorkspacesFromOtherDevices'
+      | 'hideDetachedHeadWorkspaces'
+    >
 
 type FilterRow = {
   icon: React.ReactNode
@@ -70,6 +73,16 @@ const FILTER_ROWS: Record<WorkspaceFilterOptionKey, FilterRow> = {
       ),
     checked: (state) => state.hideDefaultBranchWorkspace,
     set: (next) => useAppStore.getState().setHideDefaultBranchWorkspace(next)
+  },
+  hideStandaloneGitProjects: {
+    icon: <FolderGit2 className="size-3.5" />,
+    label: () =>
+      translate(
+        'auto.components.sidebar.SidebarWorkspaceFilterSection.standaloneGitProjects',
+        'Hide standalone Git projects'
+      ),
+    checked: (state) => state.hideStandaloneGitProjects,
+    set: (next) => useAppStore.getState().setHideStandaloneGitProjects(next)
   },
   hideAutomationGeneratedWorkspaces: {
     icon: <CalendarClock className="size-3.5" />,

@@ -208,7 +208,6 @@
 2 src/renderer/src/lib/work-items/linear/useLinearIssuePublication.ts
 1 src/renderer/src/lib/work-items/linear/useLinearProviderConnected.ts
 1 src/renderer/src/lib/workspace/activation/worktree-activation.ts
-1 src/renderer/src/lib/workspace/activation/worktree-jump-navigation.ts
 1 src/renderer/src/lib/workspace/creation/surface-policy/client-creation-action-error.ts
 2 src/renderer/src/lib/workspace/creation/surface-policy/client-creation-action-policy.ts
 2 src/renderer/src/lib/workspace/ownership/repo-runtime-owner.ts

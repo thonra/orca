@@ -84,6 +84,8 @@ export type PersistedUIState = {
   showInactiveWorkspaces?: boolean
   /** Hide the repo's checked-out branch from workspace nav (sidebar, Cmd+J); folder-mode repos are unaffected (empty-branch worktrees excluded). */
   hideDefaultBranchWorkspace: boolean
+  /** Hide original Git checkouts and standalone project entries in the Projects sidebar. */
+  hideStandaloneGitProjects?: boolean
   /** Hide workspaces created by automation new-per-run dispatches. */
   hideAutomationGeneratedWorkspaces?: boolean
   /** Hide workspaces created through `orca worktree create`. */

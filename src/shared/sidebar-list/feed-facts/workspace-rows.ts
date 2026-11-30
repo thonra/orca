@@ -63,6 +63,10 @@ export const WorkspaceRowSchema = lazyZodSchema(() =>
     branch: z.string(),
     displayName: z.string(),
     isMainWorktree: z.boolean(),
+    ephemeralVmCheckoutMode: z
+      .enum(['orca-worktree', 'provisioned-root'])
+      .optional()
+      .catch(undefined),
     projectGroupScopeId: z.string().nullable().optional(),
     instanceId: z.string().optional(),
     /** Stored lineage edge; the builder validates it. */
@@ -146,6 +150,9 @@ function toWorkspaceRow(
     branch: worktree.branch,
     displayName: worktree.displayName,
     isMainWorktree: worktree.isMainWorktree,
+    ...(worktree.ephemeralVmCheckoutMode
+      ? { ephemeralVmCheckoutMode: worktree.ephemeralVmCheckoutMode }
+      : {}),
     projectGroupScopeId: worktree.projectGroupScopeId,
     ...(worktree.instanceId !== undefined ? { instanceId: worktree.instanceId } : {}),
     lineage: lineage

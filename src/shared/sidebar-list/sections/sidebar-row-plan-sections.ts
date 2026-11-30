@@ -1,4 +1,5 @@
 import type { Repo } from '../../repository/repo-types'
+import { isGitRepoKind } from '../../repository/repo-kind'
 import type { ProjectOrderBy } from '../../ui-chrome/ui-chrome-types'
 import type { WorkspaceSortBy } from '../../workspace-view/workspace-row-sort'
 import type { WorkspaceStatusDefinition, Worktree } from '../../worktree/types'
@@ -46,6 +47,7 @@ export function buildSidebarOccurrenceSections(args: {
   pendingByRepo: ReadonlyMap<string, PendingCreationRef[]>
   repoOrder?: Map<string, number>
   projectOrderBy: ProjectOrderBy
+  hideStandaloneGitProjects?: boolean
   renderableFolderWorkspaces: readonly RenderableFolderWorkspace[]
   projectGroupPaths: ReturnType<typeof getProjectGroupOccurrencePaths>
 }): SidebarOccurrenceSection[] {
@@ -74,8 +76,15 @@ export function buildSidebarOccurrenceSections(args: {
     groupBy === 'repo'
       ? folders.boundRowsByGroupId(natural, displayRootByIdentity, lineageChildren)
       : null
-  // Rows under a folder still count in their own projects; only their display moves.
-  const naturalWorktrees = folders.projectRows(natural, groupBy === 'repo')
+  const projectRows = folders.projectRows(natural, groupBy === 'repo')
+  // A folder already gives these rows a place in the sidebar. Keep project headers for tasks outside it.
+  const naturalWorktrees =
+    args.hideStandaloneGitProjects && folderBound?.bound.size
+      ? projectRows.filter((row) => {
+          const repo = args.repoOf(row)
+          return !folderBound.bound.has(row) || !repo || !isGitRepoKind(repo)
+        })
+      : projectRows
   const groups: OrderedGroupEntry[] =
     groupBy === 'none'
       ? [[ALL_GROUP_KEY, { label: '', items: naturalWorktrees, repoIds: new Set() }]]
@@ -92,6 +101,7 @@ export function buildSidebarOccurrenceSections(args: {
           importedWorktreesByRepo,
           newExternalWorktreesInboxByRepo,
           pendingByRepo,
+          hideStandaloneGitProjects: args.hideStandaloneGitProjects,
           repoOrder,
           projectOrderBy,
           folderWorkspaces: renderableFolderWorkspaces
