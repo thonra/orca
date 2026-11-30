@@ -62,8 +62,15 @@ describe('PTY-owned Kitty file reads', () => {
     'does not read a temporary symlink pointing outside the allowed roots',
     async () => {
       const { root, owner } = await fixture()
-      const path = join(root, 'escape')
-      await symlink(process.execPath, path, process.platform === 'win32' ? 'file' : undefined)
+      const temporary = join(root, 'allowed-temp')
+      await mkdir(temporary)
+      vi.spyOn(kittyTemporaryRoots, 'kittyTemporaryRoots').mockResolvedValue([
+        await realpath(temporary)
+      ])
+      const outside = join(root, 'outside')
+      await writeFile(outside, 'IMAGE')
+      const path = join(temporary, 'escape')
+      await symlink(outside, path)
       await expect(readTerminalKittyFile({ path }, owner)).rejects.toThrow('outside this terminal')
     }
   )
