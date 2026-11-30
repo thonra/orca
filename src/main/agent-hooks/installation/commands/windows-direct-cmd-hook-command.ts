@@ -1,3 +1,4 @@
+import { WINDOWS_CLAUDE_SESSION_START_ARG } from './windows-native-hook-executable'
 import {
   isSafeUnicodeWindowsBatchHookPath,
   WINDOWS_CMD_SAFE_PATH,
@@ -27,4 +28,16 @@ export function wrapWindowsBatchHookCommand(scriptPath: string): string {
       { useProcessPolicyEnvironment: isSafeUnicodeWindowsBatchHookPath(scriptPath) }
     )
   )
+}
+
+export function readWindowsSessionStartBatchHookPath(command: string): string | null {
+  const suffix = ` ${WINDOWS_CLAUDE_SESSION_START_ARG}`
+  if (!command.endsWith(suffix)) {
+    return null
+  }
+  const path = command.slice(0, -suffix.length)
+  return path.endsWith('.cmd') &&
+    wrapWindowsDirectCmdHookCommand(path.replaceAll('/', '\\')) === path
+    ? path
+    : null
 }

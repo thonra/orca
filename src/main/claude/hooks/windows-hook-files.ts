@@ -13,6 +13,7 @@ import {
 } from '../../agent-hooks/installation/scripts/hook-stdin-contract'
 import {
   resolveBundledWindowsNativeHookExecutable,
+  WINDOWS_CLAUDE_SESSION_START_ARG,
   WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME
 } from '../../agent-hooks/installation/commands/windows-native-hook-executable'
 import { publishBundledWindowsNativeHookExecutable } from '../../agent-hooks/installation/scripts/windows-native-hook-publish'
@@ -77,9 +78,13 @@ export function getWindowsClaudeHookEntry(): string {
     'setlocal DisableDelayedExpansion',
     `set "ORCA_CLAUDE_HOOK_IMPL=%~dp0${PAYLOAD_FILE_NAME}"`,
     'if not exist "%ORCA_CLAUDE_HOOK_IMPL%" goto :missing_impl',
+    `if "%~1"=="${WINDOWS_CLAUDE_SESSION_START_ARG}" goto :session_start`,
     // Transfer control without CALL's second expansion of percent signs in the path.
     // A payload that exists but cannot start (locked, quarantined) falls through to the neutral reply.
     '"%ORCA_CLAUDE_HOOK_IMPL%"',
+    'goto :missing_impl',
+    ':session_start',
+    `"%ORCA_CLAUDE_HOOK_IMPL%" ${WINDOWS_CLAUDE_SESSION_START_ARG}`,
     ':missing_impl',
     'echo {}',
     ...buildWindowsHookEnvironmentGuardLines(),

@@ -22,7 +22,12 @@ export function getManagedEventHook(
   options: NativeHookFormOptions = {}
 ): HookCommandConfig {
   if (process.platform === 'win32') {
-    return getManagedLifecycleHook(scriptPath, settings, nativeHookPath, options)
+    return getManagedLifecycleHook(scriptPath, settings, nativeHookPath, {
+      ...options,
+      workspaceBrowserContext:
+        eventName === 'SessionStart' &&
+        (settings.configDirName === '.claude' || settings.configDirName === '.qwen')
+    })
   }
   const hook = getPosixManagedEventHook(eventName, scriptPath)
   return eventName === 'PermissionRequest'

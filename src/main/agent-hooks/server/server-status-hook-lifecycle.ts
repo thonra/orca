@@ -11,6 +11,10 @@ import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/
 import type { EnrichedAgentHookEventPayload } from './server-types'
 import { respondAfterAgentToolPluginHooks } from '../tool-events/agent-tool-plugin-hooks'
 import { ClaudePermissionHookHolds } from './claude-permission-hook-hold'
+import {
+  WORKSPACE_BROWSER_SESSION_START_HEADER,
+  WORKSPACE_BROWSER_SESSION_START_OUTPUT
+} from '../installation/scripts/workspace-browser-session-start'
 
 export abstract class AgentHookServerStatusHookLifecycle extends AgentHookServerRuntimeEnv {
   readonly claudeAgentViews = this.createClaudeAgentViews()
@@ -34,6 +38,16 @@ export abstract class AgentHookServerStatusHookLifecycle extends AgentHookServer
     body: unknown,
     accepted: AgentHookEventPayload | null
   ): Promise<void> {
+    if (
+      source === 'codex' &&
+      req.headers[WORKSPACE_BROWSER_SESSION_START_HEADER] === '1' &&
+      accepted?.hookEventName === 'SessionStart' &&
+      accepted.worktreeId
+    ) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(WORKSPACE_BROWSER_SESSION_START_OUTPUT)
+      return
+    }
     if (accepted && source === 'claude' && this.claudePermissionHooks.hold(req, res, accepted)) {
       return
     }

@@ -32,6 +32,10 @@ import {
   WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
   buildPosixClaudeBackgroundJobGuardLines
 } from '../../agent-hooks/installation/scripts/claude-background-job-guard'
+import {
+  buildWindowsWorkspaceBrowserSessionStartLines,
+  buildWorkspaceBrowserSessionStartLines
+} from '../../agent-hooks/installation/scripts/workspace-browser-session-start'
 
 export function getManagedScript(
   target: 'local' | 'posix' = 'local',
@@ -48,11 +52,13 @@ export function getManagedScript(
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
-      'setlocal',
-      // Permission hooks fail closed on empty stdout, including skip paths.
-      'echo {}',
+      'setlocal DisableDelayedExpansion',
       // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard reads it.
       ...buildWindowsScrubSafeEnvRestoreLines(),
+      // Permission hooks fail closed on empty stdout, including skip paths.
+      ...(source === 'claude' || source === 'qwen-code'
+        ? buildWindowsWorkspaceBrowserSessionStartLines()
+        : ['echo {}']),
       // Refresh endpoint coordinates for PTYs surviving an Orca restart.
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
       // Outside an Orca pane the caller may abandon stdin; exit before owning it (#11549).
@@ -74,14 +80,18 @@ export function getManagedScript(
   }
 
   const decides = options.decidesPreToolUse === true
+  const addsQwenStartContext = source === 'qwen-code'
   return [
     '#!/bin/sh',
     // Permission hooks fail closed on empty stdout, including skip paths.
-    ...(decides ? buildPosixClaudeDecisionPreludeLines() : ['printf "{}\\n"']),
+    ...(decides || addsQwenStartContext
+      ? buildPosixClaudeDecisionPreludeLines()
+      : ['printf "{}\\n"']),
     // CLAUDE_CODE_SUBPROCESS_ENV_SCRUB drops ORCA_PANE_KEY; restore it before any guard or spool reads it.
     ...buildPosixScrubSafeEnvRestoreLines(),
     ...buildPosixHookPayloadCapture('exit', POSIX_HOOK_STDIN_EXEC),
     ...(decides ? buildPosixClaudeDecisionModeLines() : []),
+    ...(addsQwenStartContext ? buildWorkspaceBrowserSessionStartLines('set-answer') : []),
     ...(options.skipWhenGrokImportsClaude ? buildPosixGrokReplayGuardLines() : []),
     ...(options.skipWhenCursorImportsClaude ? buildPosixCursorReplayGuardLines() : []),
     ...buildPosixHookSpoolLines(source),

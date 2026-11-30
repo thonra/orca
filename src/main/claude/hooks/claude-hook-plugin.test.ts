@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CLAUDE_MANAGED_HOOK_COMMAND_PATTERN } from '../../../shared/agent-hook-listener/providers/claude/claude-hook-plugin'
 import { wrapWindowsDirectCmdHookCommand } from '../../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
-import { getRemoteManagedEventCommand, getWindowsManagedLifecycleHook } from './hook-settings'
+import { getRemoteManagedEventCommand } from './hook-settings'
+import { getWindowsManagedLifecycleHook } from './claude-windows-hook-command'
 
 // The pane's claude shell function greps settings.json text with this pattern so it never loads Orca's hooks twice.
 const detects = (command: string): boolean =>

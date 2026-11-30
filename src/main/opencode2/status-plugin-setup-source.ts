@@ -1,6 +1,7 @@
 import { getOpenCode2TuiSource } from './status-plugin-tui-source'
 import { openCodeTuiPluginDirName } from '../../shared/agent-launch/plugins/opencode/opencode-tui-plugin-install'
 import { getLegacyOpenCodeTuiSource } from '../opencode/status-hooks/plugin-source/status-plugin-legacy-tui-source'
+import { WORKSPACE_BROWSER_GUIDANCE } from '../../shared/browser/automation/workspace-browser-guidance'
 
 export function getOpenCode2ModuleSource(pluginID: string, expectedAgent: string): string[] {
   return [
@@ -77,17 +78,38 @@ async function setupOpenCode2Status(ctx) {
     return setupOpenCode2Tui(ctx);
   }
   let hooks;
+  let browserContextRegistration;
+  const disposeBrowserContext = async () => {
+    try { await browserContextRegistration?.dispose?.(); } catch {}
+  };
   // OpenCode probes varying setup contexts; avoid startup errors when status reporting is unavailable.
   try {
     if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") return noop;
     reportingOpenCodeMajor = 2;
-    if (await tuiReportsPaneLifecycle()) return noop;
+    if (
+      process.env.ORCA_WORKTREE_ID &&
+      process.env.ORCA_PANE_KEY &&
+      !process.env.ORCA_STRUCTURED_SESSION &&
+      (!process.env.ORCA_OPENCODE_AGENT || process.env.ORCA_OPENCODE_AGENT === ORCA_STATUS_AGENT)
+    ) {
+      try {
+        browserContextRegistration = await ctx.session.hook("context", (request) => {
+          const text = ${JSON.stringify(WORKSPACE_BROWSER_GUIDANCE)};
+          if (Array.isArray(request.system) && !request.system.some((part) => part.text === text)) {
+            request.system.push({ type: "text", text });
+          }
+        });
+      } catch {
+        // Earlier builds can report status without supporting the context hook.
+      }
+    }
+    if (await tuiReportsPaneLifecycle()) return disposeBrowserContext;
     const controller = new AbortController();
     // Wrap bare OpenCode 2 session records for shared lineage lookup's data.id contract.
     const client = { session: { get: async (input, options) => { const result = await ctx.session.get(input, options); return result && typeof result.id === "string" ? { data: result } : result; } } };
     // Hot reload disposes plugins while turns continue.
     hooks = await OrcaOpenCodeStatusPlugin({ client, sessionsOutliveDispose: true });
-    if (!hooks || typeof hooks.event !== "function") return noop;
+    if (!hooks || typeof hooks.event !== "function") return disposeBrowserContext;
     const promptRegistration = await ctx.session.hook("prompt", async (properties) => {
       await hooks.event({ event: { type: "session.next.prompt.admitted", properties } });
     });
@@ -117,11 +139,13 @@ async function setupOpenCode2Status(ctx) {
         }
       } catch {
         // Cleanup failures must not fail plugin unload.
+      } finally {
+        await disposeBrowserContext();
       }
     };
   } catch {
     try { await hooks?.dispose?.(); } catch {}
-    return noop;
+    return disposeBrowserContext;
   }
 }
 `

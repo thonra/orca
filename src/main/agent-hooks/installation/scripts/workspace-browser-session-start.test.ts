@@ -6,7 +6,11 @@ import { getManagedScript as codexHook } from '../../../codex/hooks/definitions/
 it.skipIf(process.platform === 'win32')(
   'returns model context only from an Orca workspace SessionStart',
   () => {
-    for (const script of [claudeHook('posix', { decidesPreToolUse: true }), codexHook('posix')]) {
+    for (const script of [
+      claudeHook('posix', { decidesPreToolUse: true }),
+      claudeHook('posix', { source: 'qwen-code' }),
+      codexHook('posix')
+    ]) {
       const run = (hookEventName: string, worktree?: string) =>
         runProcessSync({
           program: '/bin/sh',
