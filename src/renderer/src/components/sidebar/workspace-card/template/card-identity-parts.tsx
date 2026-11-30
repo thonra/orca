@@ -124,6 +124,7 @@ export const CARD_IDENTITY_PARTS = {
       <WorktreeCardRepoChip
         repo={card.repo}
         card={card}
+        showName={card.showProjectName && !card.isFolder}
         hasHoverDetails={props.hasHoverDetails === true}
       />
     ) : null

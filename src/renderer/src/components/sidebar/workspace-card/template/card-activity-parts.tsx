@@ -94,13 +94,14 @@ export const CARD_ACTIVITY_PARTS = {
       />
     </Suspense>
   )),
-  ChildToggle: part([], (_props, _children, card) => (
+  ChildToggle: part(['iconOnly'], (props, _children, card) => (
     <WorktreeLineageToggle
       childWorktreeIds={card.lineageChildWorktreeIds}
       collapsed={card.lineageCollapsed}
       ariaLabel={card.lineageChildAriaLabel}
       label={card.childWorkspaceShortLabel}
       count={card.lineageChildCount}
+      iconOnly={props.iconOnly === true}
       onToggle={card.onLineageToggle}
     />
   )),
