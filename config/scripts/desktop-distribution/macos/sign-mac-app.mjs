@@ -23,6 +23,12 @@ export function signMacApp(options, { sign, retry }) {
 }
 
 export default async function sign(options) {
+  if (
+    process.env.ORCA_FORK_MAC_SIGNING === 'developer-id' &&
+    (options.identity !== process.env.CSC_NAME || options.keychain !== process.env.CSC_KEYCHAIN)
+  ) {
+    throw new Error('electron-builder did not select the prepared fork Developer ID identity')
+  }
   const { sign: signApplication } = await import('@electron/osx-sign')
   const builderRequire = createRequire(createRequire(import.meta.url).resolve('electron-builder'))
   const require = createRequire(builderRequire.resolve('app-builder-lib'))

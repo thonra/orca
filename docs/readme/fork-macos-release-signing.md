@@ -1,0 +1,48 @@
+# Sign a fork macOS release
+
+Fork Release distributes an Apple Silicon DMG directly through GitHub Releases. The `developer-id` option signs the app and its bundled code with hardened runtime, signs the assembled DMG, and submits that DMG to Apple once. After Apple accepts it, the workflow staples the ticket, checks the signature and Gatekeeper, and runs a CLI smoke check on a copy of the app. It then hashes and uploads the DMG with the source archive to a draft for manual publication. [Apple distribution packaging](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) · [electron-builder 26 signing](https://www.electron.build/v26/docs/features/code-signing/)
+
+## Set up the owner's Apple account
+
+1. On a Mac you control, use Keychain Access to create a certificate signing request (CSR). As the Apple Developer Program Account Holder, use that CSR to issue a **Developer ID Application** certificate. Import the downloaded `.cer` on the same Mac so it pairs with the CSR's private key. In **My Certificates**, select that signing identity and export it as a password-protected `.p12`. [Create a CSR](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/) · [Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) · [Export a signing identity](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates)
+2. In App Store Connect, go to **Users and Access → Integrations → App Store Connect API → Team Keys**. Have the Account Holder request API access if needed. Generate a dedicated **Team** key for notarization with the minimum access your team needs. Download the private `.p8` when the key is created and record its **Key ID** and the **Issuer ID**. Individual API keys cannot use `notarytool`. [Apple API key setup](https://developer.apple.com/documentation/AppStoreConnectAPI/creating-api-keys-for-app-store-connect-api)
+3. Copy the 10-character **Team ID** from **Membership details** in the Apple Developer account that issued the signing certificate. The Team ID and App Store Connect Issuer ID are separate values. [Find your Team ID](https://developer.apple.com/help/glossary/team-id/)
+
+## Configure the GitHub Environment
+
+In `thonra/orca`, open **Settings → Environments → fork-release**. Keep its deployment branch rule limited to the branch `main`. Add these values under **Environment secrets** and **Environment variables**. Keep the private key files and export password in your credential store. [GitHub Environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+| Where    | Name                   | Value                                                     |
+| -------- | ---------------------- | --------------------------------------------------------- |
+| Secret   | `CSC_LINK`             | Single-line base64 of the Developer ID Application `.p12` |
+| Secret   | `CSC_KEY_PASSWORD`     | Password set when exporting the `.p12`                    |
+| Secret   | `APPLE_API_KEY_BASE64` | Single-line base64 of the Team API key `.p8`              |
+| Secret   | `APPLE_API_KEY_ID`     | Team API key's Key ID                                     |
+| Secret   | `APPLE_API_ISSUER`     | App Store Connect Issuer ID UUID                          |
+| Variable | `APPLE_TEAM_ID`        | Apple Developer Team ID                                   |
+
+On the Mac holding the files, `base64 -i DeveloperID.p12 | tr -d '\n' | pbcopy` copies the encoded identity without printing it. Do the same for `AuthKey_<KEY_ID>.p8` and clear the clipboard after entering the secrets. Keep these values out of repository-wide secrets, chat, and release notes. The signing job imports the `.p12` into a temporary keychain and passes that keychain to electron-builder. The separate notarization step uses a temporary `.p8` file. Both steps clean up their temporary files.
+
+## Rehearse before publishing
+
+1. Once this workflow is on fork `main`, run **Fork Release** with a fresh version, `create_draft=true`, and `macos_signing=developer-id`. Use the resulting draft for a rehearsal and leave it unpublished while you verify it. The source-only run with `create_draft=false` stays credential-free. [Run Fork Release](https://github.com/thonra/orca/actions/workflows/fork-release.yml)
+2. Confirm the workflow passed and the draft targets the exact commit in its notes. Download the draft assets together on an Apple Silicon test Mac. In the download directory, run the checks below with the actual DMG name. The signature details should show a Developer ID Application authority, the expected Team ID, and a secure timestamp.
+
+   ```sh
+   dmg='f-<version>-<upstream-short-sha>-macos-arm64.dmg'
+   shasum -a 256 -c SHA256SUMS
+   xcrun stapler validate "$dmg"
+   codesign --verify --strict "$dmg"
+   codesign --display --verbose=4 "$dmg"
+   spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+   ```
+
+3. Install the downloaded app on the test Mac and launch it normally. Check `codesign --verify --deep --strict /Applications/Orca.app` and `spctl --assess --type execute --verbose=2 /Applications/Orca.app`. Exercise a terminal session. An existing installation may ask again for Keychain or privacy permissions when its signing team changes. Publish only after reviewing the target commit, assets, release notes, and rehearsal results. [Apple distribution testing](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+
+The older local arm64 fallback produced an explicitly ad hoc release when hosted qualification had no runner. A Developer ID run requires the Actions-built, signed and stapled DMG. If hosted arm64 qualification is unavailable, wait for or retry the hosted job. For an intentional legacy release, the `ad-hoc` option records its signing status in the draft notes. [Previous local build provenance](https://github.com/thonra/orca/releases/tag/f-0.9.0-51f7e1121301)
+
+## Troubleshoot a failed draft build
+
+- **Missing settings or identity import failed.** Check the environment names, single-line base64, export password, and whether the `.p12` has both the certificate and its private key. A certificate must match `APPLE_TEAM_ID` and be valid at signing time. Issue a new Developer ID Application identity when the current one expires and replace both `.p12` secrets. [Developer ID expiration](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
+- **Apple authentication or service failure.** Check the Team key, the corresponding Key ID and issuer, revocation, and Apple service status. For an ambiguous submission failure, use `xcrun notarytool history` with the same Team API credentials from your Mac before retrying. [Apple Developer system status](https://developer.apple.com/system-status/) · [Apple notarytool workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+- **Submission rejected or still processing.** Use the submission ID from the workflow with `xcrun notarytool info <submission-id>` and `xcrun notarytool log <submission-id>`, authenticated with the same Team key, Key ID, and issuer. A timeout can leave the submission processing at Apple. An `Invalid` result lists the offending paths and signing errors in the log. Resolve the issue before rerunning the signed draft. [Apple notarization troubleshooting](https://developer.apple.com/documentation/security/resolving-common-notarization-issues)
