@@ -147,7 +147,7 @@ export type WorktreeSlice = {
       ifParentWorkspace?: string | null
       ifWorktreeInstanceId?: string
     }
-  ) => Promise<void>
+  ) => Promise<WorkspaceLineage | null | undefined>
   assignCrossStoreWorktreeParent: (
     children: readonly Worktree[],
     parent: Worktree,
