@@ -6,6 +6,7 @@ import {
 import {
   getProjectIdentityKey,
   getProjectIdForProviderIdentity,
+  getRegisteredProjectProviderIdentity,
   hasProjectRemoteIdentity
 } from '../../../shared/project/host-setup/project-host-setup-projection'
 import type { ProjectHostSetupExistingFolderArgs } from '../../../shared/project/project-types'
@@ -64,7 +65,12 @@ export async function linkImportedFolderToProject(
     repo.repoIcon?.type === 'image' &&
     repo.repoIcon.source === 'github' &&
     !hasProjectRemoteIdentity({ gitRemoteIdentity: folderRemote.gitRemoteIdentity })
-  const needsEvidence = !!selectedProvider && repo.upstream === undefined && !legacyMatch
+  const registration = getRegisteredProjectProviderIdentity(repo)
+  if (registration && getProjectIdForProviderIdentity(registration) !== args.projectId) {
+    throw new Error('Imported folder does not match the selected project identity.')
+  }
+  const needsEvidence =
+    !!selectedProvider && !registration && repo.upstream === undefined && !legacyMatch
   let metadataFinished = false
   if (needsEvidence) {
     metadataFinished = await metadata.resolveRepositoryMetadata(repo)

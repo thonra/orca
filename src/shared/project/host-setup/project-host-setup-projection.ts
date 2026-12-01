@@ -18,14 +18,23 @@ type ProjectAccumulator = {
   sourceRepoIds: Set<string>
 }
 
+type ProjectRepoIdentity = Pick<
+  Repo,
+  'upstream' | 'repoIcon' | 'gitRemoteIdentity' | 'projectRemoteIdentity'
+>
+
 export type ProjectHostSetupProjection = {
   projects: readonly Project[]
   setups: readonly ProjectHostSetup[]
 }
 
 export function getProjectProviderIdentity(
-  repo: Pick<Repo, 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
+  repo: ProjectRepoIdentity
 ): ProjectProviderIdentity | null {
+  const registered = getRegisteredProjectProviderIdentity(repo)
+  if (registered) {
+    return registered
+  }
   const owner = typeof repo.upstream?.owner === 'string' ? repo.upstream.owner.trim() : ''
   const name = typeof repo.upstream?.repo === 'string' ? repo.upstream.repo.trim() : ''
   if (owner && name) {
@@ -60,6 +69,12 @@ export function getProjectProviderIdentity(
   return getGitRemoteProviderIdentity(repo)
 }
 
+export function getRegisteredProjectProviderIdentity(
+  repo: Pick<Repo, 'projectRemoteIdentity'>
+): ProjectProviderIdentity | null {
+  return parseGitHubRemoteUrl(repo.projectRemoteIdentity?.remoteUrl)
+}
+
 /** The GitHub identity the folder's own primary remote names, ignoring stamped `upstream`. */
 export function getGitRemoteProviderIdentity(
   repo: Pick<Repo, 'gitRemoteIdentity'>
@@ -83,23 +98,17 @@ function getProjectGitRemoteIdentity(
 }
 
 /** Limit gh setup prompts to GitHub-backed projects proven by remote, explicit upstream or generated GitHub avatar. */
-export function isGitHubBackedRepo(
-  repo: Pick<Repo, 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
-): boolean {
+export function isGitHubBackedRepo(repo: ProjectRepoIdentity): boolean {
   return getProjectProviderIdentity(repo) !== null
 }
 
-export function hasProjectRemoteIdentity(
-  repo: Pick<Repo, 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
-): boolean {
+export function hasProjectRemoteIdentity(repo: ProjectRepoIdentity): boolean {
   return getProjectProviderIdentity(repo) !== null || getProjectGitRemoteIdentity(repo) !== null
 }
 
 /** Undefined remote identity is pending/unreachable, distinct from resolved null (checked, unusable).
  * Provider-neutral; GitHub repos usually resolve via persisted upstream. */
-export function isProjectRemoteIdentityPending(
-  repo: Pick<Repo, 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
-): boolean {
+export function isProjectRemoteIdentityPending(repo: ProjectRepoIdentity): boolean {
   return repo.gitRemoteIdentity === undefined && !hasProjectRemoteIdentity(repo)
 }
 
@@ -107,9 +116,7 @@ const HOST_LOCAL_PROJECT_ID_PREFIX = 'repo:'
 /** A project keyed by its primary Git remote rather than a provider identity. */
 export const GIT_REMOTE_PROJECT_ID_PREFIX = 'git:'
 
-export function getProjectIdentityKey(
-  repo: Pick<Repo, 'id' | 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
-): string {
+export function getProjectIdentityKey(repo: Pick<Repo, 'id'> & ProjectRepoIdentity): string {
   const identity = getProjectProviderIdentity(repo)
   if (identity) {
     return getProjectIdForProviderIdentity(identity)
@@ -128,12 +135,6 @@ export function isHostLocalProjectId(projectId: string): boolean {
 
 export function getProjectIdForProviderIdentity(identity: ProjectProviderIdentity): string {
   return `github:${githubRepoIdentityKey(identity)}`
-}
-
-function getProjectId(
-  repo: Pick<Repo, 'id' | 'upstream' | 'repoIcon' | 'gitRemoteIdentity'>
-): string {
-  return getProjectIdentityKey(repo)
 }
 
 function isGitHubRemoteHost(host: string): boolean {
@@ -191,7 +192,7 @@ function parseGitHubCanonicalKey(canonicalKey: string | undefined): ProjectProvi
 }
 
 function parseGitHubRemoteUrl(remoteUrl: string | undefined): ProjectProviderIdentity | null {
-  const trimmed = remoteUrl?.trim()
+  const trimmed = typeof remoteUrl === 'string' ? remoteUrl.trim() : ''
   if (!trimmed) {
     return null
   }
@@ -249,7 +250,9 @@ export function mergeCatalogUpdatedAt(left: number, right: number): number {
 
 function createProjectFromRepo(repo: Repo, projectId: string): Project {
   const identity = getProjectProviderIdentity(repo)
-  const gitRemoteIdentity = getProjectGitRemoteIdentity(repo)
+  const gitRemoteIdentity = getRegisteredProjectProviderIdentity(repo)
+    ? repo.projectRemoteIdentity
+    : getProjectGitRemoteIdentity(repo)
   const addedAt = catalogTimestampFromAddedAt(repo.addedAt)
   return {
     id: projectId,
@@ -310,7 +313,7 @@ export function projectHostSetupProjectionFromRepos(
   const setups: ProjectHostSetup[] = []
 
   for (const repo of repos) {
-    const projectId = getProjectId(repo)
+    const projectId = getProjectIdentityKey(repo)
     const existing = projectById.get(projectId)
     if (existing) {
       mergeProjectRepo(existing, repo)

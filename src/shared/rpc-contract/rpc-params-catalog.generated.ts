@@ -856,6 +856,7 @@ import {
   RepoSearchRefs,
   RepoSetBaseRef,
   RepoSetHidden,
+  RepoSetProjectIdentity,
   RepoSparsePresetRemove,
   RepoSparsePresetSave,
   RepoUpdate
@@ -2200,6 +2201,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'repo.searchRefs': RepoSearchRefs,
   'repo.setBaseRef': RepoSetBaseRef,
   'repo.setHidden': RepoSetHidden,
+  'repo.setProjectIdentity': RepoSetProjectIdentity,
   'repo.setupScriptImports': RepoSelector,
   'repo.show': RepoShow,
   'repo.sparsePresets': RepoSelector,

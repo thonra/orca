@@ -128,6 +128,7 @@ export class RepoUpdatePersistenceOperations {
       hiddenAt?: Repo['hiddenAt'] | null
       ghAccount?: GhAccountBinding | null
       browserProfileId?: string | null
+      projectRemoteIdentity?: Repo['projectRemoteIdentity'] | null
     }
   ): Repo | null {
     const repo = findRepoRowForHostScopedWrite(
@@ -202,6 +203,10 @@ export class RepoUpdatePersistenceOperations {
     if ('browserProfileId' in sanitizedUpdates && sanitizedUpdates.browserProfileId == null) {
       delete repo.browserProfileId
       delete sanitizedUpdates.browserProfileId
+    }
+    if (sanitizedUpdates.projectRemoteIdentity === null) {
+      delete repo.projectRemoteIdentity
+      delete sanitizedUpdates.projectRemoteIdentity
     }
     if ('ghAccount' in sanitizedUpdates && sanitizedUpdates.ghAccount == null) {
       delete repo.ghAccount

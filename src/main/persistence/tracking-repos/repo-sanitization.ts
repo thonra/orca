@@ -89,6 +89,7 @@ export function sanitizeRepoUpdatesForPersistence<
   > & {
     ghAccount?: GhAccountBinding | null
     browserProfileId?: string | null
+    projectRemoteIdentity?: Repo['projectRemoteIdentity'] | null
   }
 >(updates: T): T {
   const sanitized = { ...updates }
@@ -134,6 +135,14 @@ export function sanitizeRepoUpdatesForPersistence<
       delete sanitized.gitRemoteIdentity
     } else {
       sanitized.gitRemoteIdentity = gitRemoteIdentity
+    }
+  }
+  if ('projectRemoteIdentity' in sanitized) {
+    const identity = sanitizeGitRemoteIdentity(sanitized.projectRemoteIdentity)
+    if (identity === undefined) {
+      delete sanitized.projectRemoteIdentity
+    } else {
+      sanitized.projectRemoteIdentity = identity
     }
   }
   if ('worktreeBasePath' in sanitized && sanitized.worktreeBasePath !== undefined) {

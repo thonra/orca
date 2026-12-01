@@ -127,6 +127,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   "  repo hide                 Hide a project from Orca's sidebar",
   "  repo unhide               Show a hidden project in Orca's sidebar again",
   "  repo set-base-ref         Set the repo's default base ref for future worktrees",
+  '  repo set-project-identity Register an existing Git checkout under its GitHub origin',
   '  repo search-refs          Search branch/tag refs within a repo',
   '',
   'Worktrees:',

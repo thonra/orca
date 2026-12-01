@@ -195,7 +195,8 @@ export const ORCAD_MIGRATION_UNREWRITTEN_PATH_FIELDS: readonly { at: string; why
     why: 'free-form'
   },
   { at: 'repositories[].hookSettings', why: 'free-form shell text' },
-  { at: 'repositories[].gitRemoteIdentity.remoteUrl', why: 'git remote URL' }
+  { at: 'repositories[].gitRemoteIdentity.remoteUrl', why: 'git remote URL' },
+  { at: 'repositories[].projectRemoteIdentity.remoteUrl', why: 'git remote URL' }
 ]
 
 function docLocationFields(at: string): { at: string; kind: OrcadMigrationPathFieldKind }[] {

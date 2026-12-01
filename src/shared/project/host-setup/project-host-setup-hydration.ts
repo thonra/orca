@@ -1,6 +1,10 @@
 import type { Project, ProjectHostSetup } from '../project-types'
 import type { Repo } from '../../repository/repo-types'
 import {
+  getRepoHostIdentity,
+  getRepoHostIdentityForParts
+} from '../../repository/repo-host-identity'
+import {
   getProjectIdentityKey,
   projectHostSetupProjectionFromRepos,
   type ProjectHostSetupProjection
@@ -16,12 +20,14 @@ function normalizeHydratedProjectHostSetupProjection(
   setups: readonly ProjectHostSetup[],
   derived: ProjectHostSetupProjection
 ): NormalizedProjectHostSetupProjection {
-  const repoById = new Map(repos.map((repo) => [repo.id, repo]))
+  const repoByOwner = new Map(repos.map((repo) => [getRepoHostIdentity(repo), repo]))
   const derivedProjectIds = new Set(derived.projects.map((project) => project.id))
   const projectIdByHydratedProjectId = new Map<string, string>()
   let changed = false
   const normalizedSetups = setups.map((setup) => {
-    const repo = repoById.get(setup.repoId) ?? repoById.get(setup.id)
+    const repo =
+      repoByOwner.get(getRepoHostIdentityForParts(setup.repoId, setup.hostId)) ??
+      repoByOwner.get(getRepoHostIdentityForParts(setup.id, setup.hostId))
     if (!repo) {
       return setup
     }
@@ -30,7 +36,9 @@ function normalizeHydratedProjectHostSetupProjection(
       return setup
     }
     changed = true
-    projectIdByHydratedProjectId.set(setup.projectId, projectId)
+    if (!derivedProjectIds.has(setup.projectId)) {
+      projectIdByHydratedProjectId.set(setup.projectId, projectId)
+    }
     return { ...setup, projectId }
   })
   const normalizedProjects = projects.flatMap((project) => {
@@ -49,17 +57,19 @@ function normalizeHydratedProjectHostSetupProjection(
   return { projects: normalizedProjects, setups: normalizedSetups, changed }
 }
 
-/** `overlay` rows replace `base` rows of the same id; new ids append in overlay order. */
-function mergeProjectionRowsById<T extends { id: string }>(
+/** `overlay` rows replace `base` rows of the same key; new rows append in overlay order. */
+function mergeProjectionRows<T>(
   base: readonly T[],
-  overlay: readonly T[]
+  overlay: readonly T[],
+  getKey: (row: T) => string
 ): T[] {
   const merged = [...base]
-  const indexById = new Map(merged.map((entry, index) => [entry.id, index]))
+  const indexByKey = new Map(merged.map((entry, index) => [getKey(entry), index]))
   for (const entry of overlay) {
-    const index = indexById.get(entry.id)
+    const key = getKey(entry)
+    const index = indexByKey.get(key)
     if (index === undefined) {
-      indexById.set(entry.id, merged.length)
+      indexByKey.set(key, merged.length)
       merged.push(entry)
     } else {
       merged[index] = entry
@@ -70,21 +80,15 @@ function mergeProjectionRowsById<T extends { id: string }>(
 
 /** Whether some repo has no host setup naming it, by setup repo id or setup id. */
 function hasReposWithoutProjectHostSetup(
-  repos: readonly Pick<Repo, 'id'>[],
+  repos: readonly Repo[],
   setups: readonly ProjectHostSetup[]
 ): boolean {
-  const repoIds = new Set(repos.map((repo) => repo.id))
-  const coveredRepoIds = new Set<string>()
+  const uncovered = new Set(repos.map(getRepoHostIdentity))
   for (const setup of setups) {
-    const repoId = typeof setup.repoId === 'string' ? setup.repoId : ''
-    if (repoIds.has(repoId)) {
-      coveredRepoIds.add(repoId)
-    }
-    if (repoIds.has(setup.id)) {
-      coveredRepoIds.add(setup.id)
-    }
+    uncovered.delete(getRepoHostIdentityForParts(setup.repoId, setup.hostId))
+    uncovered.delete(getRepoHostIdentityForParts(setup.id, setup.hostId))
   }
-  return repos.length > 0 && coveredRepoIds.size < repoIds.size
+  return uncovered.size > 0
 }
 
 /** The repo-derived rows overlaid with the hydrated ones, so a repo without a setup still groups. */
@@ -93,8 +97,10 @@ function mergeDerivedProjectHostSetupProjection(
   normalized: ProjectHostSetupProjection
 ): ProjectHostSetupProjection {
   return {
-    projects: mergeProjectionRowsById(derived.projects, normalized.projects),
-    setups: mergeProjectionRowsById(derived.setups, normalized.setups)
+    projects: mergeProjectionRows(derived.projects, normalized.projects, (project) => project.id),
+    setups: mergeProjectionRows(derived.setups, normalized.setups, (setup) =>
+      getRepoHostIdentityForParts(setup.id, setup.hostId)
+    )
   }
 }
 

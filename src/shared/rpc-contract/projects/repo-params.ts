@@ -57,6 +57,20 @@ export const RepoSetHidden = lazyZodSchema(() =>
   })
 )
 
+export const RepoSetProjectIdentity = lazyZodSchema(() =>
+  RepoShow.extend({
+    projectId: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(
+        /^github:(?:[a-z0-9.-]+(?::[0-9]+)?\/)?[a-z0-9-]+\/[a-z0-9_.-]+$/,
+        'Expected a GitHub project ID'
+      )
+      .nullable()
+  })
+)
+
 // Older hosts strip this and read the project checkout, as before.
 const SetupHooksCreateSourceParam = lazyZodSchema(() =>
   z

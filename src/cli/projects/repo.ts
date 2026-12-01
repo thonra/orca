@@ -141,6 +141,17 @@ export const REPO_HANDLERS: Record<string, CommandHandler> = {
     })
     printResult(result, json, formatRepoShow)
   },
+  'repo set-project-identity': async ({ flags, client, json }) => {
+    const repo = getRequiredStringFlag(flags, 'repo')
+    const project = getRequiredStringFlag(flags, 'project')
+    const host = await resolveHostFlagTarget(flags, client)
+    const result = await client.call<{ repo: Record<string, unknown> }>('repo.setProjectIdentity', {
+      repo,
+      projectId: project === 'inherit' ? null : project,
+      ...(host ? { repoHostId: host.id } : {})
+    })
+    printResult(result, json, formatRepoShow)
+  },
   'repo search-refs': async ({ flags, client, json }) => {
     const result = await client.call<RuntimeRepoSearchRefs>('repo.searchRefs', {
       repo: getRequiredStringFlag(flags, 'repo'),
