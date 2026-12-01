@@ -5,6 +5,8 @@ import {
   getRepoExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
+import { getProjectIdentityKey } from '../../../shared/project/host-setup/project-host-setup-projection'
+import type { ProjectRegistrationMove } from './project-host-compatibility'
 
 import { isLegacyRepoForExternalWorktreeVisibility } from '../../../shared/worktree/visibility/external-worktree-visibility'
 import { normalizeRepoSourceControlAiOverrides } from '../../../shared/source-control/ai/settings/source-control-ai-repo-settings'
@@ -19,7 +21,7 @@ import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-wor
 export type RepoUpdateMutationOperations = {
   state: Pick<PersistedState, 'repos' | 'projectGroups' | 'worktreeMeta'>
   bumpLocalWorktreeScanGeneration: (repoId: string) => void
-  syncProjectHostSetupCompatibilityState: () => void
+  syncProjectHostSetupCompatibilityState: (registrationMove?: ProjectRegistrationMove) => void
   scheduleSave: () => void
   hydrateRepo: (repo: Repo) => Repo
 }
@@ -73,10 +75,6 @@ export class RepoUpdatePersistenceOperations {
 
   private bumpLocalWorktreeScanGeneration(repoId: string): void {
     this.operations.bumpLocalWorktreeScanGeneration(repoId)
-  }
-
-  private syncProjectHostSetupCompatibilityState(): void {
-    this.operations.syncProjectHostSetupCompatibilityState()
   }
 
   private scheduleSave(): void {
@@ -142,6 +140,8 @@ export class RepoUpdatePersistenceOperations {
     assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
     const previousGhAccount = repo.ghAccount
     const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
+    const previousProjectId =
+      'projectRemoteIdentity' in sanitizedUpdates ? getProjectIdentityKey(repo) : undefined
     if (
       'executionHostId' in updates &&
       getRepoExecutionHostId({ ...repo, ...updates }) !== getRepoExecutionHostId(repo)
@@ -296,7 +296,11 @@ export class RepoUpdatePersistenceOperations {
     }
     Object.assign(repo, sanitizedUpdates)
     this.bumpLocalWorktreeScanGeneration(repo.id)
-    this.syncProjectHostSetupCompatibilityState()
+    this.operations.syncProjectHostSetupCompatibilityState(
+      previousProjectId && previousProjectId !== getProjectIdentityKey(repo)
+        ? { previousProjectId, repoId: repo.id }
+        : undefined
+    )
     this.scheduleSave()
     return this.hydrateRepo(repo)
   }

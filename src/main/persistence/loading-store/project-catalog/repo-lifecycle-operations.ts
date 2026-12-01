@@ -15,7 +15,10 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { applyProjectHostSetupCompatibilityState } from '../../tracking-repos/project-host-compatibility'
+import {
+  applyProjectHostSetupCompatibilityState,
+  type ProjectRegistrationMove
+} from '../../tracking-repos/project-host-compatibility'
 import { RepoOrderPersistenceOperations } from '../../tracking-repos/repo-order-operations'
 import { pruneWorktreeStateForRepo as pruneWorktreeStateForRepoOperation } from '../../tracking-repos/repo-worktree-pruning'
 import { collectDeregisteredRepoIds } from '../../tracking-repos/deregistered-repo-residue'
@@ -239,7 +242,8 @@ export function getRepoUpdateOperations(
     new RepoUpdatePersistenceOperations({
       state: owner[repoLifecycleOperationsContext].runtime.state,
       bumpLocalWorktreeScanGeneration,
-      syncProjectHostSetupCompatibilityState: () => syncProjectHostSetupCompatibilityState(owner),
+      syncProjectHostSetupCompatibilityState: (registrationMove) =>
+        syncProjectHostSetupCompatibilityState(owner, registrationMove),
       scheduleSave: () =>
         scheduleSave(owner[repoLifecycleOperationsContext].scheduling, REPO_CATALOG_DOMAINS),
       hydrateRepo: (repo) => hydrateRepo(owner, repo)
@@ -247,9 +251,12 @@ export function getRepoUpdateOperations(
   return owner[repoLifecycleOperationsContext].runtime.repoUpdateOperations
 }
 
-export function syncProjectHostSetupCompatibilityState(owner: RepoLifecycleOperations): void {
+export function syncProjectHostSetupCompatibilityState(
+  owner: RepoLifecycleOperations,
+  registrationMove?: ProjectRegistrationMove
+): void {
   const state = owner[repoLifecycleOperationsContext].runtime.state
-  applyProjectHostSetupCompatibilityState(state, state.repos)
+  applyProjectHostSetupCompatibilityState(state, state.repos, registrationMove)
 }
 
 export function getProjectHostSetupOperations(
