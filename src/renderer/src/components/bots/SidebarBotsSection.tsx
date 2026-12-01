@@ -135,26 +135,26 @@ export function SidebarBotsSection({
   const completeOrder = useMemo(() => savedEntries.map(({ id }) => id), [savedEntries])
   const dragItemById = useMemo(
     () =>
-      new Map<string, ProjectGroupHeaderDragItem>(
-        // An entry never placed takes no order, so the first drop writes one for every entry.
-        savedEntries.map((entry) => [
-          entry.id,
-          {
-            parentGroupId: null,
-            tabOrder: (entry.kind === 'bot' ? entry.bot : entry.group).sidebarOrder ?? -1
-          }
-        ])
+      new Map<string, ProjectGroupHeaderDragItem & { entry: (typeof savedEntries)[number] }>(
+        savedEntries.map((entry) => {
+          const owner = entry.kind === 'bot' ? entry.bot : entry.group
+          return [
+            entry.id,
+            {
+              parentGroupId: null,
+              tabOrder: owner.sidebarOrder ?? -1,
+              canWriteTabOrder: () => readBotHostState(owner.hostId) === 'live',
+              entry
+            }
+          ]
+        })
       ),
     [savedEntries]
   )
   const commitOrder = useCallback(
     (id: string, sidebarOrder: number) => {
-      const entry = savedEntries.find((candidate) => candidate.id === id)
-      // A disconnected server's rows keep their place; a first drop doesn't write to them.
-      if (
-        !entry ||
-        readBotHostState((entry.kind === 'bot' ? entry.bot : entry.group).hostId) !== 'live'
-      ) {
+      const entry = dragItemById.get(id)?.entry
+      if (!entry) {
         return
       }
       const saved =
@@ -166,7 +166,7 @@ export function SidebarBotsSection({
           : updateBot(entry.bot, { sidebarOrder })
       saved.catch((error: unknown) => toast.error(botErrorMessage(error)))
     },
-    [savedEntries]
+    [dragItemById]
   )
   const drag = useFloatingProjectGroupHeaderDrag({
     sidebarProjectGroupHeaderIdsByBucket: botIdsByBucket,

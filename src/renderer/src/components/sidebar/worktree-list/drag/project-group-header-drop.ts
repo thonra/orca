@@ -20,8 +20,10 @@ export type ProjectGroupHeaderDragRect = {
 
 export type ProjectGroupHeaderDropPreview = WorktreeSidebarHeaderDropPreview
 
-/** What the drag reads of a header: its bucket and its order. The Bots section's rows reuse it. */
-export type ProjectGroupHeaderDragItem = Pick<ProjectGroup, 'parentGroupId' | 'tabOrder'>
+/** What the drag reads of a header. The Bots section's rows reuse it. */
+export type ProjectGroupHeaderDragItem = Pick<ProjectGroup, 'parentGroupId' | 'tabOrder'> & {
+  canWriteTabOrder?: () => boolean
+}
 
 export type ProjectGroupTabOrderUpdate = {
   groupId: string
@@ -115,9 +117,11 @@ export function getProjectGroupTabOrderUpdatesForSidebarDrop(args: {
   orderedIds.splice(siblingDropIndex, 0, args.draggedGroupId)
 
   let order = orderedIds
-  if (args.completeOrder) {
+  let slotRanks: readonly (number | undefined)[] | undefined
+  const { completeOrder, projectGroupById } = args
+  if (completeOrder) {
     const visible = new Set(args.sidebarProjectGroupHeaderIds)
-    const current = args.completeOrder.filter((id) => visible.has(id))
+    const current = completeOrder.filter((id) => visible.has(id))
     if (
       current.length !== visible.size ||
       current.some((id, index) => id !== args.sidebarProjectGroupHeaderIds[index])
@@ -126,18 +130,40 @@ export function getProjectGroupTabOrderUpdatesForSidebarDrop(args: {
     }
     // Fill the visible slots in their new order; hidden rows keep their global positions.
     let next = 0
-    order = args.completeOrder.map((id) => (visible.has(id) ? orderedIds[next++]! : id))
+    order = completeOrder.map((id) => (visible.has(id) ? orderedIds[next++]! : id))
+    const savedRanks = completeOrder.map((id) => projectGroupById.get(id)?.tabOrder)
+    if (savedRanks.includes(undefined)) {
+      return []
+    }
+    // A changed slot must have a writable, distinct rank. Unchanged legacy slots can stay as-is.
+    if (
+      savedRanks.every(
+        (rank, index) =>
+          order[index] === completeOrder[index] ||
+          (rank !== undefined &&
+            rank >= 0 &&
+            Number.isSafeInteger(rank) &&
+            rank !== savedRanks[index - 1] &&
+            rank !== savedRanks[index + 1])
+      )
+    ) {
+      slotRanks = savedRanks
+    }
   }
 
   const updates: ProjectGroupTabOrderUpdate[] = []
   for (const [index, groupId] of order.entries()) {
-    const group = args.projectGroupById.get(groupId)
+    const group = projectGroupById.get(groupId)
     if (!group) {
       continue
     }
-    // Equal legacy ranks require updating the full order to represent an interior insertion.
-    if (group.tabOrder !== index) {
-      updates.push({ groupId, tabOrder: index })
+    const tabOrder = slotRanks?.[index] ?? index
+    if (group.tabOrder !== tabOrder) {
+      // A partially written drop can change the positions of rows that did not move.
+      if (group.canWriteTabOrder?.() === false) {
+        return []
+      }
+      updates.push({ groupId, tabOrder })
     }
   }
   return updates

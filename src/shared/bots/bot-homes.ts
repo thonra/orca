@@ -44,7 +44,6 @@ export function isHome(workspace: BotHomeWorkspace, candidates: readonly BotHome
 export function sortBotsBySidebarOrder<B extends Pick<BotHomeOwner, 'sidebarOrder' | 'createdAt'>>(
   bots: readonly B[]
 ): B[] {
-  // A drop saves an order for every row, so a row without one is newer than the last drag.
   const placedOrder = (bot: B): number =>
     typeof bot.sidebarOrder === 'number' ? bot.sidebarOrder : Number.NEGATIVE_INFINITY
   const createdAt = (bot: B): number =>
