@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { runtimeTargetSupportsCapability } from '@/runtime/rpc/compatibility/runtime-target-capability'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -6,16 +6,15 @@ import {
   getRepoExecutionHostId,
   parseExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import { WORKTREE_CREATE_REQUIRED_FOLDER_PARENT_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
-import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { createFolderChild } from './folder-child-create'
 import { reconcileFolderChild } from './folder-child-reconciliation'
 import type { CreatedFolderTarget } from './folder-child-parent'
 import {
   hasFolderChildName,
+  folderChildProjects,
   createFolderChildDraft,
   isValidFolderChildDraft,
   sameFolderChildProject,
@@ -28,6 +27,20 @@ import {
 } from './folder-child-draft'
 
 const NO_PROJECTS: readonly Repo[] = []
+
+async function runFolderChildRows(
+  rows: readonly FolderChildDraft[],
+  runRow: (row: FolderChildDraft) => Promise<void>,
+  settle: () => void
+): Promise<void> {
+  try {
+    for (const row of rows) {
+      await runRow(row)
+    }
+  } finally {
+    settle()
+  }
+}
 
 export function useFolderChildren({
   group,
@@ -57,22 +70,10 @@ export function useFolderChildren({
     support?.hostId === executionHostId &&
     support.available
   )
-  const projects = useMemo(() => {
-    if (!executionHostId || !available) {
-      return NO_PROJECTS
-    }
-    const candidates = repos.filter((repo) => getRepoExecutionHostId(repo) === executionHostId)
-    const counts = new Map<string, number>()
-    for (const candidate of candidates) {
-      counts.set(candidate.id, (counts.get(candidate.id) ?? 0) + 1)
-    }
-    return candidates.filter(
-      (repo) =>
-        counts.get(repo.id) === 1 &&
-        isGitRepoKind(repo) &&
-        (!isRepoHidden(repo) || includeHiddenProject(repo))
-    )
-  }, [available, executionHostId, includeHiddenProject, repos])
+  const projects =
+    executionHostId && available
+      ? folderChildProjects(repos, executionHostId, includeHiddenProject)
+      : NO_PROJECTS
   useEffect(() => {
     if (!executionHostId || hostKind === 'ssh') {
       return
@@ -230,14 +231,14 @@ export function useFolderChildren({
       setDraft({ target: owner, rows: [...planned] })
     }
     setParent(owner)
-    try {
-      for (const row of planned) {
-        await runRow(owner, row, results[row.id])
+    await runFolderChildRows(
+      planned,
+      (row) => runRow(owner, row, results[row.id]),
+      () => {
+        runningRef.current = false
+        setRunning(false)
       }
-    } finally {
-      runningRef.current = false
-      setRunning(false)
-    }
+    )
   }
 
   return {

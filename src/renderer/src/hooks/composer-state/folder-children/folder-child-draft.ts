@@ -1,3 +1,5 @@
+import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
+import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -92,4 +94,22 @@ export function createFolderChildDraft(repo: Repo, name: string): FolderChildDra
     projectPath: repo.path,
     name
   }
+}
+
+export function folderChildProjects(
+  repos: readonly Repo[],
+  executionHostId: ExecutionHostId,
+  includeHiddenProject: (repo: Repo) => boolean
+): readonly Repo[] {
+  const candidates = repos.filter((repo) => getRepoExecutionHostId(repo) === executionHostId)
+  const counts = new Map<string, number>()
+  for (const candidate of candidates) {
+    counts.set(candidate.id, (counts.get(candidate.id) ?? 0) + 1)
+  }
+  return candidates.filter(
+    (repo) =>
+      counts.get(repo.id) === 1 &&
+      isGitRepoKind(repo) &&
+      (!isRepoHidden(repo) || includeHiddenProject(repo))
+  )
 }
