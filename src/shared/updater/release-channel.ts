@@ -1,4 +1,5 @@
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
+import { FORK_MAC_RELEASES_URL, isForkMacReleaseBuild } from './fork-mac-release'
 
 export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
 
@@ -160,6 +161,9 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
 
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
+  if (isForkMacReleaseBuild()) {
+    return FORK_MAC_RELEASES_URL
+  }
   const channel = version ? getVersionChannel(version) : null
   const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
   return version

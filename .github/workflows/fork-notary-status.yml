@@ -1,4 +1,5 @@
-name: Fork Notary Status
+name: Lambda Notary Status
+run-name: Lambda notarization status ${{ inputs.submission_id }}
 
 on:
   workflow_dispatch:

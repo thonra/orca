@@ -1,3 +1,4 @@
+import type { LambdaServeUpdate } from '../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import { app, type BrowserWindow } from 'electron'
 import type { ElectronAutoUpdater } from '../electron-updater-loader'
 import type { LocalBuildFeed } from '../../local-builds/local-build-feed-server'
@@ -10,8 +11,8 @@ import type {
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { PrimaryEventSuppression, UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
-
-declare const ORCA_FORK_MAC_RELEASE: boolean
+import { isPackagedForkMacRelease } from '../fork-mac-update-version'
+import type { LambdaMacRelease } from '../../../shared/updater/fork-mac-release'
 
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -38,6 +39,11 @@ export type UpdateInstallMode =
   | 'supervised-headless-serve'
   | 'unsupported-headless-serve'
 export type PreQuitCleanupFailureMode = 'continue' | 'abort'
+export type UpdaterInstallOptions = {
+  installMode?: UpdateInstallMode
+  getServeEndpoint?: () => string | null
+  onBeforeQuitFailure?: PreQuitCleanupFailureMode
+}
 /** 'manual' is the local window's preload, which checkpoints the renderer before invoking; every other trigger needs main to. */
 export type UpdateInstallTrigger = 'manual' | 'remote' | 'automatic' | 'team-policy'
 
@@ -63,13 +69,32 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
+  protected lambdaMacRelease: LambdaMacRelease | null = null
+  protected lambdaUpdateTag: string | null = null
+
   protected get isForkMacRelease(): boolean {
+    return isPackagedForkMacRelease()
+  }
+
+  protected get canUsePackagedUpdater(): boolean {
     return (
-      process.platform === 'darwin' &&
       app.isPackaged &&
-      typeof ORCA_FORK_MAC_RELEASE === 'boolean' &&
-      ORCA_FORK_MAC_RELEASE
+      (!this.isForkMacRelease ||
+        (this.updateInstallMode !== 'unsupported-headless-serve' && this.lambdaMacRelease !== null))
     )
+  }
+
+  protected get updateVersion(): string {
+    return this.lambdaMacRelease?.version ?? app.getVersion()
+  }
+
+  protected get lambdaServeUpdate(): LambdaServeUpdate | null | undefined {
+    if (!this.isForkMacRelease) {
+      return undefined
+    }
+    const source = this.lambdaMacRelease
+    const targetTag = this.lambdaUpdateTag
+    return source && targetTag ? { fromTag: source.tag, targetTag, teamId: source.teamId } : null
   }
 
   protected getMainWindow: () => BrowserWindow | null = () => null
@@ -85,6 +110,7 @@ export abstract class UpdaterState {
   protected automaticDownloadVersion: string | null = null
   protected getAutomaticUpdates: (() => boolean) | null = null
   protected availableReleaseUrl: string | null = null
+  protected forkUpdateReleaseUrl: string | null = null
   protected pendingCheckFailureKey: string | null = null
   protected pendingCheckFailurePromise: Promise<void> | null = null
   protected autoUpdateCheckTimer: ReturnType<typeof setTimeout> | null = null
@@ -95,6 +121,7 @@ export abstract class UpdaterState {
   protected quitAndInstallInProgress = false
   protected cancelRendererInstallPreparation: (() => void) | null = null
   protected updateInstallMode: UpdateInstallMode = 'interactive'
+  protected getServeEndpoint: (() => string | null) | null = null
   protected lastInstallDeferralVersion = {
     download: null as string | null,
     install: null as string | null

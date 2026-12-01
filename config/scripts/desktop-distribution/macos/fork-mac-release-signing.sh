@@ -249,7 +249,7 @@ notary_status() {
 notarize() {
   local id status wait_seconds
   [[ ${NOTARY_WAIT_UNTIL:-} =~ ^[1-9][0-9]{9}$ ]] ||
-    fail 'The fork release did not supply a valid notarization deadline.'
+    fail 'The Lambda release did not supply a valid notarization deadline.'
   verify_developer_id "$dmg" false
   prepare_notary_auth
   wait_seconds=$((NOTARY_WAIT_UNTIL - $(date +%s)))
@@ -285,7 +285,7 @@ notarize() {
       report_notary_rejection "$id"
       fail "Apple returned $status for submission $id."
       ;;
-    'In Progress') fail "Apple is still processing submission $id. Use Fork Notary Status to check it later." ;;
+    'In Progress') fail "Apple is still processing submission $id. Use Lambda Notary Status to check it later." ;;
   esac
   rm -f "$private_dir/AuthKey.p8"
 

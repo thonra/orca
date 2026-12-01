@@ -1,7 +1,6 @@
 import { hasAutomaticInstallBlockingWork } from './automatic-install-blocking-work'
 import { prepareRendererForUpdate } from '../../window/renderer-relays/native-unload-coordinator'
 import { wslMoveInstallHold } from './updater-wsl-move-install-hold'
-import { app } from 'electron'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import {
   isWindowsSignatureCheckUnavailableFailure,
@@ -94,7 +93,7 @@ export abstract class UpdaterInstallSupport extends UpdaterCheckState {
   }
 
   protected getKnownReleaseUrl(): string | undefined {
-    return this.availableReleaseUrl ?? undefined
+    return this.availableReleaseUrl ?? this.forkUpdateReleaseUrl ?? undefined
   }
 
   protected hasInstallableDownloadedVersion(): boolean {
@@ -103,7 +102,7 @@ export abstract class UpdaterInstallSupport extends UpdaterCheckState {
       // Local and pinned builds may intentionally downgrade.
       (this.activeUpdateSource !== 'release' ||
         this.isPinnedBuildActive ||
-        compareVersions(this.availableVersion, app.getVersion()) > 0)
+        compareVersions(this.availableVersion, this.updateVersion) > 0)
     )
   }
 

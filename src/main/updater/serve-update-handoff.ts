@@ -6,13 +6,22 @@ import { quitProcess } from '../startup/quit/process-quit-request'
 import { markBrowserEngineSidecarLaunch } from '../runtime/rpc/callers/browser-engine-sidecar-launch'
 import {
   SERVE_UPDATE_HANDOFF_PATH_ENV,
+  getServeUpdatePort,
   getServeUpdateHandoffPath,
   parseServeUpdateHandoffState,
+  type LambdaServeUpdate,
   type ServeSupervisorMessage,
   type ServeUpdateHandoffState
 } from '../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import { isSameUserDataPath } from '../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
+import {
+  LAMBDA_SERVE_UPDATE_ENV,
+  isAppleTeamId,
+  lambdaMacTagVersion
+} from '../../shared/updater/fork-mac-release'
+import { getLambdaMacRelease } from './fork-mac-update-version'
 
 function getConfiguredHandoffPath(): string | null {
   const configuredPath = process.env[SERVE_UPDATE_HANDOFF_PATH_ENV]
@@ -26,21 +35,50 @@ function getConfiguredHandoffPath(): string | null {
     : null
 }
 
-export function hasServeUpdateSupervisor(): boolean {
-  return process.platform === 'darwin' && getConfiguredHandoffPath() !== null
+export function hasServeUpdateSupervisor(lambda = false): boolean {
+  return (
+    process.platform === 'darwin' &&
+    getConfiguredHandoffPath() !== null &&
+    (!lambda || hasLambdaRestartOwner())
+  )
 }
 
-export function requestServeUpdateHandoff(targetVersion: string): boolean {
+function hasLambdaRestartOwner(): boolean {
+  return (
+    process.platform === 'darwin' &&
+    process.connected === true &&
+    process.env[LAMBDA_SERVE_UPDATE_ENV] === '1'
+  )
+}
+
+export function requestServeUpdateHandoff(
+  targetVersion: string,
+  lambda?: LambdaServeUpdate | null,
+  endpoint?: string | null
+): boolean {
   const handoffPath = getConfiguredHandoffPath()
-  if (!handoffPath || !targetVersion) {
+  const fromVersion = lambda ? lambdaMacTagVersion(lambda.fromTag) : app.getVersion()
+  if (
+    !handoffPath ||
+    !targetVersion ||
+    !fromVersion ||
+    lambda === null ||
+    (lambda &&
+      (!hasLambdaRestartOwner() ||
+        !isAppleTeamId(lambda.teamId) ||
+        !getServeUpdatePort(endpoint) ||
+        lambdaMacTagVersion(lambda.targetTag) !== targetVersion ||
+        compareAppVersions(fromVersion, targetVersion) >= 0))
+  ) {
     return false
   }
   return writeHandoffState(handoffPath, {
     schemaVersion: 1,
     phase: 'install-requested',
-    fromVersion: app.getVersion(),
+    fromVersion,
     targetVersion,
-    servingPid: process.pid
+    servingPid: process.pid,
+    ...(lambda && endpoint ? { lambda: { ...lambda, ownerPid: process.ppid, endpoint } } : {})
   })
 }
 
@@ -60,14 +98,21 @@ export function failServeUpdateHandoff(reason: string): void {
   }
 }
 
-export function notifyServeSupervisorReady(runtimeId: string): void {
+export async function notifyServeSupervisorReady(
+  runtimeId: string,
+  endpoint: string | null
+): Promise<void> {
   if (!process.send || process.connected === false) {
     return
   }
+  const lambda = await getLambdaMacRelease()
   const message: ServeSupervisorMessage = {
     type: 'orca:serve-ready',
     version: app.getVersion(),
-    runtimeId
+    runtimeId,
+    ...(lambda
+      ? { lambda: { tag: lambda.tag, teamId: lambda.teamId, ...(endpoint ? { endpoint } : {}) } }
+      : {})
   }
   try {
     process.send(message)
@@ -110,7 +155,7 @@ export function getServeUpdateHandoffFailure(): string | null {
     if (state?.phase !== 'failed') {
       return null
     }
-    if (state.targetVersion === app.getVersion()) {
+    if (!state.lambda && state.targetVersion === app.getVersion()) {
       unlinkSync(handoffPath)
       return null
     }

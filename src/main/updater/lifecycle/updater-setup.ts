@@ -31,13 +31,13 @@ import { configureMacShipItScheduling } from '../mac-install/macos-shipit-schedu
 import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 import type {
-  PreQuitCleanupFailureMode,
+  UpdaterInstallOptions,
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { getLambdaMacRelease } from '../fork-mac-update-version'
 
-export type UpdaterSetupOptions = {
+export type UpdaterSetupOptions = UpdaterInstallOptions & {
   getMainWindow?: () => BrowserWindow | null
   getLastUpdateCheckAt?: () => number | null
   onBeforeQuit?: () => void | Promise<void>
@@ -52,8 +52,6 @@ export type UpdaterSetupOptions = {
   teamRestart?: TeamRestartOptions
   getUpdateDelayDays?: () => number
   getAutomaticUpdates?: () => boolean
-  installMode?: UpdateInstallMode
-  onBeforeQuitFailure?: PreQuitCleanupFailureMode
 }
 
 export class UpdaterSetup extends UpdaterDownloadInstall {
@@ -142,7 +140,11 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     super.dismissAvailableUpdate()
   }
 
-  setupAutoUpdater(mainWindow: BrowserWindow | null, opts?: UpdaterSetupOptions): void {
+  async setupAutoUpdater(
+    mainWindow: BrowserWindow | null,
+    opts?: UpdaterSetupOptions
+  ): Promise<void> {
+    this.lambdaMacRelease = await getLambdaMacRelease()
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     this.getMainWindow = opts?.getMainWindow ?? (mainWindow ? () => mainWindow : this.getMainWindow)
     this.onBeforeQuitCleanup = opts?.onBeforeQuit ?? null
@@ -159,6 +161,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     this.getUpdateDelayDays = opts?.getUpdateDelayDays ?? null
     this.getAutomaticUpdates = opts?.getAutomaticUpdates ?? null
     this.updateInstallMode = opts?.installMode ?? 'interactive'
+    this.getServeEndpoint = opts?.getServeEndpoint ?? null
     this.lastInstallDeferralVersion = { download: null, install: null }
 
     const serveHandoffFailure = getServeUpdateHandoffFailure()
@@ -171,7 +174,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       this.sendErrorStatus(`The server update did not complete: ${serveHandoffFailure}`, true)
     }
 
-    if (!app.isPackaged || this.isForkMacRelease) {
+    if (!this.canUsePackagedUpdater) {
       return
     }
 
@@ -181,7 +184,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     autoUpdater.autoDownload = false
     if (this.activeUpdateSource === 'release') {
       autoUpdater.allowDowngrade = false
-      autoUpdater.disableDifferentialDownload = false
+      autoUpdater.disableDifferentialDownload = this.isForkMacRelease
     }
     // Implicit quit install requires interactive mode and an explicit non-root/AppImage marker; serve requires handoff.
     this.implicitInstallOnQuit =
@@ -202,11 +205,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (this.activeUpdateSource === 'release') {
-      autoUpdater.setFeedURL(
-        getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
-      )
-    }
+    this.initializeReleaseFeed()
     if (this.autoUpdaterInitialized) {
       return
     }
@@ -235,6 +234,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
 
     registerAutoUpdaterHandlers({
       autoUpdater,
+      currentVersion: this.updateVersion,
       clearBackgroundCheckLaunchPending: () => this.clearBackgroundCheckLaunchPending(),
       clearAvailableUpdateContext: () => this.clearAvailableUpdateContext(),
       consumeMissingManifestPrereleaseFallbackResult: () =>
@@ -298,8 +298,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       }
     })
 
-    void this.checkForUpdateNudge()
-    this.scheduleUpdateNudgeCheck()
+    this.startUpdateNudgeChecks()
 
     const checkDailyOnWake = () => {
       void this.checkForUpdateNudge()
@@ -326,7 +325,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     if (
       msSinceLastCheck >= AUTO_UPDATE_CHECK_INTERVAL_MS ||
       previousPolicy?.forceUpdates ||
-      requiredMinimumVersion(previousPolicy, app.getVersion())
+      requiredMinimumVersion(previousPolicy, this.updateVersion)
     ) {
       this.runBackgroundUpdateCheck()
       this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)

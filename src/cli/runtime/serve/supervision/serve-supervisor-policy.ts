@@ -1,5 +1,9 @@
-import type { ProcessResult } from '@orca/process-host/process-spec'
-import type { ServeUpdateHandoffState } from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
+import type { ProcessResult, ProcessSpec } from '@orca/process-host/process-spec'
+import {
+  getServeUpdatePort,
+  type ServeSupervisorMessage,
+  type ServeUpdateHandoffState
+} from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 
 type ExitSignal = ProcessResult['signal']
 
@@ -8,6 +12,39 @@ export type InstallRequestedHandoff = Extract<
   { phase: 'install-requested' }
 >
 export type ServeReadiness = 'not-expected' | 'pending' | 'verified' | 'failed'
+
+export function serveHandoffSpec(spec: ProcessSpec, handoff: ServeUpdateHandoffState): ProcessSpec {
+  const port = getServeUpdatePort(handoff.lambda?.endpoint)
+  if (port === null) {
+    return spec
+  }
+  const args = [...(spec.args ?? [])]
+  const portIndex = args.indexOf('--serve-port')
+  if (portIndex === -1) {
+    args.push('--serve-port', String(port))
+  } else {
+    args[portIndex + 1] = String(port)
+  }
+  return { ...spec, args }
+}
+
+export function replacementReadinessError(
+  handoff: InstallRequestedHandoff,
+  message: ServeSupervisorMessage
+): string | null {
+  const lambda = handoff.lambda
+  if (!lambda) {
+    return message.lambda === undefined && message.version === handoff.targetVersion
+      ? null
+      : `Replacement reported version ${message.version}; expected ${handoff.targetVersion}.`
+  }
+  if (message.lambda?.tag !== lambda.targetTag || message.lambda.teamId !== lambda.teamId) {
+    return `Replacement reported ${message.lambda?.tag ?? message.version}; expected ${lambda.targetTag} and its signing identity.`
+  }
+  return lambda.endpoint && message.lambda.endpoint !== lambda.endpoint
+    ? `Replacement must serve at ${lambda.endpoint} to preserve paired connections.`
+    : null
+}
 
 export type ServeChildExit = {
   code: number | null

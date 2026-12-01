@@ -7,6 +7,7 @@ import type {
   RemoteServerUpdateSupport
 } from '../../../../../src/shared/remote-runtime/host-catalog/remote-server-update'
 import type { UpdateStatus } from '../../../../../src/shared/updater/update-status-types'
+import { lambdaMacTagVersion } from '../../../../../src/shared/updater/fork-mac-release'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcMethodName } from '../../../../../src/shared/rpc-contract/rpc-params-catalog.generated'
@@ -49,13 +50,19 @@ const StatusSchema = z.looseObject({ state: z.string() }).transform((raw, ctx): 
 
 // Strings, not enums: a future install mode or reason reads as not automatic.
 const SupportSchema = z
-  .looseObject({ installMode: z.string(), automatic: z.boolean(), reason: z.string() })
+  .looseObject({
+    installMode: z.string(),
+    automatic: z.boolean(),
+    reason: z.string(),
+    lambdaTag: z.string().optional().catch(undefined)
+  })
   .transform((support): RemoteServerUpdateSupport => ({
     installMode:
       support.installMode === 'interactive' || support.installMode === 'supervised-headless-serve'
         ? support.installMode
         : 'unsupported-headless-serve',
     automatic: support.automatic,
+    ...(support.lambdaTag ? { lambdaTag: support.lambdaTag } : {}),
     reason:
       support.reason === 'available' ||
       support.reason === 'manual-service-update-required' ||
@@ -71,14 +78,20 @@ const SnapshotSchema = z
     support: SupportSchema,
     status: StatusSchema
   })
-  .transform((snapshot): RemoteServerUpdaterSnapshot => snapshot)
+  .transform((snapshot): RemoteServerUpdaterSnapshot => ({
+    ...snapshot,
+    appVersion:
+      (snapshot.support.lambdaTag && lambdaMacTagVersion(snapshot.support.lambdaTag)) ||
+      snapshot.appVersion
+  }))
 
 const InstallSchema = z
   .looseObject({
     accepted: z.literal(true),
     fromVersion: z.string(),
     targetVersion: z.string(),
-    runtimeId: z.string()
+    runtimeId: z.string(),
+    lambdaTag: z.string().optional()
   })
   .transform((install): RemoteServerUpdateInstallResult => install)
 

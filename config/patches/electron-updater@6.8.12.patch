@@ -10,3 +10,26 @@ index c9a579eb3a7a21504ad89e663afc0f97399ac169..f1eefdb02d03049f7fa24c8344747f53
      };
      return [executable, args, options];
  }
+diff --git a/out/AppUpdater.js b/out/AppUpdater.js
+--- a/out/AppUpdater.js
++++ b/out/AppUpdater.js
+@@ -203,14 +203,11 @@ class AppUpdater extends events_1.EventEmitter {
+         this.on("error", (error) => {
+             this._logger.error(`Error: ${error.stack || error.message}`);
+         });
+-        if (app == null) {
+-            this.app = new ElectronAppAdapter_1.ElectronAppAdapter();
+-            this.httpExecutor = new electronHttpExecutor_1.ElectronHttpExecutor((authInfo, callback) => this.emit("login", authInfo, callback));
+-        }
+-        else {
+-            this.app = app;
+-            this.httpExecutor = null;
+-        }
++        this.app = app ?? new ElectronAppAdapter_1.ElectronAppAdapter();
++        // An Electron-backed adapter can override the version and still use Electron networking.
++        this.httpExecutor = this.app instanceof ElectronAppAdapter_1.ElectronAppAdapter
++            ? new electronHttpExecutor_1.ElectronHttpExecutor((authInfo, callback) => this.emit("login", authInfo, callback))
++            : null;
+         const currentVersionString = this.app.version;
+         const currentVersion = (0, semver_1.parse)(currentVersionString);
+         if (currentVersion == null) {

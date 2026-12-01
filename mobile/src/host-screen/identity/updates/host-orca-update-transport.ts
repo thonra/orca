@@ -81,7 +81,11 @@ export function stageTransport(
       }
       const snapshot = await readSnapshot(live, timeoutMs ?? STATUS_READ_TIMEOUT_MS)
       last = { snapshot, at: Date.now() }
-      return { runtimeId: snapshot.runtimeId, appVersion: snapshot.appVersion }
+      return {
+        runtimeId: snapshot.runtimeId,
+        appVersion: snapshot.appVersion,
+        remoteUpdateSupport: snapshot.support
+      }
     },
     getUpdaterStatus: (_id, timeoutMs) =>
       last && Date.now() - last.at < SAME_TICK_MS

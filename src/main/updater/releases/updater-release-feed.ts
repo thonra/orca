@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import {
   fetchLatestStableReleaseTag,
   fetchNewerReleaseTagsWithReadiness
@@ -10,10 +9,10 @@ import { isMissingUpdateManifestFailure } from './updater-fallback'
 import { releaseSelectionPolicy } from './updater-release-policy'
 import { ReleaseFeedPreflightError, type CheckFailureSource } from '../lifecycle/updater-state'
 import type { UpdateCheckVariant } from '../lifecycle/updater-types'
-import { UpdaterInstallExecution } from '../lifecycle/updater-install-execution'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { UpdaterForkMacFeed } from './updater-fork-mac-feed'
 
-export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
+export abstract class UpdaterReleaseFeed extends UpdaterForkMacFeed {
   protected clearPrereleaseFallbackContextIfSettled(): void {
     if (
       this.pendingPrereleaseFallback?.fallbackResultHandled &&
@@ -117,9 +116,12 @@ export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
   protected async pinDefaultReleaseFeed(
     variant: UpdateCheckVariant = 'default'
   ): Promise<'ready' | 'not-available'> {
+    if (this.isForkMacRelease) {
+      return this.pinForkReleaseFeed()
+    }
     const attemptId = this.activeUpdateCheckAttemptId
     // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
-    const currentVersion = app.getVersion()
+    const currentVersion = this.updateVersion
     const team = this.getTeamUpdatePolicy?.()
     const { isPerfCheck, includePrerelease, delayDays, minimumVersion } = releaseSelectionPolicy({
       team,

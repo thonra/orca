@@ -22,6 +22,7 @@ import type {
   watchEmergencyUpdateFloor
 } from '../releases/updater-emergency-policy'
 import type { applyEmergencyUpdateFloor } from '../releases/updater-release-policy'
+import { isPackagedForkMacRelease } from '../fork-mac-update-version'
 
 const UPDATER_SETUP_FALLBACK_MS = 15_000
 
@@ -37,6 +38,7 @@ type UpdaterSetupHooks = {
   onBeforeUpdateQuitFailure?: PreQuitCleanupFailureMode
   updateInstallMode?: UpdateInstallMode
   isServeMode?: boolean
+  getServeEndpoint?: () => string | null
   hasWorkingAgents?: () => boolean
 }
 
@@ -51,6 +53,7 @@ function buildUpdaterSetupOptions(
   policy: UpdaterPolicyModule,
   options?: UpdaterSetupHooks
 ): UpdaterSetupOptions {
+  const isForkMacRelease = isPackagedForkMacRelease()
   return {
     getMainWindow: getTrustedUIRendererWindow,
     getLastUpdateCheckAt: () => nativeSettings.getUI().lastUpdateCheckAt,
@@ -90,23 +93,29 @@ function buildUpdaterSetupOptions(
       const override = nativeSettings.getUI().releaseChannelOverride
       return isReleaseChannel(override) ? override : null
     },
-    getTeamUpdatePolicy: () =>
-      policy.applyEmergencyUpdateFloor(
-        getActiveTeamCapabilities()?.teamPolicy,
-        policy.getEmergencyUpdateFloor(),
-        app.getVersion()
-      ),
+    getTeamUpdatePolicy: () => {
+      const teamPolicy = getActiveTeamCapabilities()?.teamPolicy
+      return isForkMacRelease
+        ? teamPolicy
+        : policy.applyEmergencyUpdateFloor(
+            teamPolicy,
+            policy.getEmergencyUpdateFloor(),
+            app.getVersion()
+          )
+    },
     onTeamUpdatePolicyChanged: (listener) => {
-      const syncEmergencyFloor = policy.watchEmergencyUpdateFloor(listener)
+      const syncEmergencyFloor = isForkMacRelease
+        ? undefined
+        : policy.watchEmergencyUpdateFloor(listener)
       const syncPolicies = (): void => {
-        syncEmergencyFloor(getActiveTeamCapabilities() !== undefined)
+        syncEmergencyFloor?.(getActiveTeamCapabilities() !== undefined)
         listener()
       }
       const unsubscribe = onTeamCapabilitiesInvalidated(syncPolicies)
       syncPolicies()
       app.once('will-quit', () => {
         unsubscribe()
-        syncEmergencyFloor(false)
+        syncEmergencyFloor?.(false)
       })
     },
     teamRestart: {
@@ -128,7 +137,8 @@ function buildUpdaterSetupOptions(
       normalizeUpdateDelayDays(nativeSettings.getSettings().updateDelayDays),
     getAutomaticUpdates: () => nativeSettings.getSettings().automaticUpdates === true,
     onBeforeQuitFailure: options?.onBeforeUpdateQuitFailure,
-    installMode: options?.updateInstallMode
+    installMode: options?.updateInstallMode,
+    getServeEndpoint: options?.getServeEndpoint
   }
 }
 
@@ -153,7 +163,7 @@ async function setupAutoUpdaterWithAppProxy(
   }
   // Starts synchronously before setupAutoUpdater, so the session request guard holds the first update check until it settles.
   void applyProxyToElectronUpdaterSession(nativeSettings.getSettings())
-  updaterService.setupAutoUpdater(
+  await updaterService.setupAutoUpdater(
     mainWindow,
     buildUpdaterSetupOptions(
       nativeSettings,

@@ -125,6 +125,6 @@ export function dismissAvailableUpdate(): void {
 export function setupAutoUpdater(
   mainWindow: BrowserWindow | null,
   opts?: UpdaterSetupOptions
-): void {
-  updater.setupAutoUpdater(mainWindow, opts)
+): Promise<void> {
+  return updater.setupAutoUpdater(mainWindow, opts)
 }

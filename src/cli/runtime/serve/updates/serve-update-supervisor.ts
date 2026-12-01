@@ -1,10 +1,14 @@
+import {
+  claimInterruptedLambdaHandoff,
+  completeServeUpdateHandoff,
+  readServeUpdateHandoff,
+  recordServeUpdateHandoffFailure
+} from './serve-update-handoff-file'
 import type { ChildProcess } from 'node:child_process'
 import type { ProcessSpec } from '@orca/process-host/process-spec'
-import { readFileSync } from 'node:fs'
-import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../../../shared/app-lifecycle/launch/single-instance-exit-code'
 import {
   parseServeSupervisorMessage,
-  parseServeUpdateHandoffState,
   type ServeUpdateHandoffState
 } from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import {
@@ -12,8 +16,9 @@ import {
   WILL_QUIT_TEARDOWN_DEADLINE_MS
 } from '../../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { serveSignalExitError } from '../startup/serve-signal-exit-diagnostic'
-import { waitForMacBundleVersion } from './mac-app-update-bundle'
+import { verifyInstalledServeHandoff, waitForMacBundleVersion } from './mac-app-update-bundle'
 import {
+  isSupervisedSpawnHeld,
   mayRespawn,
   supervisedStopSignal,
   trackServeChild,
@@ -21,16 +26,15 @@ import {
 } from '../supervision/serve-supervised-stop'
 import {
   decideAfterServeChildExit,
+  replacementReadinessError,
+  serveHandoffSpec,
   type InstallRequestedHandoff,
   type ServeReadiness
 } from '../supervision/serve-supervisor-policy'
 
 export const SERVE_REPLACEMENT_READY_TIMEOUT_MS = 60_000
-export const SERVE_CHILD_FORCE_KILL_SCHEDULING_MARGIN_MS = 5_000
 export const SERVE_CHILD_FORCE_KILL_GRACE_MS =
-  QUIT_RENDERER_ACK_TIMEOUT_MS +
-  WILL_QUIT_TEARDOWN_DEADLINE_MS +
-  SERVE_CHILD_FORCE_KILL_SCHEDULING_MARGIN_MS
+  QUIT_RENDERER_ACK_TIMEOUT_MS + WILL_QUIT_TEARDOWN_DEADLINE_MS + 5_000
 
 type ServeSupervisorArgs = {
   /** Respawned on update; `program` is also the bundle whose installed version a handoff awaits. */
@@ -40,17 +44,39 @@ type ServeSupervisorArgs = {
 }
 
 export async function resumeInterruptedServeUpdate(
-  args: ServeSupervisorArgs & { handoffPath: string; handoff: InstallRequestedHandoff }
+  args: ServeSupervisorArgs & {
+    handoffPath: string
+    handoff: Extract<ServeUpdateHandoffState, { phase: 'install-requested' | 'failed' }>
+  }
 ): Promise<number> {
-  const expectedHandoff = await awaitInstalledHandoff(
-    args.spec.program,
-    args.handoffPath,
-    args.handoff
-  )
+  const handoff = args.handoff.lambda
+    ? await claimInterruptedLambdaHandoff(args.handoffPath, args.handoff.phase)
+    : args.handoff.phase === 'install-requested'
+      ? args.handoff
+      : null
+  if (!handoff) {
+    process.stderr.write('[serve] Another Orca process owns the pending Lambda restart.\n')
+    return SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE
+  }
+  const expectedHandoff =
+    args.handoff.phase === 'failed'
+      ? handoff
+      : await awaitInstalledHandoff(args.spec.program, args.handoffPath, handoff)
   if (!(await mayRespawn())) {
     return 0
   }
-  const child = args.spawnChild(args.spec)
+  const verified = await verifyInstalledServeHandoff(
+    args.spec.program,
+    handoff.lambda,
+    expectedHandoff !== null
+  )
+  if (isSupervisedSpawnHeld()) {
+    return 0
+  }
+  if (!verified) {
+    return 1
+  }
+  const child = args.spawnChild(serveHandoffSpec(args.spec, handoff))
   return superviseForegroundServe({ ...args, child, expectedHandoff })
 }
 
@@ -60,7 +86,16 @@ async function awaitInstalledHandoff(
   handoff: InstallRequestedHandoff
 ): Promise<InstallRequestedHandoff | null> {
   const stop = supervisedStopSignal()
-  if (await waitForMacBundleVersion(executable, handoff.targetVersion, undefined, stop)) {
+  const lambda = handoff.lambda
+  if (
+    await waitForMacBundleVersion(
+      executable,
+      handoff.targetVersion,
+      undefined,
+      stop,
+      lambda && { tag: lambda.targetTag, teamId: lambda.teamId }
+    )
+  ) {
     return handoff
   }
   if (stop.aborted) {
@@ -124,7 +159,18 @@ export async function superviseForegroundServe(
         if (!(await mayRespawn())) {
           return 0
         }
-        child = args.spawnChild(args.spec)
+        const verified = await verifyInstalledServeHandoff(
+          args.spec.program,
+          decision.handoff.lambda,
+          expectedHandoff !== null
+        )
+        if (isSupervisedSpawnHeld()) {
+          return 0
+        }
+        if (!verified) {
+          return 1
+        }
+        child = args.spawnChild(serveHandoffSpec(args.spec, decision.handoff))
     }
   }
 }
@@ -191,10 +237,9 @@ function waitForForegroundChild(
       if (!message || !expected || readiness !== 'pending') {
         return
       }
-      if (message.version !== expected.handoff.targetVersion) {
-        rejectReplacement(
-          `Replacement reported version ${message.version}; expected ${expected.handoff.targetVersion}.`
-        )
+      const error = replacementReadinessError(expected.handoff, message)
+      if (error) {
+        rejectReplacement(error)
         return
       }
       readiness = 'verified'
@@ -261,54 +306,4 @@ function waitForForegroundChild(
     })
     child.once('exit', handleExit)
   })
-}
-
-export async function readServeUpdateHandoff(
-  handoffPath: string
-): Promise<ServeUpdateHandoffState | null> {
-  try {
-    return parseServeUpdateHandoffState(JSON.parse(await readFile(handoffPath, 'utf8')))
-  } catch {
-    return null
-  }
-}
-
-export function readServeUpdateHandoffSync(handoffPath: string): ServeUpdateHandoffState | null {
-  try {
-    return parseServeUpdateHandoffState(JSON.parse(readFileSync(handoffPath, 'utf8')))
-  } catch {
-    return null
-  }
-}
-
-export async function completeServeUpdateHandoff(
-  handoffPath: string,
-  state: InstallRequestedHandoff,
-  runtimeId: string
-): Promise<void> {
-  await writeServeUpdateHandoffState(handoffPath, {
-    ...state,
-    phase: 'completed',
-    runtimeId
-  })
-  await unlink(handoffPath).catch(() => undefined)
-}
-
-export async function recordServeUpdateHandoffFailure(
-  handoffPath: string,
-  state: Extract<ServeUpdateHandoffState, { phase: 'install-requested' }>,
-  reason: string
-): Promise<void> {
-  const failedState: ServeUpdateHandoffState = { ...state, phase: 'failed', reason }
-  await writeServeUpdateHandoffState(handoffPath, failedState)
-  process.stderr.write(`[serve] update handoff failed: ${reason}\n`)
-}
-
-async function writeServeUpdateHandoffState(
-  handoffPath: string,
-  state: ServeUpdateHandoffState
-): Promise<void> {
-  const temporaryPath = `${handoffPath}.${process.pid}.tmp`
-  await writeFile(temporaryPath, JSON.stringify(state), { mode: 0o600 })
-  await rename(temporaryPath, handoffPath)
 }

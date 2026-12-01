@@ -12,6 +12,7 @@ export type RemoteServerUpdateInstallMode =
 export type RemoteServerUpdateSupport = {
   installMode: RemoteServerUpdateInstallMode
   automatic: boolean
+  lambdaTag?: string
   reason:
     | 'available'
     | 'manual-service-update-required'
@@ -30,6 +31,7 @@ export type RemoteServerUpdateInstallResult = {
   accepted: true
   fromVersion: string
   targetVersion: string
+  lambdaTag?: string
   runtimeId: string
 }
 

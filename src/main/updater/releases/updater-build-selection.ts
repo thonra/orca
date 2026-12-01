@@ -23,6 +23,9 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
   )
 
   protected async checkForLocalBuildFromMenu(): Promise<void> {
+    if (this.isForkMacRelease) {
+      return
+    }
     if (process.platform !== 'darwin') {
       this.sendLocalBuildErrorAndRestore(
         'Local build switching is currently available only on macOS.',
@@ -94,7 +97,7 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
 
   /** Pin any published channel/tag, including deliberate downgrades. */
   protected async checkForPinnedBuild(channel: ReleaseChannel, tag: string): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || this.isForkMacRelease) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return
     }
