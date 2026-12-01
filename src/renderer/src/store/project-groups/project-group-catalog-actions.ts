@@ -4,6 +4,11 @@ import {
   projectGroupHookTrustKey
 } from '../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { catalogOwnsHost } from './project-group-owner-routing'
+import {
+  botProjectGroupKey,
+  projectGroupRef,
+  pruneBotProjectGroups
+} from '../../../../shared/bots/bot-project-groups'
 import type { AppState } from '../types'
 import { runtimeTargetForOwnerEnvironment } from '../../runtime/rpc/targets/runtime-client-target'
 import type { FetchedProjectGroupCatalog } from './project-group-catalog'
@@ -33,6 +38,14 @@ export function createProjectGroupCatalogActions(
         return s
       }
       const { projectGroups } = mergeFetchedProjectGroupCatalog(catalog, s.projectGroups)
+      const listedKeys = new Set(
+        catalog.projectGroups.map((group) => botProjectGroupKey(projectGroupRef(group)))
+      )
+      const botProjectGroups = pruneBotProjectGroups(
+        s.botProjectGroups,
+        (ref) =>
+          catalogOwnsHost(catalog.hostId, ref.hostId) && !listedKeys.has(botProjectGroupKey(ref))
+      )
       const validHookOwners = new Set(
         projectGroups.filter((group) => group.parentPath).map(projectGroupHookTrustKey)
       )
@@ -40,7 +53,11 @@ export function createProjectGroupCatalogActions(
         const host = projectGroupHookTrustHost(key)
         return host && catalogOwnsHost(catalog.hostId, host) && !validHookOwners.has(key)
       })
-      if (arrayElementsUnchanged(projectGroups, s.projectGroups) && retiredKeys.length === 0) {
+      if (
+        arrayElementsUnchanged(projectGroups, s.projectGroups) &&
+        retiredKeys.length === 0 &&
+        botProjectGroups === s.botProjectGroups
+      ) {
         return s
       }
       const trustedOrcaHooks = { ...s.trustedOrcaHooks }
@@ -49,6 +66,7 @@ export function createProjectGroupCatalogActions(
       }
       return {
         projectGroups,
+        botProjectGroups,
         trustedOrcaHooks,
         folderWorkspacePathStatuses: {}
       }

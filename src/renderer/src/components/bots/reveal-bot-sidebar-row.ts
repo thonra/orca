@@ -1,6 +1,8 @@
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { readBotsEnabled } from '@/lib/bot-catalog'
+import type { BotRef } from '@/lib/bot-hosts'
+import { matchesBotProjectGroupFilter } from '@/lib/bot-project-group-filter'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
 
 const READY_DEADLINE_MS = 500
@@ -110,16 +112,20 @@ export function setBotSidebarSearchHasQuery(hasQuery: boolean): void {
  * Whether Cmd+K may reveal this entry: the sidebar shows an unfolded Bots section, the entry is listed under
  * the current view options, and the sidebar's own search isn't showing results. When false, nothing changes.
  */
-export function canRevealBotSidebarEntry(entry: {
+type RevealEntry = {
   kind: 'bot' | 'group'
   paused: boolean
-}): boolean {
+  bot?: BotRef
+}
+
+export function canRevealBotSidebarEntry(entry: RevealEntry): boolean {
   const state = useAppStore.getState()
   return (
     state.sidebarOpen &&
     !state.collapsedGroups.has(BOTS_GROUP_KEY) &&
     (state.sidebarBody ?? 'workspaces') !== 'agents' &&
     readBotsEnabled() &&
+    matchesBotProjectGroupFilter(state.botProjectGroups, entry.bot) &&
     !(entry.kind === 'bot' && entry.paused && state.botSidebarView.hidePausedBots) &&
     !sidebarSearchHasQuery
   )
@@ -164,7 +170,7 @@ export function revealBotSidebarRowAfterOpen({
 }: {
   sidebarKey: string
   /** The entry as it is now: null once removed. */
-  readEntry: () => { kind: 'bot' | 'group'; paused: boolean } | null
+  readEntry: () => RevealEntry | null
   generation: number
   /** The tab the open showed: the bot's chat, the group's room, or the home's active tab. */
   destinationTabId: string

@@ -89,6 +89,7 @@ export function mapSidebarProjectGroupDropIndexToSiblingInsertIndex(args: {
 
 export function getProjectGroupTabOrderUpdatesForSidebarDrop(args: {
   sidebarProjectGroupHeaderIds: readonly string[]
+  completeOrder?: readonly string[]
   draggedGroupId: string
   sidebarDropIndex: number
   projectGroupById: ReadonlyMap<string, ProjectGroupHeaderDragItem>
@@ -113,8 +114,23 @@ export function getProjectGroupTabOrderUpdatesForSidebarDrop(args: {
   const orderedIds = siblingIds.slice()
   orderedIds.splice(siblingDropIndex, 0, args.draggedGroupId)
 
+  let order = orderedIds
+  if (args.completeOrder) {
+    const visible = new Set(args.sidebarProjectGroupHeaderIds)
+    const current = args.completeOrder.filter((id) => visible.has(id))
+    if (
+      current.length !== visible.size ||
+      current.some((id, index) => id !== args.sidebarProjectGroupHeaderIds[index])
+    ) {
+      return []
+    }
+    // Fill the visible slots in their new order; hidden rows keep their global positions.
+    let next = 0
+    order = args.completeOrder.map((id) => (visible.has(id) ? orderedIds[next++]! : id))
+  }
+
   const updates: ProjectGroupTabOrderUpdate[] = []
-  for (const [index, groupId] of orderedIds.entries()) {
+  for (const [index, groupId] of order.entries()) {
     const group = args.projectGroupById.get(groupId)
     if (!group) {
       continue

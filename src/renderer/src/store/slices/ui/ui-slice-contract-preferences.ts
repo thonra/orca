@@ -28,6 +28,12 @@ import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status
 import type { PersistedUIWriteBaseline } from './persisted-ui-write-baseline'
 import type { UISliceCore } from './ui-slice-contract-core'
 import type { BotSidebarView } from '../../../../../shared/bots/bot-sidebar-view'
+import type {
+  BotProjectGroupFilter,
+  BotProjectGroupPreferences,
+  BotProjectGroupRef
+} from '../../../../../shared/bots/bot-project-groups'
+import type { BotRef } from '@/lib/bot-hosts'
 import type { BotChatFold } from '../../../../../shared/bots/bot-chat-tree'
 
 export type UISlicePreferences = {
@@ -67,6 +73,9 @@ export type UISlicePreferences = {
   setHideBotCreatedWorkspaces: (v: boolean) => void
   botSidebarView: BotSidebarView
   setBotSidebarView: (patch: Partial<BotSidebarView>) => void
+  botProjectGroups: BotProjectGroupPreferences
+  setBotProjectGroupFilter: (filter: BotProjectGroupFilter) => void
+  setBotProjectGroup: (bot: BotRef, group: BotProjectGroupRef | null) => void
   botChatFolds: Record<string, BotChatFold>
   /** A chat's manual fold, shared by Activity and the sidebar; undefined while it folds by default. */
   botChatFold: (hostId: string, botId: string, chatId: string) => BotChatFold | undefined

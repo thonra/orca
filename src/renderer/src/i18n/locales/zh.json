@@ -24184,6 +24184,7 @@
       "archived": "已归档的工作区不会列在侧边栏中",
       "botsOff": "Bots 已关闭，因此不会列出此 bot",
       "botHidden": "此 bot 已暂停，并被 Bot 选项隐藏",
+      "botsFiltered": "已被 Bots 的项目组筛选隐藏",
       "renameBotPage": "bot 或群组的页面不是工作树。要重命名，请使用其行菜单中的“重命名”",
       "renameUnlisted": "此工作区当前未列在侧边栏中，因此无法在那里重命名"
     },
@@ -27583,6 +27584,20 @@
     "openDiff": "打开差异"
   },
   "bots": {
+    "projectGroup": {
+      "all": "全部",
+      "default": "默认",
+      "field": "项目组",
+      "filter": "按项目组筛选 Bot",
+      "search": "搜索项目组",
+      "create": "新建项目组…",
+      "unavailable": "项目组不可用",
+      "noMatches": "没有匹配的项目组。",
+      "noGroups": "还没有项目组。",
+      "empty": "这个项目组还没有 Bot。",
+      "emptyDefault": "还没有未归组的 Bot。",
+      "duplicate": "{{host}} · 组 {{number}}"
+    },
     "deepLink": {
       "missing": "该对话未在此电脑上打开",
       "unreachable": "无法连接到 {{hosts}}。bot 可能在那里，请在其恢复连接后重新打开链接",

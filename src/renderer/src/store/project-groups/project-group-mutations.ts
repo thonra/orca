@@ -20,6 +20,12 @@ import { getRepoExecutionHostId } from '../../../../shared/execution-host/execut
 import type { ProjectRemovalFailure, RepoSlice } from '../repos/repo-state'
 import { applyProjectGroupDeleteCascade } from './project-group-removal-state'
 import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
+import { claimHostCatalogFence } from '../host-catalog/host-catalog-fence'
+import {
+  botProjectGroupKey,
+  projectGroupRef,
+  pruneBotProjectGroups
+} from '../../../../shared/bots/bot-project-groups'
 
 export function createProjectGroupMutationActions(
   set: Parameters<StateCreator<AppState>>[0],
@@ -59,6 +65,7 @@ export function createProjectGroupMutationActions(
         const orderedGroup = await initializeNewRootProjectGroupOrder(target, group, get())
         const ownedGroup = adoptFromEndpoint(target, { kind: 'projectGroup', row: orderedGroup })
         const ownerHostId = getRepoExecutionHostId(ownedGroup)
+        claimHostCatalogFence(get, 'project-groups', target)
         set((s) => {
           const existing = s.projectGroups.find((entry) =>
             projectGroupMatchesOwnerHost(entry, ownedGroup.id, ownerHostId)
@@ -110,7 +117,22 @@ export function createProjectGroupMutationActions(
         if (!deleted) {
           return false
         }
-        set((s) => applyProjectGroupDeleteCascade(s, groupId, ownerHostId))
+        claimHostCatalogFence(get, 'project-groups', target)
+        set((s) => {
+          const next = applyProjectGroupDeleteCascade(s, groupId, ownerHostId)
+          const retained = new Set(next.projectGroups)
+          const deletedKeys = new Set(
+            s.projectGroups
+              .filter((group) => !retained.has(group))
+              .map((group) => botProjectGroupKey(projectGroupRef(group)))
+          )
+          return {
+            ...next,
+            botProjectGroups: pruneBotProjectGroups(s.botProjectGroups, (ref) =>
+              deletedKeys.has(botProjectGroupKey(ref))
+            )
+          }
+        })
         return true
       } catch (err) {
         console.error('Failed to delete project group:', err)

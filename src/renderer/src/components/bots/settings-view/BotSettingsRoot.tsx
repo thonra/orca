@@ -39,6 +39,7 @@ import { useBotNotificationToggles } from '../../settings/bots/use-bot-notificat
 import { botSkillSourceNames, useBotOwnSkills } from '../../settings/bots/use-bot-skill-projects'
 import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-setting'
 import { BotNameInlineEdit } from '../BotNameInlineEdit'
+import { BotProjectGroupSetting } from './BotProjectGroupSetting'
 import { BotPictureButton } from '../BotPictureButton'
 import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
 import { botAgentLabel } from '../bot-presentation'
@@ -367,6 +368,7 @@ export function BotSettingsRoot({
           page="computer"
           onOpen={() => open('computer')}
         />
+        <BotProjectGroupSetting bot={bot} />
         <SettingsInsetRow
           icon={<Activity />}
           title={t('settings.bots.active', 'Active')}

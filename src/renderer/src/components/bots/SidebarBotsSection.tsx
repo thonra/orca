@@ -14,6 +14,9 @@ import { updateBot, useBotHomeWorkspaces, useBots } from '@/lib/bot-catalog'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
+import { Button } from '@/components/ui/button'
+import { matchesBotProjectGroupFilter } from '@/lib/bot-project-group-filter'
+import { BotProjectGroupPicker } from './BotProjectGroupPicker'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import {
   folderWorkspaceKey,
@@ -58,6 +61,9 @@ export function SidebarBotsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const bots = useBots()
+  const projectGrouping = useAppStore((s) => s.botProjectGroups)
+  const setProjectGroupFilter = useAppStore((s) => s.setBotProjectGroupFilter)
+  const projectFilter = projectGrouping.filter
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
   const activeWorkspaceId = useAppStore((s) =>
@@ -86,7 +92,19 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  const entries = useBotSidebarArrangement(savedEntries)
+  const scopedEntries = useMemo(
+    () =>
+      projectFilter === 'all'
+        ? savedEntries
+        : savedEntries.filter((entry) =>
+            matchesBotProjectGroupFilter(
+              projectGrouping,
+              entry.kind === 'bot' ? entry.bot : undefined
+            )
+          ),
+    [savedEntries, projectGrouping, projectFilter]
+  )
+  const entries = useBotSidebarArrangement(scopedEntries)
   const listRef = useRef<HTMLDivElement>(null)
   // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
   // unfolded header, so a search always starts unfolded.
@@ -106,7 +124,7 @@ export function SidebarBotsSection({
   if (collapsed && newMenuOpen) {
     setNewMenuOpen(false)
   }
-  const collapseAll = useBotCollapseAll(entries, savedEntries)
+  const collapseAll = useBotCollapseAll(entries, scopedEntries)
   const facts = useBotPreviewFacts(rows)
   const preview = summarizeBotPreview(facts)
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
@@ -114,11 +132,12 @@ export function SidebarBotsSection({
     () => new Map([[ROOT_PROJECT_GROUP_HEADER_BUCKET, entries.map(({ id }) => id)]]),
     [entries]
   )
+  const completeOrder = useMemo(() => savedEntries.map(({ id }) => id), [savedEntries])
   const dragItemById = useMemo(
     () =>
       new Map<string, ProjectGroupHeaderDragItem>(
         // An entry never placed takes no order, so the first drop writes one for every entry.
-        entries.map((entry) => [
+        savedEntries.map((entry) => [
           entry.id,
           {
             parentGroupId: null,
@@ -126,11 +145,11 @@ export function SidebarBotsSection({
           }
         ])
       ),
-    [entries]
+    [savedEntries]
   )
   const commitOrder = useCallback(
     (id: string, sidebarOrder: number) => {
-      const entry = entries.find((candidate) => candidate.id === id)
+      const entry = savedEntries.find((candidate) => candidate.id === id)
       // A disconnected server's rows keep their place; a first drop doesn't write to them.
       if (
         !entry ||
@@ -147,16 +166,17 @@ export function SidebarBotsSection({
           : updateBot(entry.bot, { sidebarOrder })
       saved.catch((error: unknown) => toast.error(botErrorMessage(error)))
     },
-    [entries]
+    [savedEntries]
   )
   const drag = useFloatingProjectGroupHeaderDrag({
     sidebarProjectGroupHeaderIdsByBucket: botIdsByBucket,
+    completeOrder,
     projectGroupById: dragItemById,
     onCommitProjectGroupTabOrder: commitOrder,
     getScrollContainer: () => listRef.current
   })
   const listShown = !collapsed && entries.length > 0
-  const reveal = useBotsSidebarReveal(listRef, listShown, savedEntries, search.endForReveal)
+  const reveal = useBotsSidebarReveal(listRef, listShown, scopedEntries, search.endForReveal)
   const handleRenameFromPreview = useCallback(
     (entryKey: string) => {
       setPendingRenameKey(entryKey)
@@ -246,12 +266,17 @@ export function SidebarBotsSection({
           )
         }
       />
+      {!collapsed ? (
+        <div className="flex shrink-0 px-2 pt-1 pb-1.5">
+          <BotProjectGroupPicker sidebar value={projectFilter} onChange={setProjectGroupFilter} />
+        </div>
+      ) : null}
       <BotSidebarSearchHost
         open={searchOpen}
         regionRef={search.regionRef}
         panel={{
           entries,
-          allEntries: savedEntries,
+          allEntries: scopedEntries,
           bots,
           onSelect: search.select,
           onSupersede: search.supersede,
@@ -269,7 +294,20 @@ export function SidebarBotsSection({
             )}
           >
             {/* A room kept after its last bot went still lists, so it can be opened or deleted. */}
-            {savedEntries.length > 0 && entries.length === 0 ? (
+            {projectFilter !== 'all' && scopedEntries.length === 0 ? (
+              collapsed ? null : (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-xs text-muted-foreground">
+                  <span>
+                    {projectFilter === 'default'
+                      ? t('bots.projectGroup.emptyDefault', 'No ungrouped bots yet.')
+                      : t('bots.projectGroup.empty', 'No bots in this group yet.')}
+                  </span>
+                  <Button type="button" variant="link" size="inlineText" onClick={openNewBot}>
+                    {t('bots.section.newBot', 'New bot')}
+                  </Button>
+                </div>
+              )
+            ) : scopedEntries.length > 0 && entries.length === 0 ? (
               collapsed ? null : (
                 <div className="px-4 text-xs text-muted-foreground">
                   {t('bots.options.allHidden', 'All bots are paused and hidden.')}
@@ -336,6 +374,7 @@ export function SidebarBotsSection({
           open={newBotOpen}
           onOpenChange={setNewBotOpen}
           onCreated={onOpenBot}
+          initialProjectGroup={typeof projectFilter === 'object' ? projectFilter : undefined}
           onImport={() => setImportOpen(true)}
         />
       ) : null}

@@ -22,7 +22,7 @@ import { createBot, useHostBots } from '@/lib/bot-catalog'
 import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut'
 import { BOT_NAME_MAX_LENGTH, type Bot, type BotAgent } from '../../../../shared/bot-types'
 import { botCreateErrorMessage } from './bot-presentation'
-import { BotRunsOnPicker } from './BotRunsOnPicker'
+import { NewBotPlacementFields } from './NewBotPlacementFields'
 import { NewBotDialogFooter } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
 import { openCreatedBot } from './bot-create-open'
@@ -67,6 +67,7 @@ import {
   type NewBotShareSource
 } from './sharing/new-bot-from-share'
 import { useShareOrigin } from './sharing/NewBotFromShareParts'
+import type { BotProjectGroupRef } from '../../../../shared/bots/bot-project-groups'
 
 export function NewBotDialog({
   open,
@@ -78,6 +79,7 @@ export function NewBotDialog({
   takingOver,
   proposal,
   fromOffer,
+  initialProjectGroup,
   origin,
   returnFocusTo,
   onImport,
@@ -103,6 +105,7 @@ export function NewBotDialog({
   proposal?: BotProposal
   /** The bot-create card the proposal came from: the new bot is recorded against it. */
   fromOffer?: BotCreateParams['fromOffer']
+  initialProjectGroup?: BotProjectGroupRef
   /** Where the proposal came from ("From Support triage, for your work"), in place of the description. */
   origin?: string
   /** Opened programmatically, it has no trigger to give focus back to on Cancel; this takes its place. */
@@ -141,6 +144,9 @@ export function NewBotDialog({
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
+  const [projectGroup, setProjectGroup] = useState<BotProjectGroupRef | null>(
+    initialProjectGroup ?? null
+  )
   const trimmedName = name.trim()
   const createdBot = useRef(false)
   const picture = useNewBotPicture(
@@ -164,6 +170,7 @@ export function NewBotDialog({
 
   const close = (made?: Bot): void => {
     setSubmitted(false)
+    setProjectGroup(initialProjectGroup ?? null)
     setName(fromShare ? null : (proposal?.name ?? ''))
     setAddHostMode(null)
     setDraft(draftOf(proposal, initialPurpose))
@@ -244,6 +251,7 @@ export function NewBotDialog({
     if (!bot) {
       return
     }
+    useAppStore.getState().setBotProjectGroup(bot, projectGroup)
     // Closes once the bot exists, as a new workspace's composer does; its page opens next and shows
     // its agent starting.
     createdBot.current = true
@@ -367,7 +375,7 @@ export function NewBotDialog({
                 />
               )}
             </div>
-            <BotRunsOnPicker
+            <NewBotPlacementFields
               hostChoice={hostChoice}
               setup={agentSetup.setup}
               model={menu.model}
@@ -377,6 +385,9 @@ export function NewBotDialog({
               chatDefault={agentSetup.chatDefault}
               onAddHost={hosts ? undefined : setAddHostMode}
               showSubmitFeedback={submitted}
+              projectGroup={projectGroup}
+              onProjectGroupChange={setProjectGroup}
+              creating={creating}
             />
             {template ? <NewBotTakesOver worktrees={proposal?.worktrees} /> : null}
             {template ? (
