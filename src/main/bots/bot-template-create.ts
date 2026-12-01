@@ -71,7 +71,14 @@ export function botTemplateCreation(
   return {
     params: { ...params, agent },
     origin: { templateId: template.id },
-    finish: (bot) => applyBotPackage(deps, bot, templatePackage(template, fromTemplate.skills))
+    finish: (bot) =>
+      applyBotPackage(
+        deps,
+        bot,
+        templatePackage(template, fromTemplate.skills),
+        undefined,
+        params.smart ? 'resume' : 'rollback'
+      )
   }
 }
 

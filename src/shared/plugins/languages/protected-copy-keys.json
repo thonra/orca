@@ -896,6 +896,7 @@
     "bots.new.create",
     "bots.new.fromTemplate",
     "bots.new.name",
+    "bots.new.smart.retryCreate",
     "bots.new.title",
     "bots.new.useChatDefaults",
     "bots.new.usingChatDefault",

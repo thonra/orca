@@ -10,12 +10,14 @@ import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-te
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
 
+import { createSmartBot } from './bots-smart-create'
+
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
   permission: 'workspace',
   params: BotCreate,
   handler: async (
-    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params },
+    { handOff, takingOver, fromOffer, fromShare, fromTemplate, smart, ...params },
     context
   ) => {
     const { runtime } = context
@@ -25,6 +27,12 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (smart) {
+      if (fromOffer || fromShare || handOff || takingOver || params.importFrom || !params.seed) {
+        throw new InvalidArgumentError('Smart creates a new bot from a reviewed draft.')
+      }
+      return { bot: await createSmartBot(runtime, { ...params, fromTemplate, smart }) }
+    }
     let bot
     if (fromShare) {
       bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })

@@ -17,17 +17,17 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   PROJECT_GROUP_DRAFT_AGENTS,
-  PROJECT_GROUP_CONVERSATION_WINDOW,
   projectGroupDraftSource,
   type ProjectGroupDraft,
   type ProjectGroupDraftAgent,
   type ProjectGroupDraftResult
 } from '../../../../../shared/project/groups/project-group-draft'
+import { draftConversationHistory } from '../../../../../shared/text-generation/draft-generation'
 import type { BookmarkPage } from '../../../../../shared/project/bookmarks/bookmark-contract'
 import {
-  ProjectGroupDraftConversation,
-  type ProjectGroupConversationMessage
-} from './ProjectGroupDraftConversation'
+  DraftConversation,
+  type DraftConversationMessage
+} from '@/components/creation/DraftConversation'
 
 const agentNames: Record<ProjectGroupDraftAgent, string> = { codex: 'Codex', claude: 'Claude Code' }
 
@@ -49,7 +49,7 @@ export function ProjectGroupDraftPopover({
   const sourceRef = useRef<HTMLTextAreaElement>(null)
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
-  const [messages, setMessages] = useState<ProjectGroupConversationMessage[]>([])
+  const [messages, setMessages] = useState<DraftConversationMessage[]>([])
   const [pendingLinks, setPendingLinks] = useState<BookmarkPage[]>([])
   const [selected, setSelected] = useState<ProjectGroupDraftAgent | null>(null)
   const [pending, setPending] = useState(false)
@@ -130,7 +130,7 @@ export function ProjectGroupDraftPopover({
             agent,
             requestId,
             source,
-            history: refinementHistory(messages),
+            history: draftConversationHistory(messages),
             currentDraft
           })
           if (active.current !== requestId) {
@@ -207,7 +207,7 @@ export function ProjectGroupDraftPopover({
           }}
         >
           <div className="space-y-3 p-3">
-            <ProjectGroupDraftConversation
+            <DraftConversation
               messages={messages}
               source={source}
               pending={pending}
@@ -289,16 +289,4 @@ export function ProjectGroupDraftPopover({
       ) : null}
     </div>
   )
-}
-
-function refinementHistory(messages: readonly ProjectGroupConversationMessage[]) {
-  if (!messages.length) {
-    return []
-  }
-  return [
-    messages[0],
-    ...messages
-      .slice(Math.max(1, messages.length - PROJECT_GROUP_CONVERSATION_WINDOW + 1))
-      .map(({ role, text }) => ({ role, text: text.slice(0, 1600) }))
-  ]
 }

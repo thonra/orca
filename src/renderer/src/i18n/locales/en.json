@@ -28133,7 +28133,29 @@
       },
       "hostSleeping": "Sleeping · wakes when used",
       "wslWaking": "Waking {{distro}}…",
-      "hostWaking": "Waking…"
+      "hostWaking": "Waking…",
+      "smart": {
+        "retryCreate": "Retry creation",
+        "suggestions": "Automation suggestions",
+        "suggestion": "Suggestion {{number}}",
+        "templatePackage": "Template package",
+        "noPackage": "None",
+        "noTemplateSupport": "Skills and schedules require a newer Orca on this computer.",
+        "soul": "Initial SOUL.md",
+        "resetSoul": "Use proposal text",
+        "failed": "Couldn’t draft a reply. Try again or edit the bot manually.",
+        "goal": "What should this bot do?",
+        "discard": "Discard draft",
+        "stop": "Stop",
+        "keptEdits": "Kept the edits you made while the agent was replying.",
+        "draftModel": "Model",
+        "defaultModel": "Default",
+        "botAgent": "Bot agent",
+        "retrySameHost": "Retry checks the original computer for this creation.",
+        "hostFallback": "Choose a computer that supports this draft, or discard it to create manually.",
+        "required": "Add an identity and initial SOUL.md.",
+        "scheduleDestination": "{{what}} · Bot chat"
+      }
     },
     "section": {
       "scrollLeft": "Scroll left · {{amount}} hidden",
