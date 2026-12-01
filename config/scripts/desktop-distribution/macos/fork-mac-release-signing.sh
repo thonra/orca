@@ -32,24 +32,40 @@ verify_notary_inputs() {
 }
 
 verify_developer_id() {
-  local target=$1 details requirement runtime_flags='flags=0x[[:xdigit:]]+\(([^)]*,)?runtime[,)]'
-  shift
+  local target=$1 hardened_runtime=$2 details requirement runtime_flags='flags=0x[[:xdigit:]]+\(([^)]*,)?runtime[,)]'
+  shift 2
   # Apple TN3127 distinguishes Developer ID Application from other Apple certificates.
   requirement="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\""
-  codesign --verify --strict -R "=$requirement" "$@" "$target"
-  details=$(codesign --display --verbose=4 "$target" 2>&1)
+  codesign --verify --strict -R "=$requirement" "$@" "$target" ||
+    fail "Invalid Developer ID signature for $target"
+  details=$(codesign --display --verbose=4 "$target" 2>&1) ||
+    fail "Could not read the signature for $target"
   [[ "$details" == *$'\nTimestamp='* ]] || fail "Missing secure signature timestamp for $target"
-  if [[ "$target" == *.app ]]; then
+  if [[ "$hardened_runtime" == true ]]; then
     [[ "$details" =~ $runtime_flags ]] ||
       fail "Missing hardened runtime for $target"
   fi
 }
 
 cleanup() {
+  local status=$? cleanup_failed=0
   if [[ -n ${keychain:-} ]] && ! security delete-keychain "$keychain" >/dev/null 2>&1; then
-    printf '::warning::Could not delete the temporary signing keychain via security. Removing its directory.\n' >&2
+    printf '::error::Could not delete the temporary signing keychain via security.\n' >&2
+    cleanup_failed=1
   fi
-  rm -rf "$private_dir"
+  if [[ ${restore_keychains:-} == 1 ]] &&
+    ! security list-keychains -d user -s ${original_keychains[@]+"${original_keychains[@]}"} >/dev/null 2>&1; then
+    printf '::error::Could not restore the runner keychain search list.\n' >&2
+    cleanup_failed=1
+  fi
+  if ! rm -rf "$private_dir"; then
+    printf '::error::Could not remove the temporary signing directory.\n' >&2
+    cleanup_failed=1
+  fi
+  if [[ "$status" == 0 ]]; then
+    status=$cleanup_failed
+  fi
+  exit "$status"
 }
 
 make_private_dir() {
@@ -57,6 +73,60 @@ make_private_dir() {
   trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
+}
+
+save_keychain_search_list() {
+  local entry entries quoted_path='^[[:space:]]*"(.+)"[[:space:]]*$'
+  entries=$(security list-keychains -d user 2>/dev/null) ||
+    fail 'Could not read the runner keychain search list.'
+  original_keychains=()
+  while IFS= read -r entry; do
+    if [[ -n "$entry" ]]; then
+      [[ "$entry" =~ $quoted_path ]] || fail 'Unexpected runner keychain search list format.'
+      original_keychains+=("${BASH_REMATCH[1]}")
+    fi
+  done < <(printf '%s\n' "$entries")
+  restore_keychains=1
+}
+
+ensure_developer_id_intermediate() {
+  local certificate="$private_dir/DeveloperIDG2CA.cer"
+  local fingerprint=f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
+  if security find-certificate -a -Z -c 'Developer ID Certification Authority' 2>/dev/null |
+    awk -v expected="$fingerprint" '$1 == "SHA-256" && $2 == "hash:" && tolower($3) == expected { found = 1 } END { exit !found }'; then
+    return
+  fi
+
+  # Apple PKI publishes this intermediate. System anchors still determine trust.
+  curl --proto '=https' --tlsv1.2 -fsS --connect-timeout 10 --max-time 30 \
+    https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$certificate" ||
+    fail 'Could not download the Apple Developer ID G2 intermediate.'
+  printf '%s  %s\n' "$fingerprint" "$certificate" | shasum -a 256 -c >/dev/null 2>&1 ||
+    fail 'The Apple Developer ID G2 intermediate did not match its pinned SHA-256.'
+  security verify-cert -q -c "$certificate" -p basic >/dev/null 2>&1 ||
+    fail 'The system could not validate the Apple Developer ID G2 intermediate.'
+  security import "$certificate" -t cert -f x509 -k "$keychain" >/dev/null 2>&1 ||
+    fail 'Could not import the Apple Developer ID G2 intermediate into the temporary keychain.'
+}
+
+probe_signing_identity() {
+  local identity=$1 probe="$private_dir/signing-probe" log="$private_dir/probe.log"
+  cp /usr/bin/true "$probe"
+  # Match the standalone helper signing options used by afterPack.
+  if ! codesign --force --sign "$identity" --keychain "$keychain" --options runtime --timestamp "$probe" > "$log" 2>&1; then
+    if grep -qi 'timestamp' "$log"; then
+      fail 'Developer ID probe failed to obtain a secure timestamp. Check the Apple timestamp service.'
+    elif grep -qi 'build chain' "$log"; then
+      fail 'Developer ID probe could not build the signing certificate chain.'
+    elif grep -Eqi 'could not be found in the keychain|interaction is not allowed|errSecInternalComponent' "$log"; then
+      fail 'Developer ID probe could not use the signing identity. Check the keychain search list, private key access, and certificate chain.'
+    fi
+    fail 'Developer ID probe failed while signing the scratch Mach-O.'
+  fi
+  if ! (verify_developer_id "$probe" true) > "$log" 2>&1; then
+    fail 'Developer ID probe signature failed verification. Check the team, certificate chain, hardened runtime, and secure timestamp.'
+  fi
+  printf '%s\n' 'Developer ID probe passed signature, team, hardened runtime, and timestamp verification.'
 }
 
 package_and_sign() {
@@ -69,6 +139,7 @@ package_and_sign() {
 
   local keychain_password identities identity
   local -a matches
+  save_keychain_search_list
   keychain="$private_dir/signing.keychain-db"
   keychain_password=$(openssl rand -hex 32)
   security create-keychain -p "$keychain_password" "$keychain"
@@ -79,8 +150,14 @@ package_and_sign() {
   fi
   rm -f "$private_dir/identity.p12"
   unset CSC_KEY_PASSWORD
-  security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null 2>&1 ||
+    fail 'Could not authorize Apple code signing tools to use the temporary private key.'
   unset keychain_password
+
+  # codesign uses the search list to construct the chain even with --keychain.
+  security list-keychains -d user -s "$keychain" ${original_keychains[@]+"${original_keychains[@]}"} >/dev/null 2>&1 ||
+    fail 'Could not add the temporary signing keychain to the runner search list.'
+  ensure_developer_id_intermediate
 
   identities=$(security find-identity -v -p codesigning "$keychain")
   # Limit selection to one usable Developer ID Application identity from this team in this keychain.
@@ -93,17 +170,18 @@ package_and_sign() {
   [[ ${#matches[@]} == 1 && ${matches[0]} =~ ^[A-F0-9]{40}$ ]] ||
     fail 'The .p12 must contain one valid Developer ID Application identity for APPLE_TEAM_ID. Check the team, private key, and certificate expiration.'
 
+  probe_signing_identity "${matches[0]}"
   CSC_KEYCHAIN="$keychain" CSC_NAME="${matches[0]}" pnpm exec electron-builder \
     --config config/electron-builder.config.cjs --mac dmg --arm64 --publish never \
     --config.directories.output="$RUNNER_TEMP/fork-release-build"
-  verify_developer_id "$RUNNER_TEMP/fork-release-build/mac-arm64/Orca.app" --deep
+  verify_developer_id "$RUNNER_TEMP/fork-release-build/mac-arm64/Orca.app" true --deep
   codesign --sign "${matches[0]}" --keychain "$keychain" --timestamp "$dmg"
-  verify_developer_id "$dmg"
+  verify_developer_id "$dmg" false
 }
 
 notarize() {
   verify_notary_inputs
-  verify_developer_id "$dmg"
+  verify_developer_id "$dmg" false
   make_private_dir
   local api_key="$private_dir/AuthKey.p8" id status
   if ! printf '%s' "$APPLE_API_KEY_BASE64" | base64 -D > "$api_key" 2>/dev/null ||
@@ -146,11 +224,11 @@ case ${1:-} in
       notarize) notarize ;;
       verify-dmg)
         xcrun stapler validate "$dmg"
-        verify_developer_id "$dmg"
+        verify_developer_id "$dmg" false
         spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
         ;;
       verify-app)
-        verify_developer_id "${2:?}" --deep
+        verify_developer_id "${2:?}" true --deep
         spctl --assess --type execute --verbose=2 "$2"
         ;;
     esac
