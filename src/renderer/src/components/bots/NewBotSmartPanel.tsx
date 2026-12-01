@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ArrowUp, Square, X } from 'lucide-react'
 import { DraftConversation } from '@/components/creation/DraftConversation'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { readNativeDetectedAgents } from '@/store/slices/agent-inventory/local-detected-agent-store-state'
-import { DRAFT_AGENTS, type DraftAgent } from '../../../../shared/text-generation/draft-generation'
+import { DRAFT_AGENTS } from '../../../../shared/text-generation/draft-generation'
 import { getCommitMessageAgentSpec } from '../../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type {
   BotSmartDraftRequest,
@@ -52,13 +52,12 @@ export function NewBotSmartPanel({
   const ensureAgents = useAppStore((state) => state.ensureNativeDetectedAgents)
   const disabledAgents = useAppStore((state) => state.settings?.disabledTuiAgents)
   const defaultAgent = useAppStore((state) => state.settings?.defaultTuiAgent)
-  const [selected, setSelected] = useState<DraftAgent | undefined>()
-  const [models, setModels] = useState<Partial<Record<DraftAgent, string>>>({})
   const agents = DRAFT_AGENTS.filter(
     (agent) => detected?.includes(agent) && !disabledAgents?.includes(agent)
   )
-  const agent = agents.find((choice) => choice === (selected ?? defaultAgent)) ?? agents[0]
-  const model = agent ? models[agent] : undefined
+  const agent =
+    agents.find((choice) => choice === (smart.selectedAgent ?? defaultAgent)) ?? agents[0]
+  const model = agent ? smart.models[agent] : undefined
   const spec = agent ? getCommitMessageAgentSpec(agent) : undefined
 
   useEffect(() => {
@@ -158,7 +157,9 @@ export function NewBotSmartPanel({
             <Select
               value={agent}
               disabled={smart.pending}
-              onValueChange={(value) => setSelected(agents.find((entry) => entry === value))}
+              onValueChange={(value) =>
+                smart.setSelectedAgent(agents.find((entry) => entry === value))
+              }
             >
               <SelectTrigger id={providerLabel} className="w-full">
                 <SelectValue />
@@ -178,10 +179,7 @@ export function NewBotSmartPanel({
               value={model ?? DEFAULT_MODEL}
               disabled={smart.pending}
               onValueChange={(value) =>
-                setModels((previous) => ({
-                  ...previous,
-                  [agent]: value === DEFAULT_MODEL ? undefined : value
-                }))
+                smart.setModel(agent, value === DEFAULT_MODEL ? undefined : value)
               }
             >
               <SelectTrigger id={modelLabel} className="w-full">

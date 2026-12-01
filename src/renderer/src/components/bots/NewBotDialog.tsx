@@ -210,9 +210,9 @@ export function NewBotDialog({
     const made = fromShare
       ? null
       : (smart.proposal ?? editedProposal(proposal, draft, trimmedName, t))
-    const smartRequest = smart.start(agentSetup.setup, picture)
     let bot: Bot | null
     try {
+      const smartRequest = smart.start(agentSetup.setup, picture)
       if (fromShare) {
         const { setup, intent } = agentSetup
         bot = await follow(
@@ -220,7 +220,9 @@ export function NewBotDialog({
         )
       } else if (smartRequest) {
         bot = await follow(
-          createBot(smartRequest.hostId, smartRequest.params).then(picture.saveUpload)
+          createBot(smartRequest.hostId, smartRequest.params, smartRequest.options).then(
+            picture.saveUpload
+          )
         )
       } else {
         const offerHere = hostId === (offerHostId ?? LOCAL_EXECUTION_HOST_ID)

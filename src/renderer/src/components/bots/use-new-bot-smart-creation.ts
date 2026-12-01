@@ -1,6 +1,14 @@
 import { useRef, useState } from 'react'
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { BOTS_SMART_CREATE_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import { pairedBotHostStatus } from '@/lib/bot-host-capability'
+import { botHostTarget } from '@/lib/bot-hosts'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import type { createBot } from '@/lib/bot-catalog'
+import { captureBotReadAuthority } from './bot-read-authority'
+import {
+  BOTS_SMART_CREATE_RUNTIME_CAPABILITY,
+  BOTS_TEMPLATES_RUNTIME_CAPABILITY
+} from '../../../../shared/bot-runtime-capabilities'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import {
@@ -15,6 +23,12 @@ import { useNewBotSmart } from './use-new-bot-smart'
 import type { NewBotDraft } from './new-bot-draft'
 import type { BotAgentSetup } from './BotAgentLaunchPicker'
 import type { NewBotPicture } from './use-new-bot-picture'
+
+type SmartCreateRequest = {
+  hostId: ExecutionHostId
+  params: BotCreateParams
+  options: Parameters<typeof createBot>[2]
+}
 
 export type SmartAutomationSuggestion = { id: string; text: string }
 
@@ -41,7 +55,7 @@ export function useNewBotSmartCreation({
   const [soul, setSoul] = useState<string>()
   const [packageId, setPackageId] = useState<string>()
   const [smartSkills, setSmartSkills] = useState<ReadonlySet<BotTemplateSkill>>(() => new Set())
-  const smartRequest = useRef<{ hostId: ExecutionHostId; params: BotCreateParams } | null>(null)
+  const smartRequest = useRef<SmartCreateRequest | null>(null)
   const [retryingSmart, setRetryingSmart] = useState(false)
   const smartTemplate = botTemplate(packageId) ?? undefined
   const trimmedName = name.trim()
@@ -108,20 +122,18 @@ export function useNewBotSmartCreation({
 
   const start = (setup: BotAgentSetup, { avatar, avatarColor, avatarOutfit }: NewBotPicture) => {
     if (!smartRequest.current && smartProposal) {
-      smartRequest.current = {
-        hostId,
-        params: {
-          ...proposalCreateParams(smartProposal, setup.agent, {
-            templatePackages,
-            skills: [...smartSkills]
-          }),
-          ...setup,
-          avatar,
-          avatarColor,
-          avatarOutfit,
-          smart: { requestId: createNonSecureContextUuid(), soul }
-        }
+      const params: BotCreateParams = {
+        ...proposalCreateParams(smartProposal, setup.agent, {
+          templatePackages,
+          skills: [...smartSkills]
+        }),
+        ...setup,
+        avatar,
+        avatarColor,
+        avatarOutfit,
+        smart: { requestId: createNonSecureContextUuid(), soul }
       }
+      smartRequest.current = { hostId, params, options: smartCreateOptions(hostId, params) }
     }
     return smartRequest.current
   }
@@ -183,6 +195,33 @@ export function useNewBotSmartCreation({
         smart.edited()
         setSoul(next)
       }
+    }
+  }
+}
+
+function smartCreateOptions(
+  hostId: ExecutionHostId,
+  params: BotCreateParams
+): SmartCreateRequest['options'] {
+  const authority = captureBotReadAuthority(botHostTarget(hostId))
+  if (authority.kind === 'local') {
+    return
+  }
+  const verified = pairedBotHostStatus(hostId, readRuntimeStatuses())
+  if (authority.kind !== 'environment' || !verified) {
+    throw new Error('runtime_unavailable')
+  }
+  return {
+    expectedEnvironmentPairingRevision: authority.pairingRevision,
+    expectedEnvironmentRuntimeId: verified.runtimeId,
+    paramsForStatus: (status) => {
+      if (
+        !status?.capabilities?.includes(BOTS_SMART_CREATE_RUNTIME_CAPABILITY) ||
+        (params.fromTemplate && !status.capabilities.includes(BOTS_TEMPLATES_RUNTIME_CAPABILITY))
+      ) {
+        throw new Error('runtime_unavailable')
+      }
+      return params
     }
   }
 }

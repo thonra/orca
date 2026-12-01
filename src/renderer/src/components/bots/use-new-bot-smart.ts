@@ -15,6 +15,8 @@ import type {
 export function useNewBotSmart() {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
+  const [selectedAgent, setSelectedAgent] = useState<DraftAgent>()
+  const [models, setModels] = useState<Partial<Record<DraftAgent, string>>>({})
   const [messages, setMessages] = useState<DraftConversationMessage[]>([])
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<DraftGenerationFailure['status'] | null>(null)
@@ -45,6 +47,8 @@ export function useNewBotSmart() {
     changeOpen(false)
     setSource('')
     setMessages([])
+    setSelectedAgent(undefined)
+    setModels({})
     setFailure(null)
     setStale(false)
   }
@@ -121,6 +125,11 @@ export function useNewBotSmart() {
       setFailure(null)
     },
     messages,
+    selectedAgent,
+    setSelectedAgent,
+    models,
+    setModel: (agent: DraftAgent, model?: string) =>
+      setModels((previous) => ({ ...previous, [agent]: model })),
     pending,
     failure,
     stale,
