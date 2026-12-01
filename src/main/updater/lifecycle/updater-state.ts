@@ -69,7 +69,12 @@ export abstract class UpdaterState {
   }
 
   protected get canUsePackagedUpdater(): boolean {
-    return app.isPackaged && (!this.isForkMacRelease || this.forkMacUpdateVersion !== null)
+    // The serve supervisor verifies the embedded upstream version across replacement.
+    return (
+      app.isPackaged &&
+      (!this.isForkMacRelease ||
+        (this.updateInstallMode === 'interactive' && this.forkMacUpdateVersion !== null))
+    )
   }
 
   protected get updateVersion(): string {
