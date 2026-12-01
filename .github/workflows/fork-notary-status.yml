@@ -1,0 +1,37 @@
+name: Fork Notary Status
+
+on:
+  workflow_dispatch:
+    inputs:
+      submission_id:
+        description: UUID of an existing Apple notarization submission
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
+      github.ref == 'refs/heads/main'
+    name: Check existing Apple submission
+    runs-on: macos-15
+    timeout-minutes: 5
+    environment:
+      name: fork-release
+      deployment: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Look up Apple notarization status
+        env:
+          SUBMISSION_ID: ${{ inputs.submission_id }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash config/scripts/desktop-distribution/macos/fork-mac-release-signing.sh status "$SUBMISSION_ID"

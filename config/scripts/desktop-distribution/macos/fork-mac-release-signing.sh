@@ -2,6 +2,7 @@
 set +x
 set -euo pipefail
 umask 077
+uuid_pattern='^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$'
 
 fail() {
   printf '::error::%s\n' "$1" >&2
@@ -27,7 +28,7 @@ verify_team_id() {
 verify_notary_inputs() {
   require_values APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER
   [[ "$APPLE_API_KEY_ID" =~ ^[A-Za-z0-9]{10,}$ ]] || fail 'APPLE_API_KEY_ID must be an App Store Connect API Key ID.'
-  [[ "$APPLE_API_ISSUER" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] ||
+  [[ "$APPLE_API_ISSUER" =~ $uuid_pattern ]] ||
     fail 'APPLE_API_ISSUER must be the App Store Connect Team API issuer UUID.'
 }
 
@@ -179,33 +180,114 @@ package_and_sign() {
   verify_developer_id "$dmg" false
 }
 
-notarize() {
+prepare_notary_auth() {
   verify_notary_inputs
-  verify_developer_id "$dmg" false
   make_private_dir
-  local api_key="$private_dir/AuthKey.p8" id status
+  local api_key="$private_dir/AuthKey.p8"
   if ! printf '%s' "$APPLE_API_KEY_BASE64" | base64 -D > "$api_key" 2>/dev/null ||
     ! openssl pkey -in "$api_key" -passin pass: -noout >/dev/null 2>&1; then
     fail 'APPLE_API_KEY_BASE64 must contain the base64-encoded App Store Connect Team API .p8.'
   fi
   unset APPLE_API_KEY_BASE64
-  local -a auth=(--key "$api_key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+  notary_auth=(--key "$api_key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
   unset APPLE_API_KEY_ID APPLE_API_ISSUER
-  if ! xcrun notarytool submit "$dmg" "${auth[@]}" --output-format json > "$private_dir/submission.json" 2>/dev/null; then
+  notarytool=$(xcrun --find notarytool 2>/dev/null) || fail 'Could not locate Xcode notarytool.'
+}
+
+run_notarytool() {
+  local seconds=$1
+  shift
+  # Bound the process as well as notarytool's polling window.
+  /usr/bin/perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" "$notarytool" "$@" "${notary_auth[@]}"
+}
+
+read_notary_status() {
+  jq -ers --arg id "$1" '
+    select(length == 1) | .[0] |
+    select((.id | ascii_downcase) == ($id | ascii_downcase)) | .status |
+    select(. == "Accepted" or . == "In Progress" or . == "Invalid" or . == "Rejected")
+  ' "$2" 2>/dev/null
+}
+
+query_notary_status() {
+  local id=$1 status error_log="$private_dir/info.stderr"
+  if ! run_notarytool 60 info "$id" --output-format json > "$private_dir/info.json" 2> "$error_log"; then
+    if grep -Eqi 'unauthori[sz]ed|forbidden|invalid credentials|HTTP.*40[13]' "$error_log"; then
+      fail "Apple status lookup failed for $id due to authorization. Check the Team API key and access to this submission."
+    elif grep -Eqi 'timed? ?out|network|connection|resolve host' "$error_log"; then
+      fail "Apple status lookup failed for $id due to a network error. The Apple verdict is unknown."
+    fi
+    fail "Could not query Apple status for $id. The Apple verdict is unknown."
+  fi
+  status=$(read_notary_status "$id" "$private_dir/info.json") ||
+    fail "Apple returned an unrecognized status response for $id. The Apple verdict is unknown."
+  printf '%s\n' "$status"
+}
+
+report_notary_rejection() {
+  local id=$1 log="$private_dir/notary-log.json"
+  if run_notarytool 60 log "$id" > "$log" 2>/dev/null &&
+    jq -ce '
+      def clipped: if type == "string" then .[0:512] else null end;
+      {statusCode: (if (.statusCode | type) == "number" then .statusCode else null end),
+       statusSummary: (.statusSummary | clipped),
+       issues: [(.issues // [])[:20][] | {severity: (.severity | clipped), path: (.path | clipped), message: (.message | clipped)}]}
+    ' "$log" 2>/dev/null; then
+    return
+  fi
+  printf '%s\n' "::warning::Apple rejection details were unavailable for $id. Use notarytool log with the same submission ID."
+}
+
+notary_status() {
+  local id=$1 status
+  [[ "$id" =~ $uuid_pattern ]] || fail 'The Apple notarization submission ID must be a UUID.'
+  prepare_notary_auth
+  status=$(query_notary_status "$id") || exit 1
+  jq -cn --arg id "$id" --arg status "$status" '{id: $id, status: $status}'
+}
+
+notarize() {
+  local id status wait_seconds
+  [[ ${NOTARY_WAIT_UNTIL:-} =~ ^[1-9][0-9]{9}$ ]] ||
+    fail 'The fork release did not supply a valid notarization deadline.'
+  verify_developer_id "$dmg" false
+  prepare_notary_auth
+  wait_seconds=$((NOTARY_WAIT_UNTIL - $(date +%s)))
+  (( wait_seconds > 0 )) || fail 'The notarization budget elapsed before submission.'
+  if ! run_notarytool "$wait_seconds" submit "$dmg" --output-format json > "$private_dir/submission.json" 2>/dev/null; then
     fail 'Apple submission failed. Check the Team API key, issuer, access, and Apple service status. Check notarytool history before retrying.'
   fi
   id=$(plutil -extract id raw -o - "$private_dir/submission.json" 2>/dev/null) ||
     fail 'Apple did not return a notarization submission ID. Check notarytool history before retrying.'
-  [[ "$id" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] ||
+  [[ "$id" =~ $uuid_pattern ]] ||
     fail 'Apple did not return a valid notarization submission ID.'
   printf 'Apple notarization submission %s\n' "$id"
-  if ! xcrun notarytool wait "$id" "${auth[@]}" --timeout 30m --output-format json > "$private_dir/result.json" 2>/dev/null; then
-    fail "Apple notarization check failed for $id. Check notarytool info and log before retrying."
+  if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+    printf 'Apple notarization submission `%s`\n' "$id" >> "$GITHUB_STEP_SUMMARY"
   fi
-  status=$(plutil -extract status raw -o - "$private_dir/result.json" 2>/dev/null) ||
-    fail "Apple did not return a status for submission $id. Check notarytool info and log."
-  [[ "$status" == Accepted ]] || fail "Apple did not accept submission $id. Check notarytool info and log."
-  rm -f "$api_key"
+
+  wait_seconds=$((NOTARY_WAIT_UNTIL - $(date +%s)))
+  if (( wait_seconds > 3600 )); then wait_seconds=3600; fi
+  status=
+  if (( wait_seconds > 0 )); then
+    if ! run_notarytool "$((wait_seconds + 10))" wait "$id" --timeout "${wait_seconds}s" --output-format json > "$private_dir/result.json" 2>/dev/null; then
+      printf 'Notarytool wait ended with an error for %s. Checking the Apple status.\n' "$id"
+    fi
+    status=$(read_notary_status "$id" "$private_dir/result.json") || status=
+  fi
+  if [[ -z "$status" || "$status" == 'In Progress' ]]; then
+    status=$(query_notary_status "$id") || exit 1
+  fi
+  printf 'Apple notarization status for %s: %s\n' "$id" "$status"
+  case "$status" in
+    Accepted) ;;
+    Invalid|Rejected)
+      report_notary_rejection "$id"
+      fail "Apple returned $status for submission $id."
+      ;;
+    'In Progress') fail "Apple is still processing submission $id. Use Fork Notary Status to check it later." ;;
+  esac
+  rm -f "$private_dir/AuthKey.p8"
 
   xcrun stapler staple "$dmg"
 }
@@ -216,6 +298,7 @@ case ${1:-} in
     verify_team_id
     verify_notary_inputs
     ;;
+  status) notary_status "${2:-}" ;;
   package|notarize|verify-dmg|verify-app)
     verify_team_id
     dmg="${RUNNER_TEMP:?}/fork-release-build/orca-macos-arm64.dmg"
@@ -233,5 +316,5 @@ case ${1:-} in
         ;;
     esac
     ;;
-  *) fail 'Expected preflight, package, notarize, verify-dmg, or verify-app.' ;;
+  *) fail 'Expected preflight, package, notarize, status, verify-dmg, or verify-app.' ;;
 esac
