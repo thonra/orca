@@ -63,12 +63,17 @@ export async function runDraftGeneration(
         },
         prompt,
         spawnAgent: spawnSourceControlAgent,
+        requireRequestedModel: model !== undefined,
         shouldExecute: () => !signal.aborted
       })
-      if (signal.aborted || !result.success) {
-        return !result.success && result.errorCode === 'timedOut' && !cancellation.aborted
-          ? { status: 'timed-out' }
-          : failure()
+      if (signal.aborted) {
+        return failure()
+      }
+      if (!result.success) {
+        if (result.errorCode === 'planModelUnavailable') {
+          return { status: 'model-unavailable' }
+        }
+        return result.errorCode === 'timedOut' ? { status: 'timed-out' } : failure()
       }
       return { status: 'ready', output: result.rawOutput }
     } finally {

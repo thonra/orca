@@ -26,7 +26,6 @@ export function useCreationDraft<Input extends object, Draft>(
 ) {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
-  const [selectedAgent, setSelectedAgent] = useState<DraftAgent>()
   const [models, setModels] = useState<Partial<Record<DraftAgent, string>>>({})
   const [messages, setMessages] = useState<DraftConversationMessage[]>([])
   const [pending, setPending] = useState(false)
@@ -58,7 +57,6 @@ export function useCreationDraft<Input extends object, Draft>(
     changeOpen(false)
     setSource('')
     setMessages([])
-    setSelectedAgent(undefined)
     setModels({})
     setFailure(null)
     setStale(false)
@@ -141,8 +139,6 @@ export function useCreationDraft<Input extends object, Draft>(
       setFailure(null)
     },
     messages,
-    selectedAgent,
-    setSelectedAgent,
     models,
     setModel: (agent: DraftAgent, model?: string) =>
       setModels((previous) => ({ ...previous, [agent]: model })),

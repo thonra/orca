@@ -5,6 +5,11 @@ export const DRAFT_SOURCE_LIMIT = 12_000
 export const DRAFT_AGENTS = ['codex', 'claude'] as const
 export const DRAFT_CONVERSATION_WINDOW = 8
 export type DraftAgent = (typeof DRAFT_AGENTS)[number]
+export type SmartDraftGlobalSettings = { smartDraftAgent?: DraftAgent }
+
+export function normalizeDraftAgent(value: unknown): DraftAgent | undefined {
+  return DRAFT_AGENTS.find((agent) => agent === value)
+}
 
 const draftGenerationMessageSchema = lazyZodSchema(() =>
   z.object({
@@ -25,7 +30,9 @@ export const draftGenerationRequestSchema = lazyZodSchema(() =>
 
 export type DraftGenerationMessage = z.infer<typeof draftGenerationMessageSchema>
 export type DraftGenerationRequest = z.infer<typeof draftGenerationRequestSchema>
-export type DraftGenerationFailure = { status: 'unavailable' | 'timed-out' | 'canceled' | 'failed' }
+export type DraftGenerationFailure = {
+  status: 'unavailable' | 'model-unavailable' | 'timed-out' | 'canceled' | 'failed'
+}
 
 export function draftConversationHistory(messages: readonly DraftGenerationMessage[]) {
   const first = messages[0]

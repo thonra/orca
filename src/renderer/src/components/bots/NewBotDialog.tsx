@@ -309,13 +309,14 @@ export function NewBotDialog({
             inert={smart.retrying || (smart.active && creating)}
             className={cn(
               'grid min-h-0 grid-rows-[minmax(0,1fr)]',
-              smartOpen && 'gap-4 max-sm:block sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]'
+              smartOpen &&
+                'gap-4 max-sm:flex max-sm:flex-col sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]'
             )}
           >
             <div
               className={cn(
                 '-mx-5 -mt-1 min-h-0 space-y-4 overflow-x-hidden overflow-y-auto px-5 pt-1 scrollbar-sleek',
-                smartOpen && 'max-sm:overflow-visible sm:me-0 sm:pe-1'
+                smartOpen && 'max-sm:shrink-0 max-sm:overflow-visible sm:me-0 sm:pe-1'
               )}
             >
               {/* The nudge reads this computer's other apps, so it shows only while this computer is picked. */}
@@ -400,9 +401,7 @@ export function NewBotDialog({
               ) : null}
               {smart.active ? <NewBotSmartFields {...smart.review} hostLabel={label} /> : null}
             </div>
-            {smartOpen ? (
-              <NewBotSmartPanel {...smart.panel} agentSetup={agentSetup} menu={menu} />
-            ) : null}
+            {smartOpen ? <NewBotSmartPanel {...smart.panel} /> : null}
           </div>
           <NewBotSmartStatus smart={smart} submitted={submitted} />
           <NewBotDialogFooter

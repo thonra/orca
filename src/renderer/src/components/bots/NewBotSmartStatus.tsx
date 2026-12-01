@@ -1,5 +1,4 @@
-import { Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { SmartDraftTrigger } from '@/components/creation/SmartDraftTrigger'
 import { useTranslate } from '@/i18n/use-translate'
 import type { useNewBotSmartCreation } from './use-new-bot-smart-creation'
 
@@ -14,20 +13,7 @@ export function NewBotSmartTrigger({
   setTrigger: (node: HTMLButtonElement | null) => void
   toggle: () => void
 }) {
-  const t = useTranslate()
-  return (
-    <Button
-      ref={setTrigger}
-      type="button"
-      size="sm"
-      variant="outline"
-      aria-expanded={open}
-      onClick={toggle}
-    >
-      <Sparkles aria-hidden />
-      {t('projectGroupDraft.open', 'Smart')}
-    </Button>
-  )
+  return <SmartDraftTrigger ref={setTrigger} aria-expanded={open} onClick={toggle} />
 }
 
 export function NewBotSmartStatus({

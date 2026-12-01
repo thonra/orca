@@ -75,9 +75,14 @@ export function NewBotSmartFields({
       </details>
       {suggestions.length ? (
         <div className="space-y-1" role="group" aria-labelledby={suggestionsId}>
-          <p id={suggestionsId} className="text-xs text-muted-foreground">
-            {t('bots.new.smart.suggestions', 'Automation suggestions')}
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <p id={suggestionsId} className="text-xs font-medium">
+              {t('bots.new.smart.suggestions', 'Automation suggestions')}
+            </p>
+            <span className="text-xs text-muted-foreground">
+              {t('bots.new.smart.suggestionsInSoul', 'Saved in SOUL.md')}
+            </span>
+          </div>
           {suggestions.map((suggestion, index) => (
             <ImeTextarea
               key={suggestion.id}

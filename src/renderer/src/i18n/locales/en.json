@@ -28173,6 +28173,7 @@
       "smart": {
         "retryCreate": "Retry creation",
         "suggestions": "Automation suggestions",
+        "suggestionsInSoul": "Saved in SOUL.md",
         "suggestion": "Suggestion {{number}}",
         "templatePackage": "Template package",
         "noPackage": "None",
@@ -28184,9 +28185,7 @@
         "discard": "Discard draft",
         "stop": "Stop",
         "keptEdits": "Kept the edits you made while the agent was replying.",
-        "draftModel": "Model",
         "defaultModel": "Default",
-        "botAgent": "Bot agent",
         "retrySameHost": "Retry checks the original computer for this creation.",
         "hostFallback": "Choose a computer that supports this draft, or discard it to create manually.",
         "required": "Add an identity and initial SOUL.md.",
@@ -31858,11 +31857,9 @@
     "open": "Smart",
     "source": "Message",
     "placeholder": "Goal, task, or ticket details…",
-    "agent": "Agent on this device",
     "checkingAgents": "Checking for agents…",
     "noAgent": "Install or enable Codex or Claude Code to generate a draft.",
     "generating": "Thinking…",
-    "cancelGeneration": "Cancel generation",
     "close": "Close",
     "retry": "Try again",
     "send": "Send",
@@ -31872,6 +31869,18 @@
     "refine": "Message…",
     "infoSaveFailed": "The group was created. Retry saving Group Info, or close and add it from the group menu.",
     "closeCreated": "Close"
+  },
+  "smartDraft": {
+    "agentPreference": "Drafting agent",
+    "agentOptionClick": "Option-click to choose a drafting agent",
+    "agentAltClick": "Alt-click to choose a drafting agent",
+    "noAgents": "No drafting agents available.",
+    "preferenceFailed": "Couldn’t save the drafting agent.",
+    "model": "Model",
+    "modelForAgent": "Model for {{agent}}: {{model}}",
+    "permission": "Draft only",
+    "permissionDetail": "Draft only. Workspace tools are off.",
+    "modelUnavailable": "This model is unavailable. Choose another model."
   },
   "folderSmart": {
     "goal": "What should this workspace contain?",
