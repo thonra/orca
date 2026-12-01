@@ -1,3 +1,4 @@
+import type { FolderDraftApi } from '../shared/folder-workspaces/folder-workspace-smart-draft'
 import type { BotSmartDraftApi } from '../shared/bots/bot-smart-draft'
 import type {
   AntigravityAccountsApi,
@@ -110,6 +111,7 @@ export type PreloadApi = {
   projects: ProjectsApi
   projectGroups: ProjectGroupsApi
   botDraft: BotSmartDraftApi
+  folderDraft: FolderDraftApi
   folderWorkspaces: FolderWorkspacesApi
   sparsePresets: SparsePresetsApi
   worktrees: WorktreeApi
