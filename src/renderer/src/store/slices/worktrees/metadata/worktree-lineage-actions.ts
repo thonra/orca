@@ -117,11 +117,9 @@ export function createAssignWorktreeParent(
   return async (worktreeId, { executionHostId, ...args }) => {
     const ownerRoute = hostRouteForWorktreeOwner(get(), worktreeId, executionHostId)
     try {
-      applyWorktreeLineageUpdate(
-        set,
-        worktreeId,
-        await setWorktreeLineageForRuntime(ownerRoute, worktreeId, args)
-      )
+      const result = await setWorktreeLineageForRuntime(ownerRoute, worktreeId, args)
+      applyWorktreeLineageUpdate(set, worktreeId, result)
+      return result.workspaceLineage
     } catch (err) {
       console.error('Failed to assign worktree parent:', err)
       // Unlike the update path this rethrows, so the recovery refresh must not mask the original cause.
