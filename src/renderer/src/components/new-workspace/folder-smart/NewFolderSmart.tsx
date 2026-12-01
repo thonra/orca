@@ -1,6 +1,6 @@
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { SmartDraftTrigger } from '@/components/creation/SmartDraftTrigger'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import { useCreationDraft } from '@/components/creation/use-creation-draft'
@@ -32,6 +32,7 @@ type Review = Pick<FolderComposerSuggestions, 'target' | 'apply'> & {
 
 export function NewFolderSmart({ review }: { review: Review }) {
   const t = useTranslate()
+  const dock = useMediaQuery('(min-width: 74rem)')
   const smart = useCreationDraft<
     Pick<FolderDraftRequest, 'currentDraft' | 'eligibleRepositories'>,
     FolderWorkspaceSuggestion
@@ -106,15 +107,13 @@ export function NewFolderSmart({ review }: { review: Review }) {
   return (
     <Popover open={smart.open} onOpenChange={smart.changeOpen}>
       <PopoverTrigger asChild>
-        <Button ref={trigger} type="button" size="sm" variant="outline">
-          <Sparkles aria-hidden />
-          {t('projectGroupDraft.open', 'Smart')}
-        </Button>
+        <SmartDraftTrigger ref={trigger} />
       </PopoverTrigger>
       <PopoverContent
-        side="right"
-        align="start"
-        sideOffset={60}
+        side={dock ? 'right' : 'bottom'}
+        align={dock ? 'start' : 'end'}
+        sideOffset={dock ? 60 : 8}
+        collisionPadding={12}
         tone="solid"
         wheelScroll
         className="w-80 max-w-[calc(100vw-2rem)]"

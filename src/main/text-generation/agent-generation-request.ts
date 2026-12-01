@@ -46,6 +46,7 @@ export async function runGenerationRequest(input: {
   operation: TextGenerationOperation
   spawnAgent: SpawnSourceControlAgent
   shouldExecute?: () => boolean
+  requireRequestedModel?: boolean
 }): Promise<InternalTextGenerationResult> {
   const params = {
     ...input.params,
@@ -146,6 +147,15 @@ export async function runGenerationRequest(input: {
   if (!result.success && input.params.agentId === 'codex') {
     const retry = codexUnavailableModelRetryPlan(plan, params, result.failureOutput)
     if (retry) {
+      if (input.requireRequestedModel) {
+        return {
+          ...result,
+          ...textGenerationFailure('planModelUnavailable', {
+            model: retry.refusedModel,
+            label: 'Codex'
+          })
+        }
+      }
       const rerun = await execute(retry.plan)
       result =
         rerun.success || rerun.canceled
