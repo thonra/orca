@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -177,22 +177,27 @@ export function ProjectGroupDraftPopover({
   return (
     <div className="space-y-1">
       <Popover open={open && !blocked} onOpenChange={changeOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={blocked}
-            aria-describedby={unavailableReason ? reasonId : undefined}
-          >
-            <Sparkles className="size-4" />
-            {label}
-          </Button>
-        </PopoverTrigger>
+        <PopoverAnchor asChild>
+          <div>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={blocked}
+                aria-describedby={unavailableReason ? reasonId : undefined}
+              >
+                <Sparkles className="size-4" />
+                {label}
+              </Button>
+            </PopoverTrigger>
+          </div>
+        </PopoverAnchor>
         <PopoverContent
           aria-label={label}
           align="start"
           side="right"
+          sideOffset={32}
           tone="solid"
           wheelScroll
           className="w-80 max-w-[calc(100vw-2rem)]"
