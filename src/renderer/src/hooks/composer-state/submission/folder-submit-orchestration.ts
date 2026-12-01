@@ -1,3 +1,7 @@
+import {
+  createComposerFolderParent,
+  folderCreateDefinitelyRefused
+} from '../folder-children/folder-composer-parent'
 import { getProjectGroupDefaultWorkingDirectory } from '../../../../../shared/project/groups/project-groups'
 import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -10,6 +14,8 @@ import { confirmWorkspaceSetupDecision } from '@/lib/workspace/creation/setup/wo
 import { useAppStore } from '@/store/index'
 import type { QuickSubmitOptions } from './quick-creation-request'
 import type { ComposerModel } from '../composer-model'
+
+import type { FolderChildrenController } from '../folder-children/use-folder-children'
 
 type FolderSubmitOrchestrationInput = Pick<
   ComposerModel,
@@ -37,9 +43,10 @@ type FolderSubmitOrchestrationInput = Pick<
   | 'settings'
   | 'taskSourceContext'
   | 'telemetrySource'
->
+> & { folderChildren: FolderChildrenController }
 
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
+import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { settleComposerSubmit } from '@/lib/workspace/creation/composer-submit-cancellation'
 import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
@@ -53,6 +60,7 @@ import { toast } from 'sonner'
 
 export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInput) {
   const {
+    folderChildren,
     groupSetup,
     revealSetupChoice,
     clearNewWorkspaceDraft,
@@ -79,16 +87,28 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
     telemetrySource
   } = input
   const { canResolveFolderSmartGitHubSubmit } = decisions
+  const submitting = useRef(false)
+  const batchParentSent = useRef(false)
 
   const submitFolderTarget = useCallback(
     async (requestedAgent: TuiAgent | null, options?: QuickSubmitOptions): Promise<void> => {
       if (
         !selectedProjectGroup ||
         !getProjectGroupDefaultWorkingDirectory(selectedProjectGroup) ||
-        folderCreateDisabled
+        folderCreateDisabled ||
+        !folderChildren.canSubmit ||
+        submitting.current ||
+        batchParentSent.current
       ) {
         return
       }
+      const plan = folderChildren.rows
+      const useBatch = plan.length > 0
+      const batchTarget = folderChildren.target
+      const pairingRevision = folderTargetRuntimeEnvironmentId
+        ? captureRuntimeEnvironmentRequestRevision(folderTargetRuntimeEnvironmentId)
+        : undefined
+      submitting.current = true
       setCreateError(null)
       setCreating(true)
       try {
@@ -164,7 +184,8 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
         if (isSubmissionCancelled()) {
           return
         }
-        const folderWorkspaceCreated = await submitFolderWorkspaceCreate({
+        const result = await submitFolderWorkspaceCreate({
+          keepOpen: useBatch,
           projectGroup: selectedProjectGroup,
           setupSupported,
           setupApproval,
@@ -188,10 +209,16 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
           isRemote: folderTargetIsRemote,
           launchSource: telemetrySource === 'onboarding' ? 'onboarding' : 'new_workspace_composer',
           runtimeEnvironmentId: folderTargetRuntimeEnvironmentId,
-          createFolderWorkspace: (input) =>
-            createFolderWorkspace(input, {
-              runtimeEnvironmentId: folderTargetRuntimeEnvironmentId
-            }),
+          createFolderWorkspace: (input) => {
+            batchParentSent.current = useBatch
+            return createComposerFolderParent(
+              createFolderWorkspace,
+              input,
+              selectedProjectGroup,
+              folderTargetRuntimeEnvironmentId,
+              pairingRevision
+            )
+          },
           onOpenChange: (open) => {
             if (!open) {
               if (persistDraft) {
@@ -201,7 +228,18 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
             }
           }
         })
-        if (!folderWorkspaceCreated) {
+        if (useBatch && batchTarget) {
+          const folder = result?.folderWorkspace
+          if (!folder) {
+            folderChildren.setParentUncertain(true)
+            return
+          }
+          await folderChildren.run(
+            { ...batchTarget, folderWorkspaceId: folder.id, pairingRevision },
+            plan
+          )
+        }
+        if (!result) {
           setCreateError({
             title: translate(
               'auto.hooks.useComposerState.folderWorkspaceCreateFailedTitle',
@@ -214,6 +252,13 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
           })
         }
       } catch (error) {
+        if (batchParentSent.current && !folderChildren.parent) {
+          if (folderCreateDefinitelyRefused(error)) {
+            batchParentSent.current = false
+          } else {
+            folderChildren.setParentUncertain(true)
+          }
+        }
         if (isSubmissionCancelled()) {
           return
         }
@@ -221,10 +266,12 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
         setCreateError(formattedError)
         toast.error(getWorkspaceCreateErrorToastMessage(formattedError))
       } finally {
+        submitting.current = false
         setCreating(false)
       }
     },
     [
+      folderChildren,
       groupSetup,
       revealSetupChoice,
       clearNewWorkspaceDraft,

@@ -293,6 +293,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
 
   return {
     isProjectGroupTarget,
+    includeHiddenProject,
     ...folderTaskSource,
     parsedFolderTargetHost,
     folderTargetRuntimeEnvironmentId,

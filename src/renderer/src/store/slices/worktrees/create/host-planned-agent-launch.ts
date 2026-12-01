@@ -1,5 +1,6 @@
 import { isRuntimeCompatBlockError } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { createFolderChildOnRuntimeHost } from './runtime-folder-child-create'
 import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { AGENT_LAUNCH_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-launch/contracts/agent-launch-runtime-capability'
@@ -32,20 +33,30 @@ export async function createWorktreeOnRuntimeHost(
   const call = async (
     launch?: HostAgentLaunch,
     creationLaunch?: NonNullable<WorktreeCreateRequest['options']>['creationAgentLaunch']
-  ): Promise<CreatedWorktreeResult> => ({
-    ...(await callRuntimeRpc<CreateWorktreeResult>(
-      { kind: 'environment', environmentId },
-      'worktree.create',
-      {
-        ...buildRuntimeWorktreeCreateParams(request, attempt, launch, creationLaunch),
-        // Why: an older host's own store defaults would otherwise override the user's choices.
-        ...(hostOwnsCreateSettings ? {} : clientCreateSettings)
-      },
-      // Creating a workspace is the user's act: it may wake an idle-stopped WSL host (#46567).
-      { timeoutMs: 10 * 60_000, wake: true }
-    )),
-    ...(hostOwnsCreateSettings ? { hostOwnsCreateSettings: true as const } : {})
-  })
+  ): Promise<CreatedWorktreeResult> => {
+    const params = {
+      ...buildRuntimeWorktreeCreateParams(request, attempt, launch, creationLaunch),
+      // Why: an older host's own store defaults would otherwise override the user's choices.
+      ...(hostOwnsCreateSettings ? {} : clientCreateSettings)
+    }
+    const result = request.options?.requiredFolderParent
+      ? await createFolderChildOnRuntimeHost(
+          environmentId,
+          params,
+          request.options.expectedEnvironmentPairingRevision
+        )
+      : await callRuntimeRpc<CreateWorktreeResult>(
+          { kind: 'environment', environmentId },
+          'worktree.create',
+          params,
+          // Creating a workspace is the user's act: it may wake an idle-stopped WSL host (#46567).
+          { timeoutMs: 10 * 60_000, wake: true }
+        )
+    return {
+      ...result,
+      ...(hostOwnsCreateSettings ? { hostOwnsCreateSettings: true as const } : {})
+    }
+  }
   const creationLaunch = request.options?.creationAgentLaunch
   if (
     creationLaunch &&

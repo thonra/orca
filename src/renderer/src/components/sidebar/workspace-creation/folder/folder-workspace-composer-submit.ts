@@ -40,6 +40,7 @@ import type { SubmitFolderWorkspaceCreateParams } from './folder-workspace-compo
 
 export async function submitFolderWorkspaceCreate({
   projectGroup,
+  keepOpen = false,
   setupSupported = false,
   setupApproval,
   isCancelled = () => false,
@@ -64,7 +65,7 @@ export async function submitFolderWorkspaceCreate({
   runtimeEnvironmentId = null,
   createFolderWorkspace,
   onOpenChange
-}: SubmitFolderWorkspaceCreateParams): Promise<boolean> {
+}: SubmitFolderWorkspaceCreateParams) {
   const legacyInputs = legacyLaunchInputs ?? launchInputs
   const agentArgs = legacyInputs ? legacyInputs.agentArgs : requestedAgentArgs
   const sessionOptions = launchInputs ? launchInputs.sessionOptions : requestedSessionOptions
@@ -212,7 +213,7 @@ export async function submitFolderWorkspaceCreate({
     ...(pendingFirstAgentMessageRename ? { pendingFirstAgentMessageRename: true } : {})
   })
   if (!result) {
-    return false
+    return null
   }
   const workspace = result.folderWorkspace
   reviewSetupTrustMismatch(
@@ -239,13 +240,16 @@ export async function submitFolderWorkspaceCreate({
   if (result.warning) {
     toast.warning(result.warning)
   }
-  onOpenChange(false)
+  if (!keepOpen) {
+    onOpenChange(false)
+  }
   try {
     const activationHolder: {
       value: ReturnType<typeof activateAndRevealFolderWorkspace>
     } = { value: false }
     const revealWorkspace = (): boolean => {
       activationHolder.value = activateAndRevealFolderWorkspace(workspace.id, {
+        executionHostId: getRepoExecutionHostId(projectGroup),
         agent: launchFailed ? null : quickAgent,
         ...(!launchFailed && !structuredLaunch && !hostStartsTerminal && startup
           ? { startup }
@@ -300,5 +304,5 @@ export async function submitFolderWorkspaceCreate({
     // Creation succeeded; a transient activation failure must not keep its completed modal open.
     console.error('Failed to activate folder workspace after create:', error)
   }
-  return true
+  return result
 }

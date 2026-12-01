@@ -266,23 +266,27 @@ export function getProjectGroupIdFromNewWorkspaceOptionId(optionId: string): str
 export function findActionableFolderProjectGroup({
   projectGroups,
   groupId,
+  hostId,
   actionableHostIds
 }: {
   projectGroups: readonly ProjectGroup[]
   groupId: string | null | undefined
+  hostId?: ExecutionHostId
   actionableHostIds: ReadonlySet<ExecutionHostId>
 }): ProjectGroup | null {
   if (!groupId) {
     return null
   }
-  return (
-    projectGroups.find(
-      (group) =>
-        group.id === groupId &&
-        getProjectGroupDefaultWorkingDirectory(group) &&
-        actionableHostIds.has(getRepoExecutionHostId(group))
-    ) ?? null
+  const [group, duplicate] = projectGroups.filter(
+    (candidate) =>
+      candidate.id === groupId && (!hostId || getRepoExecutionHostId(candidate) === hostId)
   )
+  return group &&
+    !duplicate &&
+    getProjectGroupDefaultWorkingDirectory(group) &&
+    actionableHostIds.has(getRepoExecutionHostId(group))
+    ? group
+    : null
 }
 
 export function buildNewWorkspaceCreateTargetOptions({

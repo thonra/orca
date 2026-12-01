@@ -35,6 +35,7 @@ export function mergeWorktree(
         }
       : {}),
     ...(meta?.instanceId !== undefined ? { instanceId: meta.instanceId } : {}),
+    ...(meta?.folderChildRequestId ? { folderChildRequestId: meta.folderChildRequestId } : {}),
     repoId,
     ...(meta?.projectGroupScopeId !== undefined
       ? { projectGroupScopeId: meta.projectGroupScopeId }

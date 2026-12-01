@@ -44,6 +44,8 @@ export type CreateWorktreeCallOptions = {
   displayNameKind?: CreateWorktreeArgs['displayNameKind']
   /** Parent picked in the composer. Sets sidebar nesting only; ignored if it no longer exists. */
   parentWorktreeId?: string
+  requiredFolderParent?: CreateWorktreeArgs['requiredFolderParent']
+  expectedEnvironmentPairingRevision?: number
   /** Saved with the workspace, so a task id in it nests the workspace at creation. */
   note?: string
   provisionedRoot?: {
@@ -129,6 +131,9 @@ function sharedCreateFields(
       : {}),
     ...(attempt.manualOrder !== undefined ? { manualOrder: attempt.manualOrder } : {}),
     ...(attempt.parentWorkspace ? { parentWorkspace: attempt.parentWorkspace } : {}),
+    ...(options?.requiredFolderParent
+      ? { requiredFolderParent: options.requiredFolderParent }
+      : {}),
     ...(attempt.crossStoreParent ? { crossStoreParent: attempt.crossStoreParent } : {}),
     ...(options?.note ? { comment: options.note } : {}),
     ...(request.workspaceStatus !== undefined ? { workspaceStatus: request.workspaceStatus } : {}),
@@ -156,6 +161,9 @@ export function buildLocalWorktreeCreateArgs(
 ): CreateWorktreeArgs {
   return {
     repoId: request.repoId,
+    ...(request.options?.requiredFolderParent
+      ? { repoExecutionHostId: request.options.executionHostId }
+      : {}),
     ...sharedCreateFields(request, attempt),
     ...(request.startup ? { startup: request.startup } : {}),
     ...(request.creationId ? { creationId: request.creationId } : {})
@@ -171,6 +179,9 @@ export function buildRuntimeWorktreeCreateParams(
   const { startup, options } = request
   return {
     repo: request.repoId,
+    ...(options?.requiredFolderParent
+      ? { repoHostId: 'local', clientMutationId: options.requiredFolderParent.requestId }
+      : {}),
     ...sharedCreateFields(request, attempt),
     // Why: the host defaults a bare parent (same- or cross-store) to CLI provenance; app picks are manual.
     ...(attempt.crossStoreParentInferredFrom

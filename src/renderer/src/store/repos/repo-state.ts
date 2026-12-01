@@ -256,7 +256,10 @@ export type RepoSlice = {
   ) => Promise<ProjectGroup | null>
   createFolderWorkspace: (
     args: FolderWorkspaceCreateInput,
-    options: FolderWorkspacePathStatusRouteOptions & { signal?: AbortSignal }
+    options: FolderWorkspacePathStatusRouteOptions & {
+      signal?: AbortSignal
+      expectedEnvironmentPairingRevision?: number
+    }
   ) => Promise<FolderWorkspaceCreateResult | null>
   getFolderWorkspacePathStatusCacheKey: (
     request: FolderWorkspacePathStatusRequest,

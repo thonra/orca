@@ -1,3 +1,4 @@
+import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { FolderWorkspace } from './folder-workspace-types'
 import type { CreateWorktreeArgs, CreateWorktreeResult } from '../worktree/create-types'
 import type { WorktreeStartupLaunch } from '../worktree/creation/launch-types'
@@ -6,6 +7,7 @@ import type { AgentLaunchPreferences } from '../agent-session/lifecycle/operatio
 
 export type FolderWorkspaceCreateInput = {
   projectGroupId: string
+  expectedProjectGroupHostId?: ExecutionHostId
   name?: string
   folderPath?: string | null
   connectionId?: string | null

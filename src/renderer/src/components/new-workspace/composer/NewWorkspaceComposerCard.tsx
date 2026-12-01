@@ -28,6 +28,7 @@ import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-ag
 import { NewWorkspaceComposerAdvancedSection } from './NewWorkspaceComposerAdvancedSection'
 import { NewWorkspaceComposerAgentSection } from './NewWorkspaceComposerAgentSection'
 import { NewWorkspaceComposerFooter } from './NewWorkspaceComposerFooter'
+import { NewWorkspaceFolderChildren } from './NewWorkspaceFolderChildren'
 import { NewWorkspaceComposerNameSection } from './NewWorkspaceComposerNameSection'
 import { NewWorkspaceComposerProjectSection } from './NewWorkspaceComposerProjectSection'
 import {
@@ -314,61 +315,68 @@ export default function NewWorkspaceComposerCard(
       )}
     >
       <div className={cn('min-h-0 min-w-0 space-y-4 pt-3', contentClassName)}>
-        <NewWorkspaceComposerProjectSection
-          {...props}
-          disabled={sparseEditing || (props.folderWorkspaceEntry && props.creating)}
-          projectOptions={projectOptions}
-          folderTaskSource={
-            props.folderWorkspaceEntry
-              ? {
-                  eligibleRepos: props.folderTaskSourcePickerRepos ?? eligibleRepos,
-                  repoId,
-                  onRepoChange: props.onRepoChange
-                }
-              : undefined
-          }
-          projectHostSetupOptions={projectHostSetupOptions}
-          ephemeralVmRecipes={ephemeralVmRecipes}
-          projectDescriptionId={projectDescriptionId}
-          onAddProject={handleAddProject}
-          onAddProjectEntryRequest={handleAddProjectEntryRequest}
-          handleOpenRemoteHostDialog={handleRemoteHostModeChange}
-          focusNameInput={focusNameInput}
-          shouldShowRunTargetPicker={shouldShowRunTargetPicker}
-          handleProjectHostSetupChange={(setupId) => onProjectHostSetupChange?.(setupId)}
-          handleAddSshHost={() => handleRemoteHostModeChange('ssh')}
-          handleAddRemoteServer={() => handleRemoteHostModeChange('server')}
-          handleAddWslDistro={(distro) => {
-            setAddWslDistro(distro)
-            handleRemoteHostModeChange('wsl')
-          }}
-          handleConnectRunTargetHost={handleConnectRunTargetHost}
-          handleSetLocation={handleSetLocation}
-          sshStatusLabel={sshStatusLabel}
-          connectButtonLabel={connectButtonLabel}
-          selectedProjectName={selectedProjectName}
-        />
-        <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
-        <NewWorkspaceComposerAgentSection
-          {...props}
-          createDisabled={props.createDisabled || sparseEditing}
-          advancedLocked={sparseEditing}
-          visibleQuickAgents={visibleQuickAgents}
-          defaultTuiAgent={defaultTuiAgent}
-          handleSetDefaultAgent={handleSetDefaultAgent}
-        />
-        <NewWorkspaceComposerAdvancedSection
-          {...props}
-          onSparseEditingChange={setSparseEditing}
-          sparseEditing={sparseEditing}
-          branchNameInputId={branchNameInputId}
-          showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
-          parentWorktreeId={parentWorktreeId}
-          onParentWorktreeIdChange={onParentWorktreeIdChange}
-          selectedRepoExecutionHostId={selectedRepoExecutionHostId}
-          selectedRepoProjectId={selectedRepoProjectId}
-          activeFolderWorkspaceId={activeFolderWorkspaceId}
-        />
+        <fieldset disabled={props.folderChildren?.parentLocked} className="min-w-0 space-y-4">
+          <NewWorkspaceComposerProjectSection
+            {...props}
+            disabled={sparseEditing || (props.folderWorkspaceEntry && props.creating)}
+            projectOptions={projectOptions}
+            folderTaskSource={
+              props.folderWorkspaceEntry
+                ? {
+                    eligibleRepos: props.folderTaskSourcePickerRepos ?? eligibleRepos,
+                    repoId,
+                    onRepoChange: props.onRepoChange
+                  }
+                : undefined
+            }
+            projectHostSetupOptions={projectHostSetupOptions}
+            ephemeralVmRecipes={ephemeralVmRecipes}
+            projectDescriptionId={projectDescriptionId}
+            onAddProject={handleAddProject}
+            onAddProjectEntryRequest={handleAddProjectEntryRequest}
+            handleOpenRemoteHostDialog={handleRemoteHostModeChange}
+            focusNameInput={focusNameInput}
+            shouldShowRunTargetPicker={shouldShowRunTargetPicker}
+            handleProjectHostSetupChange={(setupId) => onProjectHostSetupChange?.(setupId)}
+            handleAddSshHost={() => handleRemoteHostModeChange('ssh')}
+            handleAddRemoteServer={() => handleRemoteHostModeChange('server')}
+            handleAddWslDistro={(distro) => {
+              setAddWslDistro(distro)
+              handleRemoteHostModeChange('wsl')
+            }}
+            handleConnectRunTargetHost={handleConnectRunTargetHost}
+            handleSetLocation={handleSetLocation}
+            sshStatusLabel={sshStatusLabel}
+            connectButtonLabel={connectButtonLabel}
+            selectedProjectName={selectedProjectName}
+          />
+          <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
+        </fieldset>
+        {props.folderChildren ? (
+          <NewWorkspaceFolderChildren plan={props.folderChildren} creating={props.creating} />
+        ) : null}
+        <fieldset disabled={props.folderChildren?.parentLocked} className="min-w-0 space-y-4">
+          <NewWorkspaceComposerAgentSection
+            {...props}
+            createDisabled={props.createDisabled || sparseEditing}
+            advancedLocked={sparseEditing}
+            visibleQuickAgents={visibleQuickAgents}
+            defaultTuiAgent={defaultTuiAgent}
+            handleSetDefaultAgent={handleSetDefaultAgent}
+          />
+          <NewWorkspaceComposerAdvancedSection
+            {...props}
+            onSparseEditingChange={setSparseEditing}
+            sparseEditing={sparseEditing}
+            branchNameInputId={branchNameInputId}
+            showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
+            parentWorktreeId={parentWorktreeId}
+            onParentWorktreeIdChange={onParentWorktreeIdChange}
+            selectedRepoExecutionHostId={selectedRepoExecutionHostId}
+            selectedRepoProjectId={selectedRepoProjectId}
+            activeFolderWorkspaceId={activeFolderWorkspaceId}
+          />
+        </fieldset>
       </div>
       {!sparseEditing ? (
         <div className="shrink-0 space-y-1">

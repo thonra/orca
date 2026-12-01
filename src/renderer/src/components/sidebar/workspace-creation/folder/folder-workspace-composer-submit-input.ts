@@ -13,6 +13,7 @@ import type {
 } from '../../../../../../shared/folder-workspaces/folder-workspace-create'
 
 export type SubmitFolderWorkspaceCreateParams = {
+  keepOpen?: boolean
   setupSupported?: boolean
   setupApproval?: Pick<
     FolderWorkspaceCreateInput,

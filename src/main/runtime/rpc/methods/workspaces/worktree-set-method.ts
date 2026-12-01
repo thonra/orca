@@ -73,6 +73,9 @@ export const WORKTREE_SET_METHOD = defineMethod({
               ...(params.crossStoreParent ? { crossStoreParent: params.crossStoreParent } : {}),
               ...(params.crossStoreParentIsBotHome ? { crossStoreParentIsBotHome: true } : {}),
               noParent: params.noParent === true,
+              ...(params.ifWorktreeInstanceId
+                ? { ifWorktreeInstanceId: params.ifWorktreeInstanceId }
+                : {}),
               ...(params.ifParentWorkspace !== undefined
                 ? { ifParentWorkspace: params.ifParentWorkspace }
                 : {})

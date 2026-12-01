@@ -100,6 +100,13 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
             }
           : {}),
         parentWorkspace: args.parentWorkspace,
+        ...(args.requiredFolderParent
+          ? {
+              requiredFolderParent: args.requiredFolderParent,
+              repoHostId: 'local',
+              clientMutationId: args.requiredFolderParent.requestId
+            }
+          : {}),
         // Why: every create through this API is an in-app action, never the CLI's parent flag.
         ...(args.parentWorkspace || args.crossStoreParent
           ? { parentWorkspaceOrigin: 'manual' }
@@ -244,7 +251,13 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         crossStoreLineage?: Record<string, unknown>
         installationId?: string
       }>('worktree.lineageList'),
-    updateLineage: async ({ worktreeId, parentWorktreeId, noParent }) => {
+    updateLineage: async ({
+      worktreeId,
+      parentWorktreeId,
+      noParent,
+      ifParentWorkspace,
+      ifWorktreeInstanceId
+    }) => {
       invalidateRuntimeWorktreeCaches()
       const result = await callRuntimeResult<{
         worktree: Worktree & {
@@ -254,7 +267,9 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
       }>('worktree.set', {
         worktree: toRuntimeWorktreeSelector(worktreeId),
         parentWorktree: parentWorktreeId,
-        noParent
+        noParent,
+        ifParentWorkspace,
+        ifWorktreeInstanceId
       })
       return {
         lineage: result.worktree.lineage ?? null,

@@ -1,3 +1,7 @@
+import {
+  prepareFolderCreateProjectGroup,
+  resolveFolderCreateProjectGroup
+} from './runtime-folder-create-project-group'
 import { createRuntimeMembershipUpdate } from './runtime-project-group-membership'
 import type {
   RuntimeProjectGroupDependencies,
@@ -9,9 +13,7 @@ import { getEffectiveSetupRunPolicy } from '../../workspace-hooks/effective-hook
 import { getSetupConfig } from '../../../shared/workspace-setup/hooks/orca-hook-setup-config'
 import type { FolderWorkspaceCreateResult } from '../../../shared/folder-workspaces/folder-workspace-create'
 import type { RuntimeGroupFolderCreateInput } from '../workspaces/creation/runtime-group-folder-setup'
-import { refuseWslHostWindowsDrivePath } from '../terminal/launch/wsl-host-windows-drive-guard'
 import { assertProjectGroupWorkingDirectoryUsable } from './project-group-working-directory'
-import { getProjectGroupDefaultWorkingDirectory } from '../../../shared/project/groups/project-groups'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type {
   ProjectGroup,
@@ -25,7 +27,6 @@ import type {
 } from '../../../shared/folder-workspaces/folder-workspace-path-status'
 import {
   assertFolderWorkspacePathUsable,
-  folderWorkspacePathRefusal,
   getFolderWorkspacePathStatus,
   getFolderWorkspacePathStatusForPath
 } from '../../project-groups/folder-workspace-path-status'
@@ -200,43 +201,21 @@ export class RuntimeProjectGroupController {
       throw new FolderWorkspaceCreateRefusedError('runtime_unavailable')
     }
     const createFolder = store.createFolderWorkspace.bind(store)
-    const projectGroups = store.getProjectGroups?.() ?? []
-    const [group, duplicate] = projectGroups.filter((entry) => entry.id === input.projectGroupId)
-    if (duplicate) {
-      throw new FolderWorkspaceCreateRefusedError('selector_ambiguous')
-    }
-    const folderPath =
-      typeof input.folderPath === 'string' && input.folderPath.trim().length > 0
-        ? input.folderPath
-        : getProjectGroupDefaultWorkingDirectory(group)
-    if (!group || !folderPath) {
-      throw new FolderWorkspaceCreateRefusedError('folder_workspace_project_group_not_found')
-    }
-    if (folderPath === input.folderPath || group.defaultWorkingDirectory !== undefined) {
-      // An explicit folder on a WSL host must not be a Windows drive; refused before any store write.
-      await refuseWslHostWindowsDrivePath(folderPath)
-    }
-    const status = await getFolderWorkspacePathStatusForPath({
-      folderPath,
-      projectGroupId: group.id,
-      connectionId: input.connectionId ?? group.connectionId ?? null,
-      projectGroups,
-      repos: store.getRepos()
-    })
-    const pathRefusal = folderWorkspacePathRefusal(status)
-    if (pathRefusal) {
-      throw new FolderWorkspaceCreateRefusedError(pathRefusal)
-    }
+    const { group, folderPath } = await prepareFolderCreateProjectGroup(store, input)
     const { terminalImageViewerSupported: _viewer, ...createInput } = input
     const { createFolderWorkspaceWithPluginHooks } =
       await import('../../plugins/hooks/workspace-create-plugin-hook')
     const workspace = await createFolderWorkspaceWithPluginHooks(
       { ...createInput, folderPath },
-      (request) =>
-        createFolder({
+      (request) => {
+        if (input.expectedProjectGroupHostId) {
+          resolveFolderCreateProjectGroup(store, input)
+        }
+        return createFolder({
           ...request,
           creatorProvenance: request.creatorProvenance ?? { kind: 'host' }
         })
+      }
     )
     input.onWorkspaceCreated?.(`folder:${workspace.id}`)
     this.deps.notifyReposChanged()

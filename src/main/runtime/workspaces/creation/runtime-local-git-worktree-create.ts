@@ -30,6 +30,8 @@ import {
 import type { WorktreeCreateTimingRecorder } from '../../../workspaces/creation/worktree-create-timing'
 import { exactNameLateCollision } from '../../../workspaces/creation/worktree-create-exact-name'
 import { runtimePathExists } from '../catalog/runtime-worktree-filesystem'
+import { hasLocalWorktreeBaseRef } from '../../../git/worktrees/creation/worktree-base-ref-probe'
+import { assertRequiredFolderParent } from '../../../workspaces/creation/required-folder-parent'
 
 export type RuntimeLocalBaseRefRefresh = {
   /** Awaits the deferred refresh started before naming, if any. */
@@ -96,6 +98,7 @@ export async function createRuntimeLocalGitWorktree(args: {
   checkoutExistingBranch: boolean
   localWorktreeGitOptions: LocalGitExecOptions
   baseRefRefresh: RuntimeLocalBaseRefRefresh
+  markCheckoutAttempted: () => void
   rearm: PreparationRearmHolder
   timing: WorktreeCreateTimingRecorder
 }): Promise<{
@@ -136,6 +139,24 @@ export async function createRuntimeLocalGitWorktree(args: {
     Boolean(args.effectiveSanitizedName) &&
     isGeneratedWorktreeCreateName(args.effectiveSanitizedName!)
   const exactName = args.request.branchIntent === 'create-exact'
+  if (
+    args.request.requiredFolderParent &&
+    args.request.baseBranch &&
+    !(await hasLocalWorktreeBaseRef(
+      args.repo.path,
+      remoteTrackingBase?.ref ?? baseBranch,
+      args.localWorktreeGitOptions
+    ))
+  ) {
+    throw new Error(`Base ref "${baseBranch}" was not found.`)
+  }
+  assertRequiredFolderParent(
+    args.store,
+    args.request.requiredFolderParent,
+    args.request.lineage?.parentWorkspace,
+    args.repo
+  )
+  args.markCheckoutAttempted()
   let addResult: AddWorktreeResult
   try {
     addResult = await args.timing.time('git_worktree_add', async () => {

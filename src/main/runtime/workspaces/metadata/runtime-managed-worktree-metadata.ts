@@ -10,7 +10,10 @@ import { splitWorktreeId } from '../../../../shared/worktree/id'
 import type { WorktreeSortOrderUpdate } from '../../../../shared/worktree/metadata/sort-order-update'
 import { stripOrcaProvenanceMetaUpdates } from '../../../workspaces/removal/worktree-removal-safety'
 import { isRemovedFolderWorkspaceInstance } from '../../../workspaces/catalog/folder-workspace-meta-presence'
-import { worktreeRowTarget } from '../../../persistence/host-qualified-worktree-meta'
+import {
+  readWorktreeMetaForHost,
+  worktreeRowTarget
+} from '../../../persistence/host-qualified-worktree-meta'
 import {
   writeWorktreeSortOrder,
   type WorktreeSortOrderRequest
@@ -39,7 +42,8 @@ type Updates = Omit<Partial<WorktreeMeta>, 'pushTarget'> & {
     crossStoreParentIsBotHome?: true
     noParent?: boolean
     /** Write only while the current parent is this workspace key; else refuse, so a newer move stands. */
-    ifParentWorkspace?: string
+    ifParentWorkspace?: string | null
+    ifWorktreeInstanceId?: string
   }
 }
 
@@ -109,6 +113,13 @@ export async function updateRuntimeManagedWorktreeMetadata(args: {
   }
   // Checked just before each write, with no await between, so nothing moves it in between.
   const assertParentUnchanged = (): void => {
+    if (
+      lineage?.ifWorktreeInstanceId !== undefined &&
+      readWorktreeMetaForHost(args.store, worktree.id, target.hostId)?.instanceId !==
+        lineage.ifWorktreeInstanceId
+    ) {
+      throw new Error(`${LINEAGE_PARENT_CHANGED}: the workspace instance changed.`)
+    }
     if (
       lineage?.ifParentWorkspace !== undefined &&
       currentParentWorkspaceKey(args.store, worktree.id) !== lineage.ifParentWorkspace
@@ -300,13 +311,11 @@ function folderParentKey(selector: string): string | undefined {
 /** The workspace key of a worktree's parent in this store, by whichever record holds it. */
 function currentParentWorkspaceKey(store: RuntimeStore, worktreeId: string): string | null {
   const childKey = worktreeWorkspaceKey(worktreeId)
-  const crossStore = store.getCrossStoreWorkspaceLineage?.(childKey)
-  if (crossStore) {
-    return crossStore.parent.workspaceKey
-  }
-  const folder = store.getWorkspaceLineage?.(childKey)
-  if (folder) {
-    return folder.parentWorkspaceKey
+  const workspaceParent =
+    store.getCrossStoreWorkspaceLineage?.(childKey)?.parent.workspaceKey ??
+    store.getWorkspaceLineage?.(childKey)?.parentWorkspaceKey
+  if (workspaceParent !== undefined) {
+    return workspaceParent
   }
   const parent = store.getWorktreeLineage?.(worktreeId)?.parentWorktreeId
   return parent ? worktreeWorkspaceKey(parent) : null

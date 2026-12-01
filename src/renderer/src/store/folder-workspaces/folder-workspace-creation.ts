@@ -41,6 +41,7 @@ export function createFolderWorkspaceCreateAction(
               'folderWorkspace.create',
               args,
               {
+                expectedEnvironmentPairingRevision: options.expectedEnvironmentPairingRevision,
                 timeoutMs: args.agentLaunchMode === 'structured' ? 120_000 : 15_000,
                 ...(args.agentLaunchMode === 'structured'
                   ? { signal: options.signal ?? new AbortController().signal }
@@ -67,7 +68,7 @@ export function createFolderWorkspaceCreateAction(
     } catch (err) {
       console.error('Failed to create folder workspace:', err)
       const { title, description } = formatFolderWorkspaceCreateError(err)
-      throw new Error(`${title}. ${description}`)
+      throw new Error(`${title}. ${description}`, { cause: err })
     }
   }
 }

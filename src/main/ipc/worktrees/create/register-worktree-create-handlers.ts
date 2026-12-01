@@ -25,6 +25,8 @@ import { getCohortAtEmit } from '../../../telemetry/cohort-classifier'
 import { adoptProvisionedRootSshCheckout } from '../../../workspaces/catalog/provisioned-root-ssh-adoption'
 import { normalizeLinkedWorkItemFields } from '../ipc-context-schemas'
 import { createFolderWorkspace } from './folder-workspace-creation'
+import { assertRequiredFolderParent } from '../../../workspaces/creation/required-folder-parent'
+import { FolderChildCreateRefusedError } from '../../../../shared/folder-workspaces/folder-child-create'
 import { findExactRepoOwner, isCapturedRepoCurrent } from '../listing/worktree-host-ownership'
 import { requireWorktreeCreateRoute } from '../../../workspaces/creation/worktree-create-execution-host-route'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -48,12 +50,20 @@ export function registerWorktreeCreateHandlers(
       const args = normalizeLinkedWorkItemFields(rawArgs)
       // Parent Git spans without recording user branch names or remote URLs.
       return withWorktreeSpan({ stage: 'create' }, async (span) => {
-        const repo = store.getRepo(args.repoId)
+        const repo = args.requiredFolderParent
+          ? findExactRepoOwner(store, args.repoId, args.repoExecutionHostId)
+          : store.getRepo(args.repoId)
+        if (args.requiredFolderParent && (!repo || !args.repoExecutionHostId)) {
+          throw new FolderChildCreateRefusedError(
+            'The selected project is no longer available on this host.'
+          )
+        }
         if (!repo) {
           throw new Error(`Repo not found: ${args.repoId}`)
         }
         assertWslMoveRepoWritable(store, repo)
         return withProjectWorktreeCreate(repo, async () => {
+          assertRequiredFolderParent(store, args.requiredFolderParent, args.parentWorkspace, repo)
           const createArgs = await applyWorkspaceCreatePluginHook(args, repo)
 
           let result: CreateWorktreeResult

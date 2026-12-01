@@ -1,3 +1,4 @@
+import type { RequiredFolderParent } from '../../../../shared/folder-workspaces/folder-child-create'
 import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import type { AgentLaunchPreferences } from '../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
@@ -98,6 +99,7 @@ export type RuntimeManagedWorktreeCreateArgs = {
   startupPaneKey?: string
   /** Account routing env merged over the startup agent's own env. */
   startupAccountEnv?: Record<string, string>
+  requiredFolderParent?: RequiredFolderParent
   pendingFirstAgentMessageRename?: boolean
   automationProvenance?: AutomationWorkspaceProvenance
   /** Host-only opt-in for user-initiated offline creates to use the remote base's named local branch; never sent over wire. */

@@ -96,7 +96,12 @@ export async function listWorktreeLineageForRuntime(
 export async function setWorktreeLineageForRuntime(
   route: HostRoute,
   worktreeId: string,
-  args: { parentWorktreeId?: string; noParent?: boolean; ifParentWorkspace?: string }
+  args: {
+    parentWorktreeId?: string
+    noParent?: boolean
+    ifParentWorkspace?: string | null
+    ifWorktreeInstanceId?: string
+  }
 ): Promise<WorktreeLineageUpdateResult> {
   const { target } = route
   if (target.kind === 'local') {
@@ -115,7 +120,10 @@ export async function setWorktreeLineageForRuntime(
         ? { parentWorktree: toRuntimeWorktreeSelector(args.parentWorktreeId) }
         : {}),
       ...(args.noParent === true ? { noParent: true } : {}),
-      ...(args.ifParentWorkspace !== undefined ? { ifParentWorkspace: args.ifParentWorkspace } : {})
+      ...(args.ifParentWorkspace !== undefined
+        ? { ifParentWorkspace: args.ifParentWorkspace }
+        : {}),
+      ifWorktreeInstanceId: args.ifWorktreeInstanceId
     },
     { timeoutMs: 15_000 }
   )

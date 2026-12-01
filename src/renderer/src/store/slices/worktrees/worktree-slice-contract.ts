@@ -136,7 +136,7 @@ export type WorktreeSlice = {
       noParent?: boolean
       executionHostId?: ExecutionHostId
       /** Apply only while the current parent is this workspace key; a newer move stands. */
-      ifParentWorkspace?: string
+      ifParentWorkspace?: string | null
     }
   ) => Promise<void>
   assignWorktreeParent: (
@@ -144,7 +144,8 @@ export type WorktreeSlice = {
     args: {
       parentWorktreeId: string
       executionHostId?: ExecutionHostId
-      ifParentWorkspace?: string
+      ifParentWorkspace?: string | null
+      ifWorktreeInstanceId?: string
     }
   ) => Promise<void>
   assignCrossStoreWorktreeParent: (
