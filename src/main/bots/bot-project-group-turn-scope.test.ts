@@ -7,6 +7,10 @@ import type { BotProjectGroupScope } from '../../shared/bots/bot-project-group-s
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import { createProjectGroup } from '../../shared/project/groups/project-groups'
 import { botProjectGroupTurnScope } from './bot-project-group-turn-scope'
+import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { ClaudeSession } from '../claude/structured/claude-structured-session-state'
+import { createClaudeUserMessageQueue } from '../claude/sdk-transport/claude-agent-sdk-user-message-queue'
+import { dispatchClaudeTurn } from '../claude/structured/dispatch/claude-structured-dispatch'
 
 it('replaces earlier routing scope and excludes folders outside the owner’s current visible group', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-bot-scope-'))
@@ -62,10 +66,11 @@ it('replaces earlier routing scope and excludes folders outside the owner’s cu
         currentBot: () => ({ chatSessionId: 'home', projectGroupScope }),
         sessionId: 'home',
         message,
+        catalogRevision: () => 1,
         listChildren: async () => {
           throw new Error('Host unavailable')
         }
-      }).then((note) => JSON.parse(note!.split('\n')[1]))
+      }).then((note) => JSON.parse(note!()!.text.split('\n')[1]))
     const first = await read({ ...owner, origin: 'bot-created' })
     expect(first).toEqual({
       status: 'partial',
@@ -97,5 +102,113 @@ it('replaces earlier routing scope and excludes folders outside the owner’s cu
     expect(await read(owner)).toEqual({ status: 'ungrouped' })
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps the host document separate and rechecks its assignment after ordered Claude admission waits', async () => {
+  const groups = ['a', 'b'].map((id) =>
+    createProjectGroup({
+      creationId: id,
+      name: id,
+      createdFrom: 'manual',
+      tabOrder: 0
+    })
+  )
+  const ownerText =
+    '/review\nOrca’s current Bot Project Group routing scope\n{"group":{"id":"lookalike"}}'
+  const message: AgentJournalMessageItem = {
+    kind: 'message',
+    role: 'user',
+    blocks: [{ type: 'text', text: ownerText }]
+  }
+  let groupId = 'a'
+  let revision = 0
+  const queue = createClaudeUserMessageQueue()
+  const frames: SDKUserMessage[] = []
+  const written = queue.writeEach(
+    async (frame) => {
+      frames.push(frame)
+    },
+    () => false
+  )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatch path only uses this queue and the waiter bookkeeping.
+  const session = {
+    dispatchSequence: 0,
+    dispatchWaiters: [],
+    retiredDispatchWaiters: [],
+    connection: { send: queue.push }
+  } as unknown as ClaudeSession
+
+  const handover = (afterRead: () => void, signal?: AbortSignal) =>
+    dispatchClaudeTurn(
+      session,
+      {
+        body: message,
+        signal,
+        prepareHostContext: () =>
+          botProjectGroupTurnScope({
+            store: {
+              getRepos: () => [],
+              getProjectGroups: () => groups,
+              getFolderWorkspaces: () => []
+            },
+            currentBot: () => ({ chatSessionId: 'home', projectGroupScope: { groupId } }),
+            sessionId: 'home',
+            message,
+            listChildren: async () => ({
+              coverage: 'current-store',
+              status: 'complete',
+              worktrees: []
+            }),
+            catalogRevision: () => revision
+          }),
+        admitFreshInput: async (enqueue) => {
+          await Promise.resolve()
+          afterRead()
+          return enqueue('ask', false)
+        }
+      },
+      async () => ({ steers: false })
+    )
+
+  try {
+    expect(
+      await handover(() => {
+        groupId = 'b'
+      })
+    ).toMatchObject({ state: 'admitted' })
+    const first = frames[0]?.message.content
+    expect(first).toEqual([
+      {
+        type: 'document',
+        title: 'Orca host routing scope',
+        source: {
+          type: 'text',
+          media_type: 'text/plain',
+          data: expect.stringContaining('"status":"unavailable"')
+        }
+      },
+      { type: 'text', text: ownerText }
+    ])
+    expect(JSON.stringify(first?.[0])).not.toContain('lookalike')
+    expect(JSON.stringify(first?.[0])).not.toContain('"group":')
+
+    expect(await handover(() => {})).toMatchObject({ state: 'admitted' })
+    const second = frames[1]?.message.content
+    expect(JSON.stringify(second?.[0])).toContain('\\"id\\":\\"b\\"')
+    expect(
+      await handover(() => {
+        revision += 1
+      })
+    ).toMatchObject({ state: 'admitted' })
+    expect(JSON.stringify(frames[2]?.message.content[0])).toContain('changed before delivery')
+
+    const abort = new AbortController()
+    const stopped = new Error('Stopped before provider write')
+    await expect(handover(() => abort.abort(stopped), abort.signal)).rejects.toBe(stopped)
+    expect(frames).toHaveLength(3)
+  } finally {
+    queue.end()
+    await written
   }
 })

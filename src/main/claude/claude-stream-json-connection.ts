@@ -17,7 +17,8 @@ import { claudeChildCloseProven } from './child-process/claude-child-exit-proof-
 import { createClaudeCodeProcessSpawn } from './child-process/claude-agent-sdk-process-spawn'
 import {
   claudeUnwrittenUserMessageError,
-  createClaudeUserMessageQueue
+  createClaudeUserMessageQueue,
+  type ClaudeUserMessageGates
 } from './sdk-transport/claude-agent-sdk-user-message-queue'
 import type { ClaudeStructuredSdkOptions } from './structured/launch/claude-structured-launch-resolution'
 import { withProviderSpawnAbsence } from '../provider-process/provider-executable-missing'
@@ -94,7 +95,7 @@ export type ClaudeStreamJsonConnection = ClaudeControlSurface & {
   startupFailure?: () => Error | undefined
   pauseReading?: () => void
   resumeReading?: () => void
-  send: (message: Record<string, unknown>, beforeDispatch?: () => Promise<void>) => Promise<void>
+  send: (message: Record<string, unknown>, ...gates: ClaudeUserMessageGates) => Promise<void>
   /** Resolves true after processless settlement, or root exit plus observed tree exit. */
   close: (options?: ProviderProcessCloseOptions) => Promise<boolean>
 }
@@ -254,7 +255,7 @@ export async function openClaudeStreamJsonConnection(
     }
   })
 
-  const send: ClaudeStreamJsonConnection['send'] = (message, beforeDispatch) => {
+  const send: ClaudeStreamJsonConnection['send'] = (message, beforeDispatch, beforeWrite) => {
     if (
       closing ||
       managed.rootVerdict === 'exited' ||
@@ -270,7 +271,7 @@ export async function openClaudeStreamJsonConnection(
     }
     startup.finish()
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: dispatch constructs the SDK user envelope after mapping every content block.
-    return inbox.push(message as unknown as SDKUserMessage, beforeDispatch)
+    return inbox.push(message as unknown as SDKUserMessage, beforeDispatch, beforeWrite)
   }
 
   const close = (options?: ProviderProcessCloseOptions): Promise<boolean> => {

@@ -16,6 +16,7 @@ import {
   runtimeVisibleRepos
 } from '../runtime/workspaces/catalog/runtime-visible-catalog'
 import { groupForFolder } from './bot-task-workspace-groups'
+import type { PreparedHostTurnContext } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 
 const LOOKUP_TIMEOUT_MS = 1_500
 const MAX_FOLDERS = 24
@@ -34,13 +35,8 @@ type ScopeCatalog = Pick<
 export type BotTurnCatalog = {
   store: () => ScopeCatalog & { getBots?: () => readonly Bot[] }
   listProjectGroupChildren: (selector: string) => Promise<WorkspaceChildWorktreeList>
+  projectGroupCatalogRevision: () => number
 }
-
-export type BotProjectGroupNote = (
-  botId: string,
-  sessionId: string,
-  message?: AgentJournalMessageItem
-) => Promise<string | null>
 
 type ScopedGroup = Exclude<BotProjectGroupScope, string | null>
 
@@ -148,6 +144,32 @@ function scopeText(data: GroupRoutingScope): string {
   ].join('\n')
 }
 
+function scopeDocument(data: GroupRoutingScope) {
+  return { kind: 'bot-project-group' as const, text: scopeText(data) }
+}
+
+const SCOPE_CHANGED = scopeDocument({
+  status: 'unavailable',
+  reason: 'group assignment or catalog changed before delivery'
+})
+
+function groupSnapshot(group: ReturnType<typeof visibleGroup>): string | null {
+  return (
+    group &&
+    JSON.stringify([
+      group.group,
+      group.folders.map((folder) => [
+        folder.id,
+        folder.projectGroupId,
+        folder.name,
+        folder.folderPath,
+        folder.executionHostId,
+        folder.connectionId
+      ])
+    ])
+  )
+}
+
 function isOwnerScopeTurn(message: AgentJournalMessageItem | undefined): boolean {
   return (
     message?.role === 'user' &&
@@ -166,83 +188,75 @@ export async function botProjectGroupTurnScope({
   currentBot,
   sessionId,
   message,
-  listChildren
+  listChildren,
+  catalogRevision
 }: {
   store: ScopeCatalog
   currentBot: () => Pick<Bot, 'chatSessionId' | 'projectGroupScope'> | undefined
   sessionId: string
   message?: AgentJournalMessageItem
   listChildren: (selector: string) => Promise<WorkspaceChildWorktreeList>
-}): Promise<string | null> {
+  catalogRevision: () => number
+}): Promise<PreparedHostTurnContext | null> {
   const bot = currentBot()
   const scope = bot?.projectGroupScope
-  if (bot?.chatSessionId !== sessionId || scope === undefined) {
+  if (bot?.chatSessionId !== sessionId) {
     return null
   }
+  const scopeKey = JSON.stringify(scope)
+  const stillAssigned = () => {
+    const current = currentBot()
+    return (
+      current?.chatSessionId === sessionId && JSON.stringify(current.projectGroupScope) === scopeKey
+    )
+  }
+  const prepare = (data: GroupRoutingScope, verified = stillAssigned): PreparedHostTurnContext => {
+    const document = scopeDocument(data)
+    return () => (verified() ? document : SCOPE_CHANGED)
+  }
   if (!isOwnerScopeTurn(message)) {
-    return scopeText({ status: 'unavailable', reason: 'scope is only available on owner turns' })
+    return prepare({ status: 'unavailable', reason: 'scope is only available on owner turns' })
+  }
+  if (scope === undefined) {
+    return prepare({
+      status: 'unavailable',
+      reason: 'group assignment has not been saved on this host'
+    })
   }
   if (scope === null) {
-    return scopeText({ status: 'ungrouped' })
+    return prepare({ status: 'ungrouped' })
   }
   if (scope === 'outside-catalog') {
-    return scopeText({ status: 'unavailable', reason: 'group is outside this Bot host’s catalog' })
+    return prepare({ status: 'unavailable', reason: 'group is outside this Bot host’s catalog' })
   }
   const catalog = visibleGroup(store, scope)
   if (!catalog) {
-    return scopeText({
+    return prepare({
       status: 'unavailable',
       reason: 'group is missing or not visible on this host'
     })
   }
 
+  const revision = catalogRevision()
+  const snapshot = groupSnapshot(catalog)
   const candidates = catalog.folders.slice(0, MAX_FOLDERS)
   const results = await Promise.all(
     candidates.map((folder) => readFolder(folder, catalog, listChildren))
   )
-  const current = currentBot()
-  if (current?.chatSessionId !== sessionId) {
-    return null
-  }
-  if (JSON.stringify(current.projectGroupScope) !== JSON.stringify(scope)) {
-    return scopeText({ status: 'unavailable', reason: 'group assignment changed during lookup' })
-  }
-  const latest = visibleGroup(store, scope)
-  if (!latest || latest.group.executionHostId !== catalog.group.executionHostId) {
-    return scopeText({
-      status: 'unavailable',
-      reason: 'group is missing or not visible on this host'
-    })
-  }
-  const latestFolders = new Map(
-    latest.folders.map((folder) => [folderWorkspaceKey(folder.id), folder])
+  const folders = results.filter((folder) => folder !== null)
+  return prepare(
+    {
+      status:
+        folders.length === catalog.folders.length &&
+        folders.every((folder) => folder.childCoverage === 'complete')
+          ? 'complete'
+          : 'partial',
+      group: catalog.group,
+      folders
+    },
+    () =>
+      stillAssigned() &&
+      catalogRevision() === revision &&
+      groupSnapshot(visibleGroup(store, scope)) === snapshot
   )
-  const folders = results.flatMap((folder) => {
-    const row = folder && latestFolders.get(folder.selector)
-    if (
-      !folder ||
-      !row ||
-      row.projectGroupId !== folder.groupId ||
-      row.folderPath !== folder.path
-    ) {
-      return []
-    }
-    const source = resolveQualifiedFolderWorkspaceResult(
-      latest.catalog,
-      row.id,
-      folder.executionHostId
-    )
-    return source.kind === 'selected' && source.value.workspace === row
-      ? [{ ...folder, name: row.name }]
-      : []
-  })
-  return scopeText({
-    status:
-      folders.length === latest.folders.length &&
-      folders.every((folder) => folder.childCoverage === 'complete')
-        ? 'complete'
-        : 'partial',
-    group: latest.group,
-    folders
-  })
 }

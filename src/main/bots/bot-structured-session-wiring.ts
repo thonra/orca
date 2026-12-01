@@ -50,6 +50,7 @@ export function botStructuredSessionWiring(deps: {
   /** The host’s bot records and project catalog. */
   store: BotTurnCatalog['store']
   listProjectGroupChildren: BotTurnCatalog['listProjectGroupChildren']
+  projectGroupCatalogRevision: BotTurnCatalog['projectGroupCatalogRevision']
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */
@@ -138,15 +139,7 @@ export function botStructuredSessionWiring(deps: {
     },
     deps.recentChats,
     deps.unansweredQuestionNote,
-    (botId, rules) => botRulesWithCurrent(rules, botById(botId) ?? null),
-    (botId, sessionId, message) =>
-      botProjectGroupTurnScope({
-        store: deps.store(),
-        currentBot: () => botById(botId),
-        sessionId,
-        message,
-        listChildren: deps.listProjectGroupChildren
-      })
+    (botId, rules) => botRulesWithCurrent(rules, botById(botId) ?? null)
   )
   // The host's bots at install move their saved values out now, not when each next launches.
   const scrub = deps.scrubToolSecrets
@@ -267,6 +260,20 @@ export function botStructuredSessionWiring(deps: {
     },
     turnContext: {
       ...turnContext,
+      prepareHostContext: (record, message) => {
+        if (botOfRecord(record)?.chatSessionId !== record.sessionId) {
+          return undefined
+        }
+        return () =>
+          botProjectGroupTurnScope({
+            store: deps.store(),
+            currentBot: () => botOfRecord(record) ?? undefined,
+            sessionId: record.sessionId,
+            message,
+            listChildren: deps.listProjectGroupChildren,
+            catalogRevision: deps.projectGroupCatalogRevision
+          })
+      },
       mentions,
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)

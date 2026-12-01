@@ -1,8 +1,14 @@
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 
+export type ClaudeUserMessageGates = [
+  beforeDispatch?: () => Promise<void>,
+  beforeWrite?: () => void
+]
+
 type QueuedMessage = {
   message: SDKUserMessage
   beforeDispatch?: () => Promise<void>
+  beforeWrite?: () => void
   resolve: () => void
   reject: (error: Error) => void
 }
@@ -35,7 +41,7 @@ export type ClaudeUserMessageQueue = {
   /** The SDK's streaming-input prompt; it stays open until `end`. */
   messages: AsyncIterable<SDKUserMessage>
   /** Resolves once the SDK has finished writing the frame to the child. */
-  push: (message: SDKUserMessage, beforeDispatch?: () => Promise<void>) => Promise<void>
+  push: (message: SDKUserMessage, ...gates: ClaudeUserMessageGates) => Promise<void>
   /** Reject every unsettled frame; an in-flight frame carries an ambiguous write outcome. */
   fail: (error: Error) => void
   end: () => void
@@ -75,17 +81,16 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
       if (next) {
         inFlight = next
         handedOff = false
-        if (next.beforeDispatch) {
+        if (next.beforeDispatch || next.beforeWrite) {
           try {
-            await next.beforeDispatch()
+            await next.beforeDispatch?.()
+            if (failure) {
+              throw claudeUnwrittenUserMessageError(failure)
+            }
+            next.beforeWrite?.()
           } catch (error) {
             inFlight = null
             next.reject(error instanceof Error ? error : new Error('claude dispatch refused'))
-            continue
-          }
-          if (failure) {
-            inFlight = null
-            next.reject(claudeUnwrittenUserMessageError(failure))
             continue
           }
         }
@@ -143,13 +148,13 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
   return {
     writeEach,
     messages: drain(),
-    push: (message, beforeDispatch) =>
+    push: (message, beforeDispatch, beforeWrite) =>
       new Promise<void>((resolve, reject) => {
         if (failure) {
           reject(claudeUnwrittenUserMessageError(failure))
           return
         }
-        queued.push({ message, beforeDispatch, resolve, reject })
+        queued.push({ message, beforeDispatch, beforeWrite, resolve, reject })
         notify()
       }),
     fail: (error) => {
