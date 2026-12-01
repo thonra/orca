@@ -148,7 +148,9 @@ function WorkspaceComboboxList({
                   <Check
                     className={cn('size-4', value === worktree.id ? 'opacity-100' : 'opacity-0')}
                   />
-                  <span className="truncate">{worktree.displayName}</span>
+                  <span className="truncate" title={worktree.displayName}>
+                    {worktree.displayName}
+                  </span>
                 </CommandOption>
               )
             })}
@@ -163,11 +165,13 @@ export function WorkspaceCombobox({
   worktrees,
   value,
   triggerClassName,
+  disabled,
   onValueChange
 }: {
   worktrees: Worktree[]
   value: string
   triggerClassName?: string
+  disabled?: boolean
   onValueChange: (workspaceId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -226,10 +230,14 @@ export function WorkspaceCombobox({
           type="button"
           variant="outline"
           role="combobox"
+          disabled={disabled}
           aria-expanded={open}
           className={cn('h-9 w-full justify-between px-3 text-sm font-normal', triggerClassName)}
         >
-          <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+          <span
+            className={cn('truncate', !selected && 'text-muted-foreground')}
+            title={selected?.displayName}
+          >
             {selected?.displayName ??
               t('auto.components.automations.WorkspaceCombobox.66a0cd9628', 'Select workspace')}
           </span>

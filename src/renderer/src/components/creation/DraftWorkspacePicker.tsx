@@ -1,0 +1,87 @@
+import { useMemo } from 'react'
+import { WorkspaceCombobox } from '@/components/automations/authoring/WorkspaceCombobox'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import type { Worktree } from '../../../../shared/worktree/types'
+import type { DraftWorkspace } from '../../../../shared/text-generation/draft-generation'
+
+export type DraftWorkspaceChoice = DraftWorkspace & { path: string }
+
+function localRow(row: Worktree): boolean {
+  return row.hostId === LOCAL_EXECUTION_HOST_ID && !row.isArchived && !row.removing
+}
+
+export function DraftWorkspacePicker({
+  chosen,
+  disabled,
+  onChoose
+}: {
+  chosen: DraftWorkspaceChoice | undefined
+  disabled: boolean
+  onChoose: (next: DraftWorkspaceChoice) => void
+}) {
+  const t = useTranslate()
+  const worktrees = useAppStore(selectWorktreesByRepo)
+  const folders = useAppStore(selectFolderWorkspaces)
+  const { rows, byId } = useMemo(() => {
+    const options = new Map<string, { row: Worktree; scope: DraftWorkspaceChoice }>()
+    for (const row of Object.values(worktrees ?? {}).flat()) {
+      if (localRow(row) && row.identity?.executionHostId === LOCAL_EXECUTION_HOST_ID) {
+        options.set(row.id, {
+          row,
+          scope: {
+            kind: 'worktree',
+            instanceId: row.identity.instanceId,
+            permission: 'ask',
+            path: row.path
+          }
+        })
+      }
+    }
+    for (const folder of folders ?? []) {
+      const row = folderWorkspaceToWorktree(folder)
+      if (localRow(row)) {
+        options.set(row.id, {
+          row,
+          scope: { kind: 'folder', instanceId: folder.id, permission: 'ask', path: row.path }
+        })
+      }
+    }
+    const names = new Map<string, number>()
+    for (const { row } of options.values()) {
+      names.set(row.displayName, (names.get(row.displayName) ?? 0) + 1)
+    }
+    const rows = [...options.values()].map(({ row }) =>
+      (names.get(row.displayName) ?? 0) > 1
+        ? { ...row, displayName: `${row.displayName} · ${row.path}` }
+        : row
+    )
+    return { rows, byId: options }
+  }, [worktrees, folders])
+  const value =
+    [...byId.entries()].find(
+      ([, { scope }]) => scope.kind === chosen?.kind && scope.instanceId === chosen.instanceId
+    )?.[0] ?? ''
+  return (
+    <div role="group" aria-label={t('smartDraft.workspace', 'Drafting workspace')}>
+      <WorkspaceCombobox
+        worktrees={rows}
+        value={value}
+        disabled={disabled}
+        onValueChange={(id) => {
+          const selected = byId.get(id)?.scope
+          if (selected) {
+            onChoose(selected)
+          }
+        }}
+        triggerClassName="w-full min-w-0"
+      />
+    </div>
+  )
+}

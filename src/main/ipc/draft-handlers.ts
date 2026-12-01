@@ -10,6 +10,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { addFanoutListener } from '../runtime/events/event-listener-fanout'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 import { isTrustedMainRendererSender } from './renderer-requests/main-renderer-sender-trust'
+import type { DraftWorkspaceRun } from '../text-generation/requests/draft-generation'
 
 type DraftSettings = ReturnType<Store['getSettings']>
 type EnvironmentResolvers = ReturnType<
@@ -24,7 +25,8 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
       request: Request,
       settings: DraftSettings,
       resolvers: EnvironmentResolvers,
-      signal: AbortSignal
+      signal: AbortSignal,
+      runWorkspace?: DraftWorkspaceRun
     ) => Promise<Result>
   >,
   mainWindow: BrowserWindow,
@@ -50,7 +52,18 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
           request,
           store.getSettings(),
           runtime.getCommitMessageAgentEnvironmentResolvers(),
-          controller.signal
+          controller.signal,
+          request.workspace
+            ? async (...args) => {
+                const { nativeWorkspaceDraft } =
+                  await import('../text-generation/requests/native-workspace-draft')
+                return nativeWorkspaceDraft(runtime, (session) => {
+                  if (!event.sender.isDestroyed()) {
+                    event.sender.send('smartDraft:nativeSession', session)
+                  }
+                })(...args)
+              }
+            : undefined
         )
       } finally {
         release()

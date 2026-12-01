@@ -53,7 +53,7 @@ export const projectGroupDraftRequestSchema = lazyZodSchema(() =>
 )
 
 export const projectGroupDraftSchema = lazyZodSchema(() =>
-  z.object({
+  z.strictObject({
     name: z
       .string()
       .trim()
@@ -69,7 +69,7 @@ export type ProjectGroupDraft = z.infer<typeof projectGroupDraftSchema>
 export type ProjectGroupDraftMessage = DraftGenerationMessage
 
 export const projectGroupRefinementSchema = lazyZodSchema(() =>
-  z.object({
+  z.strictObject({
     reply: z.string().trim().min(1).max(500),
     draft: projectGroupDraftSchema.nullable()
   })

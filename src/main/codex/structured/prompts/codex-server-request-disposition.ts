@@ -34,8 +34,9 @@ export function disposeCodexServerRequest(
   request: CodexAppServerServerRequest,
   readOnly: ReadOnlySessionMode | null = null
 ): CodexServerRequestDisposition {
-  // A read-only session's asks never become prompts: nobody is watching to answer them.
-  const answer = readOnly ? codexReadOnlyAnswer(request, readOnly) : null
+  // Smart's scoped session has a person watching; unattended runs answer in the host.
+  const answer =
+    readOnly && readOnly !== 'workspace-ask' ? codexReadOnlyAnswer(request, readOnly) : null
   if (answer) {
     if ('error' in answer) {
       connection.respondWithError(request.id, -32001, answer.error)

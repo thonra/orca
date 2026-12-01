@@ -5,7 +5,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslate } from '@/i18n/use-translate'
 import { useCreationDraft } from '@/components/creation/use-creation-draft'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
-import type { DraftAgent } from '../../../../../shared/text-generation/draft-generation'
+import type {
+  DraftAgent,
+  DraftWorkspace
+} from '../../../../../shared/text-generation/draft-generation'
 import type { FolderComposerSuggestions } from '@/hooks/composer-state/folder-children/folder-child-draft'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import {
@@ -61,7 +64,7 @@ export function NewFolderSmart({ review }: { review: Review }) {
     trigger.current?.focus()
   }
 
-  const send = (agent: DraftAgent, model?: string) => {
+  const send = (agent: DraftAgent, model?: string, workspace?: DraftWorkspace) => {
     const { target, name, context, repositories, children } = review
     const catalog = folderDraftCatalog(repositories).slice(0, FOLDER_DRAFT_REPO_LIMIT)
     setFeedback(undefined)
@@ -100,7 +103,8 @@ export function NewFolderSmart({ review }: { review: Review }) {
         )
         current.apply(target, { name: draft.name, children: suggestions.children })
         setFeedback({ target: targetKey, problems: suggestions.problems })
-      }
+      },
+      workspace
     )
   }
 
@@ -123,6 +127,8 @@ export function NewFolderSmart({ review }: { review: Review }) {
       >
         <DraftConversationPanel
           smart={smart}
+          targetHost={review.target.executionHostId}
+          targetKey={targetKey}
           popup
           placeholder={t('folderSmart.goal', 'What should this workspace contain?')}
           failureMessage={t(

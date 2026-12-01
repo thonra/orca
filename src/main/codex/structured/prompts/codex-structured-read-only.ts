@@ -1,5 +1,4 @@
-// A read-only Codex session (a bot's look-around or tidy-up): no MCP servers, plugins or web search, and every
-// approval answered by the host from Orca's allow-list instead of asking a person nobody is watching.
+// Scoped Codex sessions turn off MCP servers, plugins and web search. Unattended runs also answer approvals in the host.
 import { isPlainObject } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { CODEX_REPLY_ONLY_CONFIG } from '../../../../shared/text-generation/launch/codex-reply-only-config'
 import {
@@ -101,7 +100,7 @@ function requestedCommand(params: unknown): string | null {
 /** The host's answer to a read-only session's request; null when it isn't one to answer here. */
 export function codexReadOnlyAnswer(
   request: Pick<CodexAppServerServerRequest, 'method' | 'params'>,
-  mode: ReadOnlySessionMode = 'look-around'
+  mode: Exclude<ReadOnlySessionMode, 'workspace-ask'> = 'look-around'
 ): { result: unknown } | { error: string } | null {
   switch (request.method) {
     case CODEX_COMMAND_APPROVAL_METHOD: {

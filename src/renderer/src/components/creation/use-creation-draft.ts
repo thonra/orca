@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDraftNativeSession } from './use-draft-native-session'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { DraftConversationMessage } from './DraftConversation'
 import {
   draftConversationHistory,
   type DraftAgent,
   type DraftGenerationRequest,
-  type DraftGenerationFailure
+  type DraftGenerationFailure,
+  type DraftWorkspace
 } from '../../../../shared/text-generation/draft-generation'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
@@ -33,6 +35,7 @@ export function useCreationDraft<Input extends object, Draft>(
   const [stale, setStale] = useState(false)
   const active = useRef<string | null>(null)
   const revision = useRef(0)
+  const { nativeSession, clearNativeSession } = useDraftNativeSession(active)
 
   const abort = useCallback(() => {
     const id = active.current
@@ -68,13 +71,15 @@ export function useCreationDraft<Input extends object, Draft>(
     agent: DraftAgent,
     model: string | undefined,
     input: Input | (() => Promise<Input>),
-    apply: (draft: Draft) => void
+    apply: (draft: Draft) => void,
+    workspace?: DraftWorkspace
   ) => {
     if (!api || !source.trim() || active.current) {
       return
     }
     const requestId = createNonSecureContextUuid()
     const sentRevision = revision.current
+    clearNativeSession()
     active.current = requestId
     setPending(true)
     setStale(false)
@@ -91,6 +96,7 @@ export function useCreationDraft<Input extends object, Draft>(
             agent,
             model,
             source,
+            workspace,
             ...prepared,
             history: draftConversationHistory(messages)
           })
@@ -147,6 +153,7 @@ export function useCreationDraft<Input extends object, Draft>(
     setModel: (agent: DraftAgent, model?: string) =>
       setModels((previous) => ({ ...previous, [agent]: model })),
     pending,
+    nativeSession,
     failure,
     stale,
     stop,

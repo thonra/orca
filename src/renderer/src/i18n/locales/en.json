@@ -31915,8 +31915,12 @@
     "model": "Model",
     "modelForAgent": "Model for {{agent}}: {{model}}",
     "permission": "Draft only",
-    "permissionDetail": "Draft only. Workspace tools are off.",
-    "modelUnavailable": "This model is unavailable. Choose another model."
+    "modelUnavailable": "This model is unavailable. Choose another model.",
+    "workspace": "Drafting workspace",
+    "workspaceCodexOnly": "Choose Codex to use workspace approvals.",
+    "workspaceLocalOnly": "Workspace tools in Smart are available on this computer.",
+    "workspaceToolsOff": "Workspace tools are off.",
+    "workspaceUnavailable": "This workspace can’t start Smart with approvals. Choose another workspace or Draft only."
   },
   "folderSmart": {
     "goal": "What should this workspace contain?",
