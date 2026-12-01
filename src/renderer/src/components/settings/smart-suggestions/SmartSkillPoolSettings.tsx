@@ -22,12 +22,18 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const EMPTY_POOL: SmartSkillPoolEntry[] = []
 
-export function SmartSkillPoolSettings() {
+export function SmartSkillPoolSettings({
+  initialHostId = LOCAL_EXECUTION_HOST_ID,
+  showHeading = true
+}: {
+  initialHostId?: ExecutionHostId
+  showHeading?: boolean
+} = {}) {
   const t = useTranslate()
   const hostLabel = useId()
   const pool = useAppStore((state) => state.settings?.smartSkillPool ?? EMPTY_POOL)
   const environments = useAppStore((state) => state.runtimeEnvironments)
-  const [hostId, setHostId] = useState<ExecutionHostId>(LOCAL_EXECUTION_HOST_ID)
+  const [hostId, setHostId] = useState<ExecutionHostId>(initialHostId)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -62,11 +68,15 @@ export function SmartSkillPoolSettings() {
 
   return (
     <SettingsGroup
-      title={t('settings.smartSuggestions.skills', 'Bot skill pool')}
-      description={t(
-        'settings.smartSuggestions.skillsDescription',
-        'Skills Smart may suggest for a new Bot.'
-      )}
+      title={showHeading ? t('settings.smartSuggestions.skills', 'Bot skill pool') : undefined}
+      description={
+        showHeading
+          ? t(
+              'settings.smartSuggestions.skillsDescription',
+              'Skills Smart may suggest for a new Bot.'
+            )
+          : undefined
+      }
     >
       <div data-settings-row="" className="space-y-2 py-3">
         <div className="flex flex-wrap items-center gap-2">

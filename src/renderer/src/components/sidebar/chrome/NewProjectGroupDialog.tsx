@@ -24,7 +24,7 @@ import { resolveVisibleWorkspaceHostIds } from '../../../../../shared/workspace-
 import type { BookmarkPage } from '../../../../../shared/project/bookmarks/bookmark-contract'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import { ProjectGroupNameDialog } from '../worktree-list/rows/ProjectGroupNameDialog'
-import { ProjectGroupDraftPopover } from './ProjectGroupDraftPopover'
+import { ProjectGroupDraftConversation } from './ProjectGroupDraftConversation'
 
 type GroupInfoDraft = { description: string; links: BookmarkPage[] }
 
@@ -135,102 +135,105 @@ export function NewProjectGroupDialog({
       onSubmit={submit}
       renderDraftFields={
         draftEnabled
-          ? ({ name, captureSuggestedName, submitting }) => (
-              <div className="space-y-3">
-                {!groupCreated ? (
-                  <ProjectGroupDraftPopover
-                    hostId={hostId}
-                    disabled={submitting}
-                    unavailableReason={draftUnavailable}
-                    captureDraft={() => {
-                      const applyName = captureSuggestedName()
-                      const edit = infoEdit.current
-                      return {
-                        currentDraft: {
-                          name: name.slice(0, 100),
-                          description: info?.description ?? ''
-                        },
-                        apply: (draft, links) => {
-                          if (saving.current) {
-                            return
-                          }
-                          applyName(draft.name)
-                          if (infoEdit.current === edit) {
-                            const existing = info?.links ?? []
-                            const existingUrls = new Set(existing.map((link) => link.url))
-                            setInfo({
-                              description: draft.description,
-                              links: [
-                                ...existing,
-                                ...links.filter((link) => !existingUrls.has(link.url))
-                              ]
-                            })
-                          }
-                        }
+          ? ({ name, captureSuggestedName, submitting, render }) => (
+              <ProjectGroupDraftConversation
+                hostId={hostId}
+                disabled={submitting || groupCreated}
+                showTrigger={!groupCreated}
+                unavailableReason={draftUnavailable}
+                captureDraft={() => {
+                  const applyName = captureSuggestedName()
+                  const edit = infoEdit.current
+                  return {
+                    currentDraft: {
+                      name: name.slice(0, 100),
+                      description: info?.description ?? ''
+                    },
+                    apply: (draft, links) => {
+                      if (saving.current) {
+                        return
                       }
-                    }}
-                  />
-                ) : null}
-                {info ? (
-                  <div className="space-y-2 rounded-md border p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor={descriptionId}>
-                        {environmentId
-                          ? t('projectGroupDraft.profile', 'Group Info description · This profile')
-                          : t('projectGroupDraft.description', 'Group Info description')}
-                      </Label>
-                      {!groupCreated ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={submitting}
-                          onClick={() => editInfo(null)}
+                      applyName(draft.name)
+                      if (infoEdit.current === edit) {
+                        const existing = info?.links ?? []
+                        const existingUrls = new Set(existing.map((link) => link.url))
+                        setInfo({
+                          description: draft.description,
+                          links: [
+                            ...existing,
+                            ...links.filter((link) => !existingUrls.has(link.url))
+                          ]
+                        })
+                      }
+                    }
+                  }
+                }}
+              >
+                {render(
+                  info ? (
+                    <div className="space-y-2 rounded-md border p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor={descriptionId}>
+                          {environmentId
+                            ? t(
+                                'projectGroupDraft.profile',
+                                'Group Info description · This profile'
+                              )
+                            : t('projectGroupDraft.description', 'Group Info description')}
+                        </Label>
+                        {!groupCreated ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={submitting}
+                            onClick={() => editInfo(null)}
+                          >
+                            {t('projectGroupDraft.remove', 'Remove draft')}
+                          </Button>
+                        ) : null}
+                      </div>
+                      <Textarea
+                        id={descriptionId}
+                        rows={3}
+                        maxLength={800}
+                        disabled={submitting || groupCreated}
+                        value={info.description}
+                        onChange={(event) => editInfo({ ...info, description: event.target.value })}
+                      />
+                      {info.links.length ? (
+                        <ul
+                          className="max-h-24 overflow-y-auto scrollbar-sleek"
+                          aria-label={t('projectGroupDraft.links', 'Links from the source')}
                         >
-                          {t('projectGroupDraft.remove', 'Remove draft')}
-                        </Button>
+                          {info.links.map((link) => (
+                            <li key={link.url} className="flex items-center justify-between gap-2">
+                              <span className="min-w-0 wrap-anywhere text-xs">{link.url}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={t('projectGroupDraft.removeLink', 'Remove {{title}}', {
+                                  title: link.title
+                                })}
+                                disabled={submitting || groupCreated}
+                                onClick={() =>
+                                  editInfo({
+                                    ...info,
+                                    links: info.links.filter((entry) => entry.url !== link.url)
+                                  })
+                                }
+                              >
+                                <X className="size-3.5" />
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
                       ) : null}
                     </div>
-                    <Textarea
-                      id={descriptionId}
-                      rows={3}
-                      maxLength={800}
-                      disabled={submitting || groupCreated}
-                      value={info.description}
-                      onChange={(event) => editInfo({ ...info, description: event.target.value })}
-                    />
-                    {info.links.length ? (
-                      <ul
-                        className="max-h-24 overflow-y-auto scrollbar-sleek"
-                        aria-label={t('projectGroupDraft.links', 'Links from the source')}
-                      >
-                        {info.links.map((link) => (
-                          <li key={link.url} className="flex items-center justify-between gap-2">
-                            <span className="min-w-0 wrap-anywhere text-xs">{link.url}</span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={t('projectGroupDraft.removeLink', 'Remove {{title}}', {
-                                title: link.title
-                              })}
-                              disabled={submitting || groupCreated}
-                              onClick={() =>
-                                editInfo({
-                                  ...info,
-                                  links: info.links.filter((entry) => entry.url !== link.url)
-                                })
-                              }
-                            >
-                              <X className="size-3.5" />
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
+                  ) : null
+                )}
+              </ProjectGroupDraftConversation>
             )
           : undefined
       }

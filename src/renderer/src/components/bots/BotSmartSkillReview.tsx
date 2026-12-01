@@ -1,4 +1,14 @@
 import { useId } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '@/components/ui/dialog'
+import { SmartSkillPoolSettings } from '@/components/settings/smart-suggestions/SmartSkillPoolSettings'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,25 +17,66 @@ import type { useSmartBotSkills } from './use-smart-bot-skills'
 
 export function BotSmartSkillReview({
   items,
-  unavailable,
+  status,
+  hostId,
   change
 }: ReturnType<typeof useSmartBotSkills>['review']) {
   const t = useTranslate()
   const id = useId()
-  if (!items.length && !unavailable) {
-    return null
+  const messages = {
+    'empty-pool': t(
+      'bots.new.smart.skillPoolEmpty',
+      'Add skills to the pool, then send a Smart message.'
+    ),
+    ineligible: t(
+      'bots.new.smart.skillPoolIneligible',
+      'No pool skills match this computer and agent.'
+    ),
+    unavailable: t(
+      'bots.new.smart.skillCatalogUnavailable',
+      'Skill suggestions are unavailable on this computer.'
+    ),
+    refresh: t(
+      'bots.new.smart.skillPoolRefresh',
+      'Send a Smart message to check skills for this bot.'
+    ),
+    ready: items.length
+      ? null
+      : t('bots.new.smart.skillNoneRecommended', 'Smart found no skills to suggest for this draft.')
   }
+  const message = messages[status]
+  const poolLabel = t('settings.smartSuggestions.skills', 'Bot skill pool')
   return (
     <div role="group" aria-labelledby={id} className="space-y-2">
-      <p id={id} className="text-xs font-medium">
-        {t('bots.new.smart.suggestedSkills', 'Suggested skills')}
-      </p>
-      {unavailable && (
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <p id={id} className="text-xs font-medium">
+          {t('bots.new.smart.suggestedSkills', 'Suggested skills')}
+        </p>
+        {message && (
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button type="button" variant="link" size="inlineText">
+                {poolLabel}
+              </Button>
+            </DialogTrigger>
+            <DialogContent size="form" showCloseButton scrollable>
+              <DialogHeader>
+                <DialogTitle>{poolLabel}</DialogTitle>
+                <DialogDescription>
+                  {t(
+                    'bots.new.smart.skillPoolSettings',
+                    'Settings → Smart Suggestions → Bot skill pool'
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <SmartSkillPoolSettings initialHostId={hostId} showHeading={false} />
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+      {message && (
         <p role="status" className="text-xs text-muted-foreground">
-          {t(
-            'bots.new.smart.skillCatalogUnavailable',
-            'Skill suggestions are unavailable on this computer.'
-          )}
+          {message}
         </p>
       )}
       {items.map(({ entry, checked, available, duplicate, limit }, index) => {
