@@ -10,7 +10,7 @@ import type {
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { PrimaryEventSuppression, UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
-import { getForkMacUpdateVersion, isPackagedForkMacRelease } from '../fork-mac-update-version'
+import { isPackagedForkMacRelease } from '../fork-mac-update-version'
 
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -62,17 +62,10 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
-  private forkMacVersion: string | null | undefined
+  protected forkMacUpdateVersion: string | null = null
 
   protected get isForkMacRelease(): boolean {
     return isPackagedForkMacRelease()
-  }
-
-  protected get forkMacUpdateVersion(): string | null {
-    if (this.forkMacVersion === undefined) {
-      this.forkMacVersion = getForkMacUpdateVersion()
-    }
-    return this.forkMacVersion
   }
 
   protected get canUsePackagedUpdater(): boolean {

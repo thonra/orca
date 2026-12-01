@@ -35,7 +35,7 @@ import type {
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { getForkMacUpdateVersion } from '../fork-mac-update-version'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null
@@ -142,7 +142,11 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     super.dismissAvailableUpdate()
   }
 
-  setupAutoUpdater(mainWindow: BrowserWindow | null, opts?: UpdaterSetupOptions): void {
+  async setupAutoUpdater(
+    mainWindow: BrowserWindow | null,
+    opts?: UpdaterSetupOptions
+  ): Promise<void> {
+    this.forkMacUpdateVersion = await getForkMacUpdateVersion()
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     this.getMainWindow = opts?.getMainWindow ?? (mainWindow ? () => mainWindow : this.getMainWindow)
     this.onBeforeQuitCleanup = opts?.onBeforeQuit ?? null
@@ -202,11 +206,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (this.activeUpdateSource === 'release' && !this.isForkMacRelease) {
-      autoUpdater.setFeedURL(
-        getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
-      )
-    }
+    this.initializeReleaseFeed()
     if (this.autoUpdaterInitialized) {
       return
     }

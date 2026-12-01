@@ -3,6 +3,7 @@ import { statusesEqual } from '../releases/updater-fallback'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
 import { UpdaterState as BaseUpdaterState } from './updater-state'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
+import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected getAutoUpdater(): ElectronAutoUpdater {
@@ -10,6 +11,14 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
       this.autoUpdater = loadElectronAutoUpdater(this.forkMacUpdateVersion ?? undefined)
     }
     return this.autoUpdater
+  }
+
+  protected initializeReleaseFeed(): void {
+    if (this.activeUpdateSource === 'release' && !this.isForkMacRelease) {
+      this.getAutoUpdater().setFeedURL(
+        getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
+      )
+    }
   }
 
   protected clearAvailableUpdateContext(): void {

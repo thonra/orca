@@ -161,7 +161,7 @@ async function setupAutoUpdaterWithAppProxy(
   }
   // Starts synchronously before setupAutoUpdater, so the session request guard holds the first update check until it settles.
   void applyProxyToElectronUpdaterSession(nativeSettings.getSettings())
-  updaterService.setupAutoUpdater(
+  await updaterService.setupAutoUpdater(
     mainWindow,
     buildUpdaterSetupOptions(
       nativeSettings,

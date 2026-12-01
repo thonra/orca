@@ -47,7 +47,7 @@ it.runIf(process.platform === 'darwin')(
     vi.stubGlobal('ORCA_FORK_MAC_RELEASE', true)
     try {
       const updater = new UpdaterSetup()
-      updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
+      await updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
 
       expect(updater.getRemoteServerUpdateSupport()).toEqual({
         installMode: 'interactive',
@@ -71,7 +71,7 @@ it.runIf(process.platform === 'darwin')(
     // Keep the unrelated nudge fetch inside its startup cooldown.
     vi.useFakeTimers({ now: 0 })
     const updater = new UpdaterSetup()
-    updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
+    await updater.setupAutoUpdater(null, { getLastUpdateCheckAt: () => Date.now() })
 
     updater.checkForUpdatesFromMenu()
     await vi.advanceTimersByTimeAsync(0)

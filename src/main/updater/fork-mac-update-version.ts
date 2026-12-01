@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { valid } from 'semver'
@@ -10,7 +10,7 @@ export function isPackagedForkMacRelease(): boolean {
   return process.platform === 'darwin' && app.isPackaged && isForkMacReleaseBuild()
 }
 
-export function getForkMacUpdateVersion(): string | null {
+export async function getForkMacUpdateVersion(): Promise<string | null> {
   if (
     !isPackagedForkMacRelease() ||
     process.arch !== 'arm64' ||
@@ -20,8 +20,8 @@ export function getForkMacUpdateVersion(): string | null {
     return null
   }
   try {
-    const mode = readFileSync(join(process.resourcesPath, 'fork-mac-release'), 'utf8').trim()
-    return mode === `developer-id:${ORCA_FORK_MAC_UPDATE_VERSION}`
+    const mode = await readFile(join(process.resourcesPath, 'fork-mac-release'), 'utf8')
+    return mode.trim() === `developer-id:${ORCA_FORK_MAC_UPDATE_VERSION}`
       ? ORCA_FORK_MAC_UPDATE_VERSION
       : null
   } catch {
