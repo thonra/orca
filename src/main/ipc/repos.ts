@@ -4,10 +4,6 @@ import type { Store } from '../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 import { registerRepoCatalogHandlers } from './repos/repo-catalog-handlers'
 import { registerProjectGroupHandlers } from './repos/project-group-handlers'
-import {
-  PROJECT_GROUP_DRAFT_CHANNELS,
-  registerProjectGroupDraftHandlers
-} from './repos/project-group-draft-handlers'
 import { registerFolderWorkspaceHandlers } from './repos/folder-workspace-handlers'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 
@@ -74,9 +70,6 @@ export function registerRepoHandlers(
   ipcMain.removeHandler('projectGroups:scanNested')
   ipcMain.removeHandler('projectGroups:cancelNestedScan')
   ipcMain.removeHandler('projectGroups:importNested')
-  for (const channel of PROJECT_GROUP_DRAFT_CHANNELS) {
-    ipcMain.removeHandler(channel)
-  }
   ipcMain.removeHandler('folderWorkspaces:list')
   ipcMain.removeHandler('folderWorkspaces:create')
   ipcMain.removeHandler('folderWorkspaces:update')
@@ -108,7 +101,6 @@ export function registerRepoHandlers(
     ) => runtime.repositoryForkBackfill.resolve(repo)
   }
   registerProjectGroupHandlers(mainWindow, store, runtime)
-  registerProjectGroupDraftHandlers(mainWindow, store, runtime)
   registerFolderWorkspaceHandlers(mainWindow, store, runtime)
   registerLazyIpcHandleGroup(PROJECT_HOST_SETUP_CHANNELS, async (ipc) => {
     const { registerProjectHostSetupHandlers } = await import('./repos/project-host-setup-handlers')

@@ -52,6 +52,7 @@ export async function runGenerationRequest(input: {
     backslash: commandBackslashMode(input.target),
     toolFree:
       input.operation === 'project-group-draft' ||
+      input.operation === 'bot-draft' ||
       (input.operation === 'dictation-cleanup' && input.params.agentId === 'claude')
   }
   const prompt =

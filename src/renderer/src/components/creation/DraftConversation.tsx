@@ -1,26 +1,29 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import {
-  PROJECT_GROUP_SOURCE_LIMIT,
-  type ProjectGroupDraftMessage
-} from '../../../../../shared/project/groups/project-group-draft'
+  DRAFT_SOURCE_LIMIT,
+  type DraftGenerationMessage
+} from '../../../../shared/text-generation/draft-generation'
 
-export type ProjectGroupConversationMessage = ProjectGroupDraftMessage & { id: string }
+export type DraftConversationMessage = DraftGenerationMessage & { id: string }
 
-export function ProjectGroupDraftConversation({
+export function DraftConversation({
   messages,
   source,
   pending,
   sourceRef,
   onSourceChange,
+  placeholder,
   onSend
 }: {
-  messages: readonly ProjectGroupConversationMessage[]
+  messages: readonly DraftConversationMessage[]
   source: string
   pending: boolean
   sourceRef: RefObject<HTMLTextAreaElement | null>
   onSourceChange: (text: string) => void
+  placeholder?: string
   onSend: () => void
 }) {
   const t = useTranslate()
@@ -61,17 +64,17 @@ export function ProjectGroupDraftConversation({
         ref={sourceRef}
         aria-label={t('projectGroupDraft.source', 'Message')}
         rows={messages.length ? 2 : 4}
-        maxLength={PROJECT_GROUP_SOURCE_LIMIT}
+        maxLength={DRAFT_SOURCE_LIMIT}
         placeholder={
           messages.length
             ? t('projectGroupDraft.refine', 'Message…')
-            : t('projectGroupDraft.placeholder', 'Goal, task, or ticket details…')
+            : (placeholder ?? t('projectGroupDraft.placeholder', 'Goal, task, or ticket details…'))
         }
         value={source}
         readOnly={pending}
         onChange={(event) => onSourceChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !event.shiftKey && !isImeOwnedKeyboardEvent(event)) {
             event.preventDefault()
             onSend()
           }

@@ -48,7 +48,8 @@ export async function applyBotPackage(
   deps: BotPackageApplyDeps,
   bot: Bot,
   pkg: BotPackageApply,
-  finish: (bot: Bot) => Promise<Bot> = async (made) => made
+  finish: (bot: Bot) => Promise<Bot> = async (made) => made,
+  onFailure: 'rollback' | 'resume' = 'rollback'
 ): Promise<Bot> {
   try {
     const home = botHomeFolder(bot, deps.botsRoot())
@@ -70,6 +71,9 @@ export async function applyBotPackage(
     }
     return await finish(bot)
   } catch (error) {
+    if (onFailure === 'resume') {
+      throw error
+    }
     await deps.bots.delete({ botId: bot.id, deleteFolder: true }).catch((cleanup: unknown) => {
       const why = (value: unknown) => (value instanceof Error ? value.message : String(value))
       throw new Error(

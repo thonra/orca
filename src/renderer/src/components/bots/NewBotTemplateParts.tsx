@@ -106,6 +106,7 @@ export function NewBotTemplateParts({
   template,
   packages,
   hostLabel,
+  showScheduleDestination = false,
   kept,
   onKeptChange
 }: {
@@ -114,6 +115,7 @@ export function NewBotTemplateParts({
   packages: boolean
   /** Omitted when the Computer field already explains the block. */
   hostLabel?: string
+  showScheduleDestination?: boolean
   kept: ReadonlySet<BotTemplateSkill>
   onKeptChange: (skill: BotTemplateSkill, on: boolean) => void
 }): React.JSX.Element | null {
@@ -216,7 +218,13 @@ export function NewBotTemplateParts({
               key={schedule.id}
               icon={<Clock />}
               title={schedule.when}
-              line={schedule.what}
+              line={
+                showScheduleDestination
+                  ? t('bots.new.smart.scheduleDestination', '{{what}} · Bot chat', {
+                      what: schedule.what
+                    })
+                  : schedule.what
+              }
               state={t('bots.templates.stateOff', 'Off')}
             />
           ))}

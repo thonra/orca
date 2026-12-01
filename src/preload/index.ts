@@ -128,6 +128,10 @@ const api = {
   repos: reposApi,
   projects: projectsApi,
   projectGroups: projectGroupsApi,
+  botDraft: {
+    generate: (request) => ipcRenderer.invoke('botDraft:generate', request),
+    cancel: (requestId) => ipcRenderer.invoke('botDraft:cancel', requestId)
+  },
   bookmarks: bookmarksApi,
   folderWorkspaces: folderWorkspacesApi,
   sparsePresets: sparsePresetsApi,

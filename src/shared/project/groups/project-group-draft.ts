@@ -3,10 +3,18 @@ import { bookmarkDescription, webBookmarkUrl } from '../bookmarks/bookmark-contr
 import { JIRA_ISSUE_KEY_PATTERN, parseJiraIssueUrl } from '../../jira/jira-issue-url'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-export const PROJECT_GROUP_SOURCE_LIMIT = 12_000
-export const PROJECT_GROUP_DRAFT_AGENTS = ['codex', 'claude'] as const
-export type ProjectGroupDraftAgent = (typeof PROJECT_GROUP_DRAFT_AGENTS)[number]
-export const PROJECT_GROUP_CONVERSATION_WINDOW = 8
+import {
+  draftGenerationRequestSchema,
+  type DraftGenerationFailure,
+  type DraftGenerationMessage
+} from '../../text-generation/draft-generation'
+
+export {
+  DRAFT_SOURCE_LIMIT as PROJECT_GROUP_SOURCE_LIMIT,
+  DRAFT_AGENTS as PROJECT_GROUP_DRAFT_AGENTS,
+  DRAFT_CONVERSATION_WINDOW as PROJECT_GROUP_CONVERSATION_WINDOW,
+  type DraftAgent as ProjectGroupDraftAgent
+} from '../../text-generation/draft-generation'
 
 const SOURCE_URL = /https?:\/\/[^\s<>"'`，。；！？、）】]+/gi
 const REFERENCE_LABELS = new Set(['jira', 'issue', 'ticket', 'link', 'url', '工单', '链接'])
@@ -38,19 +46,8 @@ export function projectGroupDraftSource(source: string) {
   return { context, hasContext, links: [...links.values()] }
 }
 
-const projectGroupDraftMessageSchema = lazyZodSchema(() =>
-  z.object({
-    role: z.enum(['user', 'assistant']),
-    text: z.string().min(1).max(PROJECT_GROUP_SOURCE_LIMIT)
-  })
-)
-
 export const projectGroupDraftRequestSchema = lazyZodSchema(() =>
-  z.object({
-    requestId: z.uuid(),
-    agent: z.enum(PROJECT_GROUP_DRAFT_AGENTS),
-    source: z.string().min(1).max(PROJECT_GROUP_SOURCE_LIMIT),
-    history: projectGroupDraftMessageSchema.array().max(PROJECT_GROUP_CONVERSATION_WINDOW),
+  draftGenerationRequestSchema.extend({
     currentDraft: z.object({ name: z.string().max(100), description: bookmarkDescription })
   })
 )
@@ -69,7 +66,7 @@ export const projectGroupDraftSchema = lazyZodSchema(() =>
 
 export type ProjectGroupDraftRequest = z.infer<typeof projectGroupDraftRequestSchema>
 export type ProjectGroupDraft = z.infer<typeof projectGroupDraftSchema>
-export type ProjectGroupDraftMessage = z.infer<typeof projectGroupDraftMessageSchema>
+export type ProjectGroupDraftMessage = DraftGenerationMessage
 
 export const projectGroupRefinementSchema = lazyZodSchema(() =>
   z.object({
@@ -80,4 +77,5 @@ export const projectGroupRefinementSchema = lazyZodSchema(() =>
 
 export type ProjectGroupDraftResult =
   | ({ status: 'ready' } & z.infer<typeof projectGroupRefinementSchema>)
-  | { status: 'needs-context' | 'unavailable' | 'timed-out' | 'canceled' | 'failed' }
+  | DraftGenerationFailure
+  | { status: 'needs-context' }

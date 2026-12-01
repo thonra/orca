@@ -40,7 +40,8 @@ const OPERATIONS_WITHOUT_STDOUT_DETAIL: ReadonlySet<TextGenerationOperation> = n
   'branch-name',
   'conversation-name',
   'dictation-cleanup',
-  'project-group-draft'
+  'project-group-draft',
+  'bot-draft'
 ])
 
 /** The agent's answer without CLI framing; dictated text keeps the lines and markers Git text drops. */
@@ -108,6 +109,7 @@ const UNCODED_EMPTY_RESULT_NAMES = {
   'conversation-name': 'chat name',
   'dictation-cleanup': 'cleanup',
   'project-group-draft': 'draft',
+  'bot-draft': 'draft',
   'bot-suggestions': 'answer'
 } as const
 
@@ -121,6 +123,7 @@ export function emptyResultFailure(
     operation === 'conversation-name' ||
     operation === 'dictation-cleanup' ||
     operation === 'project-group-draft' ||
+    operation === 'bot-draft' ||
     operation === 'bot-suggestions'
   ) {
     // Background rename failures are stored as English rename errors, outside the coded result path.

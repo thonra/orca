@@ -11,12 +11,14 @@ const COUNTER_FROM = Math.floor(BOT_PURPOSE_MAX_LENGTH * 0.8)
 
 export function NewBotPurposeField({
   value,
+  compact = false,
   prefilled,
   tooLong,
   sentLength,
   onChange
 }: {
   value: string
+  compact?: boolean
   /** A template's text: no counter until it is edited, since it is sent as the template wrote it. */
   prefilled?: string
   tooLong: boolean
@@ -34,7 +36,11 @@ export function NewBotPurposeField({
           className={cn(
             'block w-full resize-none border-0 bg-transparent p-0 text-sm leading-5 outline-none scrollbar-sleek placeholder:text-muted-foreground',
             // A template's text shows whole, up to seven lines, before it scrolls.
-            prefilled === undefined ? 'h-[5lh]' : 'max-h-[7lh] min-h-[5lh] [field-sizing:content]'
+            prefilled === undefined
+              ? compact
+                ? 'h-[3lh]'
+                : 'h-[5lh]'
+              : 'max-h-[7lh] min-h-[5lh] [field-sizing:content]'
           )}
           rows={5}
           autoComplete="off"

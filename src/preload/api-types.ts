@@ -1,3 +1,4 @@
+import type { BotSmartDraftApi } from '../shared/bots/bot-smart-draft'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -108,6 +109,7 @@ export type PreloadApi = {
   repos: RepositoryApi
   projects: ProjectsApi
   projectGroups: ProjectGroupsApi
+  botDraft: BotSmartDraftApi
   folderWorkspaces: FolderWorkspacesApi
   sparsePresets: SparsePresetsApi
   worktrees: WorktreeApi
