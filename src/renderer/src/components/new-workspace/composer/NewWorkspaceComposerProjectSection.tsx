@@ -8,6 +8,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import ProjectCombobox from '@/components/new-workspace/project-selection/ProjectCombobox'
 import type { ProjectComboboxAddProjectMenu } from '../project-selection/ProjectComboboxAddProjectOption'
 import WorkspaceRunTargetCombobox from '../run-target/WorkspaceRunTargetCombobox'
+import {
+  openManageHostsSettings,
+  openManageProjectsSettings
+} from '../type-ahead/manage-settings-navigation'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { getSelectedNewWorkspaceProjectOptionId } from '@/lib/workspace/creation/new-workspace-project-options'
@@ -36,6 +40,8 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   | 'onEphemeralVmRecipeChange'
   | 'selectedEphemeralVmRecipeId'
   | 'ephemeralVmRecipeError'
+  | 'onManageProjects'
+  | 'onManageHosts'
 > & {
   disabled?: boolean
   folderTaskSource?: Pick<
@@ -98,7 +104,9 @@ export function NewWorkspaceComposerProjectSection({
   onConnectSelectedRepo,
   sshStatusLabel,
   connectButtonLabel,
-  selectedProjectName
+  selectedProjectName,
+  onManageProjects = openManageProjectsSettings,
+  onManageHosts = openManageHostsSettings
 }: NewWorkspaceComposerProjectSectionProps): React.JSX.Element {
   const t = useTranslate()
   const folderWorkspaceEntry = folderTaskSource !== undefined
@@ -261,6 +269,21 @@ export function NewWorkspaceComposerProjectSection({
               onValueChange={handlePickerChange}
               onValueSelected={focusNameInput}
               onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
+              onManageProjects={() => {
+                const selectedOption = projectOptions.find(
+                  (option) =>
+                    option.id ===
+                    getSelectedNewWorkspaceProjectOptionId(
+                      projectOptions,
+                      selectedProjectId,
+                      selectedProjectHostSetupId,
+                      selectedRepoExecutionHostId
+                    )
+                )
+                onManageProjects(
+                  selectedOption?.kind === 'project' ? (selectedOption.repo?.id ?? null) : null
+                )
+              }}
               addProjectMenu={comboboxAddProjectMenu}
               placeholder={
                 folderWorkspaceEntry
@@ -308,6 +331,7 @@ export function NewWorkspaceComposerProjectSection({
               onAddWslDistro={
                 handleAddWslDistro ? (distro) => handleAddWslDistro(distro.name) : undefined
               }
+              onManageHosts={onManageHosts}
               onConnectHost={handleConnectRunTargetHost}
               onSetLocation={handleSetLocation}
             />

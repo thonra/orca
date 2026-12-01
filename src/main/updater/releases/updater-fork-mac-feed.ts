@@ -10,6 +10,10 @@ import {
 import { compareVersions } from './updater-fallback'
 import { applyReleaseDelay, toDelayedUpdate } from './updater-release-delay'
 import { releaseSelectionPolicy } from './updater-release-policy'
+import {
+  holdForDaemonProtocol,
+  updateInfoDaemonProtocolError
+} from './updater-daemon-protocol-hold'
 
 export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
   protected async pinForkReleaseFeed(): Promise<'ready' | 'not-available'> {
@@ -59,6 +63,9 @@ export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
         'default',
         'The Lambda update ZIP or manifest is missing or invalid'
       )
+    }
+    if (updateInfoDaemonProtocolError(manifest)) {
+      return holdForDaemonProtocol(target.tag, currentVersion)
     }
     this.teamUpdateApproval = { policy: team, tags: [target.tag] }
     this.forkUpdateReleaseUrl = forkMacReleasePage(target.tag)

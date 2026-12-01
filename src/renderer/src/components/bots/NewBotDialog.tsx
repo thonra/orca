@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
+import { useManageHostsSettingsAction } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import {
   AddRemoteHostDialog,
   type AddRemoteHostMode
@@ -28,22 +29,22 @@ import { useNewBotAgentMenu } from './use-bot-agent-choices'
 import { useBotCreateHost } from './bot-create-hosts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
+import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
 import { proposalCreateParams } from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
 import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
-import { NewBotTemplateReview } from './NewBotTemplateParts'
+import { NewBotDraftReview } from './NewBotDraftReview'
 import { NewBotSmartPanel } from './NewBotSmartPanel'
 import { NewBotSmartStatus, NewBotSmartTrigger } from './NewBotSmartStatus'
-import { NewBotSmartFields } from './NewBotSmartFields'
 import { useNewBotSmartCreation } from './use-new-bot-smart-creation'
-import { NewBotProposalFields } from './NewBotProposalFields'
 import { openBotTemplates } from './templates/bot-templates-open'
 import {
   canonicalDraft,
   draftOf,
   editedProposal,
+  hasUnsavedNewBotDraft,
   identityTooLong,
   shownDraft,
   shownTemplateIdentity
@@ -66,6 +67,7 @@ export function NewBotDialog({
   initialName,
   initialPurpose,
   initialAgent,
+  agentAskedBy,
   takingOver,
   proposal,
   fromOffer,
@@ -93,7 +95,8 @@ export function NewBotDialog({
   const name = typedName ?? (fromShare ? freeBotName(fromShare.review.bot.name, hostBots) : '')
   const menu = useNewBotAgentMenu(hostId, open)
   // A bot from someone else's link starts on Ask, whatever the owner's chats do.
-  const agentSetup = useBotAgentSetup(menu, hostId, initialAgent, fromShare && 'ask')
+  const runnable = agentAskedBy ? botAgentChoices(menu.model, undefined, true) : undefined
+  const agentSetup = useBotAgentSetup(menu, hostId, initialAgent, fromShare && 'ask', runnable)
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
@@ -136,6 +139,14 @@ export function NewBotDialog({
     smart.conversation.edited()
     setDraft(canonicalDraft(proposal, next, t))
   }
+  const hasUnsavedDraft =
+    smartOpen ||
+    smart.active ||
+    projectGroup !== (initialProjectGroup ?? null) ||
+    hasUnsavedNewBotDraft(
+      { typedName, draft, setupDirty: picture.dirty || agentSetup.dirty, skills: kept },
+      { proposal, fromShare: fromShare !== undefined, initialName, initialPurpose }
+    )
 
   const close = (made?: Bot): void => {
     smart.reset()
@@ -152,6 +163,7 @@ export function NewBotDialog({
     hostChoice.reset()
     onOpenChange(false, made)
   }
+  const handleManageHosts = useManageHostsSettingsAction(hasUnsavedDraft, close)
   const handleOpenChange = (next: boolean): void => {
     if (createInFlight.current) {
       return
@@ -348,31 +360,29 @@ export function NewBotDialog({
                 keptPermission={agentSetup.intent}
                 chatDefault={agentSetup.chatDefault}
                 onAddHost={hosts ? undefined : setAddHostMode}
+                onManageHosts={handleManageHosts}
+                agentAsked={
+                  agentAskedBy && initialAgent && agentSetup.initial
+                    ? { by: agentAskedBy, agent: initialAgent, on: agentSetup.initial }
+                    : undefined
+                }
                 showSubmitFeedback={submitted}
                 projectGroup={projectGroup}
                 onProjectGroupChange={setProjectGroup}
                 creating={creating}
               />
-              {template ? (
-                <NewBotTemplateReview
-                  worktrees={proposal?.worktrees}
-                  template={template}
-                  packages={templatePackages}
-                  hostLabel={submitted && blocked ? undefined : label}
-                  kept={kept}
-                  setKept={setKept}
-                />
-              ) : proposal || smart.active ? (
-                <div className="border-t border-border pt-4">
-                  <NewBotProposalFields
-                    draft={shown}
-                    worktrees={proposal?.worktrees}
-                    bounded={smart.active}
-                    onChange={(fields) => editDraft({ ...draft, ...fields })}
-                  />
-                </div>
-              ) : null}
-              {smart.active ? <NewBotSmartFields {...smart.review} hostLabel={label} /> : null}
+              <NewBotDraftReview
+                template={template}
+                packages={templatePackages}
+                hostLabel={label}
+                hideTemplateHost={submitted && Boolean(blocked)}
+                kept={kept}
+                setKept={setKept}
+                proposal={proposal}
+                shown={shown}
+                editFields={(fields) => editDraft({ ...draft, ...fields })}
+                smartReview={smart.active ? smart.review : null}
+              />
             </div>
             {smartOpen ? <NewBotSmartPanel {...smart.panel} /> : null}
           </div>

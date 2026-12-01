@@ -87,7 +87,6 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     handleOpenWorktreeVisibility,
     handleCreateGroupFromRepo,
     handleMoveProjectToGroup,
-    handleAddProjectToGroup,
     handleRemoveProjectFromGroup,
     handleRemoveProject,
     handleCreateForRepo
@@ -101,7 +100,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
       onOpenWorktreeVisibility: handleOpenWorktreeVisibility,
       onCreateGroupFromRepo: handleCreateGroupFromRepo,
       onMoveProjectToGroup: handleMoveProjectToGroup,
-      onAddProjectToGroup: handleAddProjectToGroup,
+      onAddProjectToGroup: props.handleAddProjectToGroup,
       onRemoveProjectFromGroup: handleRemoveProjectFromGroup,
       onRemoveProject: handleRemoveProject,
       onCreateForRepo: handleCreateForRepo
@@ -113,7 +112,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
       handleOpenWorktreeVisibility,
       handleCreateGroupFromRepo,
       handleMoveProjectToGroup,
-      handleAddProjectToGroup,
+      props.handleAddProjectToGroup,
       handleRemoveProjectFromGroup,
       handleRemoveProject,
       handleCreateForRepo
@@ -125,12 +124,15 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   const { markDirectScrollInput } = scrollSuppression
   const programmaticScrollMarks = useMemo(() => createProgrammaticScrollMarks(), [])
 
-  const { handleContainerKeyDown, handleContainerKeyUp, handleContainerBlur, keyboardPreview } =
-    useWorktreeViewportKeyboardNavigation({ props, scrollRef, markDirectScrollInput })
+  const keyboardNav = useWorktreeViewportKeyboardNavigation({
+    props,
+    scrollRef,
+    markDirectScrollInput
+  })
 
   const rowProps = useMemo(
-    () => withKeyboardPreview(props, keyboardPreview),
-    [keyboardPreview, props]
+    () => withKeyboardPreview(props, keyboardNav.keyboardPreview),
+    [keyboardNav.keyboardPreview, props]
   )
 
   const renderRows = rows
@@ -398,15 +400,13 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
           renderRows,
           virtualItems
         })}
-        onKeyDown={handleContainerKeyDown}
-        onKeyUp={handleContainerKeyUp}
-        onBlur={handleContainerBlur}
+        {...keyboardNav.containerProps}
         onPointerDown={handleScrollPointerDown}
         onTouchMove={markDirectScrollInput}
         onWheel={markDirectScrollInput}
         onDragOver={nativeDrag.handleWorktreeDragOver}
         onDrop={nativeDrag.handleWorktreeDrop}
-        className="worktree-sidebar-scrollbar h-full overflow-y-auto overflow-x-hidden pl-1 scrollbar-sleek outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pt-px"
+        className="worktree-sidebar-scrollbar h-full overflow-y-auto overflow-x-hidden pl-1 scrollbar-sleek outline-none not-data-[pointer-focus]:focus-visible:ring-1 not-data-[pointer-focus]:focus-visible:ring-ring not-data-[pointer-focus]:focus-visible:ring-inset pt-px"
         style={WORKTREE_SIDEBAR_SCROLL_STYLE}
       >
         <div

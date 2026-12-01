@@ -1,4 +1,5 @@
 import {
+  type BotEdit,
   type BotStore,
   persistBotStore,
   requireBotStore,
@@ -7,7 +8,7 @@ import {
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
-import { BOT_AVATAR_FILE, type BotPictureRevision, isUploadAvatar } from '../../shared/bot-avatar'
+import type { BotPictureRevision } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
 import { assertBotNameFree, freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
@@ -15,8 +16,7 @@ import { type BotRosterEntry, botRosterFields, soulSpecialty } from '../../share
 import {
   applyBotUpdates,
   type BotCreateParams,
-  type BotDeleteParams,
-  type BotHostUpdates
+  type BotDeleteParams
 } from '../../shared/rpc-contract/bots-params'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { proposalSoul } from '../../shared/bots/bot-proposal'
@@ -30,6 +30,7 @@ import { stampBotLinkOwners } from '../../shared/bot-link-owners'
 import {
   botForManualPicture,
   knownBotPicture,
+  readBotAvatarImage,
   readBotHomePicture,
   writeBotAvatarImage
 } from './bot-avatar-revision'
@@ -215,11 +216,14 @@ export class BotController {
   }
 
   /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
-  update(botId: string, edit: BotHostUpdates | ((bot: Bot) => BotHostUpdates)): Promise<Bot> {
+  update(botId: string, edit: BotEdit): Promise<Bot> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
       const home = await readBotHomePicture(this.deps, requireStoredBot(store, botId))
       const updates = typeof edit === 'function' ? edit(home.bot) : edit
+      if (updates === null) {
+        return home.bot
+      }
       const pictureChoice = [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
         (value) => value !== undefined
       )
@@ -288,12 +292,7 @@ export class BotController {
   /** The uploaded picture's PNG; null when the bot shows a mascot, an emoji or its initial. */
   async readAvatarImage(botId: string): Promise<Buffer | null> {
     const bot = requireStoredBot(requireBotStore(this.deps.getStore()), botId)
-    if (!isUploadAvatar(bot.avatar)) {
-      return null
-    }
-    return this.deps.filesystem.readBytes(
-      join(botHomeFolder(bot, this.deps.botsRoot()), BOT_AVATAR_FILE)
-    )
+    return readBotAvatarImage(this.deps, bot)
   }
 
   /** Not a user edit: the Chat module names which session is the bot's Chat. */

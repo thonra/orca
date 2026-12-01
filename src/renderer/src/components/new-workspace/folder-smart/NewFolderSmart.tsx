@@ -33,7 +33,13 @@ type Review = Pick<FolderComposerSuggestions, 'target' | 'apply'> & {
   context: string
 }
 
-export function NewFolderSmart({ review }: { review: Review }) {
+export function NewFolderSmart({
+  review,
+  onDraftDirtyChange
+}: {
+  review: Review
+  onDraftDirtyChange?: (dirty: boolean) => void
+}) {
   const t = useTranslate()
   const dock = useMediaQuery('(min-width: 74rem)')
   const smart = useCreationDraft<
@@ -50,6 +56,12 @@ export function NewFolderSmart({ review }: { review: Review }) {
   const problems = feedback?.target === targetKey ? feedback.problems : []
   const intentKey = JSON.stringify([review.name, review.context, review.children])
   const edited = smart.edited
+  const draftDirty = smart.pending || Boolean(smart.source.trim()) || smart.messages.length > 0
+
+  useLayoutEffect(() => {
+    onDraftDirtyChange?.(draftDirty)
+    return () => onDraftDirtyChange?.(false)
+  }, [draftDirty, onDraftDirtyChange])
 
   useLayoutEffect(() => {
     latest.current = review

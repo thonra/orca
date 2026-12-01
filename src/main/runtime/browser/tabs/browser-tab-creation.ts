@@ -165,6 +165,7 @@ export class RuntimeBrowserTabCreation {
       params.page,
       undefined,
       params.split ? { direction: params.split, fromTabId: params.splitFromTabId } : undefined,
+      undefined,
       !params.page && !caller?.opensPageLink ? readBrowserTabAgentSession() : undefined
     )
 

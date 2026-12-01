@@ -17,6 +17,8 @@ export type NewBotDialogProps = {
   initialPurpose?: string
   /** The agent picked at first, when this computer has it. */
   initialAgent?: BotAgent
+  /** Bot whose card asked for the initial agent, shown until the owner chooses one. */
+  agentAskedBy?: string
   /** Made in Hand to bot: `onCreated` sends its first turn, once the workspace moved, even when its
    *  page could not open. */
   takingOver?: true

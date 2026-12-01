@@ -172,21 +172,20 @@ export type NoticeHostContext = {
 }
 
 export function getNoticeHostContextLabels(
-  noticeRepoIds: Iterable<string>,
-  allRepoIds: Iterable<string>,
   repoMap: Map<string, Repo>,
   projectIndex: ProjectGroupingIndex | null,
-  hostLabelById: ReadonlyMap<string, string> | undefined
+  hostLabelById: ReadonlyMap<string, string> | undefined,
+  importedNotices: ReadonlyMap<string, unknown>,
+  externalNotices: ReadonlyMap<string, unknown>
 ): Map<string, NoticeHostContext> | undefined {
-  const eligible = new Set(noticeRepoIds)
-  if (eligible.size === 0) {
+  if (importedNotices.size === 0 && externalNotices.size === 0) {
     return undefined
   }
   // Count host IDs, not labels: distinct hosts may deliberately share a display name.
   const hostIdsForProject = new Map<string, Set<string>>()
   const labelsByRepoId = new Map<string, NoticeHostContext>()
   const projectKeyByRepoId = new Map<string, string>()
-  for (const repoId of allRepoIds) {
+  for (const repoId of repoMap.keys()) {
     const label = getRepoHostLabel(repoId, repoMap, projectIndex, hostLabelById)
     if (!label) {
       continue
@@ -198,7 +197,7 @@ export function getNoticeHostContextLabels(
       hostIds.add(hostId)
       hostIdsForProject.set(projectKey, hostIds)
     }
-    if (eligible.has(repoId) && hostId) {
+    if (hostId && (importedNotices.has(repoId) || externalNotices.has(repoId))) {
       labelsByRepoId.set(repoId, { label, hostId: hostId as ExecutionHostId })
       projectKeyByRepoId.set(repoId, projectKey)
     }

@@ -1,0 +1,49 @@
+import type { ComposerModalData } from './composer-modal-data'
+import type { UseComposerStateResult } from '@/hooks/useComposerState'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { translate } from '@/i18n/i18n'
+import { useAppStore } from '@/store/index'
+import { toast } from 'sonner'
+import {
+  formatWorkspaceCreateError,
+  getWorkspaceCreateErrorToastMessage
+} from '@/lib/workspace/creation/workspace-create-error-format'
+
+export function offerComposerModalRecovery(
+  error: unknown,
+  modalData: ComposerModalData,
+  cardProps: UseComposerStateResult['cardProps'],
+  quickAgentPick: Omit<NonNullable<ComposerModalData['recovery']>, 'note'>,
+  quickAgent: TuiAgent | null,
+  isSubmissionCancelled: () => boolean
+): void {
+  if (isSubmissionCancelled()) {
+    return
+  }
+  const snapshot = {
+    ...modalData,
+    prefilledName: cardProps.name,
+    initialRepoId: cardProps.repoId,
+    initialBaseBranch: cardProps.baseBranch,
+    initialWorkspaceTarget:
+      cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
+        ? {
+            projectId: cardProps.selectedProjectId,
+            hostId: cardProps.selectedRepoExecutionHostId,
+            projectHostSetupId: cardProps.selectedProjectHostSetupId ?? null
+          }
+        : modalData.initialWorkspaceTarget,
+    linkedWorkItem: cardProps.linkedWorkItem,
+    recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
+  }
+  toast.error(getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error)), {
+    action: {
+      label: translate('auto.lib.composerCreateHandoff.reopen', 'Reopen'),
+      onClick: () => {
+        if (!isSubmissionCancelled() && useAppStore.getState().activeModal === 'none') {
+          useAppStore.getState().openModal('new-workspace-composer', snapshot)
+        }
+      }
+    }
+  })
+}

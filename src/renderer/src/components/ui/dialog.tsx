@@ -174,7 +174,11 @@ function DialogContent({
   }) {
   const { ref: focusScopeRef, scope } = useOverlayFocusScope(props.ref)
   const unified = isUnifiedDialogSize(size)
-  const layout = React.useMemo<DialogLayout>(() => ({ unified, busy }), [unified, busy])
+  const hasCloseButton = showCloseButton ?? !unified
+  const layout = React.useMemo<DialogLayout>(
+    () => ({ unified, busy, hasCloseButton }),
+    [unified, busy, hasCloseButton]
+  )
   const { onOpenAutoFocus, onPointerDownOutside, onInteractOutside } = props
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -243,9 +247,7 @@ function DialogContent({
         <OverlayFocusScope value={scope}>
           <DialogLayoutContext.Provider value={layout}>
             {children}
-            {(showCloseButton ?? !unified) && !busy && (
-              <DialogContentCloseButton variant={closeButtonVariant} />
-            )}
+            {hasCloseButton && !busy && <DialogContentCloseButton variant={closeButtonVariant} />}
           </DialogLayoutContext.Provider>
         </OverlayFocusScope>
       </DialogPrimitive.Content>
@@ -254,13 +256,14 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  const { unified } = useDialogLayout()
+  const { unified, hasCloseButton } = useDialogLayout()
   return (
     <div
       data-slot="dialog-header"
       className={cn(
         'flex flex-col gap-2 text-center sm:text-left',
         unified && 'gap-0.5 text-left',
+        hasCloseButton && '[&>[data-slot=dialog-title]]:pr-8',
         className
       )}
       {...props}

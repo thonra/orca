@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { extractFile } from '@electron/asar'
 import { parse, stringify } from 'yaml'
 import { darwinVersionForMacos } from '../../../../src/shared/updater/requirements/macos-darwin-floor.ts'
+import { createUpdateManifestReleaseInfo } from '../../release/publication/update-manifest-release-info.cjs'
 
 const [command, app, assets] = process.argv.slice(2)
 const {
@@ -87,6 +88,7 @@ async function writeManifest() {
     files: [{ url: path, sha512, size }],
     path,
     sha512,
+    ...createUpdateManifestReleaseInfo(),
     minimumSystemVersion: darwinVersionForMacos(plistValue('LSMinimumSystemVersion')),
     releaseDate: new Date().toISOString()
   }

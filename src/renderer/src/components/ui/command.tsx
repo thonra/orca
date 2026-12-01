@@ -124,7 +124,7 @@ function CommandDialog({
               animate &&
                 'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
               surface === 'palette' &&
-                'rounded-xl border-border/70 shadow-[0_26px_84px_rgba(0,0,0,0.32)]',
+                'rounded-xl border-floating-border/70 shadow-[0_26px_84px_rgba(0,0,0,0.32)]',
               contentClassName
             )}
             onEscapeKeyDown={(event) => handleImeOverlayEscape(event)}

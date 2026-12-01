@@ -16,6 +16,7 @@ import {
 } from '../../worktree/host-qualified-identity'
 import type { Worktree } from '../../worktree/types'
 import type { HostSectionOption } from '../hosts/host-section-rows'
+import type { PendingCreationRef } from '../row-types'
 import type { SidebarFeedDomains } from './sidebar-feed-domains'
 import type { SidebarFeedView } from './sidebar-feed-rows'
 import {
@@ -65,6 +66,18 @@ function readFeedWorkspaces(domains: SidebarFeedDomains): SidebarFeedWorkspace[]
       (row) => readRemembered(row, () => readFeedPairedServerRow(row)) ?? []
     )
   ]
+}
+
+export function pendingFeedCreations(
+  creations: SidebarFeedDomains['creations'],
+  workspaces: readonly SidebarFeedWorkspace[]
+): PendingCreationRef[] {
+  const listed = new Set(workspaces.map((entry) => entry.worktree.id))
+  return [...creations].flatMap(([creationId, creation]) =>
+    creation.worktreeId !== undefined && listed.has(creation.worktreeId)
+      ? []
+      : [{ creationId, repoId: creation.repoId, projectGroupScopeId: creation.projectGroupScopeId }]
+  )
 }
 
 /** This desktop's own device id on each paired server, by environment id. */

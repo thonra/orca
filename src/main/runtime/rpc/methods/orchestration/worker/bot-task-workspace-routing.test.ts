@@ -150,6 +150,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     const supplied = {
       orchestrationCaller: { sessionId },
       runtime: {
+        getExistingOrchestrationDb: () => db,
         getOrchestrationDb: () => db,
         requireStore: () => ({ getSettings: () => settings }),
         getTerminalPaneKey: () => null,

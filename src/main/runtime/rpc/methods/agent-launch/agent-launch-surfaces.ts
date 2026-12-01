@@ -4,7 +4,10 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 
 import { callerLaunchSource } from '../../../../agent-launch/agent-started-telemetry'
 import { randomUUID } from 'node:crypto'
-import { narrowStructuredLaunchSeedOptions } from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import {
+  narrowStructuredLaunchSeedOptions,
+  structuredLaunchModelSeedOptions
+} from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { createStructuredAgentSessionOperationId } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
@@ -67,7 +70,20 @@ export function agentLaunchSurfaceFactory(
         agent,
         narrowStructuredLaunchSeedOptions(options)
       )
-      const seeded = chatOptions ?? (Object.keys(supported).length > 0 ? supported : undefined)
+      const seeded =
+        chatOptions ??
+        (supported.model
+          ? supportedStructuredSeedOptions(
+              agent,
+              structuredLaunchModelSeedOptions(
+                context.runtime.requireStore().getSettings(),
+                agent,
+                { ...supported, model: supported.model }
+              )
+            )
+          : Object.keys(supported).length > 0
+            ? supported
+            : undefined)
       // A client that creates chats without starting them starts this one on its first message.
       const atRest =
         firstMessage !== undefined ||
@@ -93,7 +109,7 @@ export function agentLaunchSurfaceFactory(
         },
         worktree: `id:${worktreeId}`,
         agent,
-        ...(chatOptions?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
+        ...(seeded?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
         ...(seeded ? { options: seeded } : {}),
         ...(tabId ? { tabId } : {}),
         ...(atRest ? { atRest: true as const } : {}),
@@ -131,7 +147,8 @@ export function agentLaunchSurfaceFactory(
       paneKey,
       options,
       viewMode,
-      accountEnv
+      accountEnv,
+      signal
     }) => {
       const launchPreferences = toAgentLaunchPreferences(options, agent)
       const attributedLaunchSource = callerLaunchSource(context, launchSource)
@@ -141,50 +158,55 @@ export function agentLaunchSurfaceFactory(
         // The user closed its tab while it waited: nothing is spawned, and that is the answer.
         terminalSpawn.rethrow(new AgentLaunchTabClosedError())
       }
-      const created = context.runtime.createTerminal(
-        `id:${worktreeId}`,
-        {
-          // An agent launch the caller asked for (CLI, window or paired client) is the user's act.
-          wslUserAct: true,
-          // Let the runtime build the configured launcher: agent ids are not commands (cursor uses cursor-agent).
-          startupAgent: agent,
-          terminalImageViewerSupported: terminalImageViewerSupported(context),
-          // The runtime reports typed-line prompt carry; paste only when the command did not carry it.
-          ...(startupPrompt
-            ? {
-                startupPrompt,
-                onStartupPromptCarry: (carried: boolean) => {
-                  promptRodeLaunchCommand = carried
-                }
+      const selector = `id:${worktreeId}`
+      const createOptions: Parameters<typeof context.runtime.createTerminal>[1] = {
+        // An agent launch the caller asked for (CLI, window or paired client) is the user's act.
+        wslUserAct: true,
+        ...(signal ? { signal } : {}),
+        // Let the runtime build the configured launcher: agent ids are not commands (cursor uses cursor-agent).
+        startupAgent: agent,
+        terminalImageViewerSupported: terminalImageViewerSupported(context),
+        // The runtime reports typed-line prompt carry; paste only when the command did not carry it.
+        ...(startupPrompt
+          ? {
+              startupPrompt,
+              onStartupPromptCarry: (carried: boolean) => {
+                promptRodeLaunchCommand = carried
               }
-            : {}),
-          ...(agentArgs !== undefined ? { agentArgs } : {}),
-          ...(cwd ? { cwd } : {}),
-          // The model the user picked outranks configured args here too, as it does on a chat.
-          ...(launchPreferences ? { launchPreferences } : {}),
-          // A live reserved pane would be attached, not launched into, so the runtime refuses it.
-          ...(paneKey ? { ...paneIdentity(paneKey), requireFreshPane: true } : {}),
-          ...(attributedLaunchSource ? { launchSource: attributedLaunchSource } : {}),
-          ...(viewMode ? { viewMode } : {}),
-          ...(accountEnv ? { accountEnv: { ...accountEnv } } : {}),
-          ...(presentation && (!movesHostWindow || !hasEarlyTab || presentation === 'background')
-            ? { presentation: movesHostWindow ? presentation : ('background' as const) }
-            : {}),
-          ...(hasEarlyTab || !movesHostWindow ? { surfaceOwner: false as const } : {}),
-          ...(earlyTab
-            ? {
-                agentLaunchViewer: () =>
-                  earlyTab.windowOwnsPresentation()
-                    ? ('none' as const)
-                    : agentLaunchTabViewerRule(context, presentation)
-              }
-            : {}),
-          onPtySpawnDispatched: terminalSpawn.onPtySpawnDispatched
-        },
-        undefined,
-        workspace?.resolvedWorktree,
-        workspace?.folderWorkspace ?? undefined
-      )
+            }
+          : {}),
+        ...(agentArgs !== undefined ? { agentArgs } : {}),
+        ...(cwd ? { cwd } : {}),
+        // The model the user picked outranks configured args here too, as it does on a chat.
+        ...(launchPreferences ? { launchPreferences } : {}),
+        // A live reserved pane would be attached, not launched into, so the runtime refuses it.
+        ...(paneKey ? { ...paneIdentity(paneKey), requireFreshPane: true } : {}),
+        ...(attributedLaunchSource ? { launchSource: attributedLaunchSource } : {}),
+        ...(viewMode ? { viewMode } : {}),
+        ...(accountEnv ? { accountEnv: { ...accountEnv } } : {}),
+        ...(presentation && (!movesHostWindow || !hasEarlyTab || presentation === 'background')
+          ? { presentation: movesHostWindow ? presentation : ('background' as const) }
+          : {}),
+        ...(hasEarlyTab || !movesHostWindow ? { surfaceOwner: false as const } : {}),
+        ...(earlyTab
+          ? {
+              agentLaunchViewer: () =>
+                earlyTab.windowOwnsPresentation()
+                  ? ('none' as const)
+                  : agentLaunchTabViewerRule(context, presentation)
+            }
+          : {}),
+        onPtySpawnDispatched: terminalSpawn.onPtySpawnDispatched
+      }
+      const created = workspace
+        ? context.runtime.createTerminal(
+            selector,
+            createOptions,
+            undefined,
+            workspace.resolvedWorktree,
+            workspace.folderWorkspace ?? undefined
+          )
+        : context.runtime.createTerminal(selector, createOptions)
       const terminal = await created.catch(terminalSpawn.rethrow)
       if (earlyTab?.closedByUser()) {
         // Close a terminal created after its tab was closed before pasting; command-line prompts may already have reached it.
