@@ -49,7 +49,9 @@ export function getDefaultRightSidebarActivityItems({
       id: 'browser-tabs',
       icon: Globe,
       title: t('browser.tabTree.title', 'Browser Tabs'),
-      shortcut: ''
+      shortcut: '',
+      onBotPage: true,
+      labeledTab: isBot
     },
     {
       id: 'bot-activity',
