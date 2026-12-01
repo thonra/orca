@@ -139,6 +139,7 @@ export function NewProjectGroupDialog({
               <div className="space-y-3">
                 {!groupCreated ? (
                   <ProjectGroupDraftPopover
+                    hostId={hostId}
                     disabled={submitting}
                     unavailableReason={draftUnavailable}
                     captureDraft={() => {

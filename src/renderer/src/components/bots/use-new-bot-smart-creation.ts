@@ -202,6 +202,7 @@ export function useNewBotSmartCreation({
     reset: resetSmart,
     panel: {
       smart,
+      hostId,
       onApply: applySmart,
       prepareSkills: skills.prepare,
       onHide: hideSmart,

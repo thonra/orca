@@ -1,6 +1,7 @@
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { SmartDraftTrigger } from '@/components/creation/SmartDraftTrigger'
+import { useDraftNativeSession } from '@/components/creation/use-draft-native-session'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -13,17 +14,21 @@ import {
 } from '../../../../../shared/project/groups/project-group-draft'
 import {
   draftConversationHistory,
-  type DraftAgent
+  type DraftAgent,
+  type DraftWorkspace
 } from '../../../../../shared/text-generation/draft-generation'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { BookmarkPage } from '../../../../../shared/project/bookmarks/bookmark-contract'
 import type { DraftConversationMessage } from '@/components/creation/DraftConversation'
 
 export function ProjectGroupDraftPopover({
   disabled,
+  hostId,
   unavailableReason,
   captureDraft
 }: {
   disabled: boolean
+  hostId: ExecutionHostId
   unavailableReason?: string
   captureDraft: () => {
     currentDraft: ProjectGroupDraft
@@ -44,6 +49,7 @@ export function ProjectGroupDraftPopover({
     'ready' | 'needs-context'
   > | null>(null)
   const active = useRef<string | null>(null)
+  const { nativeSession, clearNativeSession } = useDraftNativeSession(active)
   const cancel = useCallback(() => {
     const id = active.current
     if (id) {
@@ -75,7 +81,11 @@ export function ProjectGroupDraftPopover({
     }
   }
 
-  const generate = async (agent: DraftAgent, model?: string): Promise<void> => {
+  const generate = async (
+    agent: DraftAgent,
+    model?: string,
+    workspace?: DraftWorkspace
+  ): Promise<void> => {
     const { generateDraft } = window.api.projectGroups
     if (!generateDraft || !source.trim() || active.current || blocked) {
       return
@@ -98,6 +108,7 @@ export function ProjectGroupDraftPopover({
       }
       setPendingLinks(draft ? [] : links)
     }
+    clearNativeSession()
     active.current = requestId
     setFailure(null)
     setPending(true)
@@ -107,6 +118,7 @@ export function ProjectGroupDraftPopover({
           const result = await generateDraft({
             agent,
             model,
+            workspace,
             requestId,
             source,
             history: draftConversationHistory(messages),
@@ -168,6 +180,7 @@ export function ProjectGroupDraftPopover({
               source,
               messages,
               pending,
+              nativeSession,
               models,
               setModel: (agent, model) =>
                 setModels((previous) => ({ ...previous, [agent]: model })),
@@ -180,12 +193,13 @@ export function ProjectGroupDraftPopover({
               stop
             }}
             popup
+            targetHost={hostId}
             failureMessage={t(
               'projectGroupDraft.generationFailed',
               'Couldn’t draft a reply. Try again or edit the group manually.'
             )}
             onHide={() => changeOpen(false)}
-            sendDraft={(agent, model) => void generate(agent, model)}
+            sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
           />
         </PopoverContent>
       </Popover>

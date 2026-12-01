@@ -12,6 +12,7 @@ import {
 import { maybeAutoRenameWorkspaceOnFirstStructuredTurn } from '../../../agent-hooks/first-work/first-work-structured-session-rename'
 import { firstWorkRenameDeps } from '../../../agent-hooks/first-work/first-work-rename-runtime'
 import { createStructuredChatNamingHandler } from '../../../native-chat/structured-chat-naming'
+import { isSmartWorkspaceSession } from '../launch/smart-workspace-session'
 import { structuredChatNamingDeps } from '../naming/structured-chat-naming-runtime'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
@@ -175,6 +176,9 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         context.readWorkerDockSource(workerDockSourceOfSession(sessionId)),
       // Structured chat has no CLI hooks; this projection drives first-work renaming.
       onSessionStatusChanged: (summary, options) => {
+        if (isSmartWorkspaceSession(summary.sessionId)) {
+          return
+        }
         context.notifyCrewChanges(crewChatStatusChange(summary.sessionId))
         context.onStructuredSessionStatusForMail(summary)
         context.observeWorkerAutoReleaseChat(summary)

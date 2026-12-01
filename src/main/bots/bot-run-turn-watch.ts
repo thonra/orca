@@ -42,7 +42,7 @@ export type BotRunSend = { sessionId: string; clientMessageId: string; fingerpri
 
 export type BotTurnWatch = {
   /** The end of the turn this send started; the watch ends with it. */
-  next(send: BotRunSend): Promise<BotTurnEnd>
+  next(send: BotRunSend, signal?: AbortSignal): Promise<BotTurnEnd>
   dispose(): void
 }
 
@@ -151,7 +151,7 @@ export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
   })
   return {
     dispose,
-    next: async (send) => {
+    next: async (send, signal) => {
       let changes = 0
       const journalChanged = createKeyedTrailingEdgeCoalescer(() => {
         changes += 1
@@ -170,8 +170,11 @@ export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
         })
         .catch(() => () => {})
       const seen = () => (turnEnds.get(send.sessionId) ?? 0) + changes
+      const abort = () => wake()
+      signal?.addEventListener('abort', abort, { once: true })
       try {
         for (;;) {
+          signal?.throwIfAborted()
           const before = seen()
           // A journal that can't be read can't tell which turn was the run's.
           const end = await readRunTurn(host, send).catch(() => unavailable('unread'))
@@ -179,6 +182,7 @@ export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
             return end
           }
           while (seen() === before) {
+            signal?.throwIfAborted()
             if (ended) {
               throw new Error('Orca stopped watching this run before it reported completion.')
             }
@@ -186,6 +190,7 @@ export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
           }
         }
       } finally {
+        signal?.removeEventListener('abort', abort)
         journalChanged.dispose()
         unsubscribe()
         dispose()

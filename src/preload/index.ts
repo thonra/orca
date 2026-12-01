@@ -132,6 +132,12 @@ const api = {
     generate: (request) => ipcRenderer.invoke('folderDraft:generate', request),
     cancel: (requestId) => ipcRenderer.invoke('folderDraft:cancel', requestId)
   },
+  onSmartDraftNativeSession: (listener) => {
+    const receive = (_event: Electron.IpcRendererEvent, session: Parameters<typeof listener>[0]) =>
+      listener(session)
+    ipcRenderer.on('smartDraft:nativeSession', receive)
+    return () => ipcRenderer.removeListener('smartDraft:nativeSession', receive)
+  },
   botDraft: {
     generate: (request) => ipcRenderer.invoke('botDraft:generate', request),
     cancel: (requestId) => ipcRenderer.invoke('botDraft:cancel', requestId)

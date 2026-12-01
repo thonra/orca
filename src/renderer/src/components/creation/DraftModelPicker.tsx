@@ -11,7 +11,13 @@ import {
   getCommitMessageAgentSpec,
   type CommitMessageModel
 } from '../../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import type { DraftAgent } from '../../../../shared/text-generation/draft-generation'
+import {
+  draftWorkspaceSelector,
+  type DraftAgent,
+  type DraftWorkspace
+} from '../../../../shared/text-generation/draft-generation'
+import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
+import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
 
 const DEFAULT = 'orca-draft-default'
 
@@ -19,23 +25,27 @@ export function DraftModelPicker({
   agent,
   model,
   onModelChange,
-  disabled
+  disabled,
+  workspace
 }: {
   agent: DraftAgent
   model: string | undefined
   onModelChange: (agent: DraftAgent, model?: string) => void
   disabled: boolean
+  workspace?: DraftWorkspace
 }) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState<
-    Partial<Record<DraftAgent, readonly CommitMessageModel[]>>
+    Record<string, readonly Pick<CommitMessageModel, 'id' | 'label' | 'description'>[]>
   >({})
+  const worktree = workspace ? draftWorkspaceSelector(workspace) : undefined
+  const catalogKey = worktree ? `${agent}:${worktree}` : agent
   const spec = getCommitMessageAgentSpec(agent)
   const provider = spec?.label ?? agent
   const choices: SessionOptionSelectChoice[] = [
     { value: DEFAULT, label: t('bots.new.smart.defaultModel', 'Default') },
-    ...(catalog[agent] ?? spec?.models ?? [])
+    ...(catalog[catalogKey] ?? (worktree ? [] : (spec?.models ?? [])))
       .filter(({ id }) => id !== 'default')
       .map(({ id, label, description }) => ({ value: id, label, description }))
   ]
@@ -47,14 +57,26 @@ export function DraftModelPicker({
   const pickerLabel = t('smartDraft.model', 'Model')
   const changeOpen = (next: boolean) => {
     setOpen(next)
-    if (next) {
+    if (next && worktree) {
+      void callStructuredAgentSession<AgentSessionModelCatalogResult>(
+        { kind: 'local' },
+        'agentSession.modelCatalog',
+        { agent, worktree, waitForListing: true }
+      )
+        .then((result) => {
+          if (result.origin !== 'unknown') {
+            setCatalog((previous) => ({ ...previous, [catalogKey]: result.models }))
+          }
+        })
+        .catch(() => undefined)
+    } else if (next) {
       void discoverRuntimeCommitMessageModels(
         { target: { kind: 'local' }, worktreeId: null, worktreePath: '' },
         agent
       )
         .then((result) => {
           if (result.success && result.models.length > 0) {
-            setCatalog((previous) => ({ ...previous, [agent]: result.models }))
+            setCatalog((previous) => ({ ...previous, [catalogKey]: result.models }))
           }
         })
         .catch(() => undefined)

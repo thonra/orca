@@ -24,11 +24,34 @@ const draftGenerationMessageSchema = lazyZodSchema(() =>
   })
 )
 
+const draftWorkspaceSchema = lazyZodSchema(() =>
+  z.strictObject({
+    kind: z.enum(['folder', 'worktree']),
+    instanceId: z.uuid(),
+    permission: z.literal('ask')
+  })
+)
+
+export type DraftWorkspace = z.infer<typeof draftWorkspaceSchema>
+
+export function draftWorkspaceSelector(workspace: DraftWorkspace): string {
+  return workspace.kind === 'folder'
+    ? `id:folder:${workspace.instanceId}`
+    : `identity:wt2:local:${workspace.instanceId}`
+}
+
+export type DraftNativeSession = {
+  requestId: string
+  sessionId: string
+  permission: DraftWorkspace['permission']
+}
+
 export const draftGenerationRequestSchema = lazyZodSchema(() =>
   z.object({
     requestId: z.uuid(),
     agent: z.enum(DRAFT_AGENTS),
     model: z.string().trim().min(1).max(128).optional(),
+    workspace: draftWorkspaceSchema.optional(),
     source: z.string().max(DRAFT_SOURCE_LIMIT).trim().min(1),
     history: draftGenerationMessageSchema.array().max(DRAFT_CONVERSATION_WINDOW)
   })
@@ -37,7 +60,13 @@ export const draftGenerationRequestSchema = lazyZodSchema(() =>
 export type DraftGenerationMessage = z.infer<typeof draftGenerationMessageSchema>
 export type DraftGenerationRequest = z.infer<typeof draftGenerationRequestSchema>
 export type DraftGenerationFailure = {
-  status: 'unavailable' | 'model-unavailable' | 'timed-out' | 'canceled' | 'failed'
+  status:
+    | 'unavailable'
+    | 'workspace-unavailable'
+    | 'model-unavailable'
+    | 'timed-out'
+    | 'canceled'
+    | 'failed'
 }
 
 export function draftConversationHistory(messages: readonly DraftGenerationMessage[]) {

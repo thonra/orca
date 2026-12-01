@@ -32,6 +32,7 @@ import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecy
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
 import { withWorkspaceChildWorktreeContext } from './workspace-child-worktree-turn-context'
 import { withWorkspaceBrowserTurnContext } from './workspace-browser-turn-context'
+import { isSmartWorkspaceSession } from '../launch/smart-workspace-session'
 import { toolFreeSession } from '../../../bots/bot-look-around-policy'
 
 export async function installOnJournal(
@@ -82,7 +83,10 @@ export async function installOnJournal(
       )
     : deps.turnContext
   const turnContext = withWorkspaceBrowserTurnContext(
-    (sessionId) => (deps.readOnlySession?.(sessionId) ? null : store.getRecord(sessionId)),
+    (sessionId) =>
+      isSmartWorkspaceSession(sessionId) || deps.readOnlySession?.(sessionId)
+        ? null
+        : store.getRecord(sessionId),
     workspaceContext
   )
   host = new StructuredAgentSessionHost({
@@ -148,7 +152,9 @@ export async function installOnJournal(
         }
         const sessionId =
           event.type === 'prompt' ? event.prompt.sessionId : event.completion.sessionId
-        delivery.deliver(event, installed.readStatusSummary(sessionId))
+        if (!isSmartWorkspaceSession(sessionId)) {
+          delivery.deliver(event, installed.readStatusSummary(sessionId))
+        }
       },
       onState: delivery.reconcile
     })

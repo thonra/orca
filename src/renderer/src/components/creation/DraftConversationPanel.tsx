@@ -1,12 +1,21 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import type { DraftAgent } from '../../../../shared/text-generation/draft-generation'
+import type {
+  DraftAgent,
+  DraftWorkspace
+} from '../../../../shared/text-generation/draft-generation'
 import { DraftConversation } from './DraftConversation'
 import { DraftConversationToolbar } from './DraftConversationToolbar'
 import { useSmartDraftAgent } from './use-smart-draft-agent'
+import { DraftWorkspacePicker } from './DraftWorkspacePicker'
+import { DraftWorkspaceApproval } from './DraftWorkspaceApproval'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { useCreationDraft } from './use-creation-draft'
 
 export function DraftConversationPanel({
@@ -18,13 +27,16 @@ export function DraftConversationPanel({
   sendDraft,
   placeholder,
   failureMessage,
-  feedback
+  feedback,
+  targetHost,
+  targetKey = targetHost
 }: {
   smart: Pick<
     ReturnType<typeof useCreationDraft>,
     | 'source'
     | 'messages'
     | 'pending'
+    | 'nativeSession'
     | 'models'
     | 'setModel'
     | 'failure'
@@ -36,29 +48,70 @@ export function DraftConversationPanel({
   onDiscard?: () => void
   discardLabel?: string
   popup?: boolean
-  sendDraft: (agent: DraftAgent, model?: string) => void
+  sendDraft: (agent: DraftAgent, model?: string, workspace?: DraftWorkspace) => void
   placeholder?: string
   failureMessage: string
   feedback?: ReactNode
+  targetHost: ExecutionHostId
+  targetKey?: string
 }) {
   const t = useTranslate()
+  const { stop } = smart
   const title = useId()
   const source = useRef<HTMLTextAreaElement>(null)
   const { agent, detected, ensureAgents } = useSmartDraftAgent()
   const model = agent ? smart.models[agent] : undefined
+  const [choice, setChoice] = useState<'draft-only' | 'ask'>('draft-only')
+  const [workspace, setWorkspace] = useState<DraftWorkspace>()
+  const scope = JSON.stringify([targetHost, targetKey, agent])
+  const previousScope = useRef(scope)
+  const workspaceUnavailable =
+    !window.api.onSmartDraftNativeSession || targetHost !== LOCAL_EXECUTION_HOST_ID
+      ? t(
+          'smartDraft.workspaceLocalOnly',
+          'Workspace tools in Smart are available on this computer.'
+        )
+      : agent !== 'codex'
+        ? t('smartDraft.workspaceCodexOnly', 'Choose Codex to use workspace approvals.')
+        : undefined
+  const permission = workspaceUnavailable ? 'draft-only' : choice
+
+  useLayoutEffect(() => {
+    if (previousScope.current !== scope) {
+      previousScope.current = scope
+      if (choice === 'ask') {
+        stop()
+      }
+      setWorkspace(undefined)
+      setChoice('draft-only')
+    }
+  }, [scope, choice, stop])
 
   useEffect(() => {
     void ensureAgents().catch(() => undefined)
     source.current?.focus()
   }, [ensureAgents])
 
+  const canSend = Boolean(
+    agent && smart.source.trim() && (permission === 'draft-only' || workspace)
+  )
   const send = () => {
-    if (agent && !smart.pending && smart.source.trim()) {
+    if (agent && !smart.pending && canSend) {
       source.current?.focus()
-      sendDraft(agent, model)
+      sendDraft(
+        agent,
+        model,
+        permission === 'ask' && workspace
+          ? { kind: workspace.kind, instanceId: workspace.instanceId, permission }
+          : undefined
+      )
     }
   }
   const failures = {
+    'workspace-unavailable': t(
+      'smartDraft.workspaceUnavailable',
+      'This workspace can’t start Smart with approvals. Choose another workspace or Draft only.'
+    ),
     unavailable: t(
       'projectGroupDraft.agentUnavailable',
       'The selected agent is unavailable. Check its setup or choose another agent.'
@@ -106,6 +159,9 @@ export function DraftConversationPanel({
           </Button>
         </div>
       </header>
+      {permission === 'ask' ? (
+        <DraftWorkspacePicker chosen={workspace} disabled={smart.pending} onChoose={setWorkspace} />
+      ) : null}
       <DraftConversation
         messages={smart.messages}
         source={smart.source}
@@ -115,12 +171,23 @@ export function DraftConversationPanel({
         onSourceChange={smart.changeSource}
         onSend={send}
       />
+      {smart.pending && smart.nativeSession ? (
+        <DraftWorkspaceApproval
+          key={smart.nativeSession.sessionId}
+          sessionId={smart.nativeSession.sessionId}
+          onStop={smart.stop}
+        />
+      ) : null}
       <DraftConversationToolbar
         agent={agent}
         model={model}
         onModelChange={smart.setModel}
         pending={smart.pending}
-        canSend={Boolean(agent && smart.source.trim())}
+        canSend={canSend}
+        permission={smart.pending ? (smart.nativeSession?.permission ?? permission) : permission}
+        workspaceUnavailable={workspaceUnavailable}
+        workspace={workspace}
+        onPermissionChange={setChoice}
         onStop={smart.stop}
         onSend={send}
         retrying={Boolean(smart.failure)}

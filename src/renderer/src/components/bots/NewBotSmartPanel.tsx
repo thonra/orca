@@ -5,10 +5,12 @@ import type {
   BotSmartDraftRequest,
   BotSmartProposal
 } from '../../../../shared/bots/bot-smart-draft'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { useNewBotSmart } from './use-new-bot-smart'
 
 export function NewBotSmartPanel({
   smart,
+  hostId,
   currentDraft,
   prepareSkills,
   onApply,
@@ -16,6 +18,7 @@ export function NewBotSmartPanel({
   onDiscard
 }: {
   smart: ReturnType<typeof useNewBotSmart>
+  hostId: ExecutionHostId
   currentDraft: BotSmartDraftRequest['currentDraft']
   prepareSkills: () => Promise<SmartBotSkillCandidate[]>
   onApply: (draft: BotSmartProposal, candidates: SmartBotSkillCandidate[]) => void
@@ -26,6 +29,7 @@ export function NewBotSmartPanel({
   return (
     <DraftConversationPanel
       smart={smart}
+      targetHost={hostId}
       onHide={onHide}
       onDiscard={onDiscard}
       placeholder={t('bots.new.smart.goal', 'What should this bot do?')}
@@ -33,7 +37,7 @@ export function NewBotSmartPanel({
         'bots.new.smart.failed',
         'Couldn’t draft a reply. Try again or edit the bot manually.'
       )}
-      sendDraft={(agent, model) => {
+      sendDraft={(agent, model, workspace) => {
         let candidates: SmartBotSkillCandidate[] = []
         void smart.generate(
           agent,
@@ -50,7 +54,8 @@ export function NewBotSmartPanel({
               }))
             }
           },
-          (draft) => onApply(draft, candidates)
+          (draft) => onApply(draft, candidates),
+          workspace
         )
       }}
     />
