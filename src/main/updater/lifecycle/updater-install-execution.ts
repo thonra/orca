@@ -17,6 +17,7 @@ import { UpdaterMacInstallPreflight } from '../mac-install/updater-mac-install-p
 import { prepareThisProcessShipItStaging } from '../mac-install/shipit-leftover-recovery'
 import { MAC_DEFERRED_STAGING_TIMEOUT_MS, type UpdateInstallTrigger } from './updater-state'
 import { requiresTeamRelease } from '../releases/updater-release-policy'
+import { getServeUpdatePort } from '../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 
 export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight {
   protected isRequiredTeamUpdate(version: string): boolean {
@@ -121,9 +122,6 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
         await commitServeSupervisorPark(() => getMacUpdateRunningInstances())
         // Deferred staging begins inside the native install call below.
         await (this.isMacStagingDeferredToInstall() ? prepareThisProcessShipItStaging() : null)
-        recordUpdaterLifecycle('quit_and_install_invoking_native', {
-          version: pendingVersion || null
-        })
         // Recovery may have cleared the handoff; never invoke installation afterward.
         if (!this.quitAndInstallInProgress) {
           return
@@ -131,33 +129,36 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
         if (!canProceed()) {
           return
         }
+        const supervisorOwnsRelaunch = this.updateInstallMode === 'supervised-headless-serve'
+        const lambda = supervisorOwnsRelaunch ? this.lambdaServeUpdate : undefined
+        const endpoint = lambda ? this.getServeEndpoint?.() : undefined
         if (
-          this.updateInstallMode === 'supervised-headless-serve' &&
-          !requestServeUpdateHandoff(pendingVersion, this.lambdaServeUpdate)
+          supervisorOwnsRelaunch &&
+          !requestServeUpdateHandoff(pendingVersion, lambda, endpoint)
         ) {
+          const message =
+            lambda && !getServeUpdatePort(endpoint)
+              ? 'Could not retain the live server endpoint for the Lambda restart. Orca remains running.'
+              : 'Could not prepare the supervised server restart. Orca remains running.'
           recordUpdaterLifecycle(
             'headless_serve_handoff_failed',
             { version: pendingVersion || null },
-            {
-              level: 'warn',
-              message: 'Could not persist supervised serve update handoff'
-            }
+            { level: 'warn', message }
           )
-          this.sendErrorStatus(
-            'Could not prepare the supervised server restart. Orca remains running.',
-            true
-          )
+          this.sendErrorStatus(message, true)
           this.resetQuitForUpdateState()
           // Mark the span failed; returning alone would trace an aborted handoff as success.
-          span.fail('Could not persist the supervised serve update handoff')
+          span.fail(message)
           return
         }
 
         // Mark before native invoke so synchronous errors can recover; pre-native errors cannot.
         setMacInstallPreflightInProgress(false)
         this.quitAndInstallNativeInvoked = true
+        recordUpdaterLifecycle('quit_and_install_invoking_native', {
+          version: pendingVersion || null
+        })
         // Invoke before destroying PTYs/close guards so synchronous failure leaves the app usable.
-        const supervisorOwnsRelaunch = this.updateInstallMode === 'supervised-headless-serve'
         const silent = trigger !== 'manual' || supervisorOwnsRelaunch
         runWithLaunchPath(() =>
           this.getAutoUpdater().quitAndInstall(silent, !supervisorOwnsRelaunch)

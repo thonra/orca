@@ -6,6 +6,7 @@ import { quitProcess } from '../startup/quit/process-quit-request'
 import { markBrowserEngineSidecarLaunch } from '../runtime/rpc/callers/browser-engine-sidecar-launch'
 import {
   SERVE_UPDATE_HANDOFF_PATH_ENV,
+  getServeUpdatePort,
   getServeUpdateHandoffPath,
   parseServeUpdateHandoffState,
   type LambdaServeUpdate,
@@ -52,7 +53,8 @@ function hasLambdaRestartOwner(): boolean {
 
 export function requestServeUpdateHandoff(
   targetVersion: string,
-  lambda?: LambdaServeUpdate | null
+  lambda?: LambdaServeUpdate | null,
+  endpoint?: string | null
 ): boolean {
   const handoffPath = getConfiguredHandoffPath()
   const fromVersion = lambda ? lambdaMacTagVersion(lambda.fromTag) : app.getVersion()
@@ -64,6 +66,7 @@ export function requestServeUpdateHandoff(
     (lambda &&
       (!hasLambdaRestartOwner() ||
         !isAppleTeamId(lambda.teamId) ||
+        !getServeUpdatePort(endpoint) ||
         lambdaMacTagVersion(lambda.targetTag) !== targetVersion ||
         compareAppVersions(fromVersion, targetVersion) >= 0))
   ) {
@@ -75,7 +78,7 @@ export function requestServeUpdateHandoff(
     fromVersion,
     targetVersion,
     servingPid: process.pid,
-    ...(lambda ? { lambda: { ...lambda, ownerPid: process.ppid } } : {})
+    ...(lambda && endpoint ? { lambda: { ...lambda, ownerPid: process.ppid, endpoint } } : {})
   })
 }
 
@@ -95,7 +98,10 @@ export function failServeUpdateHandoff(reason: string): void {
   }
 }
 
-export async function notifyServeSupervisorReady(runtimeId: string): Promise<void> {
+export async function notifyServeSupervisorReady(
+  runtimeId: string,
+  endpoint: string | null
+): Promise<void> {
   if (!process.send || process.connected === false) {
     return
   }
@@ -104,7 +110,9 @@ export async function notifyServeSupervisorReady(runtimeId: string): Promise<voi
     type: 'orca:serve-ready',
     version: app.getVersion(),
     runtimeId,
-    ...(lambda ? { lambda: { tag: lambda.tag, teamId: lambda.teamId } } : {})
+    ...(lambda
+      ? { lambda: { tag: lambda.tag, teamId: lambda.teamId, ...(endpoint ? { endpoint } : {}) } }
+      : {})
   }
   try {
     process.send(message)
@@ -137,7 +145,7 @@ export function installServeSupervisorDisconnectQuit(
   return () => parent.off('disconnect', quit)
 }
 
-export function getServeUpdateHandoffFailure(lambdaTag?: string): string | null {
+export function getServeUpdateHandoffFailure(): string | null {
   const handoffPath = getConfiguredHandoffPath()
   if (!handoffPath) {
     return null
@@ -147,9 +155,7 @@ export function getServeUpdateHandoffFailure(lambdaTag?: string): string | null 
     if (state?.phase !== 'failed') {
       return null
     }
-    if (
-      state.lambda ? state.lambda.targetTag === lambdaTag : state.targetVersion === app.getVersion()
-    ) {
+    if (!state.lambda && state.targetVersion === app.getVersion()) {
       unlinkSync(handoffPath)
       return null
     }

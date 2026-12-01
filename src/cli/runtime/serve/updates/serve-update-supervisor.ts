@@ -7,14 +7,18 @@ import {
 import type { ChildProcess } from 'node:child_process'
 import type { ProcessSpec } from '@orca/process-host/process-spec'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../../../shared/app-lifecycle/launch/single-instance-exit-code'
-import { parseServeSupervisorMessage } from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
+import {
+  parseServeSupervisorMessage,
+  type ServeUpdateHandoffState
+} from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import {
   QUIT_RENDERER_ACK_TIMEOUT_MS,
   WILL_QUIT_TEARDOWN_DEADLINE_MS
 } from '../../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { serveSignalExitError } from '../startup/serve-signal-exit-diagnostic'
-import { verifyInstalledLambda, waitForMacBundleVersion } from './mac-app-update-bundle'
+import { verifyInstalledServeHandoff, waitForMacBundleVersion } from './mac-app-update-bundle'
 import {
+  isSupervisedSpawnHeld,
   mayRespawn,
   supervisedStopSignal,
   trackServeChild,
@@ -22,16 +26,15 @@ import {
 } from '../supervision/serve-supervised-stop'
 import {
   decideAfterServeChildExit,
+  replacementReadinessError,
+  serveHandoffSpec,
   type InstallRequestedHandoff,
   type ServeReadiness
 } from '../supervision/serve-supervisor-policy'
 
 export const SERVE_REPLACEMENT_READY_TIMEOUT_MS = 60_000
-export const SERVE_CHILD_FORCE_KILL_SCHEDULING_MARGIN_MS = 5_000
 export const SERVE_CHILD_FORCE_KILL_GRACE_MS =
-  QUIT_RENDERER_ACK_TIMEOUT_MS +
-  WILL_QUIT_TEARDOWN_DEADLINE_MS +
-  SERVE_CHILD_FORCE_KILL_SCHEDULING_MARGIN_MS
+  QUIT_RENDERER_ACK_TIMEOUT_MS + WILL_QUIT_TEARDOWN_DEADLINE_MS + 5_000
 
 type ServeSupervisorArgs = {
   /** Respawned on update; `program` is also the bundle whose installed version a handoff awaits. */
@@ -41,23 +44,39 @@ type ServeSupervisorArgs = {
 }
 
 export async function resumeInterruptedServeUpdate(
-  args: ServeSupervisorArgs & { handoffPath: string; handoff: InstallRequestedHandoff }
+  args: ServeSupervisorArgs & {
+    handoffPath: string
+    handoff: Extract<ServeUpdateHandoffState, { phase: 'install-requested' | 'failed' }>
+  }
 ): Promise<number> {
   const handoff = args.handoff.lambda
-    ? await claimInterruptedLambdaHandoff(args.handoffPath)
-    : args.handoff
+    ? await claimInterruptedLambdaHandoff(args.handoffPath, args.handoff.phase)
+    : args.handoff.phase === 'install-requested'
+      ? args.handoff
+      : null
   if (!handoff) {
     process.stderr.write('[serve] Another Orca process owns the pending Lambda restart.\n')
     return SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE
   }
-  const expectedHandoff = await awaitInstalledHandoff(args.spec.program, args.handoffPath, handoff)
+  const expectedHandoff =
+    args.handoff.phase === 'failed'
+      ? handoff
+      : await awaitInstalledHandoff(args.spec.program, args.handoffPath, handoff)
   if (!(await mayRespawn())) {
     return 0
   }
-  if (!(await mayStartAfterUpdate(args.spec.program, handoff, expectedHandoff))) {
+  const verified = await verifyInstalledServeHandoff(
+    args.spec.program,
+    handoff.lambda,
+    expectedHandoff !== null
+  )
+  if (isSupervisedSpawnHeld()) {
+    return 0
+  }
+  if (!verified) {
     return 1
   }
-  const child = args.spawnChild(args.spec)
+  const child = args.spawnChild(serveHandoffSpec(args.spec, handoff))
   return superviseForegroundServe({ ...args, child, expectedHandoff })
 }
 
@@ -89,18 +108,6 @@ async function awaitInstalledHandoff(
     `Timed out waiting for Orca ${handoff.targetVersion} to be installed.`
   )
   return null
-}
-
-async function mayStartAfterUpdate(
-  executable: string,
-  handoff: InstallRequestedHandoff,
-  expected: InstallRequestedHandoff | null
-): Promise<boolean> {
-  if (!handoff.lambda) {
-    return true
-  }
-  const { fromTag, targetTag, teamId } = handoff.lambda
-  return verifyInstalledLambda(executable, { tag: expected ? targetTag : fromTag, teamId })
 }
 
 export async function superviseForegroundServe(
@@ -152,10 +159,18 @@ export async function superviseForegroundServe(
         if (!(await mayRespawn())) {
           return 0
         }
-        if (!(await mayStartAfterUpdate(args.spec.program, decision.handoff, expectedHandoff))) {
+        const verified = await verifyInstalledServeHandoff(
+          args.spec.program,
+          decision.handoff.lambda,
+          expectedHandoff !== null
+        )
+        if (isSupervisedSpawnHeld()) {
+          return 0
+        }
+        if (!verified) {
           return 1
         }
-        child = args.spawnChild(args.spec)
+        child = args.spawnChild(serveHandoffSpec(args.spec, decision.handoff))
     }
   }
 }
@@ -222,16 +237,9 @@ function waitForForegroundChild(
       if (!message || !expected || readiness !== 'pending') {
         return
       }
-      const lambda = expected.handoff.lambda
-      const matches = lambda
-        ? message.lambda?.tag === lambda.targetTag && message.lambda.teamId === lambda.teamId
-        : message.lambda === undefined && message.version === expected.handoff.targetVersion
-      if (!matches) {
-        rejectReplacement(
-          lambda
-            ? `Replacement reported ${message.lambda?.tag ?? message.version}; expected ${lambda.targetTag} and its signing identity.`
-            : `Replacement reported version ${message.version}; expected ${expected.handoff.targetVersion}.`
-        )
+      const error = replacementReadinessError(expected.handoff, message)
+      if (error) {
+        rejectReplacement(error)
         return
       }
       readiness = 'verified'

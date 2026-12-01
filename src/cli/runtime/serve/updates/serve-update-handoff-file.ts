@@ -27,7 +27,8 @@ export function readServeUpdateHandoffSync(handoffPath: string): ServeUpdateHand
 }
 
 export async function claimInterruptedLambdaHandoff(
-  handoffPath: string
+  handoffPath: string,
+  phase: 'install-requested' | 'failed'
 ): Promise<InstallRequestedHandoff | null> {
   const release = await lock(handoffPath, { realpath: false }).catch(() => null)
   if (!release) {
@@ -36,17 +37,25 @@ export async function claimInterruptedLambdaHandoff(
   try {
     const handoff = await readServeUpdateHandoff(handoffPath)
     if (
-      handoff?.phase !== 'install-requested' ||
+      handoff?.phase !== phase ||
       !handoff.lambda ||
       isProcessAlive(handoff.servingPid) ||
+      (handoff.phase === 'failed' && handoff.lambda.ownerPid === process.pid) ||
       (handoff.lambda.ownerPid !== process.pid && isProcessAlive(handoff.lambda.ownerPid))
     ) {
       return null
     }
-    if (handoff.lambda.ownerPid === process.pid) {
+    if (handoff.phase === 'install-requested' && handoff.lambda.ownerPid === process.pid) {
       return handoff
     }
-    const claimed = { ...handoff, lambda: { ...handoff.lambda, ownerPid: process.pid } }
+    const claimed: InstallRequestedHandoff = {
+      schemaVersion: handoff.schemaVersion,
+      phase: 'install-requested',
+      fromVersion: handoff.fromVersion,
+      targetVersion: handoff.targetVersion,
+      servingPid: handoff.servingPid,
+      lambda: { ...handoff.lambda, ownerPid: process.pid }
+    }
     await writeServeUpdateHandoffState(handoffPath, claimed)
     return claimed
   } finally {

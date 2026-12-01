@@ -2,6 +2,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import type { LambdaServeUpdate } from '../../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import {
   isAppleTeamId,
   LAMBDA_MAC_BUNDLE_ID,
@@ -64,6 +65,21 @@ export async function verifyInstalledLambda(
   } catch {
     return false
   }
+}
+
+export async function verifyInstalledServeHandoff(
+  executable: string,
+  lambda: LambdaServeUpdate | undefined,
+  expectedReplacement: boolean
+): Promise<boolean> {
+  if (!lambda) {
+    return true
+  }
+  const { fromTag, targetTag, teamId } = lambda
+  return verifyInstalledLambda(executable, {
+    tag: expectedReplacement ? targetTag : fromTag,
+    teamId
+  })
 }
 
 export async function waitForMacBundleVersion(

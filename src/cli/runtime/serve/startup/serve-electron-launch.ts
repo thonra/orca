@@ -24,12 +24,16 @@ import {
   readLambdaMacBundleRelease,
   verifyInstalledLambda
 } from '../updates/mac-app-update-bundle'
-import { SERVE_SUPERVISOR_APP_ROOT_ENV } from '../supervision/serve-supervisor-relocation'
+import {
+  relocateThisServeSupervisor,
+  SERVE_SUPERVISOR_APP_ROOT_ENV
+} from '../supervision/serve-supervisor-relocation'
 import { readServeUpdateHandoffSync } from '../updates/serve-update-handoff-file'
 import {
   resumeInterruptedServeUpdate,
   superviseForegroundServe
 } from '../updates/serve-update-supervisor'
+import { serveHandoffSpec } from '../supervision/serve-supervisor-policy'
 import { restartThisServeSupervisorIfReplaced } from '../updates/serve-replaced-app-restart'
 import { isSupervisedSpawnHeld } from '../supervision/serve-supervised-stop'
 import { waitForRecipeJson } from './serve-recipe-json'
@@ -86,6 +90,9 @@ async function spawnElectronServe(
       resolveAppChildCwd(userDataPath)
     )
   }
+  if (packagedOwner && !args.supervise) {
+    await relocateThisServeSupervisor(resolveAppRoot(), userDataPath)
+  }
   const lambdaHandoff = Boolean(packagedOwner && process.env[SERVE_SUPERVISOR_APP_ROOT_ENV])
   const detached = args.recipeJson === true && !lambdaHandoff
   const handoffPath = bundle && !detached ? getServeUpdateHandoffPath(userDataPath) : null
@@ -136,9 +143,24 @@ async function spawnElectronServe(
   }
   const interruptedHandoff = handoffPath ? readServeUpdateHandoffSync(handoffPath) : null
   if (interruptedHandoff?.phase === 'failed' && interruptedHandoff.lambda) {
-    const { fromTag, teamId } = interruptedHandoff.lambda
+    const { fromTag, targetTag, teamId } = interruptedHandoff.lambda
     if (!(await verifyInstalledLambda(executable, { tag: fromTag, teamId }))) {
-      throw new RuntimeClientError('runtime_serve_failed', interruptedHandoff.reason)
+      if (
+        !args.force ||
+        !lambdaHandoff ||
+        !(await verifyInstalledLambda(executable, { tag: targetTag, teamId }))
+      ) {
+        throw new RuntimeClientError(
+          'runtime_serve_failed',
+          `${interruptedHandoff.reason} Use the verified ${fromTag} bundle, or retry verified ${targetTag} with the installed orca serve --force command.`
+        )
+      }
+      return resumeInterruptedServeUpdate({
+        spec,
+        spawnChild: spawnServeChild,
+        handoffPath: handoffPath!,
+        handoff: interruptedHandoff
+      })
     }
   }
   if (interruptedHandoff?.phase === 'install-requested') {
@@ -153,7 +175,9 @@ async function spawnElectronServe(
   if (isSupervisedSpawnHeld()) {
     return 0
   }
-  const child = spawnServeChild(spec)
+  const child = spawnServeChild(
+    interruptedHandoff?.phase === 'failed' ? serveHandoffSpec(spec, interruptedHandoff) : spec
+  )
   const spawnedAt = Date.now()
 
   if (detached) {

@@ -6,7 +6,7 @@ export const SERVE_UPDATE_HANDOFF_PATH_ENV = 'ORCA_SERVE_UPDATE_HANDOFF_PATH'
 export const SERVE_UPDATE_HANDOFF_FILE = 'serve-update-handoff.json'
 
 export type LambdaServeUpdate = { fromTag: string; targetTag: string; teamId: string }
-type OwnedLambdaServeUpdate = LambdaServeUpdate & { ownerPid: number }
+type OwnedLambdaServeUpdate = LambdaServeUpdate & { ownerPid: number; endpoint?: string }
 
 export type ServeUpdateHandoffState = { lambda?: OwnedLambdaServeUpdate } & (
   | {
@@ -38,7 +38,24 @@ export type ServeSupervisorMessage = {
   type: 'orca:serve-ready'
   version: string
   runtimeId: string
-  lambda?: { tag: string; teamId: string }
+  lambda?: { tag: string; teamId: string; endpoint?: string }
+}
+
+/** Extract the port from the runtime's bound WebSocket endpoint, including the default ws port. */
+export function getServeUpdatePort(endpoint: unknown): number | null {
+  if (typeof endpoint !== 'string') {
+    return null
+  }
+  const url = URL.parse(endpoint)
+  return url?.protocol === 'ws:' &&
+    !url.username &&
+    !url.password &&
+    url.pathname === '/' &&
+    !url.search &&
+    !url.hash &&
+    url.port !== '0'
+    ? Number(url.port || '80')
+    : null
 }
 
 export function getServeUpdateHandoffPath(userDataPath: string): string {
@@ -84,6 +101,7 @@ function validLambdaHandoff(value: unknown, fromVersion: string, targetVersion: 
     compareAppVersions(fromVersion, targetVersion) < 0 &&
     'teamId' in value &&
     isAppleTeamId(value.teamId) &&
+    (!('endpoint' in value) || getServeUpdatePort(value.endpoint) !== null) &&
     'ownerPid' in value &&
     typeof value.ownerPid === 'number' &&
     Number.isSafeInteger(value.ownerPid) &&
@@ -117,6 +135,7 @@ function validLambdaReadiness(value: unknown): boolean {
     typeof value.tag === 'string' &&
     lambdaMacTagVersion(value.tag) &&
     'teamId' in value &&
-    isAppleTeamId(value.teamId)
+    isAppleTeamId(value.teamId) &&
+    (!('endpoint' in value) || getServeUpdatePort(value.endpoint) !== null)
   )
 }

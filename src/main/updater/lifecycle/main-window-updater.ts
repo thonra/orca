@@ -38,6 +38,7 @@ type UpdaterSetupHooks = {
   onBeforeUpdateQuitFailure?: PreQuitCleanupFailureMode
   updateInstallMode?: UpdateInstallMode
   isServeMode?: boolean
+  getServeEndpoint?: () => string | null
   hasWorkingAgents?: () => boolean
 }
 
@@ -136,7 +137,8 @@ function buildUpdaterSetupOptions(
       normalizeUpdateDelayDays(nativeSettings.getSettings().updateDelayDays),
     getAutomaticUpdates: () => nativeSettings.getSettings().automaticUpdates === true,
     onBeforeQuitFailure: options?.onBeforeUpdateQuitFailure,
-    installMode: options?.updateInstallMode
+    installMode: options?.updateInstallMode,
+    getServeEndpoint: options?.getServeEndpoint
   }
 }
 

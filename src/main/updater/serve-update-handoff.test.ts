@@ -84,21 +84,25 @@ describe('serve update handoff', () => {
         targetTag: 'lambda-0.9.10-81a7b2c09012',
         teamId: 'AAAAAAAAAA'
       }
+      const endpoint = 'ws://127.0.0.1:4321'
       const connected = Object.getOwnPropertyDescriptor(process, 'connected')
       Object.defineProperty(process, 'connected', { value: true, configurable: true })
       try {
         vi.stubEnv(LAMBDA_SERVE_UPDATE_ENV, undefined)
-        expect(requestServeUpdateHandoff('0.9.10', lambda)).toBe(false)
+        expect(requestServeUpdateHandoff('0.9.10', lambda, endpoint)).toBe(false)
         expect(existsSync(getServeUpdateHandoffPath(root))).toBe(false)
         vi.stubEnv(LAMBDA_SERVE_UPDATE_ENV, '1')
-        expect(requestServeUpdateHandoff('0.9.10', lambda)).toBe(true)
+        expect(requestServeUpdateHandoff('0.9.10', lambda, null)).toBe(false)
+        expect(requestServeUpdateHandoff('0.9.10', lambda, 'ws://127.0.0.1:0')).toBe(false)
+        expect(existsSync(getServeUpdateHandoffPath(root))).toBe(false)
+        expect(requestServeUpdateHandoff('0.9.10', lambda, endpoint)).toBe(true)
         expect(readState(root)).toEqual({
           schemaVersion: 1,
           phase: 'install-requested',
           fromVersion: '0.9.9',
           targetVersion: '0.9.10',
           servingPid: process.pid,
-          lambda: { ...lambda, ownerPid: process.ppid }
+          lambda: { ...lambda, ownerPid: process.ppid, endpoint }
         })
       } finally {
         if (connected) {

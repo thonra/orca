@@ -102,6 +102,7 @@ export async function launchServeMode(
   chatJournalHostServing()
   const store = state.store!
   setupHeadlessServeAutoUpdater(state.nativeSettings!, runtime, {
+    getServeEndpoint: () => runtimeRpc.getWebSocketEndpoint(),
     onBeforeUpdateQuit: () =>
       preserveStateBeforeUpdateRestart({ codexRuntimeHome: state.core.codexRuntimeHome, store }),
     onBeforeUpdateQuitFailure: 'abort',

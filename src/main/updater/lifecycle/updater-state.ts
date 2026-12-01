@@ -39,6 +39,11 @@ export type UpdateInstallMode =
   | 'supervised-headless-serve'
   | 'unsupported-headless-serve'
 export type PreQuitCleanupFailureMode = 'continue' | 'abort'
+export type UpdaterInstallOptions = {
+  installMode?: UpdateInstallMode
+  getServeEndpoint?: () => string | null
+  onBeforeQuitFailure?: PreQuitCleanupFailureMode
+}
 /** 'manual' is the local window's preload, which checkpoints the renderer before invoking; every other trigger needs main to. */
 export type UpdateInstallTrigger = 'manual' | 'remote' | 'automatic' | 'team-policy'
 
@@ -116,6 +121,7 @@ export abstract class UpdaterState {
   protected quitAndInstallInProgress = false
   protected cancelRendererInstallPreparation: (() => void) | null = null
   protected updateInstallMode: UpdateInstallMode = 'interactive'
+  protected getServeEndpoint: (() => string | null) | null = null
   protected lastInstallDeferralVersion = {
     download: null as string | null,
     install: null as string | null

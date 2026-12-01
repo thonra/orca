@@ -31,13 +31,13 @@ import { configureMacShipItScheduling } from '../mac-install/macos-shipit-schedu
 import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 import type {
-  PreQuitCleanupFailureMode,
+  UpdaterInstallOptions,
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
 import { getLambdaMacRelease } from '../fork-mac-update-version'
 
-export type UpdaterSetupOptions = {
+export type UpdaterSetupOptions = UpdaterInstallOptions & {
   getMainWindow?: () => BrowserWindow | null
   getLastUpdateCheckAt?: () => number | null
   onBeforeQuit?: () => void | Promise<void>
@@ -52,8 +52,6 @@ export type UpdaterSetupOptions = {
   teamRestart?: TeamRestartOptions
   getUpdateDelayDays?: () => number
   getAutomaticUpdates?: () => boolean
-  installMode?: UpdateInstallMode
-  onBeforeQuitFailure?: PreQuitCleanupFailureMode
 }
 
 export class UpdaterSetup extends UpdaterDownloadInstall {
@@ -163,9 +161,10 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     this.getUpdateDelayDays = opts?.getUpdateDelayDays ?? null
     this.getAutomaticUpdates = opts?.getAutomaticUpdates ?? null
     this.updateInstallMode = opts?.installMode ?? 'interactive'
+    this.getServeEndpoint = opts?.getServeEndpoint ?? null
     this.lastInstallDeferralVersion = { download: null, install: null }
 
-    const serveHandoffFailure = getServeUpdateHandoffFailure(this.lambdaMacRelease?.tag)
+    const serveHandoffFailure = getServeUpdateHandoffFailure()
     if (serveHandoffFailure) {
       recordUpdaterLifecycle(
         'headless_serve_handoff_failed',

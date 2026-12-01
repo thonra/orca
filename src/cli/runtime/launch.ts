@@ -1,9 +1,6 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
 import { pinLaunchUserDataPath, resolveLaunchUserDataPath } from './profile/launch-user-data-path'
-import {
-  getMacAppBundlePath,
-  readLambdaMacBundleRelease
-} from './serve/updates/mac-app-update-bundle'
+import { getMacAppBundlePath } from './serve/updates/mac-app-update-bundle'
 import { getPlatformUserDataPath } from './profile/metadata'
 import { isSameUserDataPath } from '../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { RuntimeClientError } from './connection/types'
@@ -112,24 +109,13 @@ function spawnDetached(command: string, args: string[], options: SpawnOptions): 
   child.unref()
 }
 
-export async function serveOrcaApp(args: ServeOrcaAppArgs = {}): Promise<number> {
+export function serveOrcaApp(args: ServeOrcaAppArgs = {}): Promise<number> {
   // Install the PID 1 reaper before spawning so orphaned descendants are collected.
   reexecThisServeUnderInitReaper()
   noteServeSupervisorStart()
   const executable = resolveForegroundOrcaExecutable()
   // Runtime selection, orcad, and Electron must use the same profile.
   const userDataPath = resolveLaunchUserDataPath()
-  const ownsLambdaBundle =
-    executable === process.execPath &&
-    !process.env.ORCA_APP_EXECUTABLE &&
-    Boolean(await readLambdaMacBundleRelease(executable))
-  if (
-    !args.supervise &&
-    ownsLambdaBundle &&
-    (!args.recipeJson || process.env[LAMBDA_RECIPE_OWNER_ENV])
-  ) {
-    await relocateThisServeSupervisor(resolveAppRoot(), userDataPath)
-  }
   if (args.supervise) {
     // Successful relocation replaces this process and never resolves.
     return relocateThisServeSupervisor(resolveAppRoot(), userDataPath).then(() => {
@@ -159,7 +145,10 @@ function serveOnce(
   args: ServeOrcaAppArgs,
   userDataPath: string
 ): Promise<number> {
-  if (process.env[SERVE_RUNTIME_ENV] === SERVE_RUNTIME_ELECTRON) {
+  if (
+    process.env[SERVE_RUNTIME_ENV] === SERVE_RUNTIME_ELECTRON ||
+    (args.recipeJson && process.env[LAMBDA_RECIPE_OWNER_ENV])
+  ) {
     return serveWithElectron(executable, args, userDataPath)
   }
   return serveWithSelectedRuntime(executable, args, userDataPath)
@@ -174,12 +163,7 @@ async function serveWithSelectedRuntime(
     executable,
     appRoot: resolveAppRoot(),
     userDataPath,
-    usesMacUpdateHandoff:
-      getMacAppBundlePath(executable) !== null &&
-      (args.recipeJson !== true ||
-        (executable === process.execPath &&
-          !process.env.ORCA_APP_EXECUTABLE &&
-          Boolean(await readLambdaMacBundleRelease(executable))))
+    usesMacUpdateHandoff: args.recipeJson !== true && getMacAppBundlePath(executable) !== null
   })
   if (selection.kind === 'orcad') {
     // Exit 3 waits for the profile owner; orcad’s exit 78 would count against the crash brake.
