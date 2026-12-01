@@ -1,3 +1,4 @@
+import { SMART_BOT_SKILL_LIMIT, PersistedSmartBotSkillSchema } from './bot-smart-skills'
 import * as z from 'zod'
 import { BotImportedFromSchema } from './bot-import'
 import { BotSharedFromSchema } from './bot-shared-from'
@@ -193,6 +194,11 @@ export const BotSchema = lazyZodSchema(() =>
      *  bots.tools.setHostMcpServers sets it, never the bot itself. Older hosts drop it. */
     hostMcpServers: z.boolean().optional().catch(undefined),
     /** Projects (repo ids) whose skills the bot loads when a chat starts; absent is none. */
+    smartSkills: z
+      .array(PersistedSmartBotSkillSchema)
+      .max(SMART_BOT_SKILL_LIMIT)
+      .optional()
+      .catch(undefined),
     skillProjects: z.array(z.string().min(1)).max(BOT_MAX_SKILL_PROJECTS).optional(),
     /** Its place in the sidebar's Bots list, set by a drag; a bot without one follows the placed bots. */
     sidebarOrder: z.number().int().nonnegative().optional(),
@@ -211,6 +217,14 @@ export const BotSchema = lazyZodSchema(() =>
     itemsSeen: z.number().int().nonnegative().optional().catch(undefined),
     /** Set at create: the Chat runs first-run setup until SOUL.md is written. Older bots never have it. */
     firstRun: z.literal(true).optional(),
+    smartCreation: z
+      .object({
+        requestId: z.uuid(),
+        fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+        ready: z.boolean()
+      })
+      .optional()
+      .catch(undefined),
     /** New bots its owner created from this bot's bot-create cards, by card, so each card stays Created
      *  however the new bot is renamed, and can't create a second one. */
     acceptedOffers: z

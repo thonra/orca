@@ -12,7 +12,7 @@ import {
 } from '../../shared/bots/bot-package'
 import type { BotOwnSkillsView } from '../../shared/bots/bot-skill-projects'
 import { realFolderUnderRoot } from '../filesystem/real-folder-under-root'
-import { admittedSkill, type ScannedSkill, scanSkillsFolder } from './bot-skill-projects'
+import { admittedSkill, type ScannedSkill, scanSkillsFolder } from './bot-linkable-skills'
 
 export type BotOwnSkills = {
   skillsDir: string

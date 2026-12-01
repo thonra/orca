@@ -126,7 +126,7 @@ export function botStructuredSessionWiring(deps: {
         }
         // The running agent rereads the folder, so it is brought up to date before the names go.
         const linked = await linkedSkillProjects(
-          { skillProjects: [...projects] },
+          { ...botById(botId), skillProjects: [...projects] },
           repos,
           botLinkedSkillsFolder(botId)
         )

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 // What making a bot from a shared link or a built-in template uses of the runtime: its bots, the review
 // the owner opened, and the normal automation create for each schedule, turned off.
 import { botsRootFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
@@ -12,6 +13,16 @@ export function botShareCreateDeps(runtime: OrcaRuntimeService): BotShareCreateD
     reviewed: async (reviewId) => (await runtime.botShares()).reviewed(reviewId),
     createPausedSchedule: async (bot, schedule) => {
       await runtime.createAutomation({
+        ...(bot.smartCreation
+          ? {
+              creationKey: stableFingerprint([
+                bot.id,
+                schedule.name,
+                schedule.rrule,
+                schedule.prompt
+              ])
+            }
+          : {}),
         name: schedule.name,
         prompt: schedule.prompt,
         agentId: bot.agent,
@@ -23,4 +34,8 @@ export function botShareCreateDeps(runtime: OrcaRuntimeService): BotShareCreateD
       })
     }
   }
+}
+
+function stableFingerprint(parts: string[]): string {
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex')
 }

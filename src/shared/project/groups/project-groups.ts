@@ -24,6 +24,7 @@ export function getProjectGroupDefaultWorkingDirectory(
 
 export function createProjectGroup(input: {
   name: string
+  creationId?: string
   parentPath?: string | null
   defaultWorkingDirectory?: string | null
   connectionId?: string | null
@@ -34,7 +35,7 @@ export function createProjectGroup(input: {
 }): ProjectGroup {
   const now = input.now ?? Date.now()
   return {
-    id: createNonSecureContextUuid(),
+    id: input.creationId ?? createNonSecureContextUuid(),
     name: normalizeProjectGroupName(input.name),
     parentPath: input.parentPath ?? null,
     ...(input.defaultWorkingDirectory === undefined

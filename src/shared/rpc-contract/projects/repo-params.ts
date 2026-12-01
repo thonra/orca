@@ -108,6 +108,7 @@ export const RepoReorder = lazyZodSchema(() =>
 export const ProjectGroupCreate = lazyZodSchema(() =>
   z.object({
     name: requiredString('Missing group name'),
+    creationId: z.uuid().optional(),
     parentPath: OptionalString,
     defaultWorkingDirectory: z.string().nullable().optional(),
     connectionId: OptionalString.nullable().optional(),

@@ -34,11 +34,8 @@ import {
   writeBotAvatarImage
 } from './bot-avatar-revision'
 import { makeBotsHome } from './bot-home-workspace'
-import { newBotRecord } from './bot-new-record'
+import { newBotRecord, type BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
-
-/** Where a new bot came from, kept on its record. */
-export type BotOrigin = Partial<Pick<Bot, 'sharedFrom' | 'templateId'>>
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
@@ -190,7 +187,7 @@ export class BotController {
             this.deps.filesystem,
             path,
             { ...draft, folder, folderWorkspaceId: '' },
-            input.seed ? proposalSoul(name, input.seed) : undefined
+            input.smart?.soul ?? (input.seed ? proposalSoul(name, input.seed) : undefined)
           )
       ))
     }
@@ -251,6 +248,9 @@ export class BotController {
         store.updateFolderWorkspace(bot.folderWorkspaceId, { name: next.name })
       }
       store.saveBot(next)
+      if (updates.smartCreation) {
+        await persistBotStore(store)
+      }
       this.deps.notifyBotsWritten(next.name !== bot.name)
       if (next.agent !== bot.agent) {
         this.deps.botAgentChanged?.(next)

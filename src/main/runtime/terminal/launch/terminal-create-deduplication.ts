@@ -243,7 +243,7 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
 
   // Cellular handoff can lose worktree.create responses; join/reuse successes by clientMutationId briefly, and drop failures for fresh retries.
   dedupeWorktreeCreate<T>(
-    target: string | { repo: string; repoHostId?: ExecutionHostId },
+    target: string | { repo: string; repoHostId?: ExecutionHostId; requiredFolderParent?: unknown },
     clientMutationId: string | undefined,
     run: () => Promise<T>
   ): Promise<T> {
@@ -270,9 +270,12 @@ export abstract class OrcaRuntimeWithTerminalCreateDeduplication extends OrcaRun
         this.worktreeCreateByMutationId.delete(key)
       }
     }
-    void created.then(() => {
+    const expire = (): void => {
       setTimeout(drop, WORKTREE_CREATE_RESULT_TTL_MS).unref?.()
-    }, drop)
+    }
+    // A planned child can lose the reply after checkout but before recording lineage.
+    const retainFailure = typeof target !== 'string' && Boolean(target.requiredFolderParent)
+    void created.then(expire, retainFailure ? expire : drop)
     return created
   }
 }

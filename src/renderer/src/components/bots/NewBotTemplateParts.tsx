@@ -1,6 +1,8 @@
 // New bot from a template: one row of chips, one per kind of part it comes with. A chip opens the parts
 // of that kind; skills switch off there. A host on an older Orca takes the instructions only, said in one line.
-import { useState } from 'react'
+import { useState, type ComponentProps, type Dispatch, type SetStateAction } from 'react'
+import type { BotProposal } from '../../../../shared/bots/bot-proposal'
+import { NewBotTakesOver } from './NewBotProposalFields'
 import { BookOpen, Clock, Plug, Zap } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -106,6 +108,7 @@ export function NewBotTemplateParts({
   template,
   packages,
   hostLabel,
+  showScheduleDestination = false,
   kept,
   onKeptChange
 }: {
@@ -114,6 +117,7 @@ export function NewBotTemplateParts({
   packages: boolean
   /** Omitted when the Computer field already explains the block. */
   hostLabel?: string
+  showScheduleDestination?: boolean
   kept: ReadonlySet<BotTemplateSkill>
   onKeptChange: (skill: BotTemplateSkill, on: boolean) => void
 }): React.JSX.Element | null {
@@ -216,7 +220,13 @@ export function NewBotTemplateParts({
               key={schedule.id}
               icon={<Clock />}
               title={schedule.when}
-              line={schedule.what}
+              line={
+                showScheduleDestination
+                  ? t('bots.new.smart.scheduleDestination', '{{what}} · Bot chat', {
+                      what: schedule.what
+                    })
+                  : schedule.what
+              }
               state={t('bots.templates.stateOff', 'Off')}
             />
           ))}
@@ -250,5 +260,32 @@ export function NewBotTemplateParts({
         </PartsChip>
       ) : null}
     </div>
+  )
+}
+
+export function NewBotTemplateReview({
+  worktrees,
+  setKept,
+  ...parts
+}: Omit<ComponentProps<typeof NewBotTemplateParts>, 'onKeptChange'> & {
+  worktrees: BotProposal['worktrees']
+  setKept: Dispatch<SetStateAction<ReadonlySet<BotTemplateSkill>>>
+}) {
+  const changeKept = (skill: BotTemplateSkill, on: boolean) => {
+    setKept((previous) => {
+      const next = new Set(previous)
+      if (on) {
+        next.add(skill)
+      } else {
+        next.delete(skill)
+      }
+      return next
+    })
+  }
+  return (
+    <>
+      <NewBotTakesOver worktrees={worktrees} />
+      <NewBotTemplateParts {...parts} onKeptChange={changeKept} />
+    </>
   )
 }

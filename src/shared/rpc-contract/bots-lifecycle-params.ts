@@ -1,3 +1,4 @@
+import { SMART_BOT_SKILL_LIMIT, SmartSkillReferenceSchema } from '../bots/bot-smart-skills'
 import { TIDY_UP_EVERY_CHOICES } from '../bots/bot-tidy-up'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -22,6 +23,7 @@ import { BotAvatarColorSchema } from '../bots/bot-avatar-color'
 import { BotStoredOutfitSchema } from '../bots/bot-avatar-outfit'
 import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from '../bots/bot-made-for-workspaces'
 import { BotProposalSchema, BotProposalSeedSchema } from '../bots/bot-proposal'
+import { BOT_SOUL_DRAFT_LIMIT } from '../bots/bot-smart-draft'
 import { BotLookAroundSchema } from '../bots/bot-look-around'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
@@ -64,6 +66,18 @@ export const BotCreate = lazyZodSchema(() =>
     takingOver: z.literal(true).optional(),
     /** What the new bot is for, from a template or a proposal: seeded into its SOUL.md before its first turn. */
     seed: BotProposalSeedSchema.optional(),
+    /** An owner-reviewed draft and the host-scoped create request it belongs to. */
+    smart: z
+      .strictObject({
+        requestId: z.uuid(),
+        skills: z.array(SmartSkillReferenceSchema).max(SMART_BOT_SKILL_LIMIT).optional(),
+        soul: z
+          .string()
+          .max(BOT_SOUL_DRAFT_LIMIT)
+          .refine((soul) => Boolean(soul.trim()))
+          .optional()
+      })
+      .optional(),
     /** The bot-create card the owner accepted: the proposing bot and that card's id. */
     fromOffer: z.object({ botId: z.string().min(1), offerId: z.string().min(1) }).optional(),
     /** A built-in template the owner reviewed: the host applies its own catalog's package, keeping only the

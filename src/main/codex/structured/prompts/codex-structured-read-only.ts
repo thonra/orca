@@ -1,6 +1,6 @@
-// A read-only Codex session (a bot's look-around or tidy-up): no MCP servers, plugins or web search, and every
-// approval answered by the host from Orca's allow-list instead of asking a person nobody is watching.
+// Scoped Codex sessions turn off MCP servers, plugins and web search. Unattended runs also answer approvals in the host.
 import { isPlainObject } from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import { CODEX_REPLY_ONLY_CONFIG } from '../../../../shared/text-generation/launch/codex-reply-only-config'
 import {
   codexCommandShells,
   lookAroundShellDecision,
@@ -18,23 +18,6 @@ import {
   CODEX_USER_INPUT_METHOD
 } from './codex-prompt-registry'
 
-/** A reply-only run's tools and configured hooks, off for its thread. */
-const REPLY_ONLY_FEATURES_OFF = Object.fromEntries(
-  [
-    'hooks',
-    'shell_tool',
-    'unified_exec',
-    'view_image',
-    'image_generation',
-    'apps',
-    'browser_use',
-    'in_app_browser',
-    'computer_use',
-    'multi_agent',
-    'memories'
-  ].map((feature) => [`features.${feature}`, false])
-)
-
 /** Plugins, web search and, for a reply-only run, every tool off. MCP servers are turned off once
  *  the app-server says which it has (`codexReadOnlyMcpOff`). */
 export function codexReadOnlyThreadConfig(
@@ -43,7 +26,7 @@ export function codexReadOnlyThreadConfig(
   return {
     'features.plugins': false,
     web_search: 'disabled',
-    ...(mode === 'reply-only' ? REPLY_ONLY_FEATURES_OFF : {})
+    ...(mode === 'reply-only' ? CODEX_REPLY_ONLY_CONFIG : {})
   }
 }
 
@@ -117,7 +100,7 @@ function requestedCommand(params: unknown): string | null {
 /** The host's answer to a read-only session's request; null when it isn't one to answer here. */
 export function codexReadOnlyAnswer(
   request: Pick<CodexAppServerServerRequest, 'method' | 'params'>,
-  mode: ReadOnlySessionMode = 'look-around'
+  mode: Exclude<ReadOnlySessionMode, 'workspace-ask'> = 'look-around'
 ): { result: unknown } | { error: string } | null {
   switch (request.method) {
     case CODEX_COMMAND_APPROVAL_METHOD: {

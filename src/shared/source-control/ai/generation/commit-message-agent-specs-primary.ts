@@ -3,6 +3,7 @@ import {
   claudeTextGenerationToolArgs
 } from '../../../text-generation/launch/claude-background-run-isolation'
 import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
+import { CODEX_REPLY_ONLY_CONFIG } from '../../../text-generation/launch/codex-reply-only-config'
 import type {
   CommitMessageAgentSpec,
   CommitMessageModel,
@@ -92,7 +93,7 @@ export function buildPrimaryCommitMessageAgentSpecs({
       binary: 'codex',
       // codex exec reads stdin without prompt argv, avoiding Windows/SSH/POSIX size limits for staged diffs.
       promptDelivery: 'stdin',
-      buildArgs: ({ model, thinkingLevel }) => [
+      buildArgs: ({ model, thinkingLevel, toolFree }) => [
         'exec',
         // Text generation needs no persisted session or workspace writes; use ephemeral read-only mode.
         '--ephemeral',
@@ -101,6 +102,16 @@ export function buildPrimaryCommitMessageAgentSpecs({
         'read-only',
         '--model',
         model,
+        ...(toolFree
+          ? [
+              '-c',
+              'web_search="disabled"',
+              ...Object.entries(CODEX_REPLY_ONLY_CONFIG).flatMap(([key, value]) => [
+                '-c',
+                `${key}=${value}`
+              ])
+            ]
+          : []),
         ...(thinkingLevel ? ['-c', `model_reasoning_effort=${thinkingLevel}`] : [])
       ],
       // `-c` is intentionally absent: Codex accepts repeated overrides.

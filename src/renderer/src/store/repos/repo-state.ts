@@ -39,6 +39,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { WslMovedProject } from '../../../../shared/wsl-move/wsl-moved-project'
 import type { ConfirmedUnsavedDiscards } from '../slices/worktrees/teardown/removed-workspace-unsaved-files'
 import type { HostCatalogIdentity } from '../host-catalog/host-catalog-fence'
+import type { ProjectGroupCreator } from '../project-groups/project-group-mutations'
 
 export type FolderWorkspaceDeleteOptions = {
   executionHostId?: ExecutionHostId
@@ -248,15 +249,13 @@ export type RepoSlice = {
     runtimeEnvironmentId: string | null
     mode: 'group' | 'separate'
   }) => Promise<ProjectGroupImportResult | null>
-  createProjectGroup: (
-    name: string,
-    hostId: ExecutionHostId,
-    defaultWorkingDirectory?: string,
-    options?: { throwOnError?: boolean }
-  ) => Promise<ProjectGroup | null>
+  createProjectGroup: ProjectGroupCreator
   createFolderWorkspace: (
     args: FolderWorkspaceCreateInput,
-    options: FolderWorkspacePathStatusRouteOptions & { signal?: AbortSignal }
+    options: FolderWorkspacePathStatusRouteOptions & {
+      signal?: AbortSignal
+      expectedEnvironmentPairingRevision?: number
+    }
   ) => Promise<FolderWorkspaceCreateResult | null>
   getFolderWorkspacePathStatusCacheKey: (
     request: FolderWorkspacePathStatusRequest,

@@ -19,6 +19,7 @@ import type { WorkspaceCreationTargetResolution } from '@/lib/workspace/creation
 
 export type ComposerRuntimeTargetModel = {
   isProjectGroupTarget: boolean
+  includeHiddenProject: (repo: Repo) => boolean
   folderSourceRepos: Repo[]
   folderTaskSourcePickerRepos: Repo[]
   defaultFolderSourceRepoId: string

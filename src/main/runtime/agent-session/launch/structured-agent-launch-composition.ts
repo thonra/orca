@@ -1,5 +1,6 @@
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
+import { isSmartWorkspaceSession } from './smart-workspace-session'
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import {
@@ -205,7 +206,9 @@ async function composedPart<L>(
   })
   let environments = readEnvironments()
   const refresh = sources.refreshAfterMissingProgram
-  const readOnly = sources.readOnlySession?.(record.sessionId) ?? null
+  const readOnly = isSmartWorkspaceSession(record.sessionId)
+    ? 'workspace-ask'
+    : (sources.readOnlySession?.(record.sessionId) ?? null)
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,

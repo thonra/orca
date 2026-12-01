@@ -4,6 +4,9 @@ import { canCheckoutExistingLocalBranch } from '../../runtime/workspaces/creatio
 
 import { worktreeCreateGit } from '../../git/worktrees/creation/worktree-create-git-executor'
 import { getStoredRepoExecutionHostId } from '../../workspaces/execution-host/repo-execution-host'
+import { findExactRepoOwner } from './listing/worktree-host-ownership'
+import { assertRequiredFolderParent } from '../../workspaces/creation/required-folder-parent'
+import { FolderChildCreateRefusedError } from '../../../shared/folder-workspaces/folder-child-create'
 import type { BrowserWindow } from 'electron'
 import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -302,6 +305,17 @@ export function recordWorkspaceLineageForCreatedWorktree(
     console.warn(`[worktree-create] refusing to attach ${worktree.id} to itself`)
     return NO_CREATED_WORKTREE_LINEAGE
   }
+  if (args.requiredFolderParent) {
+    const repo = findExactRepoOwner(store, args.repoId, args.repoExecutionHostId)
+    if (!repo) {
+      return NO_CREATED_WORKTREE_LINEAGE
+    }
+    try {
+      assertRequiredFolderParent(store, args.requiredFolderParent, args.parentWorkspace, repo)
+    } catch {
+      return NO_CREATED_WORKTREE_LINEAGE
+    }
+  }
   const parentScope = parseWorkspaceKey(args.parentWorkspace)
   if (!parentScope) {
     console.warn(`[worktree-create] ignoring invalid parent workspace ${args.parentWorkspace}`)
@@ -369,7 +383,10 @@ export function recordWorkspaceLineageForCreatedWorktree(
         : (parentWorktreeMeta?.instanceId ?? null),
     origin: 'manual',
     capture: {
-      source: parentScope.type === 'worktree' ? 'manual-action' : 'active-workspace',
+      source:
+        args.requiredFolderParent || parentScope.type === 'worktree'
+          ? 'manual-action'
+          : 'active-workspace',
       confidence: 'explicit'
     },
     createdAt
@@ -1006,6 +1023,7 @@ export function createLocalWorktree(
   // Always rearm consumed preparation, even if later copy, metadata or startup work fails.
   const rearm: PreparationRearmHolder = { fire: () => {} }
   const pathClaim = openWorktreeCreatePathClaim()
+  let checkoutAttempted = false
   return worktreeCreateGit
     .run(() =>
       performLocalWorktreeCreate(
@@ -1017,9 +1035,18 @@ export function createLocalWorktree(
         timing,
         runtime,
         pathClaim,
-        onWorkspaceCreated
+        onWorkspaceCreated,
+        () => {
+          checkoutAttempted = true
+        }
       )
     )
+    .catch((error: unknown) => {
+      if (args.requiredFolderParent && !checkoutAttempted && error instanceof Error) {
+        throw new FolderChildCreateRefusedError(error.message, { cause: error })
+      }
+      throw error
+    })
     .finally(() => {
       pathClaim.release()
       // Finish create timing before rearm so replacement preparation is not charged to this request.
@@ -1037,7 +1064,8 @@ async function performLocalWorktreeCreate(
   timing: WorktreeCreateTimingRecorder,
   runtime: OrcaRuntimeService,
   pathClaim: WorktreeCreatePathClaim,
-  onWorkspaceCreated?: (worktreeId: string) => void
+  onWorkspaceCreated: ((worktreeId: string) => void) | undefined,
+  markCheckoutAttempted: () => void
 ): Promise<CreateWorktreeResult> {
   // Why: no await without a ref, so the common create keeps its synchronous probe start.
   if (args.crossStoreParent !== undefined) {
@@ -1538,6 +1566,17 @@ async function performLocalWorktreeCreate(
       await legacyFetchPromise
     })
   }
+  if (
+    args.requiredFolderParent &&
+    args.baseBranch &&
+    !(await hasLocalWorktreeBaseRef(
+      repo.path,
+      remoteTrackingBase?.ref ?? baseBranch,
+      localGitExecOptions
+    ))
+  ) {
+    throw new Error(`Base ref "${baseBranch}" was not found.`)
+  }
   // Why: the catalog watcher can publish the checkout mid-create; the renderer must not seed it a shell yet.
   emitCreateWorktreeProgress(mainWindow, 'creating', args.creationId, {
     worktreeId: composeWorktreeId(repo.id, worktreePath)
@@ -1568,6 +1607,8 @@ async function performLocalWorktreeCreate(
     args.branchIntent === 'open-existing-v2'
       ? addProjectGitOptions(existingBranchOption)
       : preparedWorktreeOptions
+  assertRequiredFolderParent(store, args.requiredFolderParent, args.parentWorkspace, repo)
+  markCheckoutAttempted()
   let addResult: AddWorktreeResult
   try {
     addResult =
@@ -1700,6 +1741,7 @@ async function performLocalWorktreeCreate(
     // Path IDs can be reused after external deletion; rotate instance identity to reject stale lineage.
     instanceId: randomUUID(),
     projectGroupScopeId: args.projectGroupScopeId,
+    folderChildRequestId: args.requiredFolderParent?.requestId,
     ...(args.comment ? { comment: args.comment } : {}),
     ...(store.getProjectHostSetups
       ? getProjectHostSetupWorktreeMeta(store.getProjectHostSetups(), repo)
@@ -1871,6 +1913,12 @@ async function performLocalWorktreeCreate(
         )
       } catch (error) {
         console.error(`[hooks] Failed to prepare setup runner for ${worktreePath}:`, error)
+        if (args.requiredFolderParent) {
+          includeCopyWarning = appendWorktreeCreateWarning(
+            includeCopyWarning,
+            'The worktree was created, but its setup runner could not be prepared.'
+          )
+        }
       }
     }
   })

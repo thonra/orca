@@ -13,6 +13,38 @@ import {
   workspaceBookmarkSources
 } from '../../shared/project/bookmarks/workspace-bookmark-context'
 
+it('replaying a Group Info draft after restart preserves the latest owner edits', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orca-bookmarks-draft-'))
+  try {
+    const writer = new BookmarkLibraryStore(directory)
+    const scope = { kind: 'group' as const, id: 'group-with-draft' }
+    const link = { title: 'Ticket', url: 'https://example.test/browse/TASK-12' }
+    const draft = {
+      type: 'initializeGroupInfo' as const,
+      scope,
+      description: 'Draft',
+      links: [link, link]
+    }
+    const library = await writer.mutate(draft)
+    const initial = informationForScope(library, scope)
+    expect(initial?.description).toBe('Draft')
+    expect(initial?.links.map((entry) => scopedBookmarkPage(library, entry)?.url)).toEqual([
+      link.url
+    ])
+    await writer.mutate({ type: 'describe', scope, description: 'Owner edit' })
+    await writer.mutate({ type: 'deleteLink', scope, id: initial!.links[0].id })
+
+    const restarted = new BookmarkLibraryStore(directory)
+    await restarted.mutate(draft)
+    expect(informationForScope(await restarted.read(), scope)).toMatchObject({
+      description: 'Owner edit',
+      links: []
+    })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 it('keeps a shared Project linked to its bookmark across restarts without mixing the two workspace Groups', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orca-bookmarks-'))
   try {

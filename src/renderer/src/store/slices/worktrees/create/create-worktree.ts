@@ -29,6 +29,7 @@ import { showCreatedWorktreeBaseRefNotices } from './created-worktree-base-ref-n
 import { applyCreatedWorktree } from './created-worktree-state-merge'
 import type { WorktreeCreateRequest } from './worktree-create-payload'
 import { holdCreatedSidebarWorkspace } from '@/components/sidebar/sidebar-feed/sidebar-pending-layer'
+import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { resolveCreateCrossStoreParent } from './worktree-create-cross-store-parent'
 import { runCreateAttempt } from './worktree-create-attempt'
 import type { RuntimeStatuses } from '../../runtime-status/views/runtime-status-owner'
@@ -139,7 +140,14 @@ export function createCreateWorktree(
         request.branchIntent = options.branchIntent
       }
       // Why outside the retry loop: a branch-name conflict retry must not re-warn about the same dropped pick.
-      const parent = resolveWorktreeCreateParent(get(), options?.parentWorktreeId, creationHostId)
+      const requiredParent = options?.requiredFolderParent
+      const parent = requiredParent
+        ? {
+            parentWorkspace: folderWorkspaceKey(requiredParent.folderWorkspaceId),
+            pickedDisplayName: null,
+            staleBeforeCreate: false
+          }
+        : resolveWorktreeCreateParent(get(), options?.parentWorktreeId, creationHostId)
       let warnedParentDropped = false
       const warnParentDroppedOnce = (): void => {
         if (warnedParentDropped) {
@@ -151,12 +159,14 @@ export function createCreateWorktree(
       if (parent.staleBeforeCreate) {
         warnParentDroppedOnce()
       }
-      const crossStoreParent = await resolveCreateCrossStoreParent(get(), readStatuses(), target, {
-        pick: parent,
-        requestedParentWorktreeId: options?.parentWorktreeId,
-        note: options?.note,
-        warnParentDropped: warnParentDroppedOnce
-      })
+      const crossStoreParent = requiredParent
+        ? {}
+        : await resolveCreateCrossStoreParent(get(), readStatuses(), target, {
+            pick: parent,
+            requestedParentWorktreeId: options?.parentWorktreeId,
+            note: options?.note,
+            warnParentDropped: warnParentDroppedOnce
+          })
       if (
         target.kind === 'environment' &&
         (options?.linkedWorkItem?.provider === 'jira' ||
@@ -194,7 +204,7 @@ export function createCreateWorktree(
             target,
             pickClientWorktreeCreateSettings(get().settings)
           )
-          if (lostRequestedParent(outcome, parent, target)) {
+          if (!requiredParent && lostRequestedParent(outcome, parent, target)) {
             warnParentDroppedOnce()
           }
           applyCreatedWorktree(set, repoId, outcome.result, creationHostId)

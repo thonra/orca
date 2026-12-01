@@ -1,3 +1,4 @@
+import type { RequiredFolderParent } from '../folder-workspaces/folder-child-create'
 import type { WorktreeCatalogVersion } from './catalog/catalog-version'
 import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { ArchiveHookOverride } from './removal/archive-hook-removal-gate'
@@ -137,6 +138,8 @@ export type CreateWorktreeArgs = {
   manualOrder?: number
   /** Parent workspace for in-app creates launched from a folder workspace. */
   parentWorkspace?: WorkspaceKey
+  requiredFolderParent?: RequiredFolderParent
+  repoExecutionHostId?: ExecutionHostId
   /** The workspace note; a task id in it names the parent the same way it does for a CLI create. */
   comment?: string
   /** A parent in another Orca store, named by that store's verified installationId (buildCrossStoreParentRef). */

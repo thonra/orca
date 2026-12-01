@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
@@ -20,6 +21,7 @@ export type ComposerStateInput = {
   initialRepoId?: string
   initialEphemeralVmRecipeId?: string
   initialProjectGroupId?: string
+  initialProjectGroupHostId?: ExecutionHostId
   initialName?: string
   initialNote?: string
   initialPrompt?: string

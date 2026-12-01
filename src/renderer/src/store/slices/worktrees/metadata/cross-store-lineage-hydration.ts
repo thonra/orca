@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../../../types'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { lineageStoreKeyOfTarget, withStoreCrossStoreLineage } from './cross-store-lineage-state'
-import { listWorktreeLineageForRuntime } from './worktree-lineage-refresh'
+import { listWorktreeLineageForRuntime } from './worktree-lineage-list'
 import type { BackgroundRuntimeRefreshOptions } from '../listing/worktree-slice-types'
 
 /** Startup hydration of a store's cross-machine links and this desktop's identity only; the

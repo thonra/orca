@@ -1,3 +1,4 @@
+import { smartSuggestionSettingsUpdates } from './smart-suggestion-settings'
 import { publishSettingsUpdate } from './settings-update-effects'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
 import { stampDefaultOnMigrationGuards } from './default-on-migration-guards'
@@ -61,7 +62,9 @@ export function updateSettings(
   updates: Partial<GlobalSettings>,
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
+  const previousSettings = operations.state.settings
   const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
+  Object.assign(sanitizedUpdates, smartSuggestionSettingsUpdates(previousSettings, updates))
   Object.assign(sanitizedUpdates, chatHistoryDeletionUpdates(operations.state.settings, updates))
   const linkBehavior = updates.terminalLinkClickBehavior
   if (linkBehavior === 'actions' || linkBehavior === 'open' || linkBehavior === 'none') {
@@ -288,7 +291,6 @@ export function updateSettings(
       sanitizedUpdates.commitMessageAi
     )
   }
-  const previousSettings = operations.state.settings
   operations.state.settings = {
     ...operations.state.settings,
     ...sanitizedUpdates,

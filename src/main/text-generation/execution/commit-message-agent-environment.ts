@@ -118,6 +118,27 @@ export async function prepareLocalCommitMessageAgentEnv(
   if (shellConfigEnv) {
     return shellConfigEnv
   }
+  return prepareAccountEnvironment(agentId, resolvers, target, hostBase)
+}
+
+export async function prepareCodexOrClaudeTextGenerationEnv(
+  agentId: 'codex' | 'claude',
+  resolvers: CommitMessageAgentEnvironmentResolvers | undefined
+): Promise<{ ok: true; env?: NodeJS.ProcessEnv } | { ok: false; error: string }> {
+  return prepareAccountEnvironment(
+    agentId,
+    resolvers,
+    undefined,
+    await resolveHostBaseEnv(resolvers)
+  )
+}
+
+async function prepareAccountEnvironment(
+  agentId: string,
+  resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
+  target: CommitMessageAgentRuntimeTarget | undefined,
+  hostBase: Record<string, string> | undefined
+): Promise<{ ok: true; env?: NodeJS.ProcessEnv } | { ok: false; error: string }> {
   if (!resolvers && agentId !== 'claude') {
     return { ok: true }
   }

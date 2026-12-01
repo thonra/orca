@@ -7,15 +7,29 @@ import { BARE_LINE_CLASS } from './new-bot-bare-fields'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BotProposal } from '../../../../shared/bots/bot-proposal'
 
+import {
+  BOT_ACTIONS_LIMIT,
+  BOT_REPORTS_LIMIT,
+  BOT_WATCHES_LIMIT
+} from '../../../../shared/bots/bot-smart-draft'
+
+const PROPOSAL_LIMITS = {
+  watches: BOT_WATCHES_LIMIT,
+  does: BOT_ACTIONS_LIMIT,
+  reports: BOT_REPORTS_LIMIT
+}
+
 export type NewBotProposalDraft = Pick<BotProposal, 'watches' | 'does' | 'reports'>
 
 export function NewBotProposalFields({
   draft,
   worktrees,
+  bounded = false,
   onChange
 }: {
   draft: NewBotProposalDraft
   worktrees: BotProposal['worktrees']
+  bounded?: boolean
   onChange: (draft: NewBotProposalDraft) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -30,6 +44,7 @@ export function NewBotProposalFields({
         id={`${id}-${key}`}
         className={`${BARE_LINE_CLASS} text-pretty`}
         rows={1}
+        maxLength={bounded ? PROPOSAL_LIMITS[key] : undefined}
         value={draft[key] ?? ''}
         onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
       />
@@ -38,7 +53,12 @@ export function NewBotProposalFields({
   return (
     <div className="space-y-4">
       {field('watches', t('bots.new.watches', 'Watches'))}
-      {field('does', t('bots.new.does', 'Does'))}
+      {field(
+        'does',
+        bounded
+          ? t('bots.new.smart.responsibilities', 'Responsibilities')
+          : t('bots.new.does', 'Does')
+      )}
       {field('reports', t('bots.new.reports', 'Reports'))}
       <NewBotTakesOver worktrees={worktrees} />
     </div>

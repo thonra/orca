@@ -31,9 +31,14 @@ import {
   projectWorktreeLineageToWorkspaceLineage,
   withWorkspaceLineage
 } from './workspace-lineage-update-projection'
+import {
+  listWorktreeLineageForRuntime,
+  type WorktreeLineageListOptions
+} from './worktree-lineage-list'
 import { beginWorktreeLineageRefresh } from './worktree-lineage-readiness'
+import { getRuntimeEnvironmentRevision } from '../../../../runtime/rpc/environment-revisions/runtime-environment-revision'
+import { runtimeEnvironmentPairingChangedError } from '../../../../runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 import type {
-  BackgroundRuntimeRefreshOptions,
   WorktreeLineageUpdateResult,
   WorktreeWithLineage
 } from '../listing/worktree-slice-types'
@@ -58,45 +63,15 @@ function captureLineageAtRequestStart(state: LineageRefreshState): LineageAtRequ
   }
 }
 
-export async function listWorktreeLineageForRuntime(
-  target: RuntimeClientTarget,
-  options: BackgroundRuntimeRefreshOptions = {}
-): Promise<HostLineageList> {
-  type LineageListResponse = {
-    lineage?: Record<string, WorktreeLineage>
-    workspaceLineage?: Record<string, WorkspaceLineage>
-    crossStoreLineage?: Record<string, unknown>
-    installationId?: string
-  }
-  const normalizeLineageResponse = (
-    value: Record<string, WorktreeLineage> | LineageListResponse
-  ): HostLineageList =>
-    Object.hasOwn(value, 'lineage') || Object.hasOwn(value, 'workspaceLineage')
-      ? {
-          worktreeLineageById: (value as LineageListResponse).lineage ?? {},
-          workspaceLineageByChildKey: (value as LineageListResponse).workspaceLineage ?? {},
-          crossStoreLineageByChildKey: (value as LineageListResponse).crossStoreLineage,
-          installationId: (value as LineageListResponse).installationId
-        }
-      : {
-          worktreeLineageById: value as Record<string, WorktreeLineage>,
-          workspaceLineageByChildKey: {}
-        }
-  if (target.kind === 'local') {
-    return normalizeLineageResponse(await window.api.worktrees.listLineage())
-  }
-  return normalizeLineageResponse(
-    await callRuntimeRpc<LineageListResponse>(target, 'worktree.lineageList', undefined, {
-      timeoutMs: 15_000,
-      reuseRecentCompatibilityFailure: options.reuseRecentCompatibilityFailure
-    })
-  )
-}
-
 export async function setWorktreeLineageForRuntime(
   route: HostRoute,
   worktreeId: string,
-  args: { parentWorktreeId?: string; noParent?: boolean; ifParentWorkspace?: string }
+  args: {
+    parentWorktreeId?: string
+    noParent?: boolean
+    ifParentWorkspace?: string | null
+    ifWorktreeInstanceId?: string
+  }
 ): Promise<WorktreeLineageUpdateResult> {
   const { target } = route
   if (target.kind === 'local') {
@@ -115,7 +90,10 @@ export async function setWorktreeLineageForRuntime(
         ? { parentWorktree: toRuntimeWorktreeSelector(args.parentWorktreeId) }
         : {}),
       ...(args.noParent === true ? { noParent: true } : {}),
-      ...(args.ifParentWorkspace !== undefined ? { ifParentWorkspace: args.ifParentWorkspace } : {})
+      ...(args.ifParentWorkspace !== undefined
+        ? { ifParentWorkspace: args.ifParentWorkspace }
+        : {}),
+      ifWorktreeInstanceId: args.ifWorktreeInstanceId
     },
     { timeoutMs: 15_000 }
   )
@@ -260,13 +238,21 @@ export async function refreshWorktreeLineageForTarget(
   target: RuntimeClientTarget,
   set: Parameters<StateCreator<AppState>>[0],
   getState: () => LineageRefreshState,
-  options: BackgroundRuntimeRefreshOptions = {}
-): Promise<void> {
+  options: WorktreeLineageListOptions = {}
+): Promise<HostLineageList> {
   const finish = beginWorktreeLineageRefresh(getState, target)
   let succeeded = false
   try {
     const lineageAtRequestStart = captureLineageAtRequestStart(getState())
     const lineage = await listWorktreeLineageForRuntime(target, options)
+    const revision = options.expectedEnvironmentPairingRevision
+    if (
+      target.kind === 'environment' &&
+      revision !== undefined &&
+      getRuntimeEnvironmentRevision(target.environmentId) !== revision
+    ) {
+      throw runtimeEnvironmentPairingChangedError()
+    }
     const storeKey = lineageStoreKeyOfTarget(target)
     applyHostLineageRefresh(
       set,
@@ -276,6 +262,7 @@ export async function refreshWorktreeLineageForTarget(
       storeKey
     )
     succeeded = true
+    return lineage
   } finally {
     finish(succeeded)
   }

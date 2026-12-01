@@ -1,4 +1,5 @@
 import type { ComposerModel } from '../composer-model'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { ComposerInitialTargetModel } from './initial-target-model'
 
 type ComposerInitialTargetStateInput = Pick<
@@ -20,7 +21,7 @@ type ComposerInitialTargetStateInput = Pick<
   | 'seedActiveRepoId'
   | 'workspaceHostScope'
   | 'workspaceStatuses'
->
+> & { initialProjectGroupHostId?: ExecutionHostId }
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isWorkspaceStatusId } from '../../../../../shared/workspace/status/workspace-statuses'
@@ -34,6 +35,7 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     decisions,
     eligibleRepos,
     initialProjectGroupId,
+    initialProjectGroupHostId,
     initialRepoId,
     initialTaskSourceContext,
     initialWorkspaceTarget,
@@ -131,6 +133,7 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
   const initialFolderProjectGroup = findActionableFolderProjectGroup({
     projectGroups,
     groupId: initialFolderProjectGroupId,
+    hostId: initialProjectGroupHostId,
     actionableHostIds
   })
 
@@ -149,9 +152,10 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
       findActionableFolderProjectGroup({
         projectGroups,
         groupId: selectedProjectGroupId,
+        hostId: initialProjectGroupHostId,
         actionableHostIds
       }),
-    [actionableHostIds, projectGroups, selectedProjectGroupId]
+    [actionableHostIds, initialProjectGroupHostId, projectGroups, selectedProjectGroupId]
   )
 
   if (selectedProjectGroupId && !selectedProjectGroup) {
@@ -169,13 +173,20 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     const nextGroup = findActionableFolderProjectGroup({
       projectGroups,
       groupId: initialFolderProjectGroupId,
+      hostId: initialProjectGroupHostId,
       actionableHostIds
     })
     if (nextGroup) {
       initialProjectGroupAppliedRef.current = true
       setSelectedProjectGroupId(nextGroup.id)
     }
-  }, [actionableHostIds, initialFolderProjectGroupId, projectGroups, selectedProjectGroupId])
+  }, [
+    actionableHostIds,
+    initialFolderProjectGroupId,
+    initialProjectGroupHostId,
+    projectGroups,
+    selectedProjectGroupId
+  ])
 
   return {
     draftRepoId,

@@ -110,13 +110,15 @@ export function registerWorktreeMetadataHandlers(
         worktreeId: string
         parentWorktreeId?: string
         noParent?: boolean
-        ifParentWorkspace?: string
+        ifParentWorkspace?: string | null
+        ifWorktreeInstanceId?: string
       }
     ) => {
-      const condition =
-        typeof args.ifParentWorkspace === 'string'
+      const parentCondition =
+        typeof args.ifParentWorkspace === 'string' || args.ifParentWorkspace === null
           ? { ifParentWorkspace: args.ifParentWorkspace }
           : {}
+      const condition = { ...parentCondition, ifWorktreeInstanceId: args.ifWorktreeInstanceId }
       await runtime.updateManagedWorktreeMeta(args.worktreeId, {
         lineage:
           args.noParent === true
