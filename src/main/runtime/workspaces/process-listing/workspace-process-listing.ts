@@ -234,7 +234,11 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
           this.refreshStructuredConversationTabTitle(workspaceId, sessionId),
         structuredAgentCatalogDependencies: () => this.structuredAgentCatalogDependencies(),
         botStructuredSessionHostDeps: (requireStore) =>
-          this.botStructuredSessionHostDeps(requireStore),
+          this.botStructuredSessionHostDeps({
+            store: requireStore,
+            listProjectGroupChildren: (selector) =>
+              this.listWorkspaceChildWorktreesForSelector(selector)
+          }),
         listWorkspaceChildWorktrees: (location) => this.listWorkspaceChildWorktrees(location),
         usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
         resolveStructuredAgentLaunchAccountHome: (record, purpose) =>

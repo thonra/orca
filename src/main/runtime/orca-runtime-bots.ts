@@ -34,7 +34,7 @@ import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { OrcaRuntimeWithLinearCommands } from './integrations/linear/linear-commands'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
 import { botChatJournal } from '../bots/bot-chat-reads'
-import type { RuntimeStore } from './construction/runtime-store-contract'
+import type { BotTurnCatalog } from '../bots/bot-project-group-turn-scope'
 import { watchBotSettingsChangeSources } from '../bots/bot-settings-change-sources'
 import type { BotChangeScope } from '../../shared/bots/bot-change-scope'
 import type { BotChatTreeIndex } from '../bots/bot-chat-tree-index'
@@ -250,11 +250,11 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   }
 
   /** The structured host's bot side: their sessions' tools and memory, Look around, and the queued-message gate. */
-  protected botStructuredSessionHostDeps(store: () => RuntimeStore) {
+  protected botStructuredSessionHostDeps(catalog: BotTurnCatalog) {
     return {
       owedItemAttachmentUploads: this.botItems.owedCommentAttachmentUploads.bind(this.botItems),
       ...botStructuredSessionWiring({
-        store,
+        ...catalog,
         botsAtInstall: this.store?.getBots?.() ?? [],
         bots: this.bots,
         chats: botChatJournal(),

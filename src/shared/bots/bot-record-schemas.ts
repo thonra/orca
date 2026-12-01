@@ -15,6 +15,7 @@ import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { BotProjectGroupScopeSchema } from './bot-project-group-scope'
 
 /** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */
 export const BOT_HELD_BACK_AGENTS = [] as const
@@ -167,6 +168,7 @@ export const BotSchema = lazyZodSchema(() =>
     avatarRevisionEpoch: z.uuid().optional().catch(undefined),
     paused: z.boolean(),
     routeWorkersByTaskWorkspace: z.boolean().optional().catch(undefined),
+    projectGroupScope: BotProjectGroupScopeSchema.optional().catch(undefined),
     /** An owner's override; absent, the bot's chats start like any native chat. */
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     /** The owner's model and options for `agent`; absent on older bots and dropped by older hosts. */

@@ -28,9 +28,12 @@ import { useNewBotSmart } from './use-new-bot-smart'
 import type { NewBotDraft } from './new-bot-draft'
 import type { BotAgentSetup } from './BotAgentLaunchPicker'
 import type { NewBotPicture } from './use-new-bot-picture'
+import type { BotProjectGroupRef } from '../../../../shared/bots/bot-project-groups'
+import { botProjectGroupScope } from '@/lib/bot-project-group-scope'
 
 type SmartCreateRequest = {
   hostId: ExecutionHostId
+  projectGroup: BotProjectGroupRef | null
   params: BotCreateParams
   options: Parameters<typeof createBot>[2]
 }
@@ -136,7 +139,11 @@ export function useNewBotSmartCreation({
     beforeSmart && (!smartProposal || (soul !== undefined && !soul.trim()))
   )
 
-  const start = (setup: BotAgentSetup, { avatar, avatarColor, avatarOutfit }: NewBotPicture) => {
+  const start = (
+    setup: BotAgentSetup,
+    { avatar, avatarColor, avatarOutfit }: NewBotPicture,
+    projectGroup: BotProjectGroupRef | null
+  ) => {
     if (!smartRequest.current && smartProposal) {
       const params: BotCreateParams = {
         ...proposalCreateParams(smartProposal, setup.agent, {
@@ -144,6 +151,7 @@ export function useNewBotSmartCreation({
           skills: [...smartSkills]
         }),
         ...setup,
+        projectGroupScope: botProjectGroupScope(hostId, projectGroup),
         avatar,
         avatarColor,
         avatarOutfit,
@@ -153,7 +161,12 @@ export function useNewBotSmartCreation({
           ...(skills.refs.length ? { skills: skills.refs } : {})
         }
       }
-      smartRequest.current = { hostId, params, options: smartCreateOptions(hostId, params) }
+      smartRequest.current = {
+        hostId,
+        projectGroup,
+        params,
+        options: smartCreateOptions(hostId, params)
+      }
     }
     return smartRequest.current
   }

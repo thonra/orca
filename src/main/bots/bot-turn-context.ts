@@ -36,12 +36,11 @@ import {
 import { botContextNoteBody, type BotContextChange } from '../../shared/bots/bot-context-note'
 import { readBotHomeFiles } from './bot-preamble'
 import type { BotHomeFilesystem } from './bot-home'
+import type { BotProjectGroupNote } from './bot-project-group-turn-scope'
 import { type BotMemoryRecord, createBotMemoryRecord, tagBotMemoryFile } from './bot-memory-record'
 import { readdGuard } from './bot-memory-readd-guard'
 
 import { writeBotTurnMemoryReceipt } from './bot-turn-memory-receipt'
-
-export { BOT_MEMORY_UPDATED_NOTE } from '../../shared/bots/bot-memory-updated-note'
 
 export type { BotTurnContext, BotFirstRun } from './bot-turn-context-types'
 
@@ -73,7 +72,8 @@ export function createBotTurnContext(
   /** Every fifth turn of an owner chat, whoever started it: questions the owner left unanswered; and
    *  In progress items nothing runs for, each said once until it changes. */
   unansweredQuestionNote: BotTurnNoteRead = async () => null,
-  currentRules: CurrentRules = (_botId, rules) => rules
+  currentRules: CurrentRules = (_botId, rules) => rules,
+  projectGroupNote?: BotProjectGroupNote
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
@@ -128,17 +128,18 @@ export function createBotTurnContext(
       const entry = given.get(sessionId)
       return entry ? botLaunchedInstructions(entry.orcaRules) : null
     },
-    launchUpdate: async (sessionId, held) => {
+    launchUpdate: async (sessionId, held, message) => {
       const stored = given.get(sessionId)
       if (!stored) {
         return null
       }
       const receiptVersion = record.version(stored.botId)
-      const [entry, memory, topics, unanswered] = await Promise.all([
+      const [entry, memory, topics, unanswered, projectGroup] = await Promise.all([
         relinked(sessionId, stored),
         fs.readText(join(stored.folder, 'MEMORY.md')),
         readTopics(stored.folder),
-        unansweredQuestionNote(sessionId, stored.botId).catch(() => null)
+        unansweredQuestionNote(sessionId, stored.botId).catch(() => null),
+        projectGroupNote?.(stored.botId, sessionId, message)
       ])
       update(sessionId, {
         memoryAtStart: fingerprint(memory),
@@ -148,7 +149,7 @@ export function createBotTurnContext(
       })
       const rules = firstRun.rules(stored.botId, sessionId)
       const skillsNow = skillsUpdate(entry)
-      const text = [rules, skillsNow?.text, unanswered?.text].filter(Boolean)
+      const text = [rules, skillsNow?.text, unanswered?.text, projectGroup].filter(Boolean)
       const taken = withNoteGiven(unanswered, () =>
         skillsNow ? update(sessionId, { skills: skillsNow.skills }) : undefined
       )
@@ -161,13 +162,14 @@ export function createBotTurnContext(
         return null
       }
       const receiptVersion = record.version(stored.botId)
-      const [entry, files, work, topics, recent, unanswered] = await Promise.all([
+      const [entry, files, work, topics, recent, unanswered, projectGroup] = await Promise.all([
         relinked(sessionId, stored),
         readBotHomeFiles(fs, stored.folder),
         workNote(sessionId, message).catch(() => null),
         readTopics(stored.folder),
         recentChats(stored.botId, sessionId).catch(() => null),
-        unansweredQuestionNote(sessionId, stored.botId, clientMessageId).catch(() => null)
+        unansweredQuestionNote(sessionId, stored.botId, clientMessageId).catch(() => null),
+        projectGroupNote?.(stored.botId, sessionId, message)
       ])
       const soul = fingerprint(files.soul)
       const memory = fingerprint(files.memory)
@@ -192,7 +194,7 @@ export function createBotTurnContext(
         ...(soul !== hadSoul ? ['soul' as const] : []),
         ...((memoryNow && memory !== hadMemory) || topicsNow ? ['memory' as const] : [])
       ]
-      const workNotes = [work, unanswered?.text].filter(Boolean)
+      const workNotes = [work, unanswered?.text, projectGroup].filter(Boolean)
       const updates = [soulNow, memoryNow, topicsNow, skillsNow?.text, others].filter(Boolean)
       if (updates.length === 0 && !rules && workNotes.length === 0) {
         return withOrcaRules(sessionId, entry, held, null)
