@@ -3,7 +3,7 @@ import {
   SMART_SKILL_POOL_LIMIT,
   SmartSkillReferenceSchema
 } from './bot-smart-skills'
-import { z } from 'zod'
+import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotNameSchema, BOT_NAME_MAX_LENGTH } from '../bot-types'
 import {

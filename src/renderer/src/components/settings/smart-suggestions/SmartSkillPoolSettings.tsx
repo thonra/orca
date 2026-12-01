@@ -4,13 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { HostCombobox } from '@/components/host-picker/HostCombobox'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { useSmartSkillCatalog } from '../../bots/use-smart-skill-catalog'
@@ -38,12 +32,12 @@ export function SmartSkillPoolSettings() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const { catalog, supported, refresh } = useSmartSkillCatalog(hostId, true)
-  const hostOptions: { hostId: ExecutionHostId; name: string }[] = [
+  const hostOptions: { id: ExecutionHostId; label: string }[] = [
     {
-      hostId: LOCAL_EXECUTION_HOST_ID,
-      name: t('settings.smartSuggestions.thisComputer', 'This computer')
+      id: LOCAL_EXECUTION_HOST_ID,
+      label: t('settings.smartSuggestions.thisComputer', 'This computer')
     },
-    ...environments.map(({ id, name }) => ({ hostId: toRuntimeExecutionHostId(id), name }))
+    ...environments.map(({ id, name }) => ({ id: toRuntimeExecutionHostId(id), label: name }))
   ]
   const needle = query.trim().toLowerCase()
   const matches = catalog?.entries.filter(({ name, description, sourceLabel }) =>
@@ -76,27 +70,20 @@ export function SmartSkillPoolSettings() {
     >
       <div data-settings-row="" className="space-y-2 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Label id={hostLabel}>{t('settings.smartSuggestions.computer', 'Computer')}</Label>
-          <Select
+          <Label htmlFor={hostLabel}>{t('settings.smartSuggestions.computer', 'Computer')}</Label>
+          <HostCombobox
+            id={hostLabel}
             value={hostId}
-            onValueChange={(id) => {
-              const host = hostOptions.find((option) => option.hostId === id)
+            options={hostOptions}
+            className="w-auto max-w-full"
+            size="sm"
+            onChange={(id) => {
+              const host = hostOptions.find((option) => option.id === id)
               if (host) {
-                setHostId(host.hostId)
+                setHostId(host.id)
               }
             }}
-          >
-            <SelectTrigger aria-labelledby={hostLabel}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {hostOptions.map(({ hostId, name }) => (
-                <SelectItem key={hostId} value={hostId}>
-                  {name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
           <Button
             type="button"
             size="icon-sm"

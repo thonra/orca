@@ -1,6 +1,6 @@
 import type { SmartSkillPoolEntry } from '../bots/bot-smart-skills'
 import type { SmartDraftInstructions } from './smart-draft-instructions'
-import { z } from 'zod'
+import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const DRAFT_SOURCE_LIMIT = 12_000
