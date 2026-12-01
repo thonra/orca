@@ -1,35 +1,20 @@
-import { X } from 'lucide-react'
-import { cn } from '@/lib/class-names'
 import React, { useCallback, useId, useRef, useState } from 'react'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { Dialog, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useTranslate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { getFolderWorkspacePathErrorCopy } from '@/lib/workspace/paths/folder-workspace-path-status'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { useAppStore } from '@/store'
+import { ProjectGroupDraftTriggerSlot } from '../../chrome/project-group-draft-slots'
+import { ProjectGroupNameDialogSurface } from './ProjectGroupNameDialogSurface'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-
-type ProjectGroupDraftLayout = {
-  fields?: React.ReactNode
-  pane?: React.ReactNode
-  dismiss?: () => void
-}
 
 type ProjectGroupNameDialogProps = {
   open: boolean
@@ -42,7 +27,7 @@ type ProjectGroupNameDialogProps = {
     name: string
     captureSuggestedName: () => (name: string) => void
     submitting: boolean
-    render: (draft?: ProjectGroupDraftLayout) => React.ReactNode
+    render: (fields?: React.ReactNode) => React.ReactNode
   }) => React.ReactNode
   groupCreated?: boolean
   onOpenChange: (open: boolean) => void
@@ -207,35 +192,13 @@ export function ProjectGroupNameDialog({
     }
   }
 
-  const render = ({ fields, pane, dismiss }: ProjectGroupDraftLayout = {}) => (
-    <DialogContent
-      ref={handleDialogContentRef}
-      scrollable={Boolean(renderDraftFields)}
+  const render = (fields?: React.ReactNode) => (
+    <ProjectGroupNameDialogSurface
+      title={title}
+      description={description}
       busy={submitting}
-      animate={false}
-      showCloseButton={pane ? false : undefined}
-      className={cn('max-w-sm sm:max-w-sm', pane && 'min-[68rem]:max-w-3xl')}
-      onEscapeKeyDown={(event) => {
-        if (dismiss) {
-          event.preventDefault()
-          dismiss()
-        }
-      }}
-      onKeyDown={(event) => {
-        // Keep focus in this form when a nonmodal layer consumes Escape.
-        if (
-          dismiss &&
-          event.key === 'Escape' &&
-          !isImeOwnedKeyboardEvent(event) &&
-          event.target instanceof Element &&
-          event.target.closest('[role="dialog"]') === event.currentTarget
-        ) {
-          event.preventDefault()
-          event.stopPropagation()
-          dismiss()
-        }
-      }}
-      {...(description ? {} : { 'aria-describedby': undefined })}
+      scrollable={Boolean(renderDraftFields)}
+      contentRef={handleDialogContentRef}
       onOpenAutoFocus={(event) => {
         event.preventDefault()
         const field = workingDirectory?.focus ? directoryRef : inputRef
@@ -243,136 +206,107 @@ export function ProjectGroupNameDialog({
         field.current?.select()
       }}
     >
-      <div className={cn(pane && 'grid gap-4 min-[68rem]:grid-cols-[minmax(0,1fr)_20rem]')}>
-        <div className="min-w-0 space-y-4">
-          <DialogHeader
-            className={cn(pane && 'min-h-7 flex-row items-center justify-between text-left')}
-          >
-            <DialogTitle className="text-sm">{title}</DialogTitle>
-            {pane ? (
-              <DialogClose asChild>
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <div className="space-y-1">
+          <Label htmlFor={inputId} variant="settings">
+            {t('auto.components.sidebar.ProjectGroupNameDialog.83dfbc5313', 'Group Name')}
+          </Label>
+          <Input
+            id={inputId}
+            ref={inputRef}
+            value={name}
+            onChange={(event) => {
+              nameEdit.current += 1
+              setName(event.target.value)
+            }}
+            className="h-8"
+            aria-required="true"
+            disabled={submitting || groupCreated}
+          />
+        </div>
+        {renderDraftFields ? (
+          <div className="space-y-3">
+            <ProjectGroupDraftTriggerSlot />
+            {fields}
+          </div>
+        ) : null}
+        {workingDirectory ? (
+          <div className="space-y-1">
+            <Label htmlFor={directoryId} variant="settings">
+              {t(
+                'auto.components.sidebar.ProjectGroupNameDialog.defaultWorkingDirectory',
+                'Default working directory'
+              )}
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={directoryId}
+                ref={directoryRef}
+                value={directory}
+                onChange={(event) => {
+                  setDirectory(event.target.value)
+                  setError(null)
+                }}
+                variant="code"
+                className="h-8"
+                spellCheck={false}
+                disabled={submitting || groupCreated}
+                aria-invalid={error?.field === 'directory' || undefined}
+                aria-describedby={
+                  error?.field === 'directory' ? `${directoryHintId} ${errorId}` : directoryHintId
+                }
+              />
+              {canBrowse ? (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={submitting}
-                  aria-label={t('auto.components.ui.dialog.f26c4baeda', 'Close')}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleBrowse()}
+                  disabled={submitting || groupCreated}
                 >
-                  <X aria-hidden />
+                  {t('auto.components.sidebar.ProjectGroupNameDialog.browse', 'Browse…')}
                 </Button>
-              </DialogClose>
-            ) : null}
-            {description ? (
-              <DialogDescription className="text-xs">{description}</DialogDescription>
-            ) : null}
-          </DialogHeader>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-1">
-              <Label htmlFor={inputId} variant="settings">
-                {t('auto.components.sidebar.ProjectGroupNameDialog.83dfbc5313', 'Group Name')}
-              </Label>
-              <Input
-                id={inputId}
-                ref={inputRef}
-                value={name}
-                onChange={(event) => {
-                  nameEdit.current += 1
-                  setName(event.target.value)
-                }}
-                className="h-8"
-                aria-required="true"
-                disabled={submitting || groupCreated}
-              />
+              ) : null}
             </div>
-            {fields}
-            {workingDirectory ? (
-              <div className="space-y-1">
-                <Label htmlFor={directoryId} variant="settings">
-                  {t(
-                    'auto.components.sidebar.ProjectGroupNameDialog.defaultWorkingDirectory',
-                    'Default working directory'
+            <p id={directoryHintId} className="text-xs text-muted-foreground">
+              {hostLabel
+                ? t(
+                    'auto.components.sidebar.ProjectGroupNameDialog.cwdRemoteHint',
+                    'Optional. Used by new Folder Workspaces on {{host}}.',
+                    { host: hostLabel }
+                  )
+                : t(
+                    'auto.components.sidebar.ProjectGroupNameDialog.cwdHint',
+                    'Optional. Used by new Folder Workspaces in this group.'
                   )}
-                </Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id={directoryId}
-                    ref={directoryRef}
-                    value={directory}
-                    onChange={(event) => {
-                      setDirectory(event.target.value)
-                      setError(null)
-                    }}
-                    variant="code"
-                    className="h-8"
-                    spellCheck={false}
-                    disabled={submitting || groupCreated}
-                    aria-invalid={error?.field === 'directory' || undefined}
-                    aria-describedby={
-                      error?.field === 'directory'
-                        ? `${directoryHintId} ${errorId}`
-                        : directoryHintId
-                    }
-                  />
-                  {canBrowse ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleBrowse()}
-                      disabled={submitting || groupCreated}
-                    >
-                      {t('auto.components.sidebar.ProjectGroupNameDialog.browse', 'Browse…')}
-                    </Button>
-                  ) : null}
-                </div>
-                <p id={directoryHintId} className="text-xs text-muted-foreground">
-                  {hostLabel
-                    ? t(
-                        'auto.components.sidebar.ProjectGroupNameDialog.cwdRemoteHint',
-                        'Optional. Used by new Folder Workspaces on {{host}}.',
-                        { host: hostLabel }
-                      )
-                    : t(
-                        'auto.components.sidebar.ProjectGroupNameDialog.cwdHint',
-                        'Optional. Used by new Folder Workspaces in this group.'
-                      )}
-                </p>
-              </div>
-            ) : null}
-            {error ? (
-              <p id={errorId} role="alert" className="text-xs text-destructive">
-                {error.text}
-              </p>
-            ) : null}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-xs"
-                disabled={submitting}
-                onClick={() => handleOpenChange(false)}
-              >
-                {groupCreated
-                  ? t('projectGroupDraft.closeCreated', 'Close')
-                  : t('auto.components.sidebar.ProjectGroupNameDialog.d99a034073', 'Cancel')}
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                className="text-xs"
-                disabled={!trimmedName || submitting}
-              >
-                {submitting
-                  ? t('auto.components.sidebar.ProjectGroupNameDialog.4a64e78822', 'Saving...')
-                  : confirmLabel}
-              </Button>
-            </DialogFooter>
-          </form>
-        </div>
-        {pane}
-      </div>
-    </DialogContent>
+            </p>
+          </div>
+        ) : null}
+        {error ? (
+          <p id={errorId} role="alert" className="text-xs text-destructive">
+            {error.text}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={submitting}
+            onClick={() => handleOpenChange(false)}
+          >
+            {groupCreated
+              ? t('projectGroupDraft.closeCreated', 'Close')
+              : t('auto.components.sidebar.ProjectGroupNameDialog.d99a034073', 'Cancel')}
+          </Button>
+          <Button type="submit" size="sm" disabled={!trimmedName || submitting}>
+            {submitting
+              ? t('auto.components.sidebar.ProjectGroupNameDialog.4a64e78822', 'Saving...')
+              : confirmLabel}
+          </Button>
+        </DialogFooter>
+      </form>
+    </ProjectGroupNameDialogSurface>
   )
 
   return (

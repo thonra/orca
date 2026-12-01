@@ -3,12 +3,14 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode
 } from 'react'
 import { SmartDraftTrigger } from '@/components/creation/SmartDraftTrigger'
 import { useDraftNativeSession } from '@/components/creation/use-draft-native-session'
+import { ProjectGroupDraftSlots } from './project-group-draft-slots'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -32,12 +34,14 @@ export function ProjectGroupDraftConversation({
   hostId,
   unavailableReason,
   captureDraft,
-  render
+  showTrigger,
+  children
 }: {
   disabled: boolean
   hostId: ExecutionHostId
   unavailableReason?: string
-  render: (draft: { trigger: ReactNode; pane?: ReactNode; dismiss?: () => void }) => ReactNode
+  showTrigger: boolean
+  children: ReactNode
   captureDraft: () => {
     currentDraft: ProjectGroupDraft
     apply: (draft: ProjectGroupDraft, links: BookmarkPage[]) => void
@@ -78,135 +82,158 @@ export function ProjectGroupDraftConversation({
     }
   }, [blocked, cancel])
 
-  const stop = () => {
+  const stop = useCallback(() => {
     cancel()
     setPending(false)
-  }
-  const changeOpen = (next: boolean) => {
-    setOpen(next && !blocked)
-    if (!next) {
-      stop()
-      triggerRef.current?.focus()
-    }
-  }
-
-  const generate = async (
-    agent: DraftAgent,
-    model?: string,
-    workspace?: DraftWorkspace
-  ): Promise<void> => {
-    const { generateDraft } = window.api.projectGroups
-    if (!generateDraft || !source.trim() || active.current || blocked) {
-      return
-    }
-    const requestId = createNonSecureContextUuid()
-    const { currentDraft, apply } = captureDraft()
-    const newLinks = new Map(
-      [...pendingLinks, ...projectGroupDraftSource(source).links].map((link) => [link.url, link])
-    )
-    const finishTurn = (reply: string, draft?: ProjectGroupDraft | null): void => {
-      setMessages((previous) => [
-        ...previous,
-        { id: `${requestId}:user`, role: 'user', text: source.trim() },
-        { id: `${requestId}:assistant`, role: 'assistant', text: reply }
-      ])
-      setSource('')
-      const links = [...newLinks.values()]
-      if (draft) {
-        apply(draft, links)
+  }, [cancel])
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      setOpen(next && !blocked)
+      if (!next) {
+        stop()
+        triggerRef.current?.focus()
       }
-      setPendingLinks(draft ? [] : links)
-    }
-    clearNativeSession()
-    active.current = requestId
-    setFailure(null)
-    setPending(true)
-    await runWithFinally(
-      async () => {
-        try {
-          const result = await generateDraft({
-            agent,
-            model,
-            workspace,
-            requestId,
-            source,
-            history: draftConversationHistory(messages),
-            currentDraft
-          })
-          if (active.current !== requestId) {
-            return
+    },
+    [blocked, stop]
+  )
+
+  const generate = useCallback(
+    async (agent: DraftAgent, model?: string, workspace?: DraftWorkspace): Promise<void> => {
+      const { generateDraft } = window.api.projectGroups
+      if (!generateDraft || !source.trim() || active.current || blocked) {
+        return
+      }
+      const requestId = createNonSecureContextUuid()
+      const { currentDraft, apply } = captureDraft()
+      const newLinks = new Map(
+        [...pendingLinks, ...projectGroupDraftSource(source).links].map((link) => [link.url, link])
+      )
+      const finishTurn = (reply: string, draft?: ProjectGroupDraft | null): void => {
+        setMessages((previous) => [
+          ...previous,
+          { id: `${requestId}:user`, role: 'user', text: source.trim() },
+          { id: `${requestId}:assistant`, role: 'assistant', text: reply }
+        ])
+        setSource('')
+        const links = [...newLinks.values()]
+        if (draft) {
+          apply(draft, links)
+        }
+        setPendingLinks(draft ? [] : links)
+      }
+      clearNativeSession()
+      active.current = requestId
+      setFailure(null)
+      setPending(true)
+      await runWithFinally(
+        async () => {
+          try {
+            const result = await generateDraft({
+              agent,
+              model,
+              workspace,
+              requestId,
+              source,
+              history: draftConversationHistory(messages),
+              currentDraft
+            })
+            if (active.current !== requestId) {
+              return
+            }
+            if (result.status === 'ready') {
+              finishTurn(result.reply, result.draft)
+            } else if (result.status === 'needs-context') {
+              finishTurn(t('projectGroupDraft.needsContext', 'What’s the ticket title or goal?'))
+            } else {
+              setFailure(result.status)
+            }
+          } catch {
+            if (active.current === requestId) {
+              setFailure('failed')
+            }
           }
-          if (result.status === 'ready') {
-            finishTurn(result.reply, result.draft)
-          } else if (result.status === 'needs-context') {
-            finishTurn(t('projectGroupDraft.needsContext', 'What’s the ticket title or goal?'))
-          } else {
-            setFailure(result.status)
-          }
-        } catch {
+        },
+        () => {
           if (active.current === requestId) {
-            setFailure('failed')
+            active.current = null
+            setPending(false)
           }
         }
-      },
-      () => {
-        if (active.current === requestId) {
-          active.current = null
-          setPending(false)
-        }
-      }
-    )
-  }
+      )
+    },
+    [blocked, captureDraft, clearNativeSession, messages, pendingLinks, source, t]
+  )
 
-  return render({
-    trigger: (
-      <div className="space-y-1">
-        <SmartDraftTrigger
-          ref={triggerRef}
-          disabled={blocked}
-          aria-expanded={open}
-          aria-describedby={unavailableReason ? reasonId : undefined}
-          onClick={() => changeOpen(!open)}
-        />
-        {unavailableReason ? (
-          <p id={reasonId} className="text-xs text-muted-foreground">
-            {unavailableReason}
-          </p>
-        ) : null}
-      </div>
-    ),
-    ...(open && !blocked
-      ? {
-          dismiss: () => changeOpen(false),
-          pane: (
-            <DraftConversationPanel
-              smart={{
-                source,
-                messages,
-                pending,
-                nativeSession,
-                models,
-                setModel: (agent, model) =>
-                  setModels((previous) => ({ ...previous, [agent]: model })),
-                failure,
-                stale: false,
-                changeSource: (text) => {
-                  setSource(text)
-                  setFailure(null)
-                },
-                stop
-              }}
-              groupLayout
-              targetHost={hostId}
-              failureMessage={t(
-                'projectGroupDraft.generationFailed',
-                'Couldn’t draft a reply. Try again or edit the group manually.'
-              )}
-              onHide={() => changeOpen(false)}
-              sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
-            />
-          )
-        }
-      : {})
-  })
+  const slots = useMemo(
+    () => ({
+      trigger: showTrigger ? (
+        <div className="space-y-1">
+          <SmartDraftTrigger
+            ref={triggerRef}
+            disabled={blocked}
+            aria-expanded={open}
+            aria-describedby={unavailableReason ? reasonId : undefined}
+            onClick={() => changeOpen(!open)}
+          />
+          {unavailableReason ? (
+            <p id={reasonId} className="text-xs text-muted-foreground">
+              {unavailableReason}
+            </p>
+          ) : null}
+        </div>
+      ) : null,
+      ...(open && !blocked
+        ? {
+            dismiss: () => changeOpen(false),
+            pane: (
+              <DraftConversationPanel
+                smart={{
+                  source,
+                  messages,
+                  pending,
+                  nativeSession,
+                  models,
+                  setModel: (agent, model) =>
+                    setModels((previous) => ({ ...previous, [agent]: model })),
+                  failure,
+                  stale: false,
+                  changeSource: (text) => {
+                    setSource(text)
+                    setFailure(null)
+                  },
+                  stop
+                }}
+                groupLayout
+                targetHost={hostId}
+                failureMessage={t(
+                  'projectGroupDraft.generationFailed',
+                  'Couldn’t draft a reply. Try again or edit the group manually.'
+                )}
+                onHide={() => changeOpen(false)}
+                sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
+              />
+            )
+          }
+        : {})
+    }),
+    [
+      blocked,
+      changeOpen,
+      failure,
+      generate,
+      hostId,
+      messages,
+      models,
+      nativeSession,
+      open,
+      pending,
+      reasonId,
+      showTrigger,
+      source,
+      stop,
+      t,
+      unavailableReason
+    ]
+  )
+  return <ProjectGroupDraftSlots.Provider value={slots}>{children}</ProjectGroupDraftSlots.Provider>
 }
