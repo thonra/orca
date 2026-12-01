@@ -26393,6 +26393,7 @@
   },
   "workspace": {
     "folderChildren": {
+      "agentDefault": "The Agent choice applies to the Folder. Child worktrees use the host’s automatic Agent setting.",
       "add": "Add child worktree",
       "base": "Base branch",
       "cancelled": "Creation was cancelled.",

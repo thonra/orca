@@ -256,6 +256,14 @@ export function NewWorkspaceFolderChildren({
         </p>
       )}
       {plan.rows.length ? (
+        <p className="text-2xs text-muted-foreground">
+          {t(
+            'workspace.folderChildren.agentDefault',
+            'The Agent choice applies to the Folder. Child worktrees use the host’s automatic Agent setting.'
+          )}
+        </p>
+      ) : null}
+      {plan.rows.length ? (
         <ul className="min-w-0 space-y-2">
           {plan.rows.map((row) => (
             <FolderChildRow

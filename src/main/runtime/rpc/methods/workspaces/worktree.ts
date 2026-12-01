@@ -141,7 +141,11 @@ export const WORKTREE_METHODS = [
                     startupAgent: params.startupAgent ?? params.createdWithAgent,
                     createdAt: Date.now()
                   }),
-                  creatorProvenance: resolveRpcWorkspaceCreatorProvenance(context)
+                  // Local Folder children use the create ledger through authenticated desktop IPC.
+                  creatorProvenance:
+                    params.requiredFolderParent && context.caller?.kind === 'desktop'
+                      ? { kind: 'host' }
+                      : resolveRpcWorkspaceCreatorProvenance(context)
                 },
                 context
               )

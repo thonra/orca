@@ -10,6 +10,7 @@ import { WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE } from '../../../../../shared/new
 import { hasRuntimeRpcErrorCode } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { translate } from '@/i18n/i18n'
+import { readFolderChildStartupAgent } from '@/lib/workspace/creation/folder-child-startup-agent'
 import type { FolderChildRequest, FolderChildResult } from './folder-child-draft'
 
 import { reconcileFolderChild } from './folder-child-reconciliation'
@@ -59,10 +60,22 @@ export async function createFolderChild(
       undefined,
       { kind: 'base', baseBranch: request.baseBranch }
     )
-    if (setup === 'cancelled') {
+    if (setup === 'cancelled' || isCancelled()) {
       return {
         kind: 'failed',
         message: translate('workspace.folderChildren.cancelled', 'Creation was cancelled.')
+      }
+    }
+    const agent = await readFolderChildStartupAgent(repoId, executionHostId)
+    if (isCancelled() || !parentIsAvailable(parent)) {
+      return {
+        kind: 'failed',
+        message: isCancelled()
+          ? translate('workspace.folderChildren.cancelled', 'Creation was cancelled.')
+          : translate(
+              'workspace.folderChildren.missingParent',
+              'The selected Folder is no longer available.'
+            )
       }
     }
     sent = true
@@ -94,6 +107,7 @@ export async function createFolderChild(
       undefined,
       {
         executionHostId,
+        folderChildStartupAgent: agent,
         expectedEnvironmentPairingRevision: parent.pairingRevision,
         branchIntent: 'create-exact',
         requiredFolderParent: {
@@ -139,6 +153,7 @@ export async function createFolderChild(
           result.defaultTabs,
           {
             executionHostId,
+            backendStartupTerminalSpawned: result.startupTerminal?.spawned,
             activateCreatedTabs: false,
             callerProvidesSurface: Boolean(result.setup)
           }

@@ -107,7 +107,13 @@ export function useFolderCreateFlow(args: {
       name: string,
       skipSetupFor?: number
     ) => {
-      const outcome = await createFolderRepoWorktree({ target, client, name, skipSetupFor })
+      const outcome = await createFolderRepoWorktree({
+        target,
+        client,
+        name,
+        skipSetupFor,
+        connectionId: repo.connectionId
+      })
       if (
         outcome.kind === 'created' ||
         outcome.kind === 'maybe-created' ||

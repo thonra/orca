@@ -5,10 +5,12 @@ import { adoptRuntimeProvisionedRoot } from './runtime-provisioned-root-adoption
 import { isRuntimeLineageParentMissingError } from '../listing/runtime-worktree-rpc-errors'
 import {
   buildLocalWorktreeCreateArgs,
+  buildRuntimeWorktreeCreateParams,
   type CreatedWorktreeResult,
   type WorktreeCreateAttempt,
   type WorktreeCreateRequest
 } from './worktree-create-payload'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { withoutRefusedInferredParent } from './worktree-create-cross-store-parent'
 import type { CreateAttemptOutcome } from './worktree-create-parent-pick'
 
@@ -36,10 +38,15 @@ export async function runCreateAttempt(
             ...provisionedRoot
           })
       : target.kind === 'local'
-        ? // Why local can still reject on the parent: paired web clients route this API to their host.
-          await window.api.worktrees.create(
-            buildLocalWorktreeCreateArgs(request, { ...attempt, parentWorkspace })
-          )
+        ? request.options?.requiredFolderParent
+          ? await callRuntimeRpc<CreatedWorktreeResult>(
+              target,
+              'worktree.create',
+              buildRuntimeWorktreeCreateParams(request, { ...attempt, parentWorkspace })
+            )
+          : await window.api.worktrees.create(
+              buildLocalWorktreeCreateArgs(request, { ...attempt, parentWorkspace })
+            )
         : await createWorktreeOnRuntimeHost(
             target.environmentId,
             request,
