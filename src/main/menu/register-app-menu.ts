@@ -3,6 +3,7 @@ import { formatKeybindingList } from '../../shared/keybindings/formatting'
 import { getEffectiveKeybindingsForAction } from '../../shared/keybindings/effective'
 import type { KeybindingActionId, KeybindingOverrides } from '../../shared/keybindings/types'
 import type { UpdateCheckOptions } from '../../shared/updater/update-status-types'
+import { isForkMacReleaseBuild } from '../../shared/updater/fork-mac-release'
 import { translateMain } from '../i18n/main-i18n'
 import { createAppMenuSelectionItem, resolveNativeEditTarget } from './app-menu-selection-item'
 import { createAppMenuQuitItems, type AppMenuQuitHandlers } from './app-menu-quit-item'
@@ -94,7 +95,9 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   }
 
   const checkForUpdatesItem: Electron.MenuItemConstructorOptions = {
-    label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
+    label:
+      (isForkMacReleaseBuild() ? 'Lambda · ' : '') +
+      translateMain('menu.checkForUpdates', 'Check for Updates...'),
     click: checkForUpdatesClick
   }
 

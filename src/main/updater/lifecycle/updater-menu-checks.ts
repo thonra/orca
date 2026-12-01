@@ -31,7 +31,7 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     ) {
       this.sendStatus({
         state: 'error',
-        message: 'This fork supports updates from its stable release line only.',
+        message: 'Lambda supports updates from its stable release line only.',
         userInitiated: true
       })
       return

@@ -1,3 +1,4 @@
+import type { LambdaServeUpdate } from '../../../shared/remote-runtime/serve-supervisor/serve-update-handoff'
 import { app, type BrowserWindow } from 'electron'
 import type { ElectronAutoUpdater } from '../electron-updater-loader'
 import type { LocalBuildFeed } from '../../local-builds/local-build-feed-server'
@@ -11,6 +12,7 @@ import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { PrimaryEventSuppression, UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
 import { isPackagedForkMacRelease } from '../fork-mac-update-version'
+import type { LambdaMacRelease } from '../../../shared/updater/fork-mac-release'
 
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -62,23 +64,32 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
-  protected forkMacUpdateVersion: string | null = null
+  protected lambdaMacRelease: LambdaMacRelease | null = null
+  protected lambdaUpdateTag: string | null = null
 
   protected get isForkMacRelease(): boolean {
     return isPackagedForkMacRelease()
   }
 
   protected get canUsePackagedUpdater(): boolean {
-    // The serve supervisor verifies the embedded upstream version across replacement.
     return (
       app.isPackaged &&
       (!this.isForkMacRelease ||
-        (this.updateInstallMode === 'interactive' && this.forkMacUpdateVersion !== null))
+        (this.updateInstallMode !== 'unsupported-headless-serve' && this.lambdaMacRelease !== null))
     )
   }
 
   protected get updateVersion(): string {
-    return this.forkMacUpdateVersion ?? app.getVersion()
+    return this.lambdaMacRelease?.version ?? app.getVersion()
+  }
+
+  protected get lambdaServeUpdate(): LambdaServeUpdate | null | undefined {
+    if (!this.isForkMacRelease) {
+      return undefined
+    }
+    const source = this.lambdaMacRelease
+    const targetTag = this.lambdaUpdateTag
+    return source && targetTag ? { fromTag: source.tag, targetTag, teamId: source.teamId } : null
   }
 
   protected getMainWindow: () => BrowserWindow | null = () => null

@@ -8,7 +8,7 @@ import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected getAutoUpdater(): ElectronAutoUpdater {
     if (!this.autoUpdater) {
-      this.autoUpdater = loadElectronAutoUpdater(this.forkMacUpdateVersion ?? undefined)
+      this.autoUpdater = loadElectronAutoUpdater(this.lambdaMacRelease?.version)
     }
     return this.autoUpdater
   }

@@ -1,9 +1,14 @@
 import { join } from 'node:path'
+import { compareAppVersions } from '../../app-lifecycle/identity/app-version'
+import { isAppleTeamId, lambdaMacTagVersion } from '../../updater/fork-mac-release'
 
 export const SERVE_UPDATE_HANDOFF_PATH_ENV = 'ORCA_SERVE_UPDATE_HANDOFF_PATH'
 export const SERVE_UPDATE_HANDOFF_FILE = 'serve-update-handoff.json'
 
-export type ServeUpdateHandoffState =
+export type LambdaServeUpdate = { fromTag: string; targetTag: string; teamId: string }
+type OwnedLambdaServeUpdate = LambdaServeUpdate & { ownerPid: number }
+
+export type ServeUpdateHandoffState = { lambda?: OwnedLambdaServeUpdate } & (
   | {
       schemaVersion: 1
       phase: 'install-requested'
@@ -27,11 +32,13 @@ export type ServeUpdateHandoffState =
       servingPid: number
       runtimeId: string
     }
+)
 
 export type ServeSupervisorMessage = {
   type: 'orca:serve-ready'
   version: string
   runtimeId: string
+  lambda?: { tag: string; teamId: string }
 }
 
 export function getServeUpdateHandoffPath(userDataPath: string): string {
@@ -52,6 +59,8 @@ export function parseServeUpdateHandoffState(value: unknown): ServeUpdateHandoff
     state.targetVersion.length === 0 ||
     !Number.isInteger(state.servingPid) ||
     (state.servingPid as number) <= 0 ||
+    (state.lambda !== undefined &&
+      !validLambdaHandoff(state.lambda, state.fromVersion, state.targetVersion)) ||
     (state.phase === 'failed' && typeof state.reason !== 'string') ||
     (state.phase === 'completed' &&
       (typeof state.runtimeId !== 'string' || state.runtimeId.length === 0))
@@ -59,6 +68,27 @@ export function parseServeUpdateHandoffState(value: unknown): ServeUpdateHandoff
     return null
   }
   return state as ServeUpdateHandoffState
+}
+
+function validLambdaHandoff(value: unknown, fromVersion: string, targetVersion: string): boolean {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+  return (
+    'fromTag' in value &&
+    typeof value.fromTag === 'string' &&
+    lambdaMacTagVersion(value.fromTag) === fromVersion &&
+    'targetTag' in value &&
+    typeof value.targetTag === 'string' &&
+    lambdaMacTagVersion(value.targetTag) === targetVersion &&
+    compareAppVersions(fromVersion, targetVersion) < 0 &&
+    'teamId' in value &&
+    isAppleTeamId(value.teamId) &&
+    'ownerPid' in value &&
+    typeof value.ownerPid === 'number' &&
+    Number.isSafeInteger(value.ownerPid) &&
+    value.ownerPid > 0
+  )
 }
 
 export function parseServeSupervisorMessage(value: unknown): ServeSupervisorMessage | null {
@@ -71,9 +101,22 @@ export function parseServeSupervisorMessage(value: unknown): ServeSupervisorMess
     typeof message.version !== 'string' ||
     message.version.length === 0 ||
     typeof message.runtimeId !== 'string' ||
-    message.runtimeId.length === 0
+    message.runtimeId.length === 0 ||
+    (message.lambda !== undefined && !validLambdaReadiness(message.lambda))
   ) {
     return null
   }
   return message as ServeSupervisorMessage
+}
+
+function validLambdaReadiness(value: unknown): boolean {
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    'tag' in value &&
+    typeof value.tag === 'string' &&
+    lambdaMacTagVersion(value.tag) &&
+    'teamId' in value &&
+    isAppleTeamId(value.teamId)
+  )
 }

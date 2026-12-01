@@ -21,6 +21,12 @@ import {
   type RemoteServerRuntimeIdentity
 } from './remote-server-restart-wait'
 import { pollRemoteServerUpdater } from './remote-server-updater-polling'
+import { lambdaMacTagVersion } from '../../updater/fork-mac-release'
+
+function reportedUpdateVersion(status: RemoteServerRuntimeIdentity): string {
+  const lambdaTag = status.remoteUpdateSupport?.lambdaTag
+  return lambdaTag ? (lambdaMacTagVersion(lambdaTag) ?? '') : (status.appVersion?.trim() ?? '')
+}
 
 /** What the stages need: an id-and-version status read is enough to see the replacement process. */
 export type RemoteServerUpdateStageTransport = Omit<
@@ -90,7 +96,7 @@ export async function downloadRemoteServerUpdate(
       )
       if (from.status.state === 'not-available') {
         const status = await transport.getRuntimeStatus(entry.environmentId, 10_000)
-        const currentVersion = status.appVersion?.trim() ?? ''
+        const currentVersion = reportedUpdateVersion(status)
         if (!hasReachedAppVersion(currentVersion, entry.targetVersion)) {
           throw new Error('remote_update_requested_version_unavailable')
         }
@@ -184,7 +190,7 @@ export async function installRemoteServerUpdate(
     next = {
       ...next,
       phase: 'updated',
-      currentVersion: replacement.appVersion?.trim() ?? '',
+      currentVersion: reportedUpdateVersion(replacement),
       runtimeId: replacement.runtimeId,
       liveTabCount: replacement.liveTabCount ?? next.liveTabCount,
       liveLeafCount: replacement.liveLeafCount ?? next.liveLeafCount

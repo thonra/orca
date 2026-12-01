@@ -8,7 +8,10 @@ import { RuntimeClientError } from '../../connection/types'
 
 const IGNORED_NON_RECIPE_STDOUT = '[serve] ignored non-recipe stdout'
 
-export function waitForRecipeJson(child: ChildProcess): Promise<number> {
+export function waitForRecipeJson(
+  child: ChildProcess,
+  onOwnedRecipeReady?: () => void
+): Promise<number> {
   return new Promise((resolve, reject) => {
     let output = ''
     let settled = false
@@ -29,8 +32,13 @@ export function waitForRecipeJson(child: ChildProcess): Promise<number> {
         reject(error)
         return
       }
-      child.stdout?.destroy?.()
-      child.unref()
+      if (onOwnedRecipeReady) {
+        onOwnedRecipeReady()
+        child.stdout?.resume()
+      } else {
+        child.stdout?.destroy?.()
+        child.unref()
+      }
       resolve(0)
     }
     const writeIgnoredRecipeStdout = (): void => {

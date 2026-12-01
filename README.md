@@ -33,7 +33,7 @@ This long-lived fork of Orca focuses on organizing agent work across repositorie
 
 Upstream has thousands of open issues and pull requests, and the timing of upstream reviews and merges is hard to plan around. Maintaining this fork lets us build and use the features we need on our own schedule. [Open issues](https://github.com/stablyai/orca/issues?q=is%3Aissue+is%3Aopen) · [Open pull requests](https://github.com/stablyai/orca/pulls?q=is%3Apr+is%3Aopen)
 
-For the fork on an Apple Silicon Mac, download the `macos-arm64.dmg` from [Fork releases](https://github.com/thonra/orca/releases). The other download links on this page point to upstream builds. See [fork maintenance](#fork-maintenance) for release and source build instructions.
+For the fork on an Apple Silicon Mac, download the `macos-arm64.dmg` from [Lambda releases](https://github.com/thonra/orca/releases). The other download links on this page point to upstream builds. See [fork maintenance](#fork-maintenance) for release and source build instructions.
 
 ## Features
 
@@ -379,22 +379,22 @@ git merge --no-edit upstream/main
 
 Resolve conflicts on the sync branch, run the contributor checks, and smoke-test any affected fork workflows. If upstream now covers a fork patch, verify the behavior before removing the duplicate. Push the sync branch to `origin` and open a pull request against the fork's `main`. Record the upstream commit SHA, conflict resolutions, and validation results. Land the pull request with a merge commit so the original upstream commits are ancestors of the fork's `main`.
 
-### Fork releases
+### Lambda releases
 
-Review merged changes weekly and prepare a release when there is a verified set of changes to share. Run **Fork Release** on `main` with a version such as `0.1.0`. Tags use `f-<fork-version>-<upstream-short-sha>`, for example `f-0.1.0-615205157415`. The suffix is the first 12 characters of the release commit's merge base with upstream `main`.
+Review merged changes weekly and prepare a release when there is a verified set of changes to share. Run **Lambda Release** on `main` with a version such as `0.1.0`. New tags use `lambda-X.Y.Z-<upstream-short-sha>`, for example `lambda-0.9.2-615205157415`. Historical `f-` releases stay available. The suffix is the first 12 characters of the release commit's merge base with upstream `main`.
 
-The default `create_draft=false` checks README links, builds the source archive, and verifies its checksum. Set `create_draft=true` to build an Apple Silicon installer and prepare a draft with the DMG, source archive, `SHA256SUMS`, and release notes. Developer ID drafts also include a notarized app in an updater ZIP and its `latest-mac.yml` manifest. The default `ad-hoc` option produces a credential-free, manual installer. [Signing setup and rehearsal](docs/readme/fork-macos-release-signing.md) · [Run Fork Release](https://github.com/thonra/orca/actions/workflows/fork-release.yml)
+The default `create_draft=false` checks README links, builds the source archive, and verifies its checksum. Set `create_draft=true` to build an Apple Silicon installer and prepare a draft with the DMG, source archive, `SHA256SUMS`, and release notes. Developer ID drafts also include a notarized app in an updater ZIP and its `latest-mac.yml` manifest. The default `ad-hoc` option produces a credential-free, manual installer. [Signing setup and rehearsal](docs/readme/fork-macos-release-signing.md) · [Run Lambda Release](https://github.com/thonra/orca/actions/workflows/fork-release.yml)
 
-Confirm the draft targets the commit recorded in its notes and review the assets before publishing. GitHub locks the tag and assets when the release goes public. [Fork releases](https://github.com/thonra/orca/releases)
+Confirm the draft targets the commit recorded in its notes and review the assets before publishing. GitHub locks the tag and assets when the release goes public. [Lambda releases](https://github.com/thonra/orca/releases)
 
-To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location. If you use fork 0.9.1, replace it once from the first updater-enabled Developer ID DMG. Starting with that build, **Check for Updates** and background checks in the desktop app use the fork's published stable Developer ID releases. Headless `orca serve` and ad hoc builds use manual DMG replacement. Ad hoc builds may require **Open Anyway** in **System Settings → Privacy & Security**. macOS may also ask again for Keychain access when the signing identity changes. [Fork releases](https://github.com/thonra/orca/releases) · [Apple instructions](https://support.apple.com/en-us/102445)
+To install on an Apple Silicon Mac, quit Orca, open the DMG, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to Lambda. Your Orca profile stays in the same location. If you use 0.9.1, replace it once from the first updater-enabled Developer ID DMG. Starting with that build, **Check for Updates** and background checks in the desktop app use published stable Developer ID Lambda releases. Packaged `orca serve` and detached Electron recipes can use the same releases with the packaged restart owner. Direct `Orca --serve` and ad hoc builds use manual DMG replacement. Ad hoc builds may require **Open Anyway** in **System Settings → Privacy & Security**. macOS may also ask again for Keychain access when the signing identity changes. [Lambda releases](https://github.com/thonra/orca/releases) · [Apple instructions](https://support.apple.com/en-us/102445)
 
 For bookmarks, Group and Project Info, and the Chrome extension, see [Bookmarks and workspace information](docs/readme/workspace-bookmarks.md).
 
-To run a fork release from source, install the development prerequisites and check out its tag in a linked worktree. `pnpm dev` uses a separate profile and ports for that worktree. [Local setup](.github/CONTRIBUTING.md#local-setup) · [Worktree profiles](docs/development.md#dev-profiles-and-parallel-instances)
+To run a Lambda release from source, copy its published tag and check it out in a linked worktree. `pnpm dev` uses a separate profile and ports for that worktree. [Local setup](.github/CONTRIBUTING.md#local-setup) · [Worktree profiles](docs/development.md#dev-profiles-and-parallel-instances)
 
 ```sh
-tag=f-0.1.0-615205157415
+tag='<published Lambda tag>'
 git fetch origin tag "$tag"
 git worktree add --detach "../$tag" "$tag"
 cd "../$tag"

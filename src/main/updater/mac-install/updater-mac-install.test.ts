@@ -42,7 +42,7 @@ vi.mock('../releases/updater-changelog', () => ({ fetchChangelog: async () => nu
 
 const version = '1.4.273'
 const forkVersion = '0.9.10'
-const forkTag = 'f-0.9.10-51f7e1121301'
+const forkTag = 'lambda-0.9.10-51f7e1121301'
 const forkZip = `${forkTag}-macos-arm64.zip`
 let offeredVersion = version
 let requestedForkReleases = false
@@ -121,7 +121,7 @@ it.runIf(process.platform === 'darwin')(
 )
 
 it.runIf(process.platform === 'darwin' && process.arch === 'arm64').each([
-  ['a signed fork in supervised serve', true, 'supervised-headless-serve', null],
+  ['Lambda with a verified restart owner', true, 'supervised-headless-serve', forkVersion],
   ['a signed fork in unsupported serve', true, 'unsupported-headless-serve', null],
   ['an interactive signed fork', true, 'interactive', forkVersion],
   ['upstream supervised serve', false, 'supervised-headless-serve', version]
@@ -135,7 +135,10 @@ it.runIf(process.platform === 'darwin' && process.arch === 'arm64').each([
     vi.stubGlobal('ORCA_FORK_MAC_UPDATE_VERSION', '0.9.9')
     Object.defineProperty(process, 'resourcesPath', { value: resources, configurable: true })
     try {
-      await writeFile(join(resources, 'fork-mac-release'), 'developer-id:0.9.9\n')
+      await writeFile(
+        join(resources, 'fork-mac-release'),
+        'developer-id:lambda-0.9.9-51f7e1121301:AAAAAAAAAA\n'
+      )
       const updater = new UpdaterSetup()
       await updater.setupAutoUpdater(null, {
         installMode,

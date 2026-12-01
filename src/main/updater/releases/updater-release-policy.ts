@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { OrcaCloudTeamPolicy } from '../../../shared/orca-profiles/orca-cloud-team-policy'
 import type { UpdateCheckVariant } from '../lifecycle/updater-types'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
-import { forkMacTagVersion } from '../../../shared/updater/fork-mac-release'
+import { lambdaMacTagVersion } from '../../../shared/updater/fork-mac-release'
 import {
   getVersionChannel,
   normalizeTagToVersion,
@@ -107,7 +107,7 @@ export function teamAllowsUpdate(
     (routineRelease &&
       sameTeamUpdatePolicy(approval?.policy, policy) &&
       approval?.tags.some(
-        (tag) => (forkMacTagVersion(tag) ?? normalizeTagToVersion(tag)) === version
+        (tag) => (lambdaMacTagVersion(tag) ?? normalizeTagToVersion(tag)) === version
       ) === true)
   )
 }

@@ -24,7 +24,7 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
         reason: 'unpackaged-build'
       }
     }
-    if (this.isForkMacRelease) {
+    if (this.isForkMacRelease && !this.canUsePackagedUpdater) {
       return {
         installMode: this.updateInstallMode,
         automatic: false,
@@ -51,7 +51,12 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
         reason: 'manual-service-update-required'
       }
     }
-    return { installMode: this.updateInstallMode, automatic: true, reason: 'available' }
+    return {
+      installMode: this.updateInstallMode,
+      automatic: true,
+      reason: 'available',
+      ...(this.lambdaMacRelease ? { lambdaTag: this.lambdaMacRelease.tag } : {})
+    }
   }
 
   protected getRemoteServerUpdaterSnapshot(runtimeId: string): RemoteServerUpdaterSnapshot {
@@ -101,9 +106,10 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
     }
     const result: RemoteServerUpdateInstallResult = {
       accepted: true,
-      fromVersion: app.getVersion(),
+      fromVersion: this.updateVersion,
       targetVersion,
-      runtimeId
+      runtimeId,
+      ...(this.lambdaUpdateTag ? { lambdaTag: this.lambdaUpdateTag } : {})
     }
     // No local window asked, so main must back up editors and save state before the restart.
     this.quitAndInstall('remote')
@@ -130,7 +136,9 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
     if (!isServeMode) {
       return 'interactive'
     }
-    return hasServeUpdateSupervisor() ? 'supervised-headless-serve' : 'unsupported-headless-serve'
+    return hasServeUpdateSupervisor(this.isForkMacRelease)
+      ? 'supervised-headless-serve'
+      : 'unsupported-headless-serve'
   }
 
   protected abstract downloadUpdate(): void

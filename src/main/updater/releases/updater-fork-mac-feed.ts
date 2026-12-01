@@ -27,8 +27,9 @@ export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
     this.ignoreUpdateDelayOnce = false
     this.delayedUpdate = null
     this.forkUpdateReleaseUrl = null
+    this.lambdaUpdateTag = null
     if (team?.updateChannel === 'rc' || team?.minimumVersion !== undefined) {
-      throw new Error('The team update policy requires a release line this fork does not support.')
+      throw new Error('The team update policy requires a release line Lambda does not support.')
     }
 
     const releases = await listForkMacUpdateReleases()
@@ -56,11 +57,12 @@ export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
       throw new ReleaseFeedPreflightError(
         'release-not-ready',
         'default',
-        'The fork update ZIP or manifest is missing or invalid'
+        'The Lambda update ZIP or manifest is missing or invalid'
       )
     }
     this.teamUpdateApproval = { policy: team, tags: [target.tag] }
     this.forkUpdateReleaseUrl = forkMacReleasePage(target.tag)
+    this.lambdaUpdateTag = target.tag
     pinForkMacUpdate(this.getAutoUpdater(), target.tag, manifest)
     return 'ready'
   }

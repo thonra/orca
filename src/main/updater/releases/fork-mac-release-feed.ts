@@ -7,7 +7,7 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
   FORK_MAC_RELEASE_REPO,
   FORK_MAC_RELEASES_URL,
-  forkMacTagVersion
+  lambdaMacTagVersion
 } from '../../../shared/updater/fork-mac-release'
 import { FETCH_TIMEOUT_MS, requestReleaseHead } from './updater-release-readiness'
 import { compareVersions } from './updater-fallback'
@@ -63,11 +63,11 @@ export async function listForkMacUpdateReleases(): Promise<ForkMacRelease[]> {
       redirect: 'error'
     })
     if (!response.ok) {
-      throw new Error(`Fork releases request failed (HTTP ${response.status})`)
+      throw new Error(`Lambda releases request failed (HTTP ${response.status})`)
     }
     const entries: unknown = await response.json()
     if (!Array.isArray(entries)) {
-      throw new Error('Invalid fork releases response')
+      throw new Error('Invalid Lambda releases response')
     }
     for (const entry of entries) {
       const result = releaseSchema.safeParse(entry)
@@ -75,12 +75,12 @@ export async function listForkMacUpdateReleases(): Promise<ForkMacRelease[]> {
         continue
       }
       const { tag_name: tag, assets, published_at: publishedAt } = result.data
-      const version = forkMacTagVersion(tag)
+      const version = lambdaMacTagVersion(tag)
       if (!version) {
         continue
       }
       if (versions.has(version)) {
-        throw new Error(`More than one fork release uses version ${version}`)
+        throw new Error(`More than one Lambda release uses version ${version}`)
       }
       versions.add(version)
       const manifestUploaded = assets.some(
@@ -107,7 +107,7 @@ export async function listForkMacUpdateReleases(): Promise<ForkMacRelease[]> {
 }
 
 export function parseForkMacUpdateManifest(tag: string, text: string): UpdateInfo | null {
-  const version = forkMacTagVersion(tag)
+  const version = lambdaMacTagVersion(tag)
   const path = zipName(tag)
   let data: unknown
   try {
@@ -154,7 +154,7 @@ export async function getForkMacUpdateManifest(
     return null
   }
   if (!response.ok) {
-    throw new Error(`Fork update manifest request failed (HTTP ${response.status})`)
+    throw new Error(`Lambda update manifest request failed (HTTP ${response.status})`)
   }
   const info = parseForkMacUpdateManifest(release.tag, await response.text())
   if (!info) {
@@ -165,7 +165,7 @@ export async function getForkMacUpdateManifest(
     return null
   }
   if (!asset || asset.statusCode < 200 || asset.statusCode >= 400) {
-    throw new Error('Could not verify the fork update ZIP on GitHub')
+    throw new Error('Could not verify the Lambda update ZIP on GitHub')
   }
   return info
 }

@@ -130,6 +130,7 @@ const isForkMacRelease = process.env.ORCA_FORK_MAC_RELEASE === '1'
 const forkMacSigning = process.env.ORCA_FORK_MAC_SIGNING ?? 'ad-hoc'
 const isForkDeveloperId = forkMacSigning === 'developer-id'
 const forkMacVersion = process.env.ORCA_FORK_MAC_VERSION ?? ''
+const lambdaMacTag = process.env.ORCA_FORK_MAC_TAG ?? ''
 const forkMacUpdateConfig = [
   'provider: generic',
   'url: https://github.com/thonra/orca/releases/download',
@@ -160,9 +161,11 @@ if (isForkMacRelease && (isMacRelease || isWinDevChannel)) {
 if (
   isForkDeveloperId &&
   (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(forkMacVersion) ||
-    require('semver').valid(forkMacVersion) !== forkMacVersion)
+    require('semver').valid(forkMacVersion) !== forkMacVersion ||
+    !/^lambda-\d+\.\d+\.\d+-[0-9a-f]{12}$/.test(lambdaMacTag) ||
+    !lambdaMacTag.startsWith(`lambda-${forkMacVersion}-`))
 ) {
-  throw new Error('Fork Developer ID packaging requires ORCA_FORK_MAC_VERSION in X.Y.Z form')
+  throw new Error('Lambda signing requires a canonical tag and matching X.Y.Z version')
 }
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
 const localBuildVersion =
@@ -535,7 +538,9 @@ module.exports = {
         }
         writeFileSync(
           join(resourcesDir, 'fork-mac-release'),
-          isForkDeveloperId ? `developer-id:${forkMacVersion}\n` : 'manual\n'
+          isForkDeveloperId
+            ? `developer-id:${lambdaMacTag}:${process.env.APPLE_TEAM_ID}\n`
+            : 'manual\n'
         )
         if (isForkDeveloperId) {
           writeFileSync(join(resourcesDir, 'app-update.yml'), forkMacUpdateConfig)

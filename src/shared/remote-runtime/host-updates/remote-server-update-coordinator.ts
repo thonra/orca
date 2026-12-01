@@ -5,6 +5,7 @@ import {
   type PublicKnownRuntimeEnvironment
 } from '../host-catalog/runtime-environments'
 import type { RuntimeStatus } from '../session-graph/runtime-session-contracts'
+import { lambdaMacTagVersion } from '../../updater/fork-mac-release'
 import type { UpdateCheckOptions } from '../../updater/update-status-types'
 import {
   DEFAULT_REMOTE_SERVER_UPDATE_TIMING,
@@ -68,7 +69,10 @@ export async function inspectRemoteServerUpdate(
     }
   }
 
-  const currentVersion = status.appVersion?.trim() || null
+  const lambdaTag = status.remoteUpdateSupport?.lambdaTag
+  const currentVersion = lambdaTag
+    ? lambdaMacTagVersion(lambdaTag)
+    : status.appVersion?.trim() || null
   const supportsRemoteUpdate = status.capabilities?.includes(REMOTE_SERVER_UPDATE_CAPABILITY)
   const support = status.remoteUpdateSupport ?? null
   const versionComparable =
@@ -97,9 +101,9 @@ export async function inspectRemoteServerUpdate(
     }
   }
 
-  if (checkOptions) {
+  if (checkOptions || lambdaTag) {
     try {
-      const first = await transport.check(environment.id, checkOptions)
+      const first = await transport.check(environment.id, checkOptions ?? {})
       const checked =
         first.status.state === 'available' || first.status.state === 'not-available'
           ? first

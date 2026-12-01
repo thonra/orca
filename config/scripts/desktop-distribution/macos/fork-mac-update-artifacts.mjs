@@ -8,12 +8,24 @@ import { parse, stringify } from 'yaml'
 import { darwinVersionForMacos } from '../../../../src/shared/updater/requirements/macos-darwin-floor.ts'
 
 const [command, app, assets] = process.argv.slice(2)
-const { TAG, ORCA_FORK_MAC_VERSION: version, GITHUB_SHA: commit, MACOS_SIGNING } = process.env
-const forkTagVersion = /^f-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))-[0-9a-f]{12}$/
-assert.ok(version && TAG && forkTagVersion.exec(TAG)?.[1] === version, 'Invalid fork tag/version')
+const {
+  TAG,
+  ORCA_FORK_MAC_VERSION: version,
+  GITHUB_SHA: commit,
+  MACOS_SIGNING,
+  APPLE_TEAM_ID
+} = process.env
+const lambdaTagVersion = /^lambda-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))-[0-9a-f]{12}$/
+assert.ok(
+  version && TAG && lambdaTagVersion.exec(TAG)?.[1] === version,
+  'Invalid Lambda tag/version'
+)
 assert.match(commit ?? '', /^[0-9a-f]{40}$/, 'Missing exact source commit')
 assert.ok(MACOS_SIGNING === 'developer-id' || MACOS_SIGNING === 'ad-hoc')
 const developerId = MACOS_SIGNING === 'developer-id'
+if (developerId) {
+  assert.match(APPLE_TEAM_ID ?? '', /^[A-Z0-9]{10}$/)
+}
 const resources = join(app, 'Contents', 'Resources')
 const plist = join(app, 'Contents', 'Info.plist')
 
@@ -33,7 +45,7 @@ function verifyAppIdentity() {
   )
   assert.equal(
     readFileSync(join(resources, 'fork-mac-release'), 'utf8').trim(),
-    developerId ? `developer-id:${version}` : 'manual'
+    developerId ? `developer-id:${TAG}:${APPLE_TEAM_ID}` : 'manual'
   )
   const build = JSON.parse(readFileSync(join(resources, 'orca-local-build.json'), 'utf8'))
   assert.equal(build.commit, commit)

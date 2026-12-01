@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LAMBDA_SERVE_UPDATE_ENV } from '../../shared/updater/fork-mac-release'
 import {
   SERVE_UPDATE_HANDOFF_PATH_ENV,
   getServeUpdateHandoffPath,
@@ -32,6 +33,7 @@ describe('serve update handoff', () => {
 
   afterEach(() => {
     delete process.env[SERVE_UPDATE_HANDOFF_PATH_ENV]
+    vi.unstubAllEnvs()
     rmSync(root, { recursive: true, force: true })
   })
 
@@ -70,6 +72,41 @@ describe('serve update handoff', () => {
       appMock.getVersion.mockReturnValue('1.0.61')
       expect(getServeUpdateHandoffFailure()).toBeNull()
       expect(existsSync(getServeUpdateHandoffPath(root))).toBe(false)
+    }
+  )
+
+  it.runIf(process.platform === 'darwin')(
+    'requires a live Lambda owner to record install intent',
+    async () => {
+      const { requestServeUpdateHandoff } = await import('./serve-update-handoff')
+      const lambda = {
+        fromTag: 'lambda-0.9.9-51f7e1121301',
+        targetTag: 'lambda-0.9.10-81a7b2c09012',
+        teamId: 'AAAAAAAAAA'
+      }
+      const connected = Object.getOwnPropertyDescriptor(process, 'connected')
+      Object.defineProperty(process, 'connected', { value: true, configurable: true })
+      try {
+        vi.stubEnv(LAMBDA_SERVE_UPDATE_ENV, undefined)
+        expect(requestServeUpdateHandoff('0.9.10', lambda)).toBe(false)
+        expect(existsSync(getServeUpdateHandoffPath(root))).toBe(false)
+        vi.stubEnv(LAMBDA_SERVE_UPDATE_ENV, '1')
+        expect(requestServeUpdateHandoff('0.9.10', lambda)).toBe(true)
+        expect(readState(root)).toEqual({
+          schemaVersion: 1,
+          phase: 'install-requested',
+          fromVersion: '0.9.9',
+          targetVersion: '0.9.10',
+          servingPid: process.pid,
+          lambda: { ...lambda, ownerPid: process.ppid }
+        })
+      } finally {
+        if (connected) {
+          Object.defineProperty(process, 'connected', connected)
+        } else {
+          Reflect.deleteProperty(process, 'connected')
+        }
+      }
     }
   )
 

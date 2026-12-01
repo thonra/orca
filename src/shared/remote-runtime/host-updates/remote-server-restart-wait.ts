@@ -1,13 +1,30 @@
 import { hasReachedAppVersion } from '../../app-lifecycle/identity/app-version'
 import type {
   RemoteServerUpdateInstallResult,
+  RemoteServerUpdateSupport,
   RemoteServerUpdaterSnapshot
 } from '../host-catalog/remote-server-update'
 import { readRemoteServerInstallFailure } from './remote-server-install-failure-probe'
 import { RemoteServerUpdaterStatusError } from './remote-server-updater-polling'
 
 /** Just what tells a replacement process apart: its id and the version it runs. */
-export type RemoteServerRuntimeIdentity = { runtimeId: string; appVersion?: string | null }
+export type RemoteServerRuntimeIdentity = {
+  runtimeId: string
+  appVersion?: string | null
+  remoteUpdateSupport?: Pick<RemoteServerUpdateSupport, 'lambdaTag'> | null
+}
+
+function matchesTarget(
+  status: RemoteServerRuntimeIdentity,
+  install: RemoteServerUpdateInstallResult
+): boolean {
+  return (
+    status.runtimeId !== install.runtimeId &&
+    (install.lambdaTag
+      ? status.remoteUpdateSupport?.lambdaTag === install.lambdaTag
+      : hasReachedAppVersion(status.appVersion?.trim() ?? '', install.targetVersion))
+  )
+}
 
 type RestartWaitTransport<Status extends RemoteServerRuntimeIdentity> = {
   getRuntimeStatus: (
@@ -49,9 +66,7 @@ export async function waitForReplacementRuntime<Status extends RemoteServerRunti
     try {
       // A restart the user started must notice the new server now, not after a failure backoff.
       const status = await transport.getRuntimeStatus(environmentId, rpcTimeoutMs, { force: true })
-      const version = status.appVersion?.trim() ?? ''
-      const reachedTarget = hasReachedAppVersion(version, install.targetVersion)
-      if (status.runtimeId !== install.runtimeId && reachedTarget) {
+      if (matchesTarget(status, install)) {
         return status
       }
       // Status spent part of this tick’s budget; re-read remaining time before probing.
@@ -85,10 +100,7 @@ export async function waitForReplacementRuntime<Status extends RemoteServerRunti
     const status = await transport.getRuntimeStatus(environmentId, RESTART_WAIT_RPC_TIMEOUT_MS, {
       force: true
     })
-    if (
-      status.runtimeId !== install.runtimeId &&
-      hasReachedAppVersion(status.appVersion?.trim() ?? '', install.targetVersion)
-    ) {
+    if (matchesTarget(status, install)) {
       return status
     }
   } catch {

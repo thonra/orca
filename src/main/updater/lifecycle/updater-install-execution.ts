@@ -12,7 +12,7 @@ import { armUpdateInstallExitWatchdog } from '../update-install-exit-watchdog'
 import { getLinuxPackageType } from '../linux-package/linux-update-package-type'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
-import { requestServeUpdateHandoff, failServeUpdateHandoff } from '../serve-update-handoff'
+import { failServeUpdateHandoff, requestServeUpdateHandoff } from '../serve-update-handoff'
 import { UpdaterMacInstallPreflight } from '../mac-install/updater-mac-install-preflight'
 import { prepareThisProcessShipItStaging } from '../mac-install/shipit-leftover-recovery'
 import { MAC_DEFERRED_STAGING_TIMEOUT_MS, type UpdateInstallTrigger } from './updater-state'
@@ -133,7 +133,7 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
         }
         if (
           this.updateInstallMode === 'supervised-headless-serve' &&
-          !requestServeUpdateHandoff(pendingVersion)
+          !requestServeUpdateHandoff(pendingVersion, this.lambdaServeUpdate)
         ) {
           recordUpdaterLifecycle(
             'headless_serve_handoff_failed',

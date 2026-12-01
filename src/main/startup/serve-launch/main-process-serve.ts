@@ -27,7 +27,7 @@ export async function printServeReady(options: ServeOptions): Promise<void> {
     },
     output
   )
-  notifyServeSupervisorReady(runtime.getRuntimeId())
+  await notifyServeSupervisorReady(runtime.getRuntimeId())
   // Successful readiness disproves the previous serve-abort park.
   clearServeAbortPark(app.getPath('userData'))
 }

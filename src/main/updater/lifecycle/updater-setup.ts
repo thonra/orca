@@ -35,7 +35,7 @@ import type {
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { getForkMacUpdateVersion } from '../fork-mac-update-version'
+import { getLambdaMacRelease } from '../fork-mac-update-version'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null
@@ -146,7 +146,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     mainWindow: BrowserWindow | null,
     opts?: UpdaterSetupOptions
   ): Promise<void> {
-    this.forkMacUpdateVersion = await getForkMacUpdateVersion()
+    this.lambdaMacRelease = await getLambdaMacRelease()
     // Keep direct-window callers compatible; desktop composition supplies the lifecycle getter.
     this.getMainWindow = opts?.getMainWindow ?? (mainWindow ? () => mainWindow : this.getMainWindow)
     this.onBeforeQuitCleanup = opts?.onBeforeQuit ?? null
@@ -165,7 +165,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     this.updateInstallMode = opts?.installMode ?? 'interactive'
     this.lastInstallDeferralVersion = { download: null, install: null }
 
-    const serveHandoffFailure = getServeUpdateHandoffFailure()
+    const serveHandoffFailure = getServeUpdateHandoffFailure(this.lambdaMacRelease?.tag)
     if (serveHandoffFailure) {
       recordUpdaterLifecycle(
         'headless_serve_handoff_failed',
