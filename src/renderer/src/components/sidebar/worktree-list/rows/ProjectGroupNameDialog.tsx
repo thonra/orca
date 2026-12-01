@@ -28,6 +28,12 @@ type ProjectGroupNameDialogProps = {
   initialName: string
   confirmLabel: string
   workingDirectory?: { initialPath: string; hostId: ExecutionHostId; focus?: boolean }
+  renderDraftFields?: (args: {
+    name: string
+    captureSuggestedName: () => (name: string) => void
+    submitting: boolean
+  }) => React.ReactNode
+  groupCreated?: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (name: string, defaultWorkingDirectory: string | null) => Promise<void> | void
 }
@@ -39,6 +45,8 @@ export function ProjectGroupNameDialog({
   initialName,
   confirmLabel,
   workingDirectory,
+  renderDraftFields,
+  groupCreated = false,
   onOpenChange,
   onSubmit
 }: ProjectGroupNameDialogProps): React.JSX.Element {
@@ -59,6 +67,7 @@ export function ProjectGroupNameDialog({
       : null
   )
   const [name, setName] = useState(initialName)
+  const nameEdit = useRef(0)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const [previousOpenState, setPreviousOpenState] = useState({ open, initialName })
@@ -147,6 +156,21 @@ export function ProjectGroupNameDialog({
               ),
               field: 'directory'
             })
+          } else if (message === 'project_group_info_save_failed') {
+            setError({
+              text: t(
+                'projectGroupDraft.infoSaveFailed',
+                'The group was created. Retry saving Group Info, or close and add it from the group menu.'
+              )
+            })
+          } else if (message === 'project_group_draft_host_unsupported') {
+            setError({
+              text: t('projectGroupDraft.hostUnsupported', 'Update the selected host to use Smart.')
+            })
+          } else if (message === 'project_group_draft_host_offline') {
+            setError({
+              text: t('projectGroupDraft.hostOffline', 'Connect to the selected host to use Smart.')
+            })
           } else if (folderError) {
             setError({ text: folderError.title, field: 'directory' })
           } else {
@@ -176,6 +200,7 @@ export function ProjectGroupNameDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         ref={handleDialogContentRef}
+        scrollable={Boolean(renderDraftFields)}
         busy={submitting}
         animate={false}
         className="max-w-sm sm:max-w-sm"
@@ -202,12 +227,27 @@ export function ProjectGroupNameDialog({
               id={inputId}
               ref={inputRef}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                nameEdit.current += 1
+                setName(event.target.value)
+              }}
               className="h-8"
               aria-required="true"
-              disabled={submitting}
+              disabled={submitting || groupCreated}
             />
           </div>
+          {renderDraftFields?.({
+            name,
+            captureSuggestedName: () => {
+              const edit = nameEdit.current
+              return (suggestion) => {
+                if (nameEdit.current === edit && !submittingRef.current) {
+                  setName(suggestion)
+                }
+              }
+            },
+            submitting
+          })}
           {workingDirectory ? (
             <div className="space-y-1">
               <Label htmlFor={directoryId} variant="settings">
@@ -228,7 +268,7 @@ export function ProjectGroupNameDialog({
                   variant="code"
                   className="h-8"
                   spellCheck={false}
-                  disabled={submitting}
+                  disabled={submitting || groupCreated}
                   aria-invalid={error?.field === 'directory' || undefined}
                   aria-describedby={
                     error?.field === 'directory' ? `${directoryHintId} ${errorId}` : directoryHintId
@@ -240,7 +280,7 @@ export function ProjectGroupNameDialog({
                     variant="outline"
                     size="sm"
                     onClick={() => void handleBrowse()}
-                    disabled={submitting}
+                    disabled={submitting || groupCreated}
                   >
                     {t('auto.components.sidebar.ProjectGroupNameDialog.browse', 'Browse…')}
                   </Button>
@@ -274,7 +314,9 @@ export function ProjectGroupNameDialog({
               disabled={submitting}
               onClick={() => handleOpenChange(false)}
             >
-              {t('auto.components.sidebar.ProjectGroupNameDialog.d99a034073', 'Cancel')}
+              {groupCreated
+                ? t('projectGroupDraft.closeCreated', 'Close')
+                : t('auto.components.sidebar.ProjectGroupNameDialog.d99a034073', 'Cancel')}
             </Button>
             <Button
               type="submit"

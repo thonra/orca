@@ -3,6 +3,8 @@ import type { NestedRepoScanResult } from '../../../shared/project/groups/projec
 import type { PreloadApi } from '../../api-types'
 
 export const projectGroupsApi = {
+  generateDraft: (request) => ipcRenderer.invoke('projectGroups:generateDraft', request),
+  cancelDraft: (requestId) => ipcRenderer.invoke('projectGroups:cancelDraft', requestId),
   checkHooks: (args) => ipcRenderer.invoke('projectGroups:checkHooks', args),
   list: () => ipcRenderer.invoke('projectGroups:list'),
   create: (args) => ipcRenderer.invoke('projectGroups:create', args),

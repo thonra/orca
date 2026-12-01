@@ -7,6 +7,10 @@ import type {
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import type {
+  ProjectGroupDraftRequest,
+  ProjectGroupDraftResult
+} from '../../../shared/project/groups/project-group-draft'
+import type {
   NestedRepoScanResult,
   ProjectGroup,
   ProjectGroupUpdate,
@@ -135,10 +139,13 @@ export type ProjectsApi = {
 }
 
 export type ProjectGroupsApi = {
+  generateDraft?: (request: ProjectGroupDraftRequest) => Promise<ProjectGroupDraftResult>
+  cancelDraft?: (requestId: string) => Promise<void>
   checkHooks: (args: { groupId: string; background?: boolean }) => Promise<GroupHookCheckResult>
   list: () => Promise<ProjectGroup[]>
   create: (args: {
     name: string
+    creationId?: string
     parentPath?: string | null
     defaultWorkingDirectory?: string | null
     connectionId?: string | null

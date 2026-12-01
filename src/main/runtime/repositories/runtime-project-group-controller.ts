@@ -1,4 +1,5 @@
 import { createRuntimeMembershipUpdate } from './runtime-project-group-membership'
+import { createRuntimeProjectGroup } from './runtime-project-group-create'
 import type {
   RuntimeProjectGroupDependencies,
   FolderWorkspaceUpdates
@@ -89,32 +90,8 @@ export class RuntimeProjectGroupController {
     }
   }
 
-  async createGroup(input: {
-    name: string
-    parentPath?: string | null
-    defaultWorkingDirectory?: string | null
-    connectionId?: string | null
-    parentGroupId?: string | null
-    createdFrom?: ProjectGroup['createdFrom']
-  }): Promise<ProjectGroup> {
-    const store = this.deps.getStore()
-    if (!store?.createProjectGroup) {
-      throw new Error('runtime_unavailable')
-    }
-    const folderPath = input.defaultWorkingDirectory?.trim()
-    if (folderPath) {
-      await assertProjectGroupWorkingDirectoryUsable(store, folderPath, input.connectionId)
-    }
-    const group = store.createProjectGroup({
-      name: input.name,
-      parentPath: input.parentPath ?? null,
-      defaultWorkingDirectory: input.defaultWorkingDirectory,
-      connectionId: input.connectionId ?? null,
-      parentGroupId: input.parentGroupId ?? null,
-      createdFrom: input.createdFrom ?? 'manual'
-    })
-    this.deps.notifyReposChanged()
-    return group
+  createGroup(input: Parameters<typeof createRuntimeProjectGroup>[1]): Promise<ProjectGroup> {
+    return createRuntimeProjectGroup(this.deps, input)
   }
 
   async updateGroup(groupId: string, updates: ProjectGroupUpdate): Promise<ProjectGroup | null> {
