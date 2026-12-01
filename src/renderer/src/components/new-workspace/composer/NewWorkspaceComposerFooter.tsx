@@ -10,6 +10,7 @@ import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-car
 type NewWorkspaceComposerFooterProps = Pick<
   NewWorkspaceComposerCardProps,
   | 'createError'
+  | 'folderChildren'
   | 'showCreateMultiple'
   | 'createMultiple'
   | 'onCreateMultipleChange'
@@ -23,6 +24,7 @@ type NewWorkspaceComposerFooterProps = Pick<
 
 export function NewWorkspaceComposerFooter({
   createError,
+  folderChildren,
   showCreateMultiple = false,
   createMultiple = false,
   onCreateMultipleChange,
@@ -81,7 +83,9 @@ export function NewWorkspaceComposerFooter({
           aria-label={primaryActionLabel}
         >
           {creating ? <LoaderCircle className="size-4 animate-spin" /> : null}
-          {t('auto.components.NewWorkspaceComposerFooter.create', 'Create')}
+          {folderChildren?.parent
+            ? t('workspace.folderChildren.done', 'Done')
+            : t('auto.components.NewWorkspaceComposerFooter.create', 'Create')}
           <ButtonKeyHint modifierLabel={submitShortcutModifierLabel} />
         </Button>
       </div>

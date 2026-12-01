@@ -93,6 +93,14 @@ export const WorktreeCreate = lazyZodSchema(() =>
       // Explicit targets opt into all-surface reveal.
       navigation: z.enum(RUNTIME_NAVIGATION_TARGETS).optional(),
       parentWorkspace: OptionalString,
+      requiredFolderParent: z
+        .object({
+          folderWorkspaceId: z.string().min(1),
+          projectGroupId: z.string().min(1),
+          repoPath: z.string().min(1),
+          requestId: z.uuid()
+        })
+        .optional(),
       // App-selected parents are manual; absent retains older clients’ CLI provenance.
       parentWorkspaceOrigin: z.literal('manual').optional(),
       envParentWorkspace: OptionalString,

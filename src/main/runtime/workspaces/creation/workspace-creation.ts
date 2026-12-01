@@ -17,6 +17,7 @@ import { assertWslMoveRepoWritable } from '../../../persistence/moving-wsl-proje
 import type { WorkspaceCreationHandle } from '../lifecycle/workspace-lifecycle-creations'
 import { workspaceLifecycleKey } from '../lifecycle/workspace-lifecycle-commands'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { guardFolderParentForRuntimeCreate } from '../../../workspaces/creation/required-folder-parent'
 import { withProjectWorktreeCreate } from '../../../workspaces/creation/worktree-create-in-flight'
 import { createdWorktreeLifecycleIdentity } from '../lifecycle/worktree-lifecycle-event'
 
@@ -113,6 +114,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
     )
     // Match IPC routing: executionHostId-only SSH repos must not create locally.
     const createRoute = resolveWorktreeCreateRoute(repo)
+    const guardLineage = guardFolderParentForRuntimeCreate(store, repo, args)
     if (isFolderRepo(repo)) {
       const { createRuntimeFolderWorktree } = await import('./runtime-folder-worktree-create')
       // A folder workspace is a registration, not a filesystem create, so it is host-agnostic.
@@ -191,7 +193,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
         this.fetchRemoteWithCache(path, remote, ...options),
       onWorktreeMetadataPersisted: (persistedWorktree) => {
         onWorkspaceCreated(persistedWorktree.id)
-        return this.recordCreatedWorktreeLineage(persistedWorktree, lineageResolution)
+        return this.recordCreatedWorktreeLineage(persistedWorktree, guardLineage(lineageResolution))
       },
       rearm,
       timing

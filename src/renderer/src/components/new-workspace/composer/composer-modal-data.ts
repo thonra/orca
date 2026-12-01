@@ -1,3 +1,4 @@
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type {
   AgentPickerDraft,
   AgentPickerEntry
@@ -27,6 +28,7 @@ export type ComposerModalData = {
   initialProjectGroupScope?: { repoIdentity: string; scopeId: string | null }
   initialEphemeralVmRecipeId?: string
   initialProjectGroupId?: string
+  initialProjectGroupHostId?: ExecutionHostId
   linkedWorkItem?: LinkedWorkItemSummary | null
   initialGitHubWorkItem?: GitHubWorkItem | null
   taskSourceContext?: TaskSourceContext | null

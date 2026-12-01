@@ -32,6 +32,8 @@ export const EMPTY_PROJECT_OPTIONS: NewWorkspaceProjectOption[] = []
 export const EMPTY_PROJECT_HOST_SETUP_OPTIONS: ProjectHostSetupOption[] = []
 export const EMPTY_EPHEMERAL_VM_RECIPES: EphemeralVmRecipeOption[] = []
 
+import type { FolderChildrenController } from '@/hooks/composer-state/folder-children/use-folder-children'
+
 export type NewWorkspaceComposerCardProps = {
   contextualTourSource?: string
   containerClassName?: string
@@ -59,6 +61,7 @@ export type NewWorkspaceComposerCardProps = {
   projectOptions?: NewWorkspaceProjectOption[]
   selectedProjectId?: string | null
   folderWorkspaceEntry?: boolean
+  folderChildren?: FolderChildrenController
   folderTaskSourcePickerRepos?: readonly RepoOption[]
   selectedRepoIsGit: boolean
   onRepoChange: (value: string) => void

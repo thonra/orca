@@ -27,6 +27,8 @@ export type WorktreeMeta = {
   projectGroupScopeId?: string | null
   /** Immutable per-workspace-instance ID used to reject stale lineage after path reuse. */
   instanceId?: string
+  /** Correlates a Folder plan row with a checkout after a lost create receipt. */
+  folderChildRequestId?: string
   /** See Worktree.projectId. Persisted for project-first workspace ownership. */
   projectId?: string
   /** See Worktree.hostId. Persisted for project-first workspace ownership. */

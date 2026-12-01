@@ -78,6 +78,7 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
     store.setWorktreeMeta(hostWorktreeTargetForRepo(worktreeId, repo), {
       instanceId: randomUUID(),
       projectGroupScopeId: request.projectGroupScopeId,
+      folderChildRequestId: request.requiredFolderParent?.requestId,
       ...getProjectHostSetupWorktreeMeta(store.getProjectHostSetups?.() ?? [], repo),
       lastActivityAt: now,
       createdAt: now,

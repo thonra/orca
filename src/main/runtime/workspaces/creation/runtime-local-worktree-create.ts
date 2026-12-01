@@ -19,6 +19,7 @@ import {
   computeWorkspaceRoot,
   getWorktreePathSettings
 } from '../../../ipc/worktrees/paths/worktree-logic'
+import { FolderChildCreateRefusedError } from '../../../../shared/folder-workspaces/folder-child-create'
 import { resolveWorktreeCreateBase } from '../../../workspaces/creation/worktree-create-base'
 import type { RuntimeManagedWorktreeCreateArgs } from './runtime-managed-worktree-create-types'
 import type {
@@ -76,14 +77,26 @@ type RuntimeLocalWorktreeCreateArgs<T> = {
 
 export function createRuntimeLocalManagedWorktree<T>(args: RuntimeLocalWorktreeCreateArgs<T>) {
   const pathClaim = openWorktreeCreatePathClaim()
+  let checkoutAttempted = false
   return worktreeCreateGit
-    .run(() => performRuntimeLocalWorktreeCreate(args, pathClaim))
+    .run(() =>
+      performRuntimeLocalWorktreeCreate(args, pathClaim, () => {
+        checkoutAttempted = true
+      })
+    )
+    .catch((error: unknown) => {
+      if (args.request.requiredFolderParent && !checkoutAttempted && error instanceof Error) {
+        throw new FolderChildCreateRefusedError(error.message, { cause: error })
+      }
+      throw error
+    })
     .finally(pathClaim.release)
 }
 
 async function performRuntimeLocalWorktreeCreate<T>(
   args: RuntimeLocalWorktreeCreateArgs<T>,
-  pathClaim: WorktreeCreatePathClaim
+  pathClaim: WorktreeCreatePathClaim,
+  markCheckoutAttempted: () => void
 ) {
   const { request, repo, store } = args
   const hostSettings = store.getSettings()
@@ -200,6 +213,7 @@ async function performRuntimeLocalWorktreeCreate<T>(
       checkoutExistingBranch: candidate.checkoutExistingBranch,
       localWorktreeGitOptions: worktreeGitOptions,
       baseRefRefresh,
+      markCheckoutAttempted,
       rearm: args.rearm,
       timing: args.timing
     })

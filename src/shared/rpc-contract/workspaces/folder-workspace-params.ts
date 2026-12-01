@@ -12,6 +12,7 @@ import {
 } from '../../file-review/diff-comment-schema'
 import { sleepingAgentLaunchConfigSchema } from '../../workspace-session/workspace-session-sleeping-agents'
 import { AgentArgs, LaunchPreferences } from '../terminal/agent-session-params'
+import { OptionalExecutionHostId } from './worktree-params'
 import { LaunchSourceParam } from '../agent-launch/launch-source-param'
 
 export const FolderWorkspaceHookCreateShape = {
@@ -68,6 +69,7 @@ export const FolderWorkspaceCreate = lazyZodSchema(() =>
     .object({
       ...FolderWorkspaceHookCreateShape,
       projectGroupId: requiredString('Missing project group id'),
+      expectedProjectGroupHostId: OptionalExecutionHostId,
       name: OptionalString,
       folderPath: OptionalString.nullable().optional(),
       connectionId: OptionalString.nullable().optional(),

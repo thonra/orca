@@ -93,6 +93,8 @@ export abstract class RuntimeWorkspaceMetadata extends RuntimeWorktreeReviewBase
         crossStoreParent?: CrossStoreParentRef
         crossStoreParentIsBotHome?: true
         noParent?: boolean
+        ifParentWorkspace?: string | null
+        ifWorktreeInstanceId?: string
       }
     }
   ) {
@@ -102,7 +104,9 @@ export abstract class RuntimeWorkspaceMetadata extends RuntimeWorktreeReviewBase
     // A folder workspace's only lineage is its workspace link; other fields stay git-only as before.
     const { lineage, ...rest } = updates
     const folder =
-      lineage?.noParent === true && Object.values(rest).every((value) => value === undefined)
+      lineage?.noParent === true &&
+      lineage.ifWorktreeInstanceId === undefined &&
+      Object.values(rest).every((value) => value === undefined)
         ? this.resolveFolderWorkspaceSelector(worktreeSelector)
         : null
     if (folder) {

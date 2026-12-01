@@ -49,6 +49,9 @@ export async function runCreateAttempt(
   try {
     return { result: await create(attempt.parentWorkspace), droppedParent: false }
   } catch (error) {
+    if (request.options?.requiredFolderParent) {
+      throw error
+    }
     const unnested = withoutRefusedInferredParent(attempt, error)
     if (unnested) {
       return await runCreateAttempt(request, unnested, target, clientCreateSettings)

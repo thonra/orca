@@ -124,6 +124,7 @@ export function buildManagedWorktreeCreateArgs(
       ? { startupLaunchPreferences: params.startupLaunchPreferences }
       : {}),
     startupDraft: params.startupDraft,
+    requiredFolderParent: params.requiredFolderParent,
     lineage: {
       parentWorkspace: params.parentWorkspace,
       ...(params.parentWorkspaceOrigin ? { parentWorkspaceOrigin: 'manual' as const } : {}),

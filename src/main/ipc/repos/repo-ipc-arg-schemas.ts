@@ -1,5 +1,6 @@
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
+import { OptionalExecutionHostId } from '../../../shared/rpc-contract/workspaces/worktree-params'
 import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-config'
 import { TaskSourceContextSchema } from '../../../shared/work-items/task-source-context-schema'
 import { WorkspaceLinkedItemSchema } from '../../../shared/workspace-attachments/workspace-linked-item-schema'
@@ -42,6 +43,7 @@ export const FolderWorkspaceCreateArgs = lazyZodSchema(() =>
   z
     .object({
       ...FolderWorkspaceHookCreateShape,
+      expectedProjectGroupHostId: OptionalExecutionHostId,
       projectGroupId: z.string().min(1),
       name: z.string().optional(),
       folderPath: z.string().nullable().optional(),

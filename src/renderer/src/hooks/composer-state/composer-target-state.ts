@@ -26,6 +26,7 @@ export function useComposerTargetState(
     decisions: composerTargetStore.decisions,
     eligibleRepos: composerTargetStore.eligibleRepos,
     initialProjectGroupId: composerTargetStore.initialProjectGroupId,
+    initialProjectGroupHostId: options.initialProjectGroupHostId,
     initialRepoId: composerTargetStore.initialRepoId,
     initialTaskSourceContext: composerTargetStore.initialTaskSourceContext,
     initialWorkspaceTarget: composerTargetStore.initialWorkspaceTarget,

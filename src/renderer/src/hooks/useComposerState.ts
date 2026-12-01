@@ -1,4 +1,12 @@
-import type { RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import {
+  useFolderChildren,
+  type FolderChildrenController
+} from './composer-state/folder-children/use-folder-children'
+import {
+  sameFolderComposerTarget,
+  type FolderComposerSuggestions
+} from './composer-state/folder-children/folder-child-draft'
 import type { LinkedWorkItemSummary } from '@/lib/workspace/creation/new-workspace'
 import type { GitHubWorkItem } from '../../../shared/github/work-items/work-item-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
@@ -35,6 +43,7 @@ export type UseComposerStateOptions = {
   initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope']
   initialEphemeralVmRecipeId?: string
   initialProjectGroupId?: string
+  initialProjectGroupHostId?: ComposerModalData['initialProjectGroupHostId']
   initialName?: string
   initialPrompt?: string
   initialNote?: string
@@ -57,6 +66,8 @@ export type UseComposerStateOptions = {
 export type ComposerCardProps = ComposerCardSourceProps & ComposerCardActionProps
 
 export type UseComposerStateResult = {
+  folderSuggestions?: FolderComposerSuggestions
+  folderChildren?: FolderChildrenController
   cardProps: ComposerCardProps
   composerRef: RefObject<HTMLDivElement | null>
   onComposerNodeChange: (node: HTMLDivElement | null) => void
@@ -83,24 +94,65 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
   const target = useComposerTargetState(options, COMPOSER_DECISIONS)
   const external = useComposerExternalSync(target)
   const source = useComposerSourceState(target, external)
+  const folderChildren = useFolderChildren({
+    group: options.initialProjectGroupId ? target.initialTargetState.selectedProjectGroup : null,
+    repos: target.composerTargetStore.eligibleRepos,
+    includeHiddenProject: target.runtimeTargetSelection.includeHiddenProject,
+    isCancelled: target.composerTargetStore.isSubmissionCancelled
+  })
   const submit = useComposerSubmitOrchestration(
     target,
     external,
     source,
+    folderChildren,
     options.initialProjectGroupScope
   )
   const model = assembleComposerModel(target, external, source, submit)
   const builtCard = buildComposerCardProps(model)
-  const cardProps: ComposerCardProps = builtCard.cardProps
-  const { createDisabled } = builtCard
+  const nameEdited = useRef(false)
+  const suggestedName = useRef<string | undefined>(undefined)
+  const suggestions = model.creating ? undefined : folderChildren.suggestions()
+  const latestSuggestions = useRef(suggestions)
+  const { name, handleNameValueChange } = model
+  useLayoutEffect(() => {
+    latestSuggestions.current = suggestions && {
+      ...suggestions,
+      apply: (target, patch) => {
+        if (!sameFolderComposerTarget(suggestions.target, target)) {
+          return
+        }
+        const nextName = patch.name?.trim()
+        if (nextName && !nameEdited.current && (!name.trim() || name === suggestedName.current)) {
+          suggestedName.current = nextName
+          handleNameValueChange(nextName)
+        }
+        suggestions.apply(target, patch)
+      }
+    }
+    return () => {
+      latestSuggestions.current = undefined
+    }
+  }, [handleNameValueChange, name, suggestions])
+  const cardProps: ComposerCardProps = {
+    ...builtCard.cardProps,
+    onNameValueChange: (name) => {
+      nameEdited.current = true
+      return builtCard.cardProps.onNameValueChange(name)
+    }
+  }
   return {
+    folderSuggestions: suggestions && {
+      ...suggestions,
+      apply: (target, patch) => latestSuggestions.current?.apply(target, patch)
+    },
+    folderChildren: options.initialProjectGroupId ? folderChildren : undefined,
     cardProps,
     composerRef: model.composerRef,
     onComposerNodeChange: model.handleComposerNodeChange,
     promptTextareaRef: model.promptTextareaRef,
     nameInputRef: model.nameInputRef,
     submitQuick: model.submitQuick,
-    createDisabled,
+    createDisabled: builtCard.createDisabled || !folderChildren.canSubmit,
     selectAddedProjectRepo: model.selectAddedProjectRepo,
     selectAddedProjectGroup: model.selectAddedProjectGroup
   }
