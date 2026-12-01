@@ -35,12 +35,20 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
     entries: readonly [string, V][]
     projectGroups: readonly ProjectGroup[]
     folderWorkspacesByGroupId: ReadonlyMap<string, readonly ActivityItem[]>
+    hideEmptyGroups?: boolean
     projectOrderBy: ProjectOrderBy
     repoOrder: ReadonlyMap<string, number> | undefined
   },
   visit: ProjectGroupTreeVisitor<V>
 ): void {
-  const { entries, projectGroups, folderWorkspacesByGroupId, projectOrderBy, repoOrder } = args
+  const {
+    entries,
+    projectGroups,
+    folderWorkspacesByGroupId,
+    hideEmptyGroups,
+    projectOrderBy,
+    repoOrder
+  } = args
 
   const groupByProjectGroupId = new Map<string | null, [string, V][]>()
   for (const entry of entries) {
@@ -132,8 +140,12 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
   }
 
   const walkProjectGroup = (projectGroup: ProjectGroup, depth: number): void => {
+    const count = getProjectGroupSubtreeCount(projectGroup.id)
+    if (hideEmptyGroups && count === 0) {
+      return
+    }
     const repoEntries = sortRepoEntriesWithinGroup(groupByProjectGroupId.get(projectGroup.id) ?? [])
-    if (visit.group(projectGroup, depth, getProjectGroupSubtreeCount(projectGroup.id))) {
+    if (visit.group(projectGroup, depth, count)) {
       visit.projects(withRepoSectionDisplayLabels(repoEntries), depth + 1)
       for (const childGroup of childGroupsByParentId.get(projectGroup.id) ?? []) {
         walkProjectGroup(childGroup, depth + 1)

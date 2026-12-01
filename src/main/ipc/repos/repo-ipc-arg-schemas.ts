@@ -13,6 +13,7 @@ import {
 import {
   FolderWorkspaceHookCreateShape,
   FolderWorkspaceDelete,
+  FolderWorkspaceSelector,
   assertFolderWorkspaceStartup
 } from '../../../shared/rpc-contract/workspaces/folder-workspace-params'
 
@@ -97,6 +98,8 @@ export const FolderWorkspaceSelectorArgs = lazyZodSchema(() =>
 )
 
 export const FolderWorkspaceDeleteArgs = FolderWorkspaceDelete
+
+export const FolderWorkspaceGetArgs = FolderWorkspaceSelector
 
 export const FolderWorkspacePathStatusArgs = lazyZodSchema(() =>
   z.discriminatedUnion('scope', [

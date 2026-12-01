@@ -4,9 +4,11 @@ import { hasProjectGroup } from '../../../../../shared/project/groups/project-gr
 import { NewFolderSmart } from './NewFolderSmart'
 
 export function FolderSmartComposerControl({
-  composer: { cardProps, folderSuggestions, folderChildren }
+  composer: { cardProps, folderSuggestions, folderChildren },
+  onDraftDirtyChange
 }: {
   composer: Pick<UseComposerStateResult, 'cardProps' | 'folderSuggestions' | 'folderChildren'>
+  onDraftDirtyChange?: (dirty: boolean) => void
 }) {
   if (!folderSuggestions || !folderChildren || !window.api.folderDraft) {
     return null
@@ -28,6 +30,7 @@ export function FolderSmartComposerControl({
   return (
     <NewFolderSmart
       key={JSON.stringify(target)}
+      onDraftDirtyChange={onDraftDirtyChange}
       review={{
         target,
         repositories,

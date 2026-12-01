@@ -4,6 +4,7 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import type { UpdateInfo } from 'electron-updater'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { readManifestDaemonProtocolVersion } from '../../../shared/updater/daemon-protocol-downgrade'
 import {
   FORK_MAC_RELEASE_REPO,
   FORK_MAC_RELEASES_URL,
@@ -106,7 +107,9 @@ export async function listForkMacUpdateReleases(): Promise<ForkMacRelease[]> {
   }
 }
 
-export function parseForkMacUpdateManifest(tag: string, text: string): UpdateInfo | null {
+type ForkMacUpdateInfo = UpdateInfo & { vendor: { daemonProtocolVersion: number } }
+
+export function parseForkMacUpdateManifest(tag: string, text: string): ForkMacUpdateInfo | null {
   const version = lambdaMacTagVersion(tag)
   const path = zipName(tag)
   let data: unknown
@@ -116,7 +119,8 @@ export function parseForkMacUpdateManifest(tag: string, text: string): UpdateInf
     return null
   }
   const result = manifestSchema.safeParse(data)
-  if (!result.success || !version) {
+  const daemonProtocolVersion = readManifestDaemonProtocolVersion(data)
+  if (!result.success || !version || daemonProtocolVersion === null) {
     return null
   }
   const manifest = result.data
@@ -135,6 +139,7 @@ export function parseForkMacUpdateManifest(tag: string, text: string): UpdateInf
     path,
     sha512,
     files: [{ url: path, sha512, size }],
+    vendor: { daemonProtocolVersion },
     releaseDate: '',
     minimumSystemVersion: manifest.minimumSystemVersion
   }
@@ -142,7 +147,7 @@ export function parseForkMacUpdateManifest(tag: string, text: string): UpdateInf
 
 export async function getForkMacUpdateManifest(
   release: ForkMacRelease
-): Promise<UpdateInfo | null> {
+): Promise<ForkMacUpdateInfo | null> {
   if (!release.manifestUploaded || !release.zipUploaded) {
     return null
   }

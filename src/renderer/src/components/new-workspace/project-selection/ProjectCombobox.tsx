@@ -17,7 +17,7 @@ import {
   ProjectComboboxAddProjectOption,
   type ProjectComboboxAddProjectMenu
 } from './ProjectComboboxAddProjectOption'
-import { ProjectOptionMark, ProjectOptionRow } from './ProjectComboboxRow'
+import { ProjectComboboxEmpty, ProjectOptionMark, ProjectOptionRow } from './ProjectComboboxRow'
 import { useRecentProjectIds } from './use-recent-project-ids'
 import { isWithinComboboxRoot, useTypeAheadCombobox } from '../type-ahead/use-type-ahead-combobox'
 import {
@@ -31,6 +31,7 @@ type ProjectComboboxProps = {
   onValueChange: (projectId: string) => void
   onValueSelected?: (projectId: string) => void
   onAddProject?: () => void
+  onManageProjects?: () => void
   addProjectMenu?: ProjectComboboxAddProjectMenu
   placeholder?: string
   ariaLabel?: string
@@ -41,7 +42,18 @@ type ProjectComboboxProps = {
 }
 
 const ADD_PROJECT_KEY = 'add-project'
+const MANAGE_PROJECTS_KEY = 'manage-projects'
+const NON_DEFAULT_PROJECT_KEYS: ReadonlySet<string> = new Set([MANAGE_PROJECTS_KEY])
 const ROOT_ATTRIBUTE = 'data-project-combobox-root'
+
+function preventInsideControlDismiss(event: {
+  target: EventTarget | null
+  preventDefault: () => void
+}): void {
+  if (isWithinComboboxRoot(event.target, ROOT_ATTRIBUTE) || isWithinAddProjectMenu(event.target)) {
+    event.preventDefault()
+  }
+}
 
 /** Use one search field and one shared pointer/keyboard cursor; pin Add project so empty/long lists keep it reachable. */
 export default function ProjectCombobox({
@@ -50,6 +62,7 @@ export default function ProjectCombobox({
   onValueChange,
   onValueSelected,
   onAddProject,
+  onManageProjects,
   addProjectMenu,
   placeholder = 'Choose project',
   ariaLabel,
@@ -65,6 +78,7 @@ export default function ProjectCombobox({
   const contentRef = useRef<HTMLDivElement>(null)
   const recentIds = useRecentProjectIds()
   const hasAddProjectRow = Boolean(onAddProject || addProjectMenu)
+  const hasManageProjectsRow = Boolean(onManageProjects)
   // Derive keys from the displayed sections: folder grouping changes raw rank order, so keyboard selection must follow what users see.
   const deriveRowKeys = useCallback(
     (query: string): string[] => [
@@ -73,9 +87,10 @@ export default function ProjectCombobox({
         query,
         recentIds
       ).flatMap((section) => section.items.map((match) => match.option.id)),
-      ...(hasAddProjectRow ? [ADD_PROJECT_KEY] : [])
+      ...(hasAddProjectRow ? [ADD_PROJECT_KEY] : []),
+      ...(hasManageProjectsRow ? [MANAGE_PROJECTS_KEY] : [])
     ],
-    [hasAddProjectRow, options, recentIds]
+    [hasAddProjectRow, hasManageProjectsRow, options, recentIds]
   )
   const {
     query,
@@ -89,7 +104,7 @@ export default function ProjectCombobox({
     inputRef,
     listId,
     setListNode
-  } = useTypeAheadCombobox(deriveRowKeys)
+  } = useTypeAheadCombobox(deriveRowKeys, { nonDefaultKeys: NON_DEFAULT_PROJECT_KEYS })
 
   const close = useCallback((): void => {
     setCascadeOpen(false)
@@ -122,10 +137,14 @@ export default function ProjectCombobox({
         onAddProject?.()
         return
       }
+      if (key === MANAGE_PROJECTS_KEY) {
+        onManageProjects?.()
+        return
+      }
       onValueChange(key)
       onValueSelected?.(key)
     },
-    [close, onAddProject, onValueChange, onValueSelected]
+    [close, onAddProject, onManageProjects, onValueChange, onValueSelected]
   )
 
   const handleKeyDown = useCallback(
@@ -201,14 +220,12 @@ export default function ProjectCombobox({
           <TooltipTrigger asChild>
             <div
               data-project-combobox-root="true"
-              onClick={
-                disabled
-                  ? undefined
-                  : () => {
-                      inputRef.current?.focus()
-                      setOpen(true)
-                    }
-              }
+              onClick={() => {
+                if (!disabled) {
+                  inputRef.current?.focus()
+                  setOpen(true)
+                }
+              }}
               className={cn(
                 COMBOBOX_FIELD_SHELL,
                 invalid && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
@@ -309,31 +326,17 @@ export default function ProjectCombobox({
           ref={contentRef}
           align="start"
           sideOffset={4}
-          // Use an opaque nonfading surface so dialog fields cannot show through during animation; match the primitive’s arbitrary background specificity.
+          collisionPadding={8}
           className={cn(
-            'flex w-[var(--radix-popover-trigger-width)] min-w-[17rem] flex-col p-0',
+            'flex w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-16px)] min-w-[17rem] flex-col',
             COMBOBOX_POPOVER_SURFACE
           )}
           // Keep focus in the search anchor; automatic open/close focus would move it away.
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           // The search anchor sits outside Radix content; preserve interactions inside this control instead of dismissing them as outside events.
-          onFocusOutside={(event) => {
-            if (
-              isWithinComboboxRoot(event.target, ROOT_ATTRIBUTE) ||
-              isWithinAddProjectMenu(event.target)
-            ) {
-              event.preventDefault()
-            }
-          }}
-          onInteractOutside={(event) => {
-            if (
-              isWithinComboboxRoot(event.target, ROOT_ATTRIBUTE) ||
-              isWithinAddProjectMenu(event.target)
-            ) {
-              event.preventDefault()
-            }
-          }}
+          onFocusOutside={preventInsideControlDismiss}
+          onInteractOutside={preventInsideControlDismiss}
         >
           {/* Keep scrolling options and pinned Add under the same listbox. */}
           <div
@@ -346,21 +349,10 @@ export default function ProjectCombobox({
             <div
               ref={setListNode}
               role="presentation"
-              className="max-h-72 min-h-0 flex-1 overflow-y-auto p-1 scrollbar-sleek"
+              className="max-h-72 min-h-0 flex-1 overflow-y-auto p-1.5 scrollbar-sleek"
             >
               {matches.length === 0 ? (
-                // Match row height so empty results stay visually neutral.
-                <p className="flex h-8 items-center justify-center px-2 text-sm text-muted-foreground">
-                  {options.length === 0
-                    ? t(
-                        'auto.components.new.workspace.ProjectCombobox.noProjects',
-                        'No projects yet.'
-                      )
-                    : t(
-                        'auto.components.new.workspace.ProjectCombobox.empty',
-                        'No projects match your search.'
-                      )}
-                </p>
+                <ProjectComboboxEmpty hasProjects={options.length > 0} />
               ) : null}
               {sections.map((section) => (
                 // Group role preserves accessible ownership and makes section headings announceable.
@@ -368,7 +360,7 @@ export default function ProjectCombobox({
                   {section.heading ? (
                     <div
                       aria-hidden="true"
-                      className="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground uppercase"
+                      className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground uppercase"
                     >
                       {section.heading}
                     </div>
@@ -384,9 +376,7 @@ export default function ProjectCombobox({
                       ambiguous={ambiguous.has(scored.option.id)}
                       optionId={armedKey === scored.option.id ? `${listId}-armed` : undefined}
                       onArm={() => {
-                        if (cascadeOpen) {
-                          setCascadeOpen(false)
-                        }
+                        setCascadeOpen(false)
                         arm(scored.option.id)
                       }}
                       onCommit={() => commit(scored.option.id)}
@@ -398,12 +388,20 @@ export default function ProjectCombobox({
             <ProjectComboboxAddProjectOption
               optionId={armedKey === ADD_PROJECT_KEY ? `${listId}-armed` : undefined}
               armed={armedKey === ADD_PROJECT_KEY}
+              manageOptionId={armedKey === MANAGE_PROJECTS_KEY ? `${listId}-armed` : undefined}
+              manageArmed={armedKey === MANAGE_PROJECTS_KEY}
               cascadeOpen={cascadeOpen}
               cascadeAutoFocus={cascadeAutoFocus}
               addProjectMenu={addProjectMenu}
               onAddProject={onAddProject}
+              onManageProjects={onManageProjects}
               onArm={() => arm(ADD_PROJECT_KEY)}
+              onArmManage={() => {
+                setCascadeOpen(false)
+                arm(MANAGE_PROJECTS_KEY)
+              }}
               onCommitPlain={() => commit(ADD_PROJECT_KEY)}
+              onCommitManage={() => commit(MANAGE_PROJECTS_KEY)}
               onCascadeOpenChange={setCascadeOpen}
               onCascadeAutoFocusChange={setCascadeAutoFocus}
               onCloseCombobox={close}

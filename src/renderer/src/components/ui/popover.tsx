@@ -15,7 +15,7 @@ import { MENU_SURFACE_CLASS } from './menu-surface'
 // React delegates wheel passively, so native defaultPrevented may not reflect synthetic cancellation.
 const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 
-type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu'
+type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'panel'
 
 const popoverPanelClass =
   'overflow-hidden rounded-md border border-floating-border text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
@@ -28,7 +28,9 @@ const popoverToneVariants = cva('', {
       // The callout arrow sits outside the box.
       inverted:
         'overflow-visible rounded-lg bg-foreground p-2.5 text-xs text-background shadow-floating',
-      menu: cn('overflow-hidden backdrop-blur-2xl', MENU_SURFACE_CLASS)
+      menu: cn('overflow-hidden backdrop-blur-2xl', MENU_SURFACE_CLASS),
+      // Opaque floating panel with no inner padding, for rich content with sticky headers and scroll fades.
+      panel: cn(popoverPanelClass, 'bg-popover p-0')
     }
   }
 })

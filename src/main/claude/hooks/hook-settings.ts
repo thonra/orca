@@ -1,4 +1,3 @@
-import { homedir } from 'node:os'
 import { extname, join, win32 } from 'node:path'
 import {
   buildManagedCommandHook,
@@ -26,6 +25,8 @@ import {
   getWindowsManagedLifecycleHook,
   getWindowsPowerShellLifecycleCommand
 } from './claude-windows-hook-command'
+import { buildWindowsNativeHookGuard } from '../../agent-hooks/installation/commands/windows-native-hook-guard-command'
+import { hookDefaultConfigDir } from './hook-default-config-dir'
 import { withPlannedAsync, type ClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
   claudeManagedHookForms,
@@ -60,11 +61,15 @@ export const OPENCLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   workspaceBrowserContext: true
 }
 
-/** Exec form (`args`) is only valid for Claude versions that support it. */
-export type NativeHookFormOptions = { execForm?: boolean; workspaceBrowserContext?: boolean }
+/** Exec form (`args`) needs Claude support; `unguarded` names the exec form earlier builds wrote. */
+export type NativeHookFormOptions = {
+  execForm?: boolean
+  unguarded?: boolean
+  workspaceBrowserContext?: boolean
+}
 
 export function getConfigPath(settings = CLAUDE_HOOK_SETTINGS, configDir?: string): string {
-  return join(configDir ?? join(homedir(), settings.configDirName), 'settings.json')
+  return join(configDir ?? hookDefaultConfigDir(settings.configDirName), 'settings.json')
 }
 
 export function getStatusLineScriptBaseName(settings = CLAUDE_HOOK_SETTINGS): string {
@@ -139,24 +144,23 @@ export function getManagedLifecycleHook(
       })
     )
   }
-  // Native exe plus agent name launches consistently across Git Bash, PowerShell and CreateProcess.
-  const nativeCommand = nativeHookPath ? wrapWindowsDirectCmdHookCommand(nativeHookPath) : null
   const contextArg = options.workspaceBrowserContext ? WINDOWS_CLAUDE_SESSION_START_ARG : null
-  if (nativeCommand) {
-    const agent = getWindowsNativeHookAgent(scriptPath)
-    return {
-      type: 'command',
-      command: `${nativeCommand} ${agent}${contextArg ? ` ${contextArg}` : ''}`,
-      timeout: MANAGED_HOOK_TIMEOUT_SECONDS
-    }
-  }
-  // Git Bash needs a spaced path quoted, which the no-Git-Bash PowerShell host cannot parse.
   if (nativeHookPath && options.execForm) {
+    const agent = getWindowsNativeHookAgent(scriptPath)
+    // Without the SessionStart marker, the script path lets older builds recognize this entry.
+    const unguarded = { command: nativeHookPath, args: [agent, contextArg ?? scriptPath] }
+    const guard = options.unguarded
+      ? null
+      : buildWindowsNativeHookGuard(nativeHookPath, agent, process.env, contextArg)
+    const hook = guard ?? unguarded
+    return { type: 'command', ...hook, timeout: MANAGED_HOOK_TIMEOUT_SECONDS }
+  }
+  // Without exec form, a bare exe path launches consistently across Git Bash, PowerShell and CreateProcess.
+  const nativeCommand = nativeHookPath ? wrapWindowsDirectCmdHookCommand(nativeHookPath) : null
+  if (nativeCommand) {
     return {
       type: 'command',
-      command: nativeHookPath,
-      // The script path helps older builds recognize the default managed entry.
-      args: [getWindowsNativeHookAgent(scriptPath), contextArg ?? scriptPath],
+      command: `${nativeCommand} ${getWindowsNativeHookAgent(scriptPath)}${contextArg ? ` ${contextArg}` : ''}`,
       timeout: MANAGED_HOOK_TIMEOUT_SECONDS
     }
   }

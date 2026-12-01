@@ -10,9 +10,13 @@ it('accepts only the ZIP and version belonging to the published arm64 fork tag',
     version: '0.9.10',
     path,
     sha512,
+    vendor: { daemonProtocolVersion: 67 },
     files: [{ url: path, sha512, size: 7 }]
   }
   expect(parseForkMacUpdateManifest(tag, JSON.stringify(manifest))).toMatchObject(manifest)
+  for (const vendor of [undefined, { daemonProtocolVersion: '67' }, { daemonProtocolVersion: 0 }]) {
+    expect(parseForkMacUpdateManifest(tag, JSON.stringify({ ...manifest, vendor }))).toBeNull()
+  }
   expect(parseForkMacUpdateManifest('f-0.9.10-51f7e1121301', JSON.stringify(manifest))).toBeNull()
   for (const url of [
     'https://github.com/stablyai/orca/releases/download/v1.4.300/orca-arm64.zip',

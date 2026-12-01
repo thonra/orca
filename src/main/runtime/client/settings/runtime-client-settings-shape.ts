@@ -6,7 +6,11 @@ import type { VoiceSettings } from '../../../../shared/speech/speech-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { WorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { SourceControlAiActionDefaults } from '../../../../shared/source-control/ai/recipes/source-control-ai-actions'
-import type { HostNotificationSettings } from '../../../../shared/notifications/notification-settings-types'
+import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
+import type {
+  HostNotificationSettings,
+  NotificationSettings
+} from '../../../../shared/notifications/notification-settings-types'
 import type { NativeChatDefaultSettings } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 
 export type RuntimeClientSettings = Pick<
@@ -65,6 +69,47 @@ export type RuntimeClientSettings = Pick<
    *  when setup starts so a later change cannot move the key. Absent on older hosts. */
   trackerAccountHost: ExecutionHostId
 } & HostOwnedSettings
+
+export type HostTerminalThemeSettingKey =
+  | 'terminalThemeDark'
+  | 'terminalThemeLight'
+  | 'terminalUseSeparateLightTheme'
+
+export function projectHostNotificationSettings(
+  settings: NotificationSettings = getDefaultNotificationSettings()
+): HostNotificationSettings {
+  const { enabled, agentTaskComplete, agentNeedsInput, terminalBell } = settings
+  return { enabled, agentTaskComplete, agentNeedsInput, terminalBell }
+}
+
+const HOST_TERMINAL_THEME_SETTING_KEYS: readonly HostTerminalThemeSettingKey[] = [
+  'terminalThemeDark',
+  'terminalThemeLight',
+  'terminalUseSeparateLightTheme'
+]
+
+/** Generic settings.update replies omit host terminal themes unless updated, so v1.4.284 paired web tabs keep browser-local themes. */
+export type RuntimeClientSettingsUpdateReply = Omit<
+  RuntimeClientSettings,
+  HostTerminalThemeSettingKey
+> &
+  Partial<Pick<RuntimeClientSettings, HostTerminalThemeSettingKey>>
+
+export function projectRuntimeClientSettingsUpdateReply(
+  reply: RuntimeClientSettings,
+  updates: RuntimeClientSettingsUpdate
+): RuntimeClientSettingsUpdateReply {
+  if (HOST_TERMINAL_THEME_SETTING_KEYS.some((key) => updates[key] !== undefined)) {
+    return reply
+  }
+  const {
+    terminalThemeDark: _terminalThemeDark,
+    terminalThemeLight: _terminalThemeLight,
+    terminalUseSeparateLightTheme: _terminalUseSeparateLightTheme,
+    ...replyWithoutTerminalThemes
+  } = reply
+  return replyWithoutTerminalThemes
+}
 
 /** The Source Control AI switch and saved per-action launch recipes (agent, prompt template, agent args), already migrated. */
 export type RuntimeClientSourceControlAi = {

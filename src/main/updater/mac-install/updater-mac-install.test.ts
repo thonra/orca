@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { app, autoUpdater, powerMonitor } from 'electron'
 import type { UpdateInfo } from 'electron-updater'
+import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { UpdaterSetup } from '../lifecycle/updater-setup'
 import { MAC_DEFERRED_STAGING_TIMEOUT_MS } from '../lifecycle/updater-state'
 import { beginMacUpdateDownload, isMacInstallerReady } from './updater-mac-install'
@@ -69,6 +70,7 @@ function fetchForkReleaseFixture(url: string): Response {
       version: forkVersion,
       path: forkZip,
       sha512,
+      vendor: { daemonProtocolVersion: PROTOCOL_VERSION },
       files: [{ url: forkZip, sha512, size: 1 }]
     })
   }
