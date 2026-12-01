@@ -127,6 +127,26 @@ const isWinAdhoc = process.env.ORCA_WIN_ADHOC === '1'
 const isWinDevChannel = isWinHourly || isWinAdhoc
 const isMacRelease = process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMacAdhoc
 const isForkMacRelease = process.env.ORCA_FORK_MAC_RELEASE === '1'
+const forkMacSigning = process.env.ORCA_FORK_MAC_SIGNING ?? 'ad-hoc'
+const isForkDeveloperId = forkMacSigning === 'developer-id'
+const needsDeveloperId = isMacRelease || isForkDeveloperId
+const forkSigningIdentity = process.env.CSC_NAME
+const forkSigningKeychain = process.env.CSC_KEYCHAIN
+if (forkMacSigning !== 'ad-hoc' && !isForkDeveloperId) {
+  throw new Error('Unknown ORCA_FORK_MAC_SIGNING mode')
+}
+if (
+  isForkDeveloperId &&
+  (!isForkMacRelease ||
+    process.platform !== 'darwin' ||
+    !/^[A-Z0-9]{10}$/.test(process.env.APPLE_TEAM_ID ?? '') ||
+    !/^[A-F0-9]{40}$/.test(forkSigningIdentity ?? '') ||
+    !forkSigningKeychain ||
+    !existsSync(forkSigningKeychain) ||
+    process.env.CSC_LINK)
+) {
+  throw new Error('Fork Developer ID packaging requires the prepared signing identity and keychain')
+}
 if (isForkMacRelease && (isMacRelease || isWinDevChannel)) {
   throw new Error('A fork Mac release cannot use an official release channel')
 }
@@ -754,7 +774,7 @@ module.exports = {
     icon: 'resources/build/icon.icns',
     entitlements: 'resources/build/entitlements.mac.plist',
     entitlementsInherit: 'resources/build/entitlements.mac.plist',
-    ...(isMacRelease
+    ...(needsDeveloperId
       ? { sign: resolve(__dirname, './scripts/desktop-distribution/macos/sign-mac-app.mjs') }
       : {}),
     signIgnore: [
@@ -764,12 +784,18 @@ module.exports = {
       '/Contents/Resources/agent-browser-darwin-[^/]+$',
       // afterPack signs this permission-free nested app before sealing the outer bundle.
       '/Contents/Resources/Orca Menu Bar\\.app(?:/|$)',
+      // Preserve the entitlements applied by afterPack to the standalone helper.
+      ...(isForkDeveloperId ? ['/Contents/Resources/Orca Computer Use\\.app(?:/|$)'] : []),
       ...macTerminalHostSignIgnore
     ],
     extendInfo: macUsageDescriptions,
-    ...(isForkMacRelease ? { identity: '-' } : {}),
+    ...(isForkDeveloperId
+      ? { identity: forkSigningIdentity, type: 'distribution' }
+      : isForkMacRelease
+        ? { identity: '-' }
+        : {}),
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
-    hardenedRuntime: isMacRelease,
+    hardenedRuntime: needsDeveloperId,
     // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
     notarize: isMacRelease,
     extraResources: [
@@ -974,16 +1000,10 @@ async function signMacComputerUseHelper(helperAppPath, packager) {
     }
     return
   }
-  const codeSigningInfo =
-    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
-      ? await packager.codeSigningInfo.value
-      : null
-  const identity = isForkMacRelease
-    ? '-'
-    : (process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY ??
-      process.env.CSC_NAME ??
-      findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-      (isMacRelease ? null : '-'))
+  const identity = await macHelperSigningIdentity(
+    packager,
+    process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY
+  )
   if (!identity) {
     throw new Error('Missing signing identity for Orca Computer Use helper app')
   }
@@ -1025,7 +1045,11 @@ async function packageMacTerminalHost(appPath, context) {
     appPath,
     arch,
     usageDescriptions: macUsageDescriptions,
-    expectedTeamId: isMacRelease ? ORCA_MAC_TEAM_ID : null
+    expectedTeamId: isForkDeveloperId
+      ? process.env.APPLE_TEAM_ID
+      : isMacRelease
+        ? ORCA_MAC_TEAM_ID
+        : null
   })
 }
 
@@ -1036,21 +1060,13 @@ async function signMacStandaloneHelper(helperPath, helperName, packager, entitle
     }
     return
   }
-  const codeSigningInfo =
-    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
-      ? await packager.codeSigningInfo.value
-      : null
-  const identity = isForkMacRelease
-    ? '-'
-    : (process.env.CSC_NAME ??
-      findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-      (isMacRelease ? null : '-'))
+  const identity = await macHelperSigningIdentity(packager)
   if (!identity) {
     throw new Error(`Missing signing identity for ${helperName} helper`)
   }
   // Why: nested executables must be signed before the outer app bundle is sealed.
-  const args = ['--force', '--sign', identity]
-  if (isMacRelease) {
+  const args = macSigningArgs(identity)
+  if (needsDeveloperId) {
     args.push('--options', 'runtime', '--timestamp')
   }
   if (entitlements) {
@@ -1062,8 +1078,8 @@ async function signMacStandaloneHelper(helperPath, helperName, packager, entitle
 }
 
 function codesignArgs(identity, targetPath) {
-  const args = ['--force', '--deep', '--sign', identity]
-  if (isMacRelease) {
+  const args = [...macSigningArgs(identity), '--deep']
+  if (needsDeveloperId) {
     args.push(
       '--options',
       'runtime',
@@ -1074,6 +1090,30 @@ function codesignArgs(identity, targetPath) {
   }
   args.push(targetPath)
   return args
+}
+
+function macSigningArgs(identity) {
+  const args = ['--force', '--sign', identity]
+  if (isForkDeveloperId) {
+    args.push('--keychain', forkSigningKeychain)
+  }
+  return args
+}
+
+async function macHelperSigningIdentity(packager, overrideIdentity) {
+  if (isForkMacRelease) {
+    return isForkDeveloperId ? forkSigningIdentity : '-'
+  }
+  const codeSigningInfo =
+    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
+      ? await packager.codeSigningInfo.value
+      : null
+  return (
+    overrideIdentity ??
+    process.env.CSC_NAME ??
+    findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
+    (isMacRelease ? null : '-')
+  )
 }
 
 function findInstalledMacSigningIdentity(keychainFile) {

@@ -1,5 +1,5 @@
 name: Fork Release
-run-name: Fork release ${{ inputs.version }} (${{ inputs.create_draft && 'draft' || 'validate' }})
+run-name: Fork release ${{ inputs.version }} (${{ inputs.create_draft && format('draft, {0}', inputs.macos_signing) || 'validate' }})
 
 on:
   workflow_dispatch:
@@ -12,6 +12,13 @@ on:
         description: Build the Apple Silicon installer and upload the verified release assets to a draft
         type: boolean
         default: false
+      macos_signing:
+        description: macOS draft signing (Developer ID requires Apple credentials in fork-release)
+        type: choice
+        options:
+          - ad-hoc
+          - developer-id
+        default: ad-hoc
 
 permissions:
   contents: read
@@ -22,7 +29,7 @@ concurrency:
 
 jobs:
   archive:
-    if: github.repository == 'thonra/orca' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' && github.ref == 'refs/heads/main'
     name: Validate and package source
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -35,6 +42,8 @@ jobs:
         id: version
         env:
           VERSION: ${{ inputs.version }}
+          CREATE_DRAFT: ${{ inputs.create_draft }}
+          MACOS_SIGNING: ${{ inputs.macos_signing }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -42,6 +51,16 @@ jobs:
             echo '::error::Use a fork version in the form X.Y.Z, for example 0.1.0.'
             exit 1
           fi
+          case "$MACOS_SIGNING" in
+            ad-hoc) ;;
+            developer-id)
+              if [[ "$CREATE_DRAFT" != true ]]; then
+                echo '::error::Developer ID signing requires create_draft=true.'
+                exit 1
+              fi
+              ;;
+            *) echo '::error::Unknown macOS signing mode.'; exit 1 ;;
+          esac
           upstream_sha=$(gh api "repos/$GH_REPO/compare/stablyai:main...$GITHUB_SHA?per_page=1" \
             --jq '.merge_base_commit.sha // ""')
           if [[ ! "$upstream_sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -84,9 +103,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  orcad_template:
-    if: inputs.create_draft
+  signing_preflight:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
+      github.ref == 'refs/heads/main' && inputs.create_draft && inputs.macos_signing == 'developer-id'
     needs: archive
+    name: Check Developer ID configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: fork-release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require all signing and notarization settings
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash config/scripts/desktop-distribution/macos/fork-mac-release-signing.sh preflight
+
+  orcad_template:
+    if: >-
+      !cancelled() && inputs.create_draft && needs.archive.result == 'success' &&
+      (inputs.macos_signing == 'ad-hoc' || needs.signing_preflight.result == 'success')
+    needs: [archive, signing_preflight]
     permissions:
       contents: read
       actions: read
@@ -95,16 +141,21 @@ jobs:
       ref: ${{ github.sha }}
 
   macos_arm64:
-    if: inputs.create_draft
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
+      github.ref == 'refs/heads/main' && inputs.create_draft
     needs: [archive, orcad_template]
     name: Build and verify Apple Silicon installer
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: ${{ inputs.macos_signing == 'developer-id' && 80 || 40 }}
+    environment: fork-release
+    outputs:
+      verified_signing: ${{ steps.verify.outputs.signing }}
     env:
       ORCA_FORK_MAC_RELEASE: '1'
       ORCA_BUILD_COMMIT: ${{ github.sha }}
       ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
-      CSC_NAME: '-'
+      ORCA_BACKGROUND_LAUNCH: '1'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -135,22 +186,60 @@ jobs:
           name: orcad-template
           path: out/orcad-template
 
-      - name: Package the app and disk image
+      - name: Prepare the packaging inputs
         run: |
           node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64
           pnpm run ensure:electron-runtime
+
+      - name: Package the ad hoc app and disk image
+        if: inputs.macos_signing == 'ad-hoc'
+        env:
+          CSC_NAME: '-'
+        run: |
           pnpm exec electron-builder --config config/electron-builder.config.cjs \
             --mac dmg --arm64 --publish never --config.directories.output="$RUNNER_TEMP/fork-release-build"
 
+      - name: Package and sign with Developer ID
+        if: inputs.macos_signing == 'developer-id'
+        env:
+          ORCA_FORK_MAC_SIGNING: developer-id
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: bash config/scripts/desktop-distribution/macos/fork-mac-release-signing.sh package
+
+      - name: Notarize and staple the signed disk image
+        if: inputs.macos_signing == 'developer-id'
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash config/scripts/desktop-distribution/macos/fork-mac-release-signing.sh notarize
+
       - name: Verify the installable app and checksum
+        id: verify
         env:
           TAG: ${{ needs.archive.outputs.tag }}
+          MACOS_SIGNING: ${{ inputs.macos_signing }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           dmg="$RUNNER_TEMP/fork-release-build/orca-macos-arm64.dmg"
+          signing_script=config/scripts/desktop-distribution/macos/fork-mac-release-signing.sh
+          if [[ "$MACOS_SIGNING" == developer-id ]]; then
+            bash "$signing_script" verify-dmg
+          fi
           hdiutil verify "$dmg"
           mount_dir=$(mktemp -d "$RUNNER_TEMP/fork-release-mount.XXXXXX")
           hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_dir" >/dev/null
-          trap 'hdiutil detach "$mount_dir" >/dev/null' EXIT
+          install_dir=
+          cleanup_install() {
+            hdiutil detach "$mount_dir" >/dev/null
+            if [[ -n "$install_dir" ]]; then
+              rm -rf "$install_dir"
+            fi
+          }
+          trap cleanup_install EXIT
 
           app="$mount_dir/Orca.app"
           resources_dir="$app/Contents/Resources"
@@ -160,7 +249,14 @@ jobs:
           test ! -e "$resources_dir/app-update.yml"
           node -e 'const build = require(process.argv[1]); if (build.commit !== process.env.GITHUB_SHA || build.architecture !== "arm64") throw new Error("Unexpected macOS build identity")' \
             "$resources_dir/orca-local-build.json"
-          codesign --verify --deep --strict "$app"
+          if [[ "$MACOS_SIGNING" == developer-id ]]; then
+            install_dir=$(mktemp -d "$RUNNER_TEMP/fork-release-install.XXXXXX")
+            ditto "$app" "$install_dir/Orca.app"
+            app="$install_dir/Orca.app"
+            bash "$signing_script" verify-app "$app"
+          else
+            codesign --verify --deep --strict "$app"
+          fi
           node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir="$app"
 
           asset_dir="$RUNNER_TEMP/fork-release-macos"
@@ -169,6 +265,7 @@ jobs:
           cd "$asset_dir"
           shasum -a 256 "$TAG-macos-arm64.dmg" > SHA256SUMS.macos
           shasum -a 256 --check SHA256SUMS.macos
+          printf 'signing=%s\n' "$MACOS_SIGNING" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -179,7 +276,10 @@ jobs:
           retention-days: 14
 
   draft:
-    if: inputs.create_draft
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
+      github.ref == 'refs/heads/main' && inputs.create_draft &&
+      needs.macos_arm64.outputs.verified_signing == inputs.macos_signing
     needs: [archive, macos_arm64]
     name: Prepare GitHub Release draft
     runs-on: ubuntu-24.04
@@ -214,6 +314,7 @@ jobs:
           TAG: ${{ needs.archive.outputs.tag }}
           ARCHIVE: ${{ needs.archive.outputs.archive }}
           UPSTREAM_SHA: ${{ needs.archive.outputs.upstream_sha }}
+          MACOS_SIGNING: ${{ needs.macos_arm64.outputs.verified_signing }}
         run: |
           version_prefix="f-$VERSION-"
           releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")
@@ -241,8 +342,13 @@ jobs:
           fi
 
           macos_installer="$TAG-macos-arm64.dmg"
-          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\n## Install on an Apple Silicon Mac\n\nQuit Orca, open `%s`, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location.\n\nThis build uses ad hoc signing and has no Apple notarization. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**. macOS may also ask again for Keychain access. Install future fork updates from GitHub Releases. [Apple instructions](https://support.apple.com/en-us/102445)\n\nThis release also contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s)\n' \
-            "$GITHUB_SHA" "$UPSTREAM_SHA" "$macos_installer" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")
+          if [[ "$MACOS_SIGNING" == developer-id ]]; then
+            signing_notes='This disk image and app are signed with Developer ID. Apple notarized the disk image and its ticket is stapled.'
+          else
+            signing_notes='This build uses ad hoc signing and has no Apple notarization. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**. [Apple instructions](https://support.apple.com/en-us/102445)'
+          fi
+          notes=$(printf 'Fork source commit `%s`. Integrated upstream commit `%s`.\n\n## Install on an Apple Silicon Mac\n\nQuit Orca, open `%s`, and drag `Orca.app` to Applications. Choose **Replace** to switch an existing installation to the fork. Your Orca profile stays in the same location.\n\n%s\n\nmacOS may ask again for Keychain access when the signing identity changes. Install future fork updates from GitHub Releases. This release also contains a source archive and SHA-256 checksums. [Build run](%s/%s/actions/runs/%s)\n' \
+            "$GITHUB_SHA" "$UPSTREAM_SHA" "$macos_installer" "$signing_notes" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID")
           draft_url=$(gh release create "$TAG" "$ARCHIVE" "$macos_installer" SHA256SUMS \
             --draft --target "$GITHUB_SHA" --title "$TAG" \
             --notes "$notes" "${notes_flags[@]}")
