@@ -6781,6 +6781,7 @@
           "defaultGroupName": "{{name}} 组",
           "create": "创建",
           "newGroupTitle": "新建项目组",
+          "newGroupDescription": "创建后可向组中添加项目。",
           "editTitle": "编辑项目组",
           "save": "保存",
           "pickFailed": "无法打开文件夹选择器。",

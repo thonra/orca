@@ -7761,6 +7761,7 @@
           "defaultGroupName": "{{name}} group",
           "create": "Create",
           "newGroupTitle": "New Group",
+          "newGroupDescription": "You can add projects after creating the group.",
           "editTitle": "Edit Group",
           "save": "Save",
           "pickFailed": "Could not open the folder picker.",
