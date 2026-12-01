@@ -177,13 +177,14 @@ describe('activity bar arrangement', () => {
       'bot-activity',
       'bot-connectors',
       'bot-chats',
-      'explorer'
+      'explorer',
+      'browser-tabs'
     ])
     expect(
       arrangeActivityItems(botItems, ['bot-chats', 'bot-activity', 'explorer']).map(
         (item) => item.id
       )
-    ).toEqual(['bot-chats', 'bot-activity', 'bot-connectors', 'explorer'])
+    ).toEqual(['bot-chats', 'bot-activity', 'bot-connectors', 'explorer', 'browser-tabs'])
   })
   it('keeps workspace and bot-page orders apart in both move sequences', () => {
     const workspaceIds = ['explorer', 'checks', 'source-control', 'plugin:test/panel']

@@ -29,7 +29,7 @@ export function getVisibleRightSidebarActivityItems(
     return items.filter((item) => item.botOnly)
   }
   if (isBot) {
-    // A bot's own tabs lead; Files comes last.
+    // A bot's own tabs lead, followed by the shared workspace panels.
     return [
       ...items.filter((item) => item.botOnly || item.botPageOnly),
       ...items.filter((item) => item.onBotPage)
