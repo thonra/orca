@@ -15,15 +15,15 @@ export function BotProjectGroupSetting({ bot }: { bot: BotRef }): React.JSX.Elem
     <SettingsInsetRow
       icon={<FolderTree />}
       title={t('bots.projectGroup.field', 'Project group')}
+      wrapEnd
+      endClassName="min-w-0 max-w-1/2 @max-[300px]/settings-view:max-w-full"
       end={
-        <div className="min-w-0 max-w-1/2">
-          <BotProjectGroupField
-            group={group ?? null}
-            hostId={bot.hostId}
-            canCreate={!controlsOff}
-            onChange={(next) => assign(bot, next)}
-          />
-        </div>
+        <BotProjectGroupField
+          group={group ?? null}
+          hostId={bot.hostId}
+          canCreate={!controlsOff}
+          onChange={(next) => assign(bot, next)}
+        />
       }
     />
   )

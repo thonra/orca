@@ -219,7 +219,7 @@ export function BotProjectGroupPicker({
             aria-label={searchLabel}
             onValueChange={setQuery}
           />
-          <CommandList className="max-h-[min(15rem,var(--radix-popover-content-available-height)-2rem)]">
+          <CommandList className="max-h-[min(17rem,var(--radix-popover-content-available-height)-2.5rem)]">
             {matchesFirst ? null : (
               <>
                 {fixedRows}
