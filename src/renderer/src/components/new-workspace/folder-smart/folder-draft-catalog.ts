@@ -34,15 +34,17 @@ export function folderDraftCatalog(
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   const used = new Set<string>()
+  const nextSuffix = new Map<string, number>()
   const takenNames = new Set(counts.keys())
   return repositories.map((repo) => {
     const name = labelKey(repo.displayName)
     let label = repo.displayName
     if ((counts.get(name) ?? 0) > 1) {
-      let number = 1
+      let number = nextSuffix.get(name) ?? 1
       do {
         label = `${repo.displayName} (${number++})`
       } while (used.has(labelKey(label)) || takenNames.has(labelKey(label)))
+      nextSuffix.set(name, number)
     }
     used.add(labelKey(label))
     return { ...repo, label }

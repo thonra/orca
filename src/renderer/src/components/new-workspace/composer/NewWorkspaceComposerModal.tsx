@@ -1,3 +1,4 @@
+import { FolderSmartComposerControl } from '../folder-smart/FolderSmartComposerControl'
 import { useComposerScreenSubmit } from './use-composer-screen-submit'
 import type { ComposerModalData } from './composer-modal-data'
 import { toast } from 'sonner'
@@ -121,17 +122,7 @@ function QuickTabBody({
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
-  const {
-    cardProps,
-    folderChildren,
-    composerRef,
-    onComposerNodeChange,
-    nameInputRef,
-    submitQuick,
-    createDisabled: formDisabled,
-    selectAddedProjectRepo,
-    selectAddedProjectGroup
-  } = useComposerState({
+  const composer = useComposerState({
     initialName: modalData.prefilledName ?? '',
     initialNote: modalData.recovery?.note,
     initialLinkedWorkItem: modalData.linkedWorkItem ?? null,
@@ -152,6 +143,18 @@ function QuickTabBody({
     ...(modalData.telemetrySource ? { telemetrySource: modalData.telemetrySource } : {}),
     enableIssueAutomation: modalData.enableIssueAutomation === true
   })
+  const {
+    cardProps,
+    folderChildren,
+    composerRef,
+    onComposerNodeChange,
+    nameInputRef,
+    submitQuick,
+    createDisabled: formDisabled,
+    selectAddedProjectRepo,
+    selectAddedProjectGroup
+  } = composer
+
   // Layer agent settings over the composer so edits retain the typed workspace/repo selection.
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false)
   const agentSettingsMounted = useLatchedOpen(agentSettingsOpen)
@@ -327,14 +330,17 @@ function QuickTabBody({
   return (
     <>
       <DialogHeader className="gap-1">
-        <DialogTitle className="text-base font-semibold">
-          {folderWorkspaceEntry || isFolderWorkspaceTarget
-            ? t(
-                'auto.components.sidebar.FolderWorkspaceComposerDialog.title',
-                'Create Folder Workspace'
-              )
-            : primaryActionLabel}
-        </DialogTitle>
+        <div className="flex min-w-0 items-center justify-between gap-3 pe-7">
+          <DialogTitle className="text-base font-semibold">
+            {folderWorkspaceEntry || isFolderWorkspaceTarget
+              ? t(
+                  'auto.components.sidebar.FolderWorkspaceComposerDialog.title',
+                  'Create Folder Workspace'
+                )
+              : primaryActionLabel}
+          </DialogTitle>
+          <FolderSmartComposerControl composer={composer} />
+        </div>
         <DialogDescription className="sr-only">
           {t(
             'components.newWorkspace.createDescription',

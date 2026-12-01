@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ArrowUp, Square, X } from 'lucide-react'
 import { DraftConversation } from './DraftConversation'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -24,6 +25,7 @@ export function DraftConversationPanel({
   onHide,
   onDiscard,
   discardLabel,
+  popup = false,
   sendDraft,
   placeholder,
   failureMessage,
@@ -47,6 +49,7 @@ export function DraftConversationPanel({
   onHide: () => void
   onDiscard: () => void
   discardLabel?: string
+  popup?: boolean
   sendDraft: (agent: DraftAgent, model?: string) => void
   placeholder: string
   failureMessage: string
@@ -96,7 +99,12 @@ export function DraftConversationPanel({
   return (
     <aside
       aria-labelledby={title}
-      className="min-w-0 space-y-3 border-t border-border pt-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0 scrollbar-sleek"
+      className={cn(
+        'min-w-0 space-y-3 scrollbar-sleek',
+        popup
+          ? 'p-3'
+          : 'border-t border-border pt-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0'
+      )}
     >
       <header className="flex items-center justify-between">
         <h2 id={title} className="text-sm font-medium">

@@ -12,7 +12,11 @@ import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-s
 type DraftTransport<Input extends object, Draft> = {
   generate: (
     request: DraftGenerationRequest & Input
-  ) => Promise<DraftGenerationFailure | { status: 'ready'; reply: string; draft: Draft | null }>
+  ) => Promise<
+    | DraftGenerationFailure
+    | { status: 'needs-context' }
+    | { status: 'ready'; reply: string; draft: Draft | null }
+  >
   cancel: (requestId: string) => Promise<void>
 }
 

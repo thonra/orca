@@ -6,7 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useCreationDraft } from '@/components/creation/use-creation-draft'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
 import type { DraftAgent } from '../../../../../shared/text-generation/draft-generation'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { FolderComposerSuggestions } from '@/hooks/composer-state/folder-children/folder-child-draft'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import {
   FOLDER_DRAFT_CHILD_LIMIT,
@@ -23,18 +23,11 @@ import {
   type FolderDraftRepository
 } from './folder-draft-catalog'
 
-type FolderDraftTarget = { projectGroupId: string; executionHostId: ExecutionHostId }
-
-type Review = {
-  target: FolderDraftTarget
+type Review = Pick<FolderComposerSuggestions, 'target' | 'apply'> & {
   repositories: readonly FolderDraftRepository[]
   children: readonly FolderDraftChild[]
   name: string
   context: string
-  apply: (
-    target: FolderDraftTarget,
-    patch: { name?: string; children: readonly FolderDraftChild[] }
-  ) => void
 }
 
 export function NewFolderSmart({ review }: { review: Review }) {
@@ -121,16 +114,17 @@ export function NewFolderSmart({ review }: { review: Review }) {
       <PopoverContent
         side="right"
         align="start"
-        sideOffset={24}
+        sideOffset={60}
         tone="solid"
         wheelScroll
-        className="w-80 max-w-[calc(100vw-2rem)] p-3 [&>aside]:border-0 [&>aside]:p-0"
+        className="w-80 max-w-[calc(100vw-2rem)]"
         aria-label={t('projectGroupDraft.open', 'Smart')}
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <DraftConversationPanel
           smart={smart}
+          popup
           placeholder={t('folderSmart.goal', 'What should this workspace contain?')}
           failureMessage={t(
             'folderSmart.failed',
