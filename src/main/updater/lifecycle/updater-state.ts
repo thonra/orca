@@ -10,8 +10,7 @@ import type {
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { PrimaryEventSuppression, UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
-
-declare const ORCA_FORK_MAC_RELEASE: boolean
+import { getForkMacUpdateVersion, isPackagedForkMacRelease } from '../fork-mac-update-version'
 
 export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
@@ -63,13 +62,25 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
+  private forkMacVersion: string | null | undefined
+
   protected get isForkMacRelease(): boolean {
-    return (
-      process.platform === 'darwin' &&
-      app.isPackaged &&
-      typeof ORCA_FORK_MAC_RELEASE === 'boolean' &&
-      ORCA_FORK_MAC_RELEASE
-    )
+    return isPackagedForkMacRelease()
+  }
+
+  protected get forkMacUpdateVersion(): string | null {
+    if (this.forkMacVersion === undefined) {
+      this.forkMacVersion = getForkMacUpdateVersion()
+    }
+    return this.forkMacVersion
+  }
+
+  protected get canUsePackagedUpdater(): boolean {
+    return app.isPackaged && (!this.isForkMacRelease || this.forkMacUpdateVersion !== null)
+  }
+
+  protected get updateVersion(): string {
+    return this.forkMacUpdateVersion ?? app.getVersion()
   }
 
   protected getMainWindow: () => BrowserWindow | null = () => null
@@ -85,6 +96,7 @@ export abstract class UpdaterState {
   protected automaticDownloadVersion: string | null = null
   protected getAutomaticUpdates: (() => boolean) | null = null
   protected availableReleaseUrl: string | null = null
+  protected forkUpdateReleaseUrl: string | null = null
   protected pendingCheckFailureKey: string | null = null
   protected pendingCheckFailurePromise: Promise<void> | null = null
   protected autoUpdateCheckTimer: ReturnType<typeof setTimeout> | null = null

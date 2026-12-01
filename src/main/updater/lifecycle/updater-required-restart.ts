@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import type { UpdateStatus } from '../../../shared/updater/update-status-types'
 import type { UpdateInstallTrigger } from './updater-state'
 import type { TeamUpdateRestartScope } from './team-update-restart-record'
@@ -83,7 +82,7 @@ export abstract class UpdaterRequiredRestart extends UpdaterRemoteStatus {
   protected publishRequiredDownload(status: Extract<UpdateStatus, { state: 'downloaded' }>): void {
     this.lastTeamDownload = status.version
     this.sendStatus({ ...status, ...this.requiredUpdateStatusFields() })
-    void this.teamRestart.verified(status.version, app.getVersion()).catch((error) => {
+    void this.teamRestart.verified(status.version, this.updateVersion).catch((error) => {
       console.warn('[updater] Could not save team restart state:', error)
     })
   }

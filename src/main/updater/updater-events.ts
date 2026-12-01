@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import {
   isMacInstallerReady,
   registerMacUpdaterEvents,
@@ -23,6 +22,7 @@ const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
 
 export function registerAutoUpdaterHandlers({
   autoUpdater,
+  currentVersion,
   clearBackgroundCheckLaunchPending,
   clearAvailableUpdateContext,
   consumeMissingManifestPrereleaseFallbackResult,
@@ -108,7 +108,7 @@ export function registerAutoUpdaterHandlers({
     if (
       !isLocalBuildCheck() &&
       !isPinnedBuildCheck() &&
-      compareVersions(info.version, app.getVersion()) <= 0
+      compareVersions(info.version, currentVersion) <= 0
     ) {
       clearAvailableUpdateContext()
       if (missingManifestFallback || publishingWindowLastGoodCheck) {
@@ -135,10 +135,11 @@ export function registerAutoUpdaterHandlers({
     markUpdateAvailableEventPending(attemptId)
     void (async () => {
       try {
+        const releaseUrl = getKnownReleaseUrl() ?? null
         const changelog =
-          isLocalBuildCheck() || isPinnedBuildCheck()
+          isLocalBuildCheck() || isPinnedBuildCheck() || releaseUrl
             ? null
-            : await fetchChangelog(info.version, app.getVersion()).catch(() => null)
+            : await fetchChangelog(info.version, currentVersion).catch(() => null)
 
         if (!isActiveUpdateCheckAttempt(attemptId)) {
           return
@@ -149,7 +150,7 @@ export function registerAutoUpdaterHandlers({
 
         // A concurrent error during the fetch must not leave stale available state.
         setAvailableVersion(info.version)
-        setAvailableReleaseUrl(null)
+        setAvailableReleaseUrl(releaseUrl)
         // Dev jumps must not suppress real background checks by persisting lastUpdateCheckAt.
         if (!isLocalBuildCheck() && !isPinnedBuildCheck()) {
           if (missingManifestFallback || publishingWindowLastGoodCheck) {
@@ -167,6 +168,7 @@ export function registerAutoUpdaterHandlers({
           getRetainedLinuxPackageManualInstallStatus() ?? {
             state: 'available',
             version: info.version,
+            ...(releaseUrl ? { releaseUrl } : {}),
             changelog,
             // Tell clients this host cannot self-update before offering a download.
             ...(isExternallyManagedLinuxInstall() ? { externallyManaged: true } : {})
@@ -212,7 +214,7 @@ export function registerAutoUpdaterHandlers({
         }
       }
     }
-    const unsupportedSystemUpdate = getUnsupportedSystemUpdate(info, app.getVersion())
+    const unsupportedSystemUpdate = getUnsupportedSystemUpdate(info, currentVersion)
     // Preserve manual-install recovery when a recheck finds no newer release.
     sendStatus(
       retainedStatus ?? {
@@ -251,7 +253,7 @@ export function registerAutoUpdaterHandlers({
     if (
       !isLocalBuildCheck() &&
       !isPinnedBuildCheck() &&
-      compareVersions(info.version, app.getVersion()) <= 0
+      compareVersions(info.version, currentVersion) <= 0
     ) {
       clearAvailableUpdateContext()
       linuxPackageRecovery.clearTrackedLinuxPackageArtifact()

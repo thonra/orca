@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import { releaseSessionsForInstaller } from './updater-installer-session-release'
 import { withUpdaterSpan } from '../../observability/instrumentation'
 import { runWithLaunchPath } from '../../startup/shell-environment/hydrate-shell-path'
@@ -22,7 +21,7 @@ import { requiresTeamRelease } from '../releases/updater-release-policy'
 export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight {
   protected isRequiredTeamUpdate(version: string): boolean {
     return (
-      requiresTeamRelease(this.getTeamUpdatePolicy?.(), app.getVersion(), version) &&
+      requiresTeamRelease(this.getTeamUpdatePolicy?.(), this.updateVersion, version) &&
       this.allowsCurrentTeamUpdate(version)
     )
   }

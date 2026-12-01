@@ -129,6 +129,13 @@ const isMacRelease = process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMa
 const isForkMacRelease = process.env.ORCA_FORK_MAC_RELEASE === '1'
 const forkMacSigning = process.env.ORCA_FORK_MAC_SIGNING ?? 'ad-hoc'
 const isForkDeveloperId = forkMacSigning === 'developer-id'
+const forkMacVersion = process.env.ORCA_FORK_MAC_VERSION ?? ''
+const forkMacUpdateConfig = [
+  'provider: generic',
+  'url: https://github.com/thonra/orca/releases/download',
+  'updaterCacheDirName: thonra-orca-updater',
+  ''
+].join('\n')
 const needsDeveloperId = isMacRelease || isForkDeveloperId
 const forkSigningIdentity = process.env.CSC_NAME
 const forkSigningKeychain = process.env.CSC_KEYCHAIN
@@ -149,6 +156,13 @@ if (
 }
 if (isForkMacRelease && (isMacRelease || isWinDevChannel)) {
   throw new Error('A fork Mac release cannot use an official release channel')
+}
+if (
+  isForkDeveloperId &&
+  (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(forkMacVersion) ||
+    require('semver').valid(forkMacVersion) !== forkMacVersion)
+) {
+  throw new Error('Fork Developer ID packaging requires ORCA_FORK_MAC_VERSION in X.Y.Z form')
 }
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
 const localBuildVersion =
@@ -514,8 +528,18 @@ module.exports = {
       writeFileSync(join(resourcesDir, 'package-type'), 'AppImage')
     }
     if (context.electronPlatformName === 'darwin') {
+      const architecture = macSliceArch(context.arch, 'local-build compatibility')
       if (isForkMacRelease) {
-        writeFileSync(join(resourcesDir, 'fork-mac-release'), 'manual\n')
+        if (isForkDeveloperId && architecture !== 'arm64') {
+          throw new Error('Fork Developer ID updates require an arm64 package')
+        }
+        writeFileSync(
+          join(resourcesDir, 'fork-mac-release'),
+          isForkDeveloperId ? `developer-id:${forkMacVersion}\n` : 'manual\n'
+        )
+        if (isForkDeveloperId) {
+          writeFileSync(join(resourcesDir, 'app-update.yml'), forkMacUpdateConfig)
+        }
       }
       applyMacHelperFolderUsageDescriptions(
         join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`),
@@ -532,7 +556,6 @@ module.exports = {
         ),
         context.packager.appInfo.id
       )
-      const architecture = macSliceArch(context.arch, 'local-build compatibility')
       const schedulingAddon = buildMacShipItScheduling(resourcesDir, architecture)
       await signMacStandaloneHelper(schedulingAddon, 'ShipIt scheduling', context.packager)
       const menuDeadKeyAddon = buildMacNativeAddon(

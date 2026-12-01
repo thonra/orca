@@ -91,7 +91,7 @@ export type UpdateStatus = (
       state: 'available'
       version: string
       activeNudgeId?: string
-      // Kept for Settings release-link fallback; the current update-available handler does not populate it.
+      // Concrete release page when the update version alone cannot identify its published tag.
       releaseUrl?: string
       // Main always sets this: null means fetch failure/missing version, object enables rich mode. Avoid an undefined third state.
       changelog: ChangelogData | null

@@ -7,7 +7,7 @@ import { isMacInstallerReady } from '../mac-install/updater-mac-install'
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected getAutoUpdater(): ElectronAutoUpdater {
     if (!this.autoUpdater) {
-      this.autoUpdater = loadElectronAutoUpdater()
+      this.autoUpdater = loadElectronAutoUpdater(this.forkMacUpdateVersion ?? undefined)
     }
     return this.autoUpdater
   }
@@ -33,7 +33,7 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
     this.isPinnedBuildActive = false
     if (this.autoUpdater) {
       this.autoUpdater.allowDowngrade = false
-      this.autoUpdater.disableDifferentialDownload = false
+      this.autoUpdater.disableDifferentialDownload = this.isForkMacRelease
       // Pinned jumps enable prereleases; restore the routine channel or future checks silently opt into RC.
       this.autoUpdater.allowPrerelease = this.includePrereleaseActive
     }
@@ -76,7 +76,7 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
   }
 
   protected getPersistedPendingUpdateNudgeId(): string | null {
-    return this._getPendingUpdateNudgeId?.() ?? null
+    return this.isForkMacRelease ? null : (this._getPendingUpdateNudgeId?.() ?? null)
   }
 
   protected decorateStatusWithActiveNudge(status: UpdateStatus): UpdateStatus {

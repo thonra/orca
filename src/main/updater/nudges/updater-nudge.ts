@@ -4,8 +4,16 @@ import { NUDGE_ACTIVATION_COOLDOWN_MS, NUDGE_POLL_INTERVAL_MS } from '../lifecyc
 import { UpdaterBuildSelection } from '../releases/updater-build-selection'
 
 export abstract class UpdaterNudge extends UpdaterBuildSelection {
+  protected startUpdateNudgeChecks(): void {
+    if (this.isForkMacRelease) {
+      return
+    }
+    void this.checkForUpdateNudge()
+    this.scheduleUpdateNudgeCheck()
+  }
+
   protected async checkForUpdateNudge(): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || this.isForkMacRelease) {
       return
     }
     if (this.nudgeCheckInFlight) {
@@ -46,7 +54,7 @@ export abstract class UpdaterNudge extends UpdaterBuildSelection {
     }
   }
 
-  protected scheduleUpdateNudgeCheck(): void {
+  private scheduleUpdateNudgeCheck(): void {
     if (this.nudgeCheckTimer) {
       clearTimeout(this.nudgeCheckTimer)
     }
@@ -57,7 +65,7 @@ export abstract class UpdaterNudge extends UpdaterBuildSelection {
   }
 
   protected dismissNudge(): void {
-    const pendingId = this.activeUpdateNudgeId ?? this._getPendingUpdateNudgeId?.() ?? null
+    const pendingId = this.activeUpdateNudgeId ?? this.getPersistedPendingUpdateNudgeId()
     if (pendingId) {
       this._setDismissedUpdateNudgeId?.(pendingId)
       this.clearPendingUpdateNudge()

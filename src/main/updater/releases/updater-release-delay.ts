@@ -27,13 +27,13 @@ export function isReleaseOldEnough(entry: DatedReleaseTag, cutoff: number): bool
   return entry.releasedAt !== null && entry.releasedAt <= cutoff
 }
 
-export function applyReleaseDelay(
-  candidates: DatedReleaseTag[],
+export function applyReleaseDelay<T extends DatedReleaseTag>(
+  candidates: T[],
   allTags: DatedReleaseTag[],
   currentVersion: string,
   minReleaseAgeMs: number,
   now: number
-): { eligible: DatedReleaseTag[]; releaseDelay: ReleaseDelayResult } {
+): { eligible: T[]; releaseDelay: ReleaseDelayResult } {
   const cutoff = now - minReleaseAgeMs
   const isOldEnough = (entry: DatedReleaseTag): boolean => isReleaseOldEnough(entry, cutoff)
   const held = candidates.find(

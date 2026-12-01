@@ -1,4 +1,3 @@
-import { app } from 'electron'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
@@ -19,8 +18,22 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     ) {
       return
     }
-    if (!app.isPackaged || this.isForkMacRelease) {
+    if (!this.canUsePackagedUpdater) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
+      return
+    }
+    if (
+      this.isForkMacRelease &&
+      (options?.localBuild ||
+        options?.targetTag ||
+        options?.includePrerelease ||
+        options?.includePerfPrerelease)
+    ) {
+      this.sendStatus({
+        state: 'error',
+        message: 'This fork supports updates from its stable release line only.',
+        userInitiated: true
+      })
       return
     }
     const team = this.getTeamUpdatePolicy?.()

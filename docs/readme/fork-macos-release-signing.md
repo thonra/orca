@@ -1,6 +1,13 @@
 # Sign a fork macOS release
 
-Fork Release distributes an Apple Silicon DMG directly through GitHub Releases. The `developer-id` option signs the app and its bundled code with hardened runtime, signs the assembled DMG, and submits that DMG to Apple once. After Apple accepts it, the workflow staples the ticket, checks the signature and Gatekeeper, and runs a CLI smoke check on a copy of the app. It then hashes and uploads the DMG with the source archive to a draft for manual publication. [Apple distribution packaging](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) · [electron-builder 26 signing](https://www.electron.build/v26/docs/features/code-signing/)
+Fork Release distributes an Apple Silicon DMG through GitHub Releases. The `developer-id` option signs the app and bundled code with hardened runtime, signs the assembled DMG, and submits the DMG to Apple once. After acceptance, the workflow staples the DMG and copies its app to a writable directory for the CLI smoke check. It staples the accepted submission's nested app ticket to that copy, creates the updater ZIP, and independently verifies the extracted app's ticket, signing team, code hash, architecture, bundle ID, and source commit. It generates `latest-mac.yml` and `SHA256SUMS` from the final assets and uploads them with the DMG, ZIP, and source archive to a draft for manual publication. [Apple distribution packaging](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) · [electron-builder 26 signing](https://www.electron.build/v26/docs/features/code-signing/)
+
+## Update compatibility
+
+- Install the first updater-enabled Developer ID build from its DMG. Fork 0.9.1 and ad hoc builds use DMG replacement. Keep the Developer ID Team and bundle identifier `com.stablyai.orca` across releases so ShipIt can verify and replace the installed app while retaining its profile.
+- Give each release a higher fork `X.Y.Z`. The updater compares that version and reads only the validated manifest and arm64 ZIP for a published `f-X.Y.Z-<12 hex>` tag in `thonra/orca`. A partially uploaded or invalid update is retried without switching release repositories. The ZIP download cache uses `thonra-orca-updater`.
+- Electron package metadata, bundle marketing version, plugin engine, CLI, and daemon retain the embedded upstream compatibility version. The Electron-backed MacUpdater adapter supplies the fork version for update ordering. The local electron-updater patch enables its normal HTTP executor for this adapter. Review that patch when updating the dependency.
+- Local automatic-update and delay settings apply. Team stable-channel, force-update, and delay settings apply. A team RC channel or minimum version requires an upstream release policy and blocks the fork check. Fork builds use stable checks without upstream nudges, emergency floors, pinned builds, or local build switching.
 
 ## Set up the owner's Apple account
 
@@ -38,6 +45,8 @@ On the Mac holding the files, `base64 -i DeveloperID.p12 | tr -d '\n' | pbcopy` 
    ```
 
 3. Install the downloaded app on the test Mac and launch it normally. Check `codesign --verify --deep --strict /Applications/Orca.app` and `spctl --assess --type execute --verbose=2 /Applications/Orca.app`. Exercise a terminal session. An existing installation may ask again for Keychain or privacy permissions when its signing team changes. Publish only after reviewing the target commit, assets, release notes, and rehearsal results. [Apple distribution testing](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+
+4. Rehearse an in-place update with two updater-enabled versions signed by the same Team on an isolated Mac. The normal update check sees published releases. Use a controlled feed fixture for unpublished assets. Install the older DMG, download the newer update, restart through Orca, and confirm the fork version advanced and the same profile reopened. DMG smoke tests and draft artifact checks cover the bundle through extraction. ShipIt staging, replacement, and relaunch require the signed pair.
 
 The older local arm64 fallback produced an explicitly ad hoc release when hosted qualification had no runner. A Developer ID run requires the Actions-built, signed and stapled DMG. If hosted arm64 qualification is unavailable, wait for or retry the hosted job. For an intentional legacy release, the `ad-hoc` option records its signing status in the draft notes. [Previous local build provenance](https://github.com/thonra/orca/releases/tag/f-0.9.0-51f7e1121301)
 

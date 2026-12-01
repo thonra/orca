@@ -234,6 +234,12 @@ export const electronViteConfig: UserConfig = {
       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
       ORCA_FORK_MAC_RELEASE: JSON.stringify(process.env.ORCA_FORK_MAC_RELEASE === '1'),
+      ORCA_FORK_MAC_UPDATE_VERSION: JSON.stringify(
+        process.env.ORCA_FORK_MAC_RELEASE === '1' &&
+          process.env.ORCA_FORK_MAC_SIGNING === 'developer-id'
+          ? (process.env.ORCA_FORK_MAC_VERSION ?? null)
+          : null
+      ),
       ...DARK_BUILD_DEFINES
     },
     // @xterm/headless declares exports:null; point Vite directly at its published CJS main to permit inlining.
@@ -257,6 +263,7 @@ export const electronViteConfig: UserConfig = {
     cacheDir: resolve('.cache/vite/renderer'),
     define: {
       ORCA_BUILD_COMMIT: ORCA_BUILD_COMMIT_LITERAL,
+      ORCA_FORK_MAC_RELEASE: JSON.stringify(process.env.ORCA_FORK_MAC_RELEASE === '1'),
       ...DARK_BUILD_DEFINES
     },
     resolve: {

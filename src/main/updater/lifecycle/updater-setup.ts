@@ -171,7 +171,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       this.sendErrorStatus(`The server update did not complete: ${serveHandoffFailure}`, true)
     }
 
-    if (!app.isPackaged || this.isForkMacRelease) {
+    if (!this.canUsePackagedUpdater) {
       return
     }
 
@@ -181,7 +181,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     autoUpdater.autoDownload = false
     if (this.activeUpdateSource === 'release') {
       autoUpdater.allowDowngrade = false
-      autoUpdater.disableDifferentialDownload = false
+      autoUpdater.disableDifferentialDownload = this.isForkMacRelease
     }
     // Implicit quit install requires interactive mode and an explicit non-root/AppImage marker; serve requires handoff.
     this.implicitInstallOnQuit =
@@ -202,7 +202,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     }
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
-    if (this.activeUpdateSource === 'release') {
+    if (this.activeUpdateSource === 'release' && !this.isForkMacRelease) {
       autoUpdater.setFeedURL(
         getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
       )
@@ -235,6 +235,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
 
     registerAutoUpdaterHandlers({
       autoUpdater,
+      currentVersion: this.updateVersion,
       clearBackgroundCheckLaunchPending: () => this.clearBackgroundCheckLaunchPending(),
       clearAvailableUpdateContext: () => this.clearAvailableUpdateContext(),
       consumeMissingManifestPrereleaseFallbackResult: () =>
@@ -298,8 +299,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       }
     })
 
-    void this.checkForUpdateNudge()
-    this.scheduleUpdateNudgeCheck()
+    this.startUpdateNudgeChecks()
 
     const checkDailyOnWake = () => {
       void this.checkForUpdateNudge()
@@ -326,7 +326,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     if (
       msSinceLastCheck >= AUTO_UPDATE_CHECK_INTERVAL_MS ||
       previousPolicy?.forceUpdates ||
-      requiredMinimumVersion(previousPolicy, app.getVersion())
+      requiredMinimumVersion(previousPolicy, this.updateVersion)
     ) {
       this.runBackgroundUpdateCheck()
       this.scheduleAutomaticUpdateCheck(AUTO_UPDATE_CHECK_INTERVAL_MS)
