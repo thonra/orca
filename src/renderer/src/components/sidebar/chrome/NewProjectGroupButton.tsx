@@ -9,17 +9,16 @@ import { useAppStore } from '@/store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { resolveVisibleWorkspaceHostIds } from '../../../../../shared/workspace-view/workspace-host-visibility'
 import {
-  getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 
-const LazyProjectGroupNameDialog = lazyWithRetry(
+const LazyNewProjectGroupDialog = lazyWithRetry(
   () =>
-    import('../worktree-list/rows/ProjectGroupNameDialog').then((module) => ({
-      default: module.ProjectGroupNameDialog
+    import('./NewProjectGroupDialog').then((module) => ({
+      default: module.NewProjectGroupDialog
     })),
   { reloadKey: 'new-project-group-name-dialog' }
 )
@@ -53,38 +52,6 @@ export function NewProjectGroupButton(): React.JSX.Element {
     )
   }
 
-  const createGroup = async (
-    name: string,
-    defaultWorkingDirectory: string | null
-  ): Promise<void> => {
-    if (!hostId) {
-      return
-    }
-    const group = await useAppStore
-      .getState()
-      .createProjectGroup(name, hostId, defaultWorkingDirectory ?? undefined, {
-        throwOnError: true
-      })
-    if (!group) {
-      throw new Error('project_group_save_unconfirmed')
-    }
-    const state = useAppStore.getState()
-    const shown = resolveVisibleWorkspaceHostIds(
-      state.visibleWorkspaceHostIds,
-      state.workspaceHostScope
-    )
-    const groupHost = getRepoExecutionHostId(group)
-    if (shown && !shown.includes(groupHost)) {
-      state.setVisibleWorkspaceHostIds([...shown, groupHost])
-    }
-    if (state.groupBy !== 'repo') {
-      state.setGroupBy('repo')
-    }
-    if (state.sidebarBody === 'agents') {
-      state.setSidebarBody('workspaces')
-    }
-  }
-
   return (
     <>
       <Tooltip>
@@ -108,22 +75,13 @@ export function NewProjectGroupButton(): React.JSX.Element {
       </Tooltip>
       {hostId ? (
         <Suspense fallback={null}>
-          <LazyProjectGroupNameDialog
-            open
-            title={t('auto.components.sidebar.ProjectGroupNameDialog.newGroupTitle', 'New Group')}
-            description={t(
-              'auto.components.sidebar.ProjectGroupNameDialog.newGroupDescription',
-              'You can add projects after creating the group.'
-            )}
-            initialName=""
-            workingDirectory={{ initialPath: '', hostId }}
-            confirmLabel={t('auto.components.sidebar.ProjectGroupNameDialog.create', 'Create')}
+          <LazyNewProjectGroupDialog
+            hostId={hostId}
             onOpenChange={(open) => {
               if (!open) {
                 setHostId(null)
               }
             }}
-            onSubmit={createGroup}
           />
         </Suspense>
       ) : null}

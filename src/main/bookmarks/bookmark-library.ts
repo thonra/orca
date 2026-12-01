@@ -166,6 +166,7 @@ function applyMutation(
       }
       return
     case 'describe':
+    case 'initializeGroupInfo':
     case 'savePage':
     case 'saveReference':
     case 'reviewLink':
@@ -183,6 +184,21 @@ function applyMutation(
   }
   const wasNew = !library.information.includes(info)
   switch (mutation.type) {
+    case 'initializeGroupInfo': {
+      if (info.initializedFromDraft) {
+        return
+      }
+      info.description ||= mutation.description
+      const urls = new Set(info.links.map((link) => scopedBookmarkPage(library, link)?.url))
+      for (const page of mutation.links) {
+        if (!urls.has(page.url)) {
+          info.links.push({ ...page, id: randomUUID(), kind: 'page', purpose: '', origin })
+          urls.add(page.url)
+        }
+      }
+      info.initializedFromDraft = true
+      break
+    }
     case 'describe':
       info.description = mutation.description
       break

@@ -20,6 +20,14 @@ import { getRepoExecutionHostId } from '../../../../shared/execution-host/execut
 import type { ProjectRemovalFailure, RepoSlice } from '../repos/repo-state'
 import { applyProjectGroupDeleteCascade } from './project-group-removal-state'
 import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
+import { PROJECT_GROUP_CREATE_ID_RUNTIME_CAPABILITY } from '../../../../shared/project/groups/project-group-order-capability'
+
+export type ProjectGroupCreateOptions = {
+  throwOnError?: boolean
+  creationId?: string
+  expectedEnvironmentRuntimeId?: string
+  expectedEnvironmentPairingRevision?: number
+}
 
 export function createProjectGroupMutationActions(
   set: Parameters<StateCreator<AppState>>[0],
@@ -40,11 +48,22 @@ export function createProjectGroupMutationActions(
         if (!target) {
           return null
         }
+        const creationId = options?.creationId
         const args = {
           name,
           createdFrom: 'manual' as const,
+          ...(creationId ? { creationId } : {}),
           ...(defaultWorkingDirectory === undefined ? {} : { defaultWorkingDirectory })
         }
+        const rpcOptions = projectGroupMutationRpcOptions(
+          args,
+          defaultWorkingDirectory !== undefined
+        )
+        const alreadyListed =
+          creationId &&
+          get().projectGroups.some((entry) =>
+            projectGroupMatchesOwnerHost(entry, creationId, hostId)
+          )
         const group =
           target.kind === 'local'
             ? await window.api.projectGroups.create(args)
@@ -53,10 +72,32 @@ export function createProjectGroupMutationActions(
                   target,
                   'projectGroup.create',
                   args,
-                  projectGroupMutationRpcOptions(args, defaultWorkingDirectory !== undefined)
+                  creationId
+                    ? {
+                        ...rpcOptions,
+                        expectedEnvironmentRuntimeId: options?.expectedEnvironmentRuntimeId,
+                        expectedEnvironmentPairingRevision:
+                          options?.expectedEnvironmentPairingRevision,
+                        paramsForStatus: (status) => {
+                          if (
+                            !status?.capabilities?.includes(
+                              PROJECT_GROUP_CREATE_ID_RUNTIME_CAPABILITY
+                            )
+                          ) {
+                            throw new Error('project_group_draft_host_unsupported')
+                          }
+                          return rpcOptions.paramsForStatus?.(status) ?? args
+                        }
+                      }
+                    : rpcOptions
                 )
               ).group
-        const orderedGroup = await initializeNewRootProjectGroupOrder(target, group, get())
+        if (creationId && group.id !== creationId) {
+          throw new Error('project_group_save_unconfirmed')
+        }
+        const orderedGroup = alreadyListed
+          ? group
+          : await initializeNewRootProjectGroupOrder(target, group, get())
         const ownedGroup = adoptFromEndpoint(target, { kind: 'projectGroup', row: orderedGroup })
         const ownerHostId = getRepoExecutionHostId(ownedGroup)
         set((s) => {

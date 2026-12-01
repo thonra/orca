@@ -4,6 +4,28 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { closeTestStores, createStore, testState } from '../persistence-test-harness'
 
+it('replays a confirmed group creation by its request ID after reload', async () => {
+  testState.dir = mkdtempSync(join(tmpdir(), 'orca-group-create-replay-'))
+  try {
+    const input = {
+      name: 'Release work',
+      createdFrom: 'manual' as const,
+      creationId: '3d37a67f-fef1-428c-8206-93a5e22ae514'
+    }
+    const store = createStore()
+    const group = store.createProjectGroup(input)
+    await store.flushPendingOrThrowAsync()
+    await closeTestStores()
+
+    const restarted = createStore()
+    expect(restarted.createProjectGroup(input)).toEqual(group)
+    expect(restarted.getProjectGroups().map(({ id }) => id)).toEqual([input.creationId])
+  } finally {
+    await closeTestStores()
+    rmSync(testState.dir, { recursive: true, force: true })
+  }
+})
+
 it('persists the group default without moving the import root or existing folder workspaces', async () => {
   testState.dir = mkdtempSync(join(tmpdir(), 'orca-group-default-directory-'))
   try {

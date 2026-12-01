@@ -7541,7 +7541,6 @@
           "defaultGroupName": "{{name}} 群組",
           "create": "建立",
           "newGroupTitle": "新增專案群組",
-          "newGroupDescription": "建立後可將專案加入群組。",
           "editTitle": "編輯專案群組",
           "save": "儲存",
           "pickFailed": "無法開啟資料夾選擇器。",

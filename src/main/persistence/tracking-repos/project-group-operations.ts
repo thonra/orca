@@ -82,12 +82,17 @@ export class ProjectGroupPersistenceOperations {
 
   createProjectGroup(input: {
     name: string
+    creationId?: string
     parentPath?: string | null
     defaultWorkingDirectory?: string | null
     connectionId?: string | null
     parentGroupId?: string | null
     createdFrom: ProjectGroup['createdFrom']
   }): ProjectGroup {
+    const existing = input.creationId && this.getProjectGroup(input.creationId)
+    if (existing) {
+      return existing
+    }
     let maxOrder = -1
     // Large persisted lists can exceed spread argument limits.
     for (const existingGroup of this.state.projectGroups ?? []) {

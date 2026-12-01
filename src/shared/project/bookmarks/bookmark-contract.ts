@@ -105,6 +105,7 @@ const information = lazyZodSchema(() =>
   z.object({
     scope: bookmarkScopeSchema,
     description: bookmarkDescription,
+    initializedFromDraft: z.literal(true).optional(),
     links: z.discriminatedUnion('kind', [scopedPage, scopedReference]).array(),
     slack: slackReference.array()
   })
@@ -132,6 +133,12 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
     z.object({ type: z.literal('deleteGlobal'), id }),
     z.object({ type: z.literal('saveFolder'), name: bookmarkTitle, id: id.optional() }),
     z.object({ type: z.literal('deleteFolder'), id }),
+    z.object({
+      type: z.literal('initializeGroupInfo'),
+      scope: z.object({ kind: z.literal('group'), id }),
+      description: bookmarkDescription,
+      links: bookmarkPageSchema.array()
+    }),
     z.object({
       type: z.literal('describe'),
       scope: bookmarkScopeSchema,
