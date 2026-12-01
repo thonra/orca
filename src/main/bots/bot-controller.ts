@@ -3,14 +3,15 @@ import {
   type BotStore,
   persistBotStore,
   requireBotStore,
-  requireStoredBot
+  requireStoredBot,
+  saveNewBot
 } from './bot-controller-store'
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
 import { type Bot, botFolderName } from '../../shared/bot-types'
-import { assertBotNameFree, freeBotName } from './bot-free-name'
+import { assertBotNameFree } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
 import { type BotRosterEntry, botRosterFields, soulSpecialty } from '../../shared/bot-roster'
 import {
@@ -149,9 +150,11 @@ export class BotController {
   create(input: BotCreateParams, origin?: BotOrigin): Promise<Bot> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
-      const bot = await this.makeBot(store, input, origin)
-      store.saveBot(bot)
-      await persistBotStore(store)
+      const bot = await saveNewBot(
+        store,
+        () => this.makeBot(store, input, origin),
+        origin?.presetTeam
+      )
       this.deps.notifyBotsWritten(true)
       return bot
     })
@@ -171,25 +174,22 @@ export class BotController {
   private async makeBot(
     store: BotStore,
     input: BotCreateParams,
-    origin: BotOrigin = {}
+    { soul, ...origin }: BotOrigin = {}
   ): Promise<Bot> {
-    const name = freeBotName(store.getBots(), input.name)
-    const draft = { ...newBotRecord({ ...input, name }, Date.now()), ...origin }
+    const { filesystem } = this.deps
+    const draft = newBotRecord(input, Date.now(), origin, store.getBots())
+    const initialSoul =
+      soul ?? input.smart?.soul ?? (input.seed && proposalSoul(draft.name, input.seed))
     const bot: Bot = {
       ...draft,
       ...(await makeBotsHome(
         this.deps,
         store,
-        templateBotFolderName(name, botTemplate(origin.templateId), input.templateNameShown),
-        name,
+        templateBotFolderName(draft.name, botTemplate(origin.templateId), input.templateNameShown),
+        draft.name,
         draft.agent,
         (path, folder) =>
-          writeBotHome(
-            this.deps.filesystem,
-            path,
-            { ...draft, folder, folderWorkspaceId: '' },
-            input.smart?.soul ?? (input.seed ? proposalSoul(name, input.seed) : undefined)
-          )
+          writeBotHome(filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, initialSoul)
       ))
     }
     const reply = input.importFrom?.reply?.trim()

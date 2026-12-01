@@ -28,6 +28,7 @@ export function BotProjectGroupPicker({
   value,
   onChange,
   sidebar = false,
+  required = false,
   disabled,
   triggerRef,
   onCreate
@@ -35,6 +36,7 @@ export function BotProjectGroupPicker({
   value: BotProjectGroupFilter
   onChange: (value: BotProjectGroupFilter) => void
   sidebar?: boolean
+  required?: boolean
   disabled?: boolean
   triggerRef?: Ref<HTMLButtonElement>
   onCreate?: () => void
@@ -115,10 +117,12 @@ export function BotProjectGroupPicker({
   const all: GroupOption = { key: 'all', label: t('bots.projectGroup.all', 'All'), value: 'all' }
   const ungrouped: GroupOption = {
     key: 'default',
-    label: t('bots.projectGroup.default', 'Default'),
+    label: required
+      ? t('bots.teams.chooseProject', 'Choose a project group')
+      : t('bots.projectGroup.default', 'Default'),
     value: 'default'
   }
-  const fixed = sidebar ? [all, ungrouped] : [ungrouped]
+  const fixed = sidebar ? [all, ungrouped] : required ? [] : [ungrouped]
   const current =
     typeof value === 'string'
       ? value === 'all'
@@ -220,7 +224,7 @@ export function BotProjectGroupPicker({
             onValueChange={setQuery}
           />
           <CommandList className="max-h-[min(17rem,var(--radix-popover-content-available-height)-2.5rem)]">
-            {matchesFirst ? null : (
+            {matchesFirst || fixed.length === 0 ? null : (
               <>
                 {fixedRows}
                 <CommandSeparator alwaysRender variant="menu" />
@@ -235,7 +239,7 @@ export function BotProjectGroupPicker({
                   : t('bots.projectGroup.noGroups', 'No project groups yet.')}
               </p>
             )}
-            {matchesFirst ? (
+            {matchesFirst && fixed.length > 0 ? (
               <>
                 <CommandSeparator alwaysRender variant="menu" />
                 {fixedRows}

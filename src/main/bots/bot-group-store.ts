@@ -19,8 +19,6 @@ import { createBotGroupTables, withoutClearedRoster } from './bot-group-store-ta
 // The row's sequence is the message order; the record keeps everything else.
 const MessageRecordSchema = BotGroupMessageSchema.omit({ sequence: true })
 
-export type PendingGroupTurn = { message: BotGroupMessage; turn: BotGroupTurn }
-
 export class BotGroupStore {
   /** False when this open couldn't index older posts' questions, so their mail must wait. */
   readonly remoteAsksIndexed: boolean
@@ -115,12 +113,14 @@ export class BotGroupStore {
       .map((row) => JSON.parse(String(row.record)))
   }
 
-  get(id: string): BotGroup {
+  get(id: string): BotGroup
+  get(id: string, allowMissing: true): BotGroup | null
+  get(id: string, allowMissing?: true): BotGroup | null {
     const row = this.db.prepare('SELECT record FROM bot_groups WHERE id = ?').get(id)
-    if (!row) {
+    if (!row && !allowMissing) {
       throw new Error('Group not found.')
     }
-    return withoutClearedRoster(BotGroupSchema.parse(JSON.parse(String(row.record))))
+    return row ? withoutClearedRoster(BotGroupSchema.parse(JSON.parse(String(row.record)))) : null
   }
 
   /** The group room whose current member owns this native session, as `botGroupRoom` sees it. */
@@ -294,7 +294,7 @@ export class BotGroupStore {
   }
 
   /** Every turn, in any group, whose native admission is still owed. */
-  pending(): PendingGroupTurn[] {
+  pending(): { message: BotGroupMessage; turn: BotGroupTurn }[] {
     return this.db
       .prepare('SELECT operation_id FROM bot_group_pending')
       .all()

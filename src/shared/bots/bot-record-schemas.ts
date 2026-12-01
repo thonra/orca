@@ -169,6 +169,13 @@ export const BotSchema = lazyZodSchema(() =>
     routeWorkersByTaskWorkspace: z.boolean().optional().catch(undefined),
     /** An owner's override; absent, the bot's chats start like any native chat. */
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
+    presetTeam: z
+      .object({
+        deploymentId: z.uuid(),
+        roleId: z.string().min(1),
+        tools: z.enum(['ask', 'reply-only'])
+      })
+      .optional(),
     /** The owner's model and options for `agent`; absent on older bots and dropped by older hosts. */
     // A malformed value reads as unset rather than losing the whole bot.
     launch: BotLaunchSchema.optional().catch(undefined),

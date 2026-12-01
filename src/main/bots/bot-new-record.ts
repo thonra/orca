@@ -5,11 +5,13 @@ import type { Bot } from '../../shared/bot-types'
 import type { BotImportedFrom } from '../../shared/bots/bot-import'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../shared/rpc-contract/bots-params'
+import { LOOK_AROUND_DEFAULTS } from '../../shared/bots/bot-look-around'
+import { freeBotName } from './bot-free-name'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
-  Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills'>
->
+  Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
+> & { soul?: string }
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
 function importedFrom({
@@ -21,11 +23,13 @@ function importedFrom({
 
 export function newBotRecord(
   input: BotCreateParams,
-  now: number
+  now: number,
+  origin: Omit<BotOrigin, 'soul'>,
+  bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
     id: randomUUID(),
-    name: input.name,
+    name: freeBotName(bots, input.name),
     hostId: LOCAL_EXECUTION_HOST_ID,
     agent: input.agent ?? 'claude',
     ...(input.launch ? { launch: input.launch } : {}),
@@ -38,7 +42,10 @@ export function newBotRecord(
     members: [],
     slack: null,
     chatSessionId: null,
-    firstRun: true,
+    ...(origin.presetTeam
+      ? { lookAround: { ...LOOK_AROUND_DEFAULTS, on: false }, tidyUp: { on: false } }
+      : { firstRun: true }),
+    ...origin,
     ...(input.importFrom ? { importedFrom: importedFrom(input.importFrom) } : {}),
     linear: null,
     github: null,

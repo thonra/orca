@@ -1,0 +1,65 @@
+// @protected-copy scope=file
+import { useTranslate } from '@/i18n/use-translate'
+import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import type { BotTeamReview } from '../../../../../shared/bots/bot-team-deployment'
+
+export function BotTeamReviewPanel({ review }: { review: BotTeamReview }): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-1">
+        <h3 className="font-semibold break-words">{review.draft.name}</h3>
+        <p className="text-sm text-muted-foreground break-words">
+          {t('bots.teams.destination', '{{project}} on {{computer}}', {
+            project: review.projectName,
+            computer: review.computer
+          })}
+        </p>
+        {review.projectPath || review.projectNumber ? (
+          <p className="text-xs text-muted-foreground break-all">
+            {review.projectPath ??
+              t('bots.teams.projectNumber', 'Project group {{number}}', {
+                number: review.projectNumber
+              })}
+          </p>
+        ) : null}
+      </div>
+      <ul className="grid gap-3">
+        {review.draft.members.map((member) => (
+          <li key={member.id} className="grid min-w-0 gap-1 rounded-md border p-3">
+            <h4 className="text-sm font-semibold break-words">{member.name}</h4>
+            <p className="text-xs text-muted-foreground break-words">
+              {[
+                tuiAgentDisplayName(member.agent),
+                member.launch?.model ?? t('bots.teams.modelDefault', 'Default model'),
+                member.tools === 'reply-only'
+                  ? t('bots.teams.replyOnly', 'Reply only · no tools')
+                  : t('bots.teams.ask', 'Ask')
+              ].join(' · ')}
+            </p>
+            {member.launch?.options && Object.keys(member.launch.options).length ? (
+              <dl className="text-xs text-muted-foreground">
+                {Object.entries(member.launch.options).map(([option, value]) => (
+                  <div key={option} className="flex flex-wrap gap-x-1 break-all">
+                    <dt>{option}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <p className="text-sm whitespace-pre-wrap break-words">{member.purpose}</p>
+            <p className="text-xs whitespace-pre-wrap break-words text-muted-foreground">
+              {member.soul}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'bots.teams.safety',
+          'Orca app connections, Look around, Tidy-up, and automation triggers start off. Deployment creates the bots without sending them a message.'
+        )}
+      </p>
+    </div>
+  )
+}

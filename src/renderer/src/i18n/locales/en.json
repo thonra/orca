@@ -31570,7 +31570,65 @@
         "couldNotSignIn": "Couldn’t sign in. Try again."
       }
     },
-    "offline": "Offline"
+    "offline": "Offline",
+    "teams": {
+      "chooseProject": "Choose a project group",
+      "menu": "Deploy preset team…",
+      "smartFailed": "Smart could not suggest a setup. Try again or select a preset.",
+      "deployed": "Deployed {{name}}",
+      "botCreated": "Created {{name}}",
+      "openFailed": "The deployment finished. Open it from the Bots sidebar.",
+      "review": "Review deployment",
+      "title": "Deploy a preset team",
+      "reviewDescription": "Check the destination and permissions before deploying.",
+      "description": "Choose a template or use Smart to suggest a setup for your goal.",
+      "resumeDescription": "Resume the deployment you confirmed on {{computer}}.",
+      "cancel": "Cancel",
+      "chooseAnother": "Choose another preset",
+      "back": "Back",
+      "deploying": "Deploying…",
+      "resume": "Resume deployment",
+      "deploy": "Deploy",
+      "reviewing": "Checking…",
+      "reviewAction": "Review deployment",
+      "groupName": "Bot group name",
+      "host": "Runs on {{computer}}",
+      "unsupportedHost": "This computer does not support preset team deployment. Choose a different project group.",
+      "noAgents": "Set up an agent that supports Ask on this computer.",
+      "presets": {
+        "development": {
+          "name": "Development team",
+          "description": "Turn a request into a plan, implement it, and get an independent review."
+        },
+        "review": {
+          "name": "Independent review team",
+          "description": "Review a change independently and check the evidence behind each finding."
+        },
+        "investigation": {
+          "name": "Issue investigation team",
+          "description": "Trace a problem and test competing explanations against the evidence."
+        },
+        "monitoring": {
+          "name": "Monitoring and operations team",
+          "description": "Triage supplied observations and keep any execution with a separate operator."
+        }
+      },
+      "smartGoal": "Describe your goal",
+      "drafting": "Drafting…",
+      "suggest": "Suggest with Smart",
+      "smartUnavailable": "Smart needs a local Codex or Claude agent.",
+      "destination": "{{project}} on {{computer}}",
+      "projectNumber": "Project group {{number}}",
+      "modelDefault": "Default model",
+      "replyOnly": "Reply only · no tools",
+      "ask": "Ask",
+      "safety": "Orca app connections, Look around, Tidy-up, and automation triggers start off. Deployment creates the bots without sending them a message.",
+      "botName": "Bot name",
+      "responsibility": "Responsibility",
+      "soul": "SOUL guidance",
+      "model": "Agent and model",
+      "tools": "Tool access"
+    }
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",

@@ -39,6 +39,7 @@ import {
 } from '../native-chat/native-chat-skill-roots'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -272,10 +273,11 @@ export function botStructuredSessionWiring(deps: {
     },
     // A look reads through its allow-list; a tidy-up only replies, its new memory in its reply.
     readOnlySession: (sessionId) =>
-      deps.lookAround.botOfLook(sessionId) !== null
-        ? 'look-around'
-        : deps.lookAround.botOfTidyUp(sessionId) !== null
-          ? 'reply-only'
+      lookup.byHome(readAgentSessionRecordStore()?.getRecord(sessionId)?.location.workspaceId)
+        ?.presetTeam?.tools === 'reply-only' || deps.lookAround.botOfTidyUp(sessionId) !== null
+        ? 'reply-only'
+        : deps.lookAround.botOfLook(sessionId) !== null
+          ? 'look-around'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
       deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
