@@ -156,6 +156,7 @@ jobs:
       ORCA_BUILD_COMMIT: ${{ github.sha }}
       ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
       ORCA_BACKGROUND_LAUNCH: '1'
+      CSC_NAME: '-'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -193,8 +194,6 @@ jobs:
 
       - name: Package the ad hoc app and disk image
         if: inputs.macos_signing == 'ad-hoc'
-        env:
-          CSC_NAME: '-'
         run: |
           pnpm exec electron-builder --config config/electron-builder.config.cjs \
             --mac dmg --arm64 --publish never --config.directories.output="$RUNNER_TEMP/fork-release-build"
