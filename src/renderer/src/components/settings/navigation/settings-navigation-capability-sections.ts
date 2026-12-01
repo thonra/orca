@@ -1,3 +1,4 @@
+import { smartSuggestionsSettingsCopy } from '../smart-suggestions/smart-suggestions-settings-copy'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
@@ -26,6 +27,7 @@ import {
   Plug,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   UserCog
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
@@ -40,6 +42,7 @@ export function buildCapabilitySettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
+  const smartSuggestions = smartSuggestionsSettingsCopy(t)
   return [
     {
       id: 'agents',
@@ -59,6 +62,18 @@ export function buildCapabilitySettingsSections(
       }),
       group: 'capabilities'
     },
+    ...(showDesktopOnlySettings
+      ? [
+          {
+            id: 'smart-suggestions',
+            title: smartSuggestions.title,
+            description: smartSuggestions.description,
+            icon: Sparkles,
+            searchEntries: Object.values(smartSuggestions.operations).map((title) => ({ title })),
+            group: 'capabilities' as const
+          }
+        ]
+      : []),
     ...(mcpServersAvailable
       ? [
           {

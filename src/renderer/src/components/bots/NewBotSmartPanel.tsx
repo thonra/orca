@@ -1,3 +1,4 @@
+import type { SmartBotSkillCandidate } from './use-smart-bot-skills'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -9,13 +10,15 @@ import type { useNewBotSmart } from './use-new-bot-smart'
 export function NewBotSmartPanel({
   smart,
   currentDraft,
+  prepareSkills,
   onApply,
   onHide,
   onDiscard
 }: {
   smart: ReturnType<typeof useNewBotSmart>
   currentDraft: BotSmartDraftRequest['currentDraft']
-  onApply: (draft: BotSmartProposal) => void
+  prepareSkills: () => Promise<SmartBotSkillCandidate[]>
+  onApply: (draft: BotSmartProposal, candidates: SmartBotSkillCandidate[]) => void
   onHide: () => void
   onDiscard: () => void
 }) {
@@ -30,7 +33,26 @@ export function NewBotSmartPanel({
         'bots.new.smart.failed',
         'Couldn’t draft a reply. Try again or edit the bot manually.'
       )}
-      sendDraft={(agent, model) => void smart.generate(agent, model, { currentDraft }, onApply)}
+      sendDraft={(agent, model) => {
+        let candidates: SmartBotSkillCandidate[] = []
+        void smart.generate(
+          agent,
+          model,
+          async () => {
+            candidates = await prepareSkills()
+            return {
+              currentDraft,
+              eligibleSkills: candidates.map(({ id, name, description, ref }) => ({
+                id,
+                name,
+                description,
+                ref
+              }))
+            }
+          },
+          (draft) => onApply(draft, candidates)
+        )
+      }}
     />
   )
 }

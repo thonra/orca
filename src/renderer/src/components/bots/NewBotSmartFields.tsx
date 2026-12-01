@@ -1,3 +1,6 @@
+import { BotSmartSkillReview } from './BotSmartSkillReview'
+import type { useSmartBotSkills } from './use-smart-bot-skills'
+import { ChevronRight } from 'lucide-react'
 import { useId } from 'react'
 import { Label } from '@/components/ui/label'
 import {
@@ -24,6 +27,7 @@ import type { SmartAutomationSuggestion } from './use-new-bot-smart-creation'
 const NO_PACKAGE = 'no-package'
 
 export function NewBotSmartFields({
+  skillReview,
   suggestions,
   onSuggestionChange,
   template,
@@ -36,6 +40,7 @@ export function NewBotSmartFields({
   soulEdited,
   onSoulChange
 }: {
+  skillReview: ReturnType<typeof useSmartBotSkills>['review']
   suggestions: readonly SmartAutomationSuggestion[]
   onSuggestionChange: (id: string, text: string) => void
   template: BotTemplate | undefined
@@ -54,9 +59,21 @@ export function NewBotSmartFields({
   const suggestionsId = useId()
   return (
     <div className="space-y-4">
-      <details className="space-y-1">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t('bots.new.smart.soul', 'Initial SOUL.md')}
+      <BotSmartSkillReview {...skillReview} />
+      <details className="group/soul space-y-2">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-1 text-sm font-medium">
+          <span className="flex items-center gap-1">
+            <ChevronRight
+              className="size-3.5 text-muted-foreground group-open/soul:rotate-90"
+              aria-hidden
+            />
+            {t('bots.new.smart.soul', 'Initial SOUL.md')}
+          </span>
+          <span className="text-xs font-normal text-muted-foreground">
+            {soulEdited
+              ? t('bots.new.smart.soulCustom', 'Custom · overrides draft fields')
+              : t('bots.new.smart.soulGenerated', 'Generated preview')}
+          </span>
         </summary>
         <ImeTextarea
           id={soulId}
@@ -69,7 +86,7 @@ export function NewBotSmartFields({
         />
         {soulEdited ? (
           <Button variant="ghost" size="sm" type="button" onClick={() => onSoulChange(undefined)}>
-            {t('bots.new.smart.resetSoul', 'Use proposal text')}
+            {t('bots.new.smart.resetSoul', 'Reset to draft')}
           </Button>
         ) : null}
       </details>
@@ -80,7 +97,9 @@ export function NewBotSmartFields({
               {t('bots.new.smart.suggestions', 'Automation suggestions')}
             </p>
             <span className="text-xs text-muted-foreground">
-              {t('bots.new.smart.suggestionsInSoul', 'Saved in SOUL.md')}
+              {soulEdited
+                ? t('bots.new.smart.suggestionsInDraft', 'In generated draft')
+                : t('bots.new.smart.suggestionsInSoul', 'Saved in SOUL.md')}
             </span>
           </div>
           {suggestions.map((suggestion, index) => (

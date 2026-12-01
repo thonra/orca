@@ -1,11 +1,17 @@
-import { z } from 'zod'
+import type { SmartSkillPoolEntry } from '../bots/bot-smart-skills'
+import type { SmartDraftInstructions } from './smart-draft-instructions'
+import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const DRAFT_SOURCE_LIMIT = 12_000
 export const DRAFT_AGENTS = ['codex', 'claude'] as const
 export const DRAFT_CONVERSATION_WINDOW = 8
 export type DraftAgent = (typeof DRAFT_AGENTS)[number]
-export type SmartDraftGlobalSettings = { smartDraftAgent?: DraftAgent }
+export type SmartDraftGlobalSettings = {
+  smartDraftAgent?: DraftAgent
+  smartDraftInstructions?: SmartDraftInstructions
+  smartSkillPool?: SmartSkillPoolEntry[]
+}
 
 export function normalizeDraftAgent(value: unknown): DraftAgent | undefined {
   return DRAFT_AGENTS.find((agent) => agent === value)

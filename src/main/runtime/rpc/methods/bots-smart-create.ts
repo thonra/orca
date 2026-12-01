@@ -1,3 +1,6 @@
+import { SMART_SKILLS_RESELECT } from '../../../../shared/bots/bot-smart-skills'
+import { resolveSmartBotSkills } from '../../../bots/bot-smart-skill-catalog'
+import { botLinkedSkillsFolder, linkedSkillProjects } from '../../../bots/bot-skill-projects'
 import { createHash } from 'node:crypto'
 import type { Bot } from '../../../../shared/bot-types'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
@@ -41,13 +44,26 @@ export function createSmartBot(
           fromTemplate: input.fromTemplate
         })
       : undefined
+    const selected =
+      !existing && input.smart.skills?.length
+        ? await resolveSmartBotSkills(runtime, input.smart.skills, input.agent)
+        : undefined
+    if (selected?.rejected.length) {
+      throw new InvalidArgumentError(
+        `${SMART_SKILLS_RESELECT}: ${selected.rejected.map(({ skillId }) => skillId).join(', ')}`
+      )
+    }
     const bot =
       existing ??
       (await runtime.bots.create(packagePlan?.params ?? input, {
         ...packagePlan?.origin,
+        ...(selected?.resolved.length ? { smartSkills: selected.resolved } : {}),
         smartCreation: { requestId, fingerprint, ready: false }
       }))
     await packagePlan?.finish(bot)
+    if (bot.smartSkills?.length) {
+      await linkedSkillProjects(bot, runtime.listRepos(), botLinkedSkillsFolder(bot.id), true)
+    }
     const ready = await confirmSmartCreation(runtime, bot)
     startSmartKickoff(runtime, ready)
     return ready

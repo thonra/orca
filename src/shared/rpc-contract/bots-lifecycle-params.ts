@@ -1,3 +1,4 @@
+import { SMART_BOT_SKILL_LIMIT, SmartSkillReferenceSchema } from '../bots/bot-smart-skills'
 import { TIDY_UP_EVERY_CHOICES } from '../bots/bot-tidy-up'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -69,6 +70,7 @@ export const BotCreate = lazyZodSchema(() =>
     smart: z
       .strictObject({
         requestId: z.uuid(),
+        skills: z.array(SmartSkillReferenceSchema).max(SMART_BOT_SKILL_LIMIT).optional(),
         soul: z
           .string()
           .max(BOT_SOUL_DRAFT_LIMIT)

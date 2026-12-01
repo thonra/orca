@@ -35,13 +35,13 @@ import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtim
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
 import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
-import { NewBotTemplateParts } from './NewBotTemplateParts'
+import { NewBotTemplateReview } from './NewBotTemplateParts'
 import { NewBotSmartPanel } from './NewBotSmartPanel'
 import { NewBotSmartStatus, NewBotSmartTrigger } from './NewBotSmartStatus'
 import { NewBotSmartFields } from './NewBotSmartFields'
 import { useNewBotSmartCreation } from './use-new-bot-smart-creation'
 import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
-import { NewBotProposalFields, NewBotTakesOver } from './NewBotProposalFields'
+import { NewBotProposalFields } from './NewBotProposalFields'
 import { openBotTemplates } from './templates/bot-templates-open'
 import {
   canonicalDraft,
@@ -123,7 +123,6 @@ export function NewBotDialog({
   const [addHostMode, setAddHostMode] = useState<AddRemoteHostMode | null>(null)
   const [draft, setDraft] = useState(() => draftOf(proposal, initialPurpose))
   const shown = shownDraft(proposal, draft, t)
-  const keepDraft = (next: typeof draft): void => setDraft(canonicalDraft(proposal, next, t))
   const hostChoice = useBotCreateHost(open, hosts, offerHostId)
   const { hostId, blocked, label } = hostChoice.host
   const hostBots = useHostBots(hostId)
@@ -154,10 +153,22 @@ export function NewBotDialog({
     () => new Set(template?.skills ?? [])
   )
 
-  const smart = useNewBotSmartCreation({ hostId, name, draft, setName, setDraft, templatePackages })
+  const smart = useNewBotSmartCreation({
+    hostId,
+    runtimeAgent: agentSetup.setup.agent,
+    name,
+    draft,
+    setName,
+    setDraft,
+    templatePackages
+  })
   const smartEntry =
     !proposal && !fromOffer && !fromShare && !takingOver && Boolean(window.api.botDraft)
   const smartOpen = smart.conversation.open
+  const editDraft = (next: typeof draft) => {
+    smart.conversation.edited()
+    setDraft(canonicalDraft(proposal, next, t))
+  }
 
   const close = (made?: Bot): void => {
     smart.reset()
@@ -251,10 +262,13 @@ export function NewBotDialog({
     } catch (error) {
       createInFlight.current = false
       setCreating(false)
-      smart.failed()
-      toast.error(
-        fromShare ? botShareErrorMessage(error) : botCreateErrorMessage(error, made?.purpose, label)
-      )
+      if (!smart.failed(error)) {
+        toast.error(
+          fromShare
+            ? botShareErrorMessage(error)
+            : botCreateErrorMessage(error, made?.purpose, label)
+        )
+      }
       return
     }
     createInFlight.current = false
@@ -344,14 +358,12 @@ export function NewBotDialog({
                     : {
                         value: shown.purpose,
                         compact: smartOpen,
+                        drafting: smartOpen || smart.active,
                         prefilled: shownIdentity,
                         tooLong: submitted && purposeTooLong,
                         sentLength:
                           editedProposal(proposal, draft, trimmedName, t)?.purpose.length ?? 0,
-                        onChange: (purpose) => {
-                          smart.conversation.edited()
-                          keepDraft({ ...draft, purpose })
-                        }
+                        onChange: (purpose) => editDraft({ ...draft, purpose })
                       }
                 }
                 smartTrigger={
@@ -369,22 +381,14 @@ export function NewBotDialog({
                 onAddHost={hosts ? undefined : setAddHostMode}
                 showSubmitFeedback={submitted}
               />
-              {template ? <NewBotTakesOver worktrees={proposal?.worktrees} /> : null}
               {template ? (
-                <NewBotTemplateParts
+                <NewBotTemplateReview
+                  worktrees={proposal?.worktrees}
                   template={template}
                   packages={templatePackages}
                   hostLabel={submitted && blocked ? undefined : label}
                   kept={kept}
-                  onKeptChange={(skill, on) => {
-                    const next = new Set(kept)
-                    if (on) {
-                      next.add(skill)
-                    } else {
-                      next.delete(skill)
-                    }
-                    setKept(next)
-                  }}
+                  setKept={setKept}
                 />
               ) : proposal || smart.active ? (
                 <div className="border-t border-border pt-4">
@@ -392,10 +396,7 @@ export function NewBotDialog({
                     draft={shown}
                     worktrees={proposal?.worktrees}
                     bounded={smart.active}
-                    onChange={(fields) => {
-                      smart.conversation.edited()
-                      keepDraft({ ...draft, ...fields })
-                    }}
+                    onChange={(fields) => editDraft({ ...draft, ...fields })}
                   />
                 </div>
               ) : null}

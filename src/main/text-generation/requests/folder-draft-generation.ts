@@ -6,13 +6,12 @@ import {
   type FolderDraftResult
 } from '../../../shared/folder-workspaces/folder-workspace-smart-draft'
 import { projectGroupDraftSource } from '../../../shared/project/groups/project-group-draft'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit-message-agent-environment'
-import { runDraftGeneration } from './draft-generation'
+import { runDraftGeneration, type SmartDraftGenerationSettings } from './draft-generation'
 
 export async function generateFolderDraft(
   request: FolderDraftRequest,
-  settings: Pick<GlobalSettings, 'sourceControlAi' | 'disabledTuiAgents'>,
+  settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   cancellation: AbortSignal
 ): Promise<FolderDraftResult> {

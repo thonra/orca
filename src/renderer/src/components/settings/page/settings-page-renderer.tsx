@@ -14,7 +14,8 @@ import {
   renderDesktopCapabilitySettingsSections,
   renderLinearSettingsSection,
   renderMcpServersSettingsSection,
-  renderOrchestrationSettingsSection
+  renderOrchestrationSettingsSection,
+  renderSmartSuggestionsSettingsSection
 } from './settings-capability-section-renderers'
 import {
   renderArtifactsSettingsSection,
@@ -176,6 +177,7 @@ export function renderSettingsPage(
               <SettingsContentScrollElementProvider value={interactions.contentScrollElement}>
                 <ActiveSettingsSectionProvider value={model.activeSectionId}>
                   {renderAgentsSettingsSection(context, t)}
+                  {renderSmartSuggestionsSettingsSection(context, t)}
                   {renderMcpServersSettingsSection(context, t)}
                   {renderAccountsSettingsSection(context, t)}
                   {renderOrchestrationSettingsSection(context, t)}

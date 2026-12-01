@@ -1,4 +1,9 @@
-import { z } from 'zod'
+import {
+  SMART_BOT_SKILL_LIMIT,
+  SMART_SKILL_POOL_LIMIT,
+  SmartSkillReferenceSchema
+} from './bot-smart-skills'
+import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotNameSchema, BOT_NAME_MAX_LENGTH } from '../bot-types'
 import {
@@ -13,7 +18,12 @@ export const BOT_ACTIONS_LIMIT = 500
 export const BOT_REPORTS_LIMIT = 200
 
 export const botSmartProposalSchema = lazyZodSchema(() =>
-  BotProposalSeedSchema.omit({ templateId: true }).extend({ name: BotNameSchema }).strict()
+  BotProposalSeedSchema.omit({ templateId: true })
+    .extend({
+      name: BotNameSchema,
+      skillRecommendations: z.array(z.string().max(64)).max(SMART_BOT_SKILL_LIMIT).optional()
+    })
+    .strict()
 )
 
 export const botSmartDraftRequestSchema = lazyZodSchema(() =>
@@ -27,7 +37,18 @@ export const botSmartDraftRequestSchema = lazyZodSchema(() =>
         reports: z.string().max(BOT_REPORTS_LIMIT).optional(),
         automations: botSmartProposalSchema.shape.automations
       })
-      .strict()
+      .strict(),
+    eligibleSkills: z
+      .array(
+        z.strictObject({
+          id: z.string().regex(/^skill-[0-9]{1,2}$/),
+          ref: SmartSkillReferenceSchema,
+          name: z.string().min(1).max(160),
+          description: z.string().max(400)
+        })
+      )
+      .max(SMART_SKILL_POOL_LIMIT)
+      .optional()
   })
 )
 

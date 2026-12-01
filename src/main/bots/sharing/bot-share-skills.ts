@@ -21,7 +21,8 @@ import {
   type ObservedSkillPackage
 } from '../../skills/package-archive/skill-package-identity'
 import { readBotOwnSkills } from '../bot-own-skills'
-import { admittedSkill, scanSkillProject, type ScannedSkill } from '../bot-skill-projects'
+import { admittedSkill, type ScannedSkill } from '../bot-linkable-skills'
+import { scanSkillProject } from '../bot-skill-projects'
 import { ownPath, validPartName, within, type Home } from './bot-share-own-path'
 
 export type BotShareSkill = {
