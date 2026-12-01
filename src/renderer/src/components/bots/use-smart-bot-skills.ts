@@ -17,7 +17,14 @@ import { loadSmartSkillCatalog } from './use-smart-skill-catalog'
 
 const EMPTY_POOL: SmartSkillPoolEntry[] = []
 export type SmartBotSkillCandidate = SmartSkillPoolEntry & { id: string }
+type SkillAvailability = 'ready' | 'ineligible' | 'unavailable'
+export type SmartBotDraftSkills = {
+  candidates: SmartBotSkillCandidate[]
+  availability: SkillAvailability
+}
 type Selection = {
+  pool: readonly SmartSkillPoolEntry[]
+  availability: SkillAvailability
   scope: string
   items: SmartSkillPoolEntry[]
   checked: ReadonlySet<string>
@@ -38,7 +45,7 @@ export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edit
   })
   const scope = JSON.stringify([hostId, pairingRevision, agent])
   const [selection, setSelection] = useState<Selection>()
-  const [unavailable, setUnavailable] = useState<string>()
+  const canRecommend = supported && (agent === 'codex' || agent === 'claude')
   const active = selection?.scope === scope ? selection : undefined
   const checked = active?.checked ?? EMPTY_KEYS
   const refused = active?.refused ?? EMPTY_KEYS
@@ -54,17 +61,15 @@ export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edit
 
   useLayoutEffect(() => edited(), [edited, scope, supported, pool])
 
-  async function prepare(): Promise<SmartBotSkillCandidate[]> {
-    if (!supported || !pool.length || (agent !== 'codex' && agent !== 'claude')) {
-      return []
+  async function prepare(): Promise<SmartBotDraftSkills> {
+    if (!canRecommend || !pool.length) {
+      return { candidates: [], availability: 'ineligible' }
     }
     const result = await loadSmartSkillCatalog(hostId, true).catch(() => null)
     if (!result) {
-      setUnavailable(scope)
-      return []
+      return { candidates: [], availability: 'unavailable' }
     }
-    setUnavailable(undefined)
-    return result.entries
+    const candidates = result.entries
       .filter((entry) => entry.agents.includes(agent) && allowed.has(smartSkillKey(entry.ref)))
       .map(({ ref, name, description, sourceLabel }, index) => ({
         id: `skill-${index + 1}`,
@@ -73,15 +78,19 @@ export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edit
         description,
         sourceLabel
       }))
+    return { candidates, availability: candidates.length ? 'ready' : 'ineligible' }
   }
 
-  function apply(ids: string[], candidates: SmartBotSkillCandidate[]) {
+  function apply(ids: string[], { candidates, availability }: SmartBotDraftSkills) {
     const known = new Map(candidates.map(({ id, ...entry }) => [id, entry]))
     const entries = ids.flatMap((id) => {
       const entry = known.get(id)
       return entry ? [entry] : []
     })
     setSelection((previous) => {
+      if (previous?.scope === scope && availability === 'unavailable') {
+        return { ...previous, pool, availability }
+      }
       const stillEligible = new Map(
         candidates.map(({ id: _id, ...entry }) => [smartSkillKey(entry.ref), entry])
       )
@@ -96,6 +105,8 @@ export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edit
       const missing = previousChoices.filter(({ ref }) => !stillEligible.has(smartSkillKey(ref)))
       return {
         scope,
+        pool,
+        availability,
         items: [
           ...new Map(
             [...entries, ...kept, ...missing].map((entry) => [smartSkillKey(entry.ref), entry])
@@ -147,13 +158,17 @@ export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edit
     prepare,
     apply,
     refuse,
-    reset: () => {
-      setSelection(undefined)
-      setUnavailable(undefined)
-    },
+    reset: () => setSelection(undefined),
     refs: picked.map(({ ref }): SmartSkillReference => ref),
     review: {
-      unavailable: pool.length > 0 && (!supported || unavailable === scope),
+      hostId,
+      status: !pool.length
+        ? ('empty-pool' as const)
+        : !canRecommend
+          ? ('ineligible' as const)
+          : active?.pool === pool
+            ? active.availability
+            : ('refresh' as const),
       items: items.map((entry) => ({
         entry,
         checked: eligible(entry) && checked.has(smartSkillKey(entry.ref)),

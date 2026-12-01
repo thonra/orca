@@ -1,7 +1,7 @@
 import type { BotAgent } from '../../../../shared/bot-types'
 import { SMART_SKILLS_RESELECT } from '../../../../shared/bots/bot-smart-skills'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { useSmartBotSkills, type SmartBotSkillCandidate } from './use-smart-bot-skills'
+import { useSmartBotSkills, type SmartBotDraftSkills } from './use-smart-bot-skills'
 import { useRef, useState } from 'react'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { pairedBotHostStatus } from '@/lib/bot-host-capability'
@@ -120,9 +120,9 @@ export function useNewBotSmartCreation({
       automations,
       skillRecommendations
     }: BotSmartProposal,
-    candidates: SmartBotSkillCandidate[]
+    draftSkills: SmartBotDraftSkills
   ) => {
-    skills.apply(skillRecommendations ?? [], candidates)
+    skills.apply(skillRecommendations ?? [], draftSkills)
     setBeforeSmart((previous) => previous ?? { name, draft })
     setName(draftedName)
     setDraft({ purpose, watches, does, reports })

@@ -1,9 +1,15 @@
-import { useMediaQuery } from '@/hooks/use-media-query'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import { SmartDraftTrigger } from '@/components/creation/SmartDraftTrigger'
 import { useDraftNativeSession } from '@/components/creation/use-draft-native-session'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
@@ -21,22 +27,24 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { BookmarkPage } from '../../../../../shared/project/bookmarks/bookmark-contract'
 import type { DraftConversationMessage } from '@/components/creation/DraftConversation'
 
-export function ProjectGroupDraftPopover({
+export function ProjectGroupDraftConversation({
   disabled,
   hostId,
   unavailableReason,
-  captureDraft
+  captureDraft,
+  render
 }: {
   disabled: boolean
   hostId: ExecutionHostId
   unavailableReason?: string
+  render: (draft: { trigger: ReactNode; pane?: ReactNode; dismiss?: () => void }) => ReactNode
   captureDraft: () => {
     currentDraft: ProjectGroupDraft
     apply: (draft: ProjectGroupDraft, links: BookmarkPage[]) => void
   }
 }) {
   const t = useTranslate()
-  const dock = useMediaQuery('(min-width: 68rem)')
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const reasonId = useId()
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
@@ -78,6 +86,7 @@ export function ProjectGroupDraftPopover({
     setOpen(next && !blocked)
     if (!next) {
       stop()
+      triggerRef.current?.focus()
     }
   }
 
@@ -149,65 +158,55 @@ export function ProjectGroupDraftPopover({
     )
   }
 
-  const label = t('projectGroupDraft.open', 'Smart')
-  return (
-    <div className="space-y-1">
-      <Popover open={open && !blocked} onOpenChange={changeOpen}>
-        <PopoverAnchor asChild>
-          <div>
-            <PopoverTrigger asChild>
-              <SmartDraftTrigger
-                disabled={blocked}
-                aria-describedby={unavailableReason ? reasonId : undefined}
-              />
-            </PopoverTrigger>
-          </div>
-        </PopoverAnchor>
-        <PopoverContent
-          aria-label={label}
-          align={dock ? 'start' : 'center'}
-          side={dock ? 'right' : 'bottom'}
-          sideOffset={dock ? 32 : 8}
-          collisionPadding={12}
-          tone="solid"
-          wheelScroll
-          className="w-80 max-w-[calc(100vw-2rem)]"
-          onInteractOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-        >
-          <DraftConversationPanel
-            smart={{
-              source,
-              messages,
-              pending,
-              nativeSession,
-              models,
-              setModel: (agent, model) =>
-                setModels((previous) => ({ ...previous, [agent]: model })),
-              failure,
-              stale: false,
-              changeSource: (text) => {
-                setSource(text)
-                setFailure(null)
-              },
-              stop
-            }}
-            popup
-            targetHost={hostId}
-            failureMessage={t(
-              'projectGroupDraft.generationFailed',
-              'Couldn’t draft a reply. Try again or edit the group manually.'
-            )}
-            onHide={() => changeOpen(false)}
-            sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
-          />
-        </PopoverContent>
-      </Popover>
-      {unavailableReason ? (
-        <p id={reasonId} className="text-xs text-muted-foreground">
-          {unavailableReason}
-        </p>
-      ) : null}
-    </div>
-  )
+  return render({
+    trigger: (
+      <div className="space-y-1">
+        <SmartDraftTrigger
+          ref={triggerRef}
+          disabled={blocked}
+          aria-expanded={open}
+          aria-describedby={unavailableReason ? reasonId : undefined}
+          onClick={() => changeOpen(!open)}
+        />
+        {unavailableReason ? (
+          <p id={reasonId} className="text-xs text-muted-foreground">
+            {unavailableReason}
+          </p>
+        ) : null}
+      </div>
+    ),
+    ...(open && !blocked
+      ? {
+          dismiss: () => changeOpen(false),
+          pane: (
+            <DraftConversationPanel
+              smart={{
+                source,
+                messages,
+                pending,
+                nativeSession,
+                models,
+                setModel: (agent, model) =>
+                  setModels((previous) => ({ ...previous, [agent]: model })),
+                failure,
+                stale: false,
+                changeSource: (text) => {
+                  setSource(text)
+                  setFailure(null)
+                },
+                stop
+              }}
+              groupLayout
+              targetHost={hostId}
+              failureMessage={t(
+                'projectGroupDraft.generationFailed',
+                'Couldn’t draft a reply. Try again or edit the group manually.'
+              )}
+              onHide={() => changeOpen(false)}
+              sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
+            />
+          )
+        }
+      : {})
+  })
 }

@@ -24,6 +24,7 @@ export function DraftConversationPanel({
   onDiscard,
   discardLabel,
   popup = false,
+  groupLayout = false,
   sendDraft,
   placeholder,
   failureMessage,
@@ -48,6 +49,7 @@ export function DraftConversationPanel({
   onDiscard?: () => void
   discardLabel?: string
   popup?: boolean
+  groupLayout?: boolean
   sendDraft: (agent: DraftAgent, model?: string, workspace?: DraftWorkspace) => void
   placeholder?: string
   failureMessage: string
@@ -135,7 +137,9 @@ export function DraftConversationPanel({
         'min-w-0 space-y-2',
         popup
           ? 'max-h-(--radix-popover-content-available-height) overflow-y-auto p-3 scrollbar-sleek'
-          : 'border-border max-sm:order-first max-sm:shrink-0 max-sm:border-b max-sm:pb-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:ps-4 scrollbar-sleek'
+          : groupLayout
+            ? 'border-t border-border pt-4 min-[68rem]:border-s min-[68rem]:border-t-0 min-[68rem]:ps-4 min-[68rem]:pt-0'
+            : 'border-border max-sm:order-first max-sm:shrink-0 max-sm:border-b max-sm:pb-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:ps-4 scrollbar-sleek'
       )}
     >
       <header className="flex items-center justify-between gap-1">
