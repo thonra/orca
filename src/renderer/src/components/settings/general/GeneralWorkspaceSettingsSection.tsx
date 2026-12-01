@@ -10,6 +10,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { GlobalWorktreeVisibilitySourcesSetting } from './GlobalWorktreeVisibilitySourcesSetting'
 import { GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { useAppStore } from '@/store/index'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
 import {
@@ -27,7 +29,7 @@ type GeneralWorkspaceSettingsSectionProps = {
   updateSettingsOrThrow?: (updates: Partial<GlobalSettings>) => void | Promise<void>
   defaultsSupported?: boolean
   sourceDefaultsSupported?: boolean
-  /** The host whose workspace creates read Folder per project. */
+  /** The host that owns the workspace preferences. */
   hostScope?: SettingsHostScope
 }
 
@@ -100,6 +102,11 @@ export function GeneralWorkspaceSettingsSection({
               onChange={() => void nestWorkspaces.update(!nested)}
             />
           </SearchableSetting>
+          <IncludeHiddenProjectsSetting
+            hostScope={hostScope}
+            settings={settings}
+            updateSettings={updateSettingsOrThrow}
+          />
         </div>
       ) : page === 'worktrees' ? (
         <div
@@ -179,5 +186,59 @@ export function GeneralWorkspaceSettingsSection({
         </div>
       )}
     </SettingsGroup>
+  )
+}
+
+function IncludeHiddenProjectsSetting({
+  hostScope,
+  settings,
+  updateSettings
+}: {
+  hostScope: SettingsHostScope
+  settings: GlobalSettings
+  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const web = isWebClientLocation()
+  const pairedEnvironmentId = useAppStore((state) =>
+    web ? state.runtimeEnvironments[0]?.id : undefined
+  )
+  // The web client's default creation host can be unset while it is paired.
+  const owner = pairedEnvironmentId
+    ? { kind: 'environment' as const, environmentId: pairedEnvironmentId }
+    : hostScope.target
+  const available = web ? Boolean(pairedEnvironmentId) : hostScope.available
+  const hostLabel = useSettingsHostLabel(owner)
+  const { setting, update } = useHostSetting({
+    owner,
+    settingKey: 'includeHiddenProjects',
+    localSettings: settings,
+    updateLocalSettings: updateSettings,
+    updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
+  })
+  const title = t('settings.general.folder.includeHiddenProjects', 'Include hidden projects')
+  const description = t(
+    'settings.general.folder.includeHiddenProjectsDescription',
+    'Include manually hidden Git projects on this host in worktree creation search and automatic bot repo selection.'
+  )
+  const checked = setting.state === 'ready' && setting.value
+  return (
+    <SearchableSetting
+      id={GENERAL_SETTING_ANCHORS.includeHiddenProjects}
+      title={title}
+      description={description}
+    >
+      <SettingsSwitchRow
+        label={title}
+        description={
+          setting.state === 'unsupported'
+            ? getHostSettingUnsupportedNote(hostLabel, t)
+            : description
+        }
+        checked={checked}
+        disabled={setting.state !== 'ready' || !available}
+        onChange={() => void update(!checked)}
+      />
+    </SearchableSetting>
   )
 }

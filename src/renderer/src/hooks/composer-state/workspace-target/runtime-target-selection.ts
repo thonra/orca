@@ -18,14 +18,14 @@ import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/v
 import { useAppStore } from '@/store/index'
 import { repoIsRemote } from '../../../../../shared/agent-launch/startup/agent-launch-remote'
 import { buildProjectHostSetupOptions } from '@/lib/workspace/creation/project-host-setup-options'
-import { buildNewWorkspaceCreateTargetOptions } from '@/lib/workspace/creation/new-workspace-project-options'
 import { getRuntimeEnvironmentIdForRepo } from '@/lib/workspace/ownership/repo-runtime-owner'
 import { useEphemeralVmRecipeOptions } from '@/hooks/composer-state/workspace-target/useEphemeralVmRecipeOptions'
 import { selectProjectFirstReason } from './runtime-target-selection-copy'
 import type { ComposerRuntimeTargetSelectionInput } from '../composer-target-input-contracts'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ExecutionHostPlatformFact } from '@/runtime/hosts/platform/execution-host-platform-fact'
-import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
+import { useIncludeHiddenProject } from './use-include-hidden-project'
+import { useComposerProjectPicker } from './composer-project-picker'
 
 export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSelectionInput) {
   const {
@@ -35,7 +35,6 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
     hostOptions,
     initialEphemeralVmRecipeId,
     pendingInitialWorkspaceTarget,
-    projectGroups,
     projectHostSetups,
     projects,
     repoId: requestedRepoId,
@@ -51,7 +50,11 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
 
   const isProjectGroupTarget = selectedProjectGroup !== null
 
-  const folderTaskSource = useFolderTaskSourceSelection(input)
+  const includeHiddenProject = useIncludeHiddenProject(
+    eligibleRepos,
+    settings?.includeHiddenProjects === true
+  )
+  const folderTaskSource = useFolderTaskSourceSelection(input, includeHiddenProject)
 
   const parsedFolderTargetHost = parseExecutionHostId(selectedProjectGroup?.executionHostId)
 
@@ -221,16 +224,10 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
     [eligibleRepos, hostOptions, projectHostSetups, selectedRepoProjectId, selectedWorkspaceTarget]
   )
 
-  const projectOptions = useMemo(
-    () =>
-      buildNewWorkspaceCreateTargetOptions({
-        projects,
-        projectHostSetups,
-        eligibleRepos: pickerRepos(eligibleRepos, selectedRepo?.id),
-        projectGroups,
-        hosts: hostOptions
-      }),
-    [eligibleRepos, hostOptions, projectGroups, projectHostSetups, projects, selectedRepo?.id]
+  const { projectOptions, projectPickerRepos } = useComposerProjectPicker(
+    input,
+    selectedRepo,
+    includeHiddenProject
   )
 
   // Why: probes and attachment uploads inspect the selected repo, even though creation defaults still follow host scope.
@@ -322,6 +319,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
     selectedRepoProjectId,
     selectedProjectId,
     selectedProjectHostSetupId,
+    projectPickerRepos,
     projectHostSetupOptions,
     projectOptions,
     selectedRepoRuntimeEnvironmentId,

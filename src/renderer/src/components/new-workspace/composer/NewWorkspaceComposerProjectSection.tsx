@@ -3,7 +3,6 @@ import { FolderPlus, LoaderCircle, PlugZap } from 'lucide-react'
 import type { AddRemoteHostMode } from '@/components/sidebar/host-admission/ssh/AddRemoteHostDialog'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import { AddProjectMenu } from '@/components/sidebar/project-admission/menu/AddProjectMenu'
-import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ProjectCombobox from '@/components/new-workspace/project-selection/ProjectCombobox'
@@ -121,13 +120,12 @@ export function NewWorkspaceComposerProjectSection({
         )
       : projectError
   const folderSourceRepos = folderTaskSource?.eligibleRepos
-  const selectedFolderSourceRepoId = folderTaskSource?.repoId
   const pickerOptions = useMemo(() => {
     if (!folderSourceRepos) {
       return projectOptions
     }
     return folderGroup
-      ? pickerRepos(folderSourceRepos, selectedFolderSourceRepoId).map((repo) => ({
+      ? folderSourceRepos.map((repo) => ({
           kind: 'project' as const,
           id: repo.id,
           projectId: repo.id,
@@ -137,7 +135,7 @@ export function NewWorkspaceComposerProjectSection({
           detail: repo.path
         }))
       : EMPTY_PROJECT_OPTIONS
-  }, [folderSourceRepos, folderGroup, projectOptions, selectedFolderSourceRepoId])
+  }, [folderSourceRepos, folderGroup, projectOptions])
   const pickerDescription =
     pickerError ??
     (folderWorkspaceEntry
@@ -252,7 +250,7 @@ export function NewWorkspaceComposerProjectSection({
               options={pickerOptions}
               value={
                 folderTaskSource
-                  ? selectedFolderSourceRepoId || null
+                  ? folderTaskSource.repoId || null
                   : getSelectedNewWorkspaceProjectOptionId(
                       projectOptions,
                       selectedProjectId,

@@ -89,7 +89,6 @@ export function useComposerSourceState(
   })
   const projectTargetActions = useProjectTargetActions({
     actionableHostIds: target.composerTargetStore.actionableHostIds,
-    eligibleRepos: target.composerTargetStore.eligibleRepos,
     handleRepoChange: targetChangeActions.handleRepoChange,
     initialProjectGroupAppliedRef: target.initialTargetState.initialProjectGroupAppliedRef,
     isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
@@ -97,6 +96,7 @@ export function useComposerSourceState(
     projectGroups: target.composerTargetStore.projectGroups,
     projectHostSetups: target.composerTargetStore.projectHostSetups,
     projectOptions: target.runtimeTargetSelection.projectOptions,
+    projectPickerRepos: target.runtimeTargetSelection.projectPickerRepos,
     projects: target.composerTargetStore.projects,
     repos: target.composerTargetStore.repos,
     setBaseBranch: target.workspaceIdentityState.setBaseBranch,

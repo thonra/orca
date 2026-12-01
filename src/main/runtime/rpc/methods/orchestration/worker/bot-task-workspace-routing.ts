@@ -3,6 +3,7 @@ import type { WorkerTaskWorkspacePreviewParams } from '../../../../../../shared/
 import type { TaskWorkspacePlan } from '../../../../../../shared/rpc-contract/orchestration/task-workspace-routing-params'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { folderIdOfSelector } from '../../../../../../shared/workspace/identity/workspace-scope'
+import { resolveHostOwnedSetting } from '../../../../../../shared/settings/host-owned-settings'
 import { itemLinksBotTaskReference } from '../../../../../bots/bot-task-workspace-reference'
 import { resolveBotTaskWorkspace } from '../../../../../bots/bot-task-workspace-placement'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
@@ -77,6 +78,10 @@ async function resolvePlan(
       { ...params.taskWorkspace, worktree: params.worktree, repo: params.repo },
       {
         ...task,
+        includeHiddenProjects: resolveHostOwnedSetting(
+          ctx.runtime.requireStore().getSettings(),
+          'includeHiddenProjects'
+        ),
         isClaimedByAnotherTask: (id, hostId) =>
           listBotTaskWorktreeClaims(db, id, hostId).some(
             (claim) =>

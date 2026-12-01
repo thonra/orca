@@ -917,6 +917,8 @@
         "worktrees": "来自其他工具的工作树"
       },
       "folder": {
+        "includeHiddenProjects": "包含隐藏项目",
+        "includeHiddenProjectsDescription": "在创建工作区时的搜索和 Bot 自动选仓库时，纳入此主机上手动隐藏的 Git 项目。",
         "oneFolder": "单一文件夹",
         "perProject": "按项目分文件夹"
       },
@@ -29647,6 +29649,7 @@
       "rename": "重命名 {{name}}",
       "agent": "智能体和模型",
       "computer": "电脑",
+      "taskWorkspaceHiddenProjects": "自动路由默认跳过隐藏项目。要纳入这些项目，请在 Bot 所在主机的设置 › 通用 › 工作区文件夹中开启「包含隐藏项目」。",
       "deleteBot": "删除 bot…",
       "openAsFile": "以文件形式打开",
       "backToSettings": "返回设置",

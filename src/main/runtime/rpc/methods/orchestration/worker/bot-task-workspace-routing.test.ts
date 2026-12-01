@@ -124,6 +124,7 @@ function fixture(folders = [folder], children: Child[] = []) {
   }
   const repos = [repo('docs'), repo('delivery')]
   const retainedRepos: Repo[] = []
+  const settings: { includeHiddenProjects?: boolean } = {}
   const addItem = (url: string | null, ownerBotId = 'bot-1') =>
     items.add(
       {
@@ -150,6 +151,7 @@ function fixture(folders = [folder], children: Child[] = []) {
       orchestrationCaller: { sessionId },
       runtime: {
         getOrchestrationDb: () => db,
+        requireStore: () => ({ getSettings: () => settings }),
         getTerminalPaneKey: () => null,
         botItems: {
           store: () => ({
@@ -219,7 +221,7 @@ function fixture(folders = [folder], children: Child[] = []) {
     db.markWorkerDispatchReady(dispatch.id)
     return { dispatchId: dispatch.id, state: 'ready' }
   })
-  return { context, start, db, repos, retainedRepos, addItem, items }
+  return { context, start, db, repos, retainedRepos, addItem, items, settings }
 }
 
 const request = (
@@ -276,7 +278,44 @@ describe('bot task-workspace routing', () => {
     )
   })
 
-  it.each([undefined, 1])('creates a child with hiddenAt %s', async (hiddenAt) => {
+  it('opts into discovering a hidden Git project and replays the delivery after opting out', async () => {
+    const { context, start, repos, settings } = fixture()
+    repos[1].hiddenAt = 1
+    const home = context('home')
+    const params = request('repo')
+    await expect(dispatchBotTaskWorkspace(params, home, start)).rejects.toThrow(
+      /no eligible Git repo/i
+    )
+
+    settings.includeHiddenProjects = true
+    await expect(dispatchBotTaskWorkspace(params, home, start)).resolves.toMatchObject({
+      state: 'ready',
+      taskWorkspacePlan: {
+        action: 'start',
+        group: { hostId: 'local' },
+        workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
+      }
+    })
+    const { dispatchId } = await start.mock.results[0]!.value
+
+    settings.includeHiddenProjects = false
+    await expect(
+      previewBotTaskWorkspace(
+        { ...params, taskWorkspace: { ...params.taskWorkspace, delivery: 'new' } },
+        home
+      )
+    ).rejects.toThrow(/no eligible Git repo/i)
+    await expect(dispatchBotTaskWorkspace(params, home, start)).resolves.toMatchObject({
+      dispatchId,
+      taskWorkspacePlan: {
+        action: 'continue',
+        workspace: { selector: 'id:delivery::/worktrees/created' }
+      }
+    })
+    expect(repos[1].hiddenAt).toBe(1)
+  })
+
+  it.each([undefined, 1])('creates a child for an explicit repo (%s)', async (hiddenAt) => {
     const { context, start, repos } = fixture()
     repos[1].hiddenAt = hiddenAt
     const home = context('home')
@@ -297,7 +336,6 @@ describe('bot task-workspace routing', () => {
       group: { hostId: 'local' },
       workspace: { kind: 'new-child', repoId: 'delivery', parent: 'folder:story' }
     }
-    await expect(previewBotTaskWorkspace(repoScope, home)).resolves.toMatchObject(expected)
     await expect(previewBotTaskWorkspace(explicit, home)).resolves.toMatchObject(expected)
     await expect(previewBotTaskWorkspace({ ...repoScope, repo: 'id:docs' }, home)).rejects.toThrow(
       /does not match the repository/
@@ -509,7 +547,7 @@ describe('bot task-workspace routing', () => {
   it('applies host, task and catalog eligibility to a hidden cross-Group repo', async () => {
     const selected = child('scoped-task')
     selected.linkedItems = [botTaskReference(ISSUE).attachment]
-    const { context, repos, retainedRepos } = fixture([folder], [selected])
+    const { context, repos, retainedRepos, settings } = fixture([folder], [selected])
     repos[1].projectGroupId = 'outside'
     repos[1].hiddenAt = 1
     const home = context('home')
@@ -519,6 +557,10 @@ describe('bot task-workspace routing', () => {
       workspace: { kind: 'worktree', selector: 'id:delivery::/worktrees/scoped-task' }
     })
     repos.push({ ...repos[1], id: 'also-delivery', path: '/projects/fork', hiddenAt: undefined })
+    await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
+      workspace: { kind: 'new-child', repoId: 'also-delivery', parent: 'folder:story' }
+    })
+    settings.includeHiddenProjects = true
     await expect(previewBotTaskWorkspace(params, home)).rejects.toThrow(/multiple repos match/i)
     repos[1].projectGroupMemberships = [{ groupId: group.id, scopeId: 'added-scope' }]
     await expect(previewBotTaskWorkspace(params, home)).resolves.toMatchObject({
@@ -555,7 +597,6 @@ describe('bot task-workspace routing', () => {
     const worktree = 'id:delivery::/worktrees/right'
     const expected = { action: 'start', workspace: { kind: 'worktree', selector: worktree } }
     const automation = context('automation')
-    await expect(previewBotTaskWorkspace(params, automation)).resolves.toMatchObject(expected)
     await expect(
       previewBotTaskWorkspace({ ...params, worktree }, automation)
     ).resolves.toMatchObject(expected)

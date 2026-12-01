@@ -10,7 +10,6 @@ import '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { worktreeOwnerHostIds } from '@/lib/workspace/ownership/workspace-catalog-owner-index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAppStore } from '@/store/index'
-import { composerPickerRepos } from '../workspace-target/composer-picker-repos'
 
 export function buildComposerCardProps(state: ComposerModel) {
   const attachmentTarget = resolveComposerAttachmentTarget(state)
@@ -36,7 +35,6 @@ export function buildComposerCardProps(state: ComposerModel) {
     createMultiple,
     creating,
     detectedAgentIds,
-    eligibleRepos,
     ephemeralVmRecipeError,
     ephemeralVmRecipes,
     ephemeralVmsEnabled,
@@ -91,6 +89,7 @@ export function buildComposerCardProps(state: ComposerModel) {
     projectError,
     projectHostSetupOptions,
     projectOptions,
+    projectPickerRepos,
     repoId,
     reuseEligibleBranch,
     reuseSelectedBranch,
@@ -140,9 +139,7 @@ export function buildComposerCardProps(state: ComposerModel) {
   })
   const createDisabled = isProjectGroupTarget ? folderCreateDisabled : repoCreateDisabled
   const cardProps: ComposerCardSourceProps & ComposerCardActionProps = {
-    eligibleRepos: isProjectGroupTarget
-      ? folderSourceRepos
-      : composerPickerRepos(eligibleRepos, repoId),
+    eligibleRepos: isProjectGroupTarget ? folderSourceRepos : projectPickerRepos,
     folderTaskSourcePickerRepos,
     selectedRepo: isProjectGroupTarget
       ? (folderSourceRepos.find((repo) => repo.id === repoId) ?? null)

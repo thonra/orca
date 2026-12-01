@@ -64,6 +64,13 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
       ...translateSearchKeyword('auto.components.settings.general.search.93f6ec5e70', 'directory')
     ]
   }),
+  generalSetting(GENERAL_SETTING_ANCHORS.includeHiddenProjects, {
+    title: translate('settings.general.folder.includeHiddenProjects', 'Include hidden projects'),
+    description: translate(
+      'settings.general.folder.includeHiddenProjectsDescription',
+      'Include manually hidden Git projects on this host in worktree creation search and automatic bot repo selection.'
+    )
+  }),
   generalSetting(GENERAL_SETTING_ANCHORS.openIn, {
     title: translate('auto.components.settings.general.search.da5c42780e', 'Open in apps'),
     description: translate(

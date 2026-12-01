@@ -5,6 +5,7 @@ import {
 import { hostQualifiedRepoSelector } from '../runtime/workspaces/catalog/runtime-repo-selector'
 import { folderWorkspaceToWorktree } from '../../shared/folder-workspaces/folder-workspace-worktree'
 import { isFolderRepo } from '../../shared/repository/repo-kind'
+import { withoutHiddenRepos } from '../../shared/project/catalog/hidden-projects'
 import type {
   TaskWorkspacePlacement,
   TaskWorkspaceRoutingInput
@@ -63,6 +64,7 @@ export async function resolveBotTaskWorkspace(
     itemIds: readonly string[]
     itemNumber?: number
     label: string
+    includeHiddenProjects: boolean
     isClaimedByAnotherTask(id: string, hostId: ExecutionHostId): boolean
   }
 ): Promise<TaskWorkspacePlacement> {
@@ -89,7 +91,7 @@ export async function resolveBotTaskWorkspace(
       `Group ${input.group} was not found. Choose from ${describeGroups(groups) || 'the Groups on this Orca'}.`
     )
   }
-  // The runtime catalog excludes retained migration sources. Sidebar hiding is a display preference.
+  // Keep the full catalog for explicit selectors and exclude retained migration sources.
   const repos = runtime.listVisibleRepos().filter((repo) => !isFolderRepo(repo))
   const folders = runtime.listVisibleFolderWorkspaces().flatMap((row) => {
     const group = groupForFolder(row, groups)
@@ -129,10 +131,12 @@ export async function resolveBotTaskWorkspace(
       `Repo ${explicitRepo.displayName} does not match the repository in ${reference?.url ?? 'the task scope'}.`
     )
   }
+  const discoveryRepos =
+    input.worktree || task.includeHiddenProjects ? repos : withoutHiddenRepos(repos)
   const relevantRepos = explicitRepo
     ? [explicitRepo]
     : project
-      ? repos.filter((repo) => repoMatchesBotTaskProject(repo, project))
+      ? discoveryRepos.filter((repo) => repoMatchesBotTaskProject(repo, project))
       : []
   const eligible = folders.filter(
     ({ row }) => !row.botTaskItemId || !task.itemId || row.botTaskItemId === task.itemId

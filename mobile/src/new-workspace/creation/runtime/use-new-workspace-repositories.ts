@@ -20,6 +20,7 @@ import {
 } from '../../../../../src/shared/new-workspace/new-workspace-dialog-repo'
 import { pickerRepos } from '../../../../../src/shared/project/catalog/hidden-projects'
 import type { MobileWorkspaceRepo } from '../forms/new-worktree-modal-types'
+import { useIncludeHiddenProject } from './use-include-hidden-project'
 
 const NO_SERVER_CLIENTS: ReadonlyMap<ExecutionHostId, RpcClient> = new Map()
 
@@ -89,17 +90,20 @@ export function useNewWorkspaceRepositories(args: {
   }, [admitted, desktopRepos, serverClients, serverRepos])
   const initialRepoId = initialRepo?.id
   const initialRepoHost = initialRepo?.executionHostId
+  const includeHiddenProject = useIncludeHiddenProject(allRepos, client, serverClients, visible)
   // Opened for one host's folder: every picker offers only that host, whose store holds the folder.
   const repos = useMemo(() => {
-    // Hidden projects drop out as on desktop, except the one this form was opened for or just added.
     const candidates = getNewWorkspaceDialogEligibleRepos(allRepos)
     const eligible = candidates.filter(
-      (repo) => repo.id === admittedId || pickerRepos([repo], initialRepoId).length > 0
+      (repo) =>
+        repo.id === admittedId ||
+        (pickedRepo && isSameMobileWorkspaceRepo(repo, pickedRepo)) ||
+        pickerRepos([repo], initialRepoId, includeHiddenProject).length > 0
     )
     return initialRepoHost
       ? eligible.filter((repo) => getRepoExecutionHostId(repo) === initialRepoHost)
       : eligible
-  }, [admittedId, allRepos, initialRepoHost, initialRepoId])
+  }, [admittedId, allRepos, includeHiddenProject, initialRepoHost, initialRepoId, pickedRepo])
   // Derive the pick so it follows updated listings and disappears when its host stops listing it.
   const selectedRepo = useMemo(
     () => refreshMobileNewWorkspaceDialogSelectedRepo(repos, pickedRepo),
