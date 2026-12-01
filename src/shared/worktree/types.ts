@@ -95,6 +95,7 @@ export type Worktree = {
   projectGroupScopeId?: string | null
   id: string // `${repoId}::${path}`
   instanceId?: string
+  folderChildRequestId?: string
   /** Immutable host/instance identity. Optional while legacy rows migrate. */
   identity?: WorktreeIdentity
   repoId: string

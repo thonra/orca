@@ -239,13 +239,13 @@ const WorktreeList = React.memo(function WorktreeList({
   )
   const handleCreateFolderWorkspace = useCallback(
     (projectGroup: ProjectGroup) => {
-      if (!getProjectGroupDefaultWorkingDirectory(projectGroup)) {
-        return
+      if (getProjectGroupDefaultWorkingDirectory(projectGroup)) {
+        openModal('new-workspace-composer', {
+          initialProjectGroupId: projectGroup.id,
+          initialProjectGroupHostId: getRepoExecutionHostId(projectGroup),
+          telemetrySource: 'sidebar'
+        })
       }
-      openModal('new-workspace-composer', {
-        initialProjectGroupId: projectGroup.id,
-        telemetrySource: 'sidebar'
-      })
     },
     [openModal]
   )

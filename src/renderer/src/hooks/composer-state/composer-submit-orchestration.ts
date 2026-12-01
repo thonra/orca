@@ -8,15 +8,18 @@ import { useQuickSubmitSourcePreparation } from './submission/quick-submit-sourc
 import { useQuickSubmitPreparation } from './submission/quick-submit-preparation'
 import { useQuickCreationExecution } from './submission/quick-creation-execution'
 import { useQuickSubmitAction } from './submission/quick-submit-action'
+import type { FolderChildrenController } from './folder-children/use-folder-children'
 import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
 
 export function useComposerSubmitOrchestration(
   target: ComposerTargetState,
   external: ComposerExternalSyncState,
   source: ComposerSourceState,
+  folderChildren: FolderChildrenController,
   initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope']
 ): ComposerSubmitState {
   const folderSubmitOrchestration = useFolderSubmitOrchestration({
+    folderChildren,
     groupSetup: target.derivedComposerState.groupSetup,
     revealSetupChoice: target.asyncComposerState.revealSetupChoice,
     clearNewWorkspaceDraft: target.composerTargetStore.clearNewWorkspaceDraft,

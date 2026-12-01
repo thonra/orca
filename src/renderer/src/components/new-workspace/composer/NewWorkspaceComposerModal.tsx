@@ -1,3 +1,4 @@
+import { useComposerScreenSubmit } from './use-composer-screen-submit'
 import type { ComposerModalData } from './composer-modal-data'
 import { toast } from 'sonner'
 import {
@@ -10,7 +11,7 @@ import type {
 } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import {
   AgentSettingsDialog,
@@ -38,8 +39,6 @@ import {
   resolveQuickWorkspaceAgentSelection
 } from '../../../../../shared/agent-launch/catalog/quick-workspace-agent-selection'
 import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
-import { shouldAllowComposerEnterSubmitTarget } from '@/lib/workspace/creation/new-workspace-enter-guard'
-import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -47,7 +46,6 @@ import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
-import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
   const visible = useAppStore((s) => s.activeModal === 'new-workspace-composer')
@@ -125,6 +123,7 @@ function QuickTabBody({
   const settings = useAppStore((s) => s.settings)
   const {
     cardProps,
+    folderChildren,
     composerRef,
     onComposerNodeChange,
     nameInputRef,
@@ -143,6 +142,7 @@ function QuickTabBody({
     initialProjectGroupScope: modalData.initialProjectGroupScope,
     initialEphemeralVmRecipeId: modalData.initialEphemeralVmRecipeId,
     initialProjectGroupId: modalData.initialProjectGroupId,
+    initialProjectGroupHostId: modalData.initialProjectGroupHostId,
     initialWorkspaceStatus: modalData.initialWorkspaceStatus,
     initialParentWorktreeId: modalData.initialParentWorktreeId,
     ...(modalData.initialBaseBranch ? { initialBaseBranch: modalData.initialBaseBranch } : {}),
@@ -210,8 +210,9 @@ function QuickTabBody({
   const isFolderWorkspaceTarget = cardProps.projectOptions.some(
     (option) => option.kind === 'project-group' && option.id === cardProps.selectedProjectId
   )
-  const createDisabled =
-    formDisabled || !launchSelection.ready || (folderWorkspaceEntry && !isFolderWorkspaceTarget)
+  const createDisabled = folderChildren?.parent
+    ? cardProps.creating || folderChildren.running
+    : formDisabled || !launchSelection.ready || (folderWorkspaceEntry && !isFolderWorkspaceTarget)
 
   const handleQuickAgentChange = useCallback(
     (
@@ -231,6 +232,10 @@ function QuickTabBody({
     settings?.defaultTuiAgent === 'blank'
   const handleCreate = useCallback(async (): Promise<void> => {
     if (createDisabled) {
+      return
+    }
+    if (folderChildren?.parent) {
+      onClose()
       return
     }
     await submitQuick(quickAgent, {
@@ -275,6 +280,8 @@ function QuickTabBody({
     })
   }, [
     createDisabled,
+    folderChildren?.parent,
+    onClose,
     quickAgent,
     setupOnly,
     launchSelection.choice,
@@ -300,8 +307,9 @@ function QuickTabBody({
     selectAddedProjectRepo,
     selectAddedProjectGroup
   })
-  const primaryActionLabel =
-    folderWorkspaceEntry || isFolderWorkspaceTarget
+  const primaryActionLabel = folderChildren?.parent
+    ? t('workspace.folderChildren.done', 'Done')
+    : folderWorkspaceEntry || isFolderWorkspaceTarget
       ? getFolderWorkspacePrimaryActionLabel(t)
       : cardProps.selectedRepoIsGit
         ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
@@ -309,32 +317,12 @@ function QuickTabBody({
 
   // Let Radix own Escape for the topmost layer. This dialog auto-focuses input, so page-style blur-first handling swallowed its first Escape.
   const nestedDialogOpen = agentSettingsOpen || addProjectOpen || nestedDialogCount > 0
-  useEffect(() => {
-    if (nestedDialogOpen) {
-      // Nested dialogs own input; never submit the underlying composer through this capture handler.
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      // Creation uses the screen submit chord, outside configurable app commands.
-      if (!isScreenSubmitShortcut(event)) {
-        return
-      }
-      const target = event.target
-      if (!(target instanceof HTMLElement)) {
-        return
-      }
-      if (!shouldAllowComposerEnterSubmitTarget(target, composerRef.current)) {
-        return
-      }
-      if (createDisabled || composerRef.current?.hasAttribute('data-sparse-preset-editing')) {
-        return
-      }
-      event.preventDefault()
-      void handleCreate()
-    }
-    addAppKeyListener('keydown', onKeyDown)
-    return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [composerRef, createDisabled, handleCreate, nestedDialogOpen])
+  useComposerScreenSubmit({
+    blocked: nestedDialogOpen,
+    composerRef,
+    disabled: createDisabled,
+    submit: handleCreate
+  })
 
   return (
     <>
@@ -371,6 +359,7 @@ function QuickTabBody({
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
         folderWorkspaceEntry={folderWorkspaceEntry}
+        folderChildren={folderChildren}
         onProjectChange={preserveTargetOnChange(cardProps.onProjectChange)}
         onRepoChange={preserveTargetOnChange(cardProps.onRepoChange)}
         onProjectHostSetupChange={preserveTargetOnChange(cardProps.onProjectHostSetupChange)}
