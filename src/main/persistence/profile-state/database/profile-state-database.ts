@@ -7,6 +7,7 @@ import { hardenSqliteDatabaseFiles } from '../../../sqlite/harden-database-files
 import {
   createProfileStateTablesSql,
   PROFILE_STATE_DATABASE_SCHEMA_VERSION,
+  PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION,
   PROFILE_STATE_META_PROFILE_ID
 } from './profile-state-database-schema'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -66,7 +67,7 @@ export function openProfileStateDatabase(
   try {
     const storedVersion = profileStatePragmaNumber(probe, 'user_version')
     verifyProfileStateIntegrity(probe)
-    if (storedVersion > PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion > PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION) {
       probe.close()
       transferred = true
       try {
@@ -154,13 +155,13 @@ export function openProfileStateDatabaseReadOnly(
   try {
     const storedVersion = profileStatePragmaNumber(db, 'user_version')
     verifyProfileStateIntegrity(db)
-    if (storedVersion > PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion > PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION) {
       throw new ProfileStateDatabaseOpenError(
         'newer-schema',
         `Profile state database schema is newer than this runtime: ${storedVersion}`
       )
     }
-    if (storedVersion !== PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion < PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
       throw new Error(`Unsupported profile state database schema: ${storedVersion}`)
     }
     verifyProfileStateSchema(db, profileId)

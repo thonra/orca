@@ -26,6 +26,7 @@ export function BotTeamEditPanel({
   members,
   menu,
   hostLabel,
+  pairedHost,
   usableHost,
   ready,
   checking,
@@ -38,6 +39,7 @@ export function BotTeamEditPanel({
   members: readonly BotTeamMemberDraft[]
   menu: BotAgentMenu
   hostLabel: string
+  pairedHost: boolean
   usableHost: boolean
   ready: boolean
   checking: boolean
@@ -73,12 +75,18 @@ export function BotTeamEditPanel({
         />
         {project ? (
           <p className="text-xs text-muted-foreground">
-            {usableHost
-              ? t('bots.teams.host', 'Runs on {{computer}}', { computer: hostLabel })
-              : t(
-                  'bots.teams.unsupportedHost',
-                  'This computer does not support preset team deployment. Choose a different project group.'
-                )}
+            {pairedHost
+              ? t(
+                  'bots.teams.pairedOwner',
+                  'Open Orca on {{computer}} to review and deploy this team.',
+                  { computer: hostLabel }
+                )
+              : usableHost
+                ? t('bots.teams.host', 'Runs on {{computer}}', { computer: hostLabel })
+                : t(
+                    'bots.teams.unsupportedHost',
+                    'This computer does not support preset team deployment. Choose a different project group.'
+                  )}
           </p>
         ) : null}
         {project && usableHost && menu.model.state === 'settled' && !ready ? (

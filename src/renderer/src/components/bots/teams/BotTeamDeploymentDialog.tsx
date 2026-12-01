@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,15 +9,9 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import { useHostBots, openBotHomeTab } from '@/lib/bot-catalog'
-import { stampBotHost } from '@/lib/bot-catalog-snapshot'
-import { openBotGroup } from '@/lib/bot-group-catalog'
-import { stampBotGroupHost } from '@/lib/bot-group-catalog-snapshot'
+import { useHostBots } from '@/lib/bot-catalog'
 import { callBotRpc } from '@/lib/bot-hosts'
-import { refreshBotHost } from '@/lib/bot-host-refresh'
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { useAppStore } from '@/store'
-import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { BOTS_TEAM_DEPLOYMENT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import {
   BotTeamDraftSchema,
@@ -29,9 +22,9 @@ import {
 } from '../../../../../shared/bots/bot-team-deployment'
 import { newBotAgent } from '../../../../../shared/bots/bot-agent-choices'
 import { BOT_TEAM_PRESETS, type BotTeamRole } from '../../../../../shared/bots/bot-team-presets'
+import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-target'
 import {
   matchesProjectGroup,
-  projectGroupRef,
   type BotProjectGroupRef
 } from '../../../../../shared/bots/bot-project-groups'
 import {
@@ -41,11 +34,18 @@ import {
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { useSmartDraftAgent } from '../../creation/use-smart-draft-agent'
 import { useBotAgentMenu } from '../use-bot-agent-choices'
+import { useBotProjectGroupOptions } from '../use-bot-project-group-options'
 import { freeBotName } from '../sharing/new-bot-from-share'
 import { BotTeamEditPanel, type Team } from './BotTeamEditPanel'
 import { BotTeamPresetPicker } from './BotTeamPresetPicker'
 import { BotTeamReviewPanel } from './BotTeamReviewPanel'
-import { readBotTeamRecovery, saveBotTeamRecovery } from './bot-team-recovery'
+import { BotTeamRecoveryNotice } from './BotTeamRecoveryNotice'
+import { displayBotTeamDeployment } from './bot-team-deployment-complete'
+import {
+  readBotTeamRecovery,
+  saveBotTeamRecovery,
+  type BotTeamDestination
+} from './bot-team-recovery'
 
 type RoleEdit = BotTeamRole & Partial<Pick<BotTeamMemberDraft, 'agent' | 'launch'>>
 
@@ -60,7 +60,12 @@ export default function BotTeamDeploymentDialog({
   const [project, setProject] = useState<BotProjectGroupRef | null>(initialProject ?? null)
   const [team, setTeam] = useState<Team | null>(null)
   const [edits, setEdits] = useState<Record<string, RoleEdit>>({})
-  const [review, setReview] = useState<BotTeamReview | null>(null)
+  const [approval, setReview] = useState<{
+    review: BotTeamReview
+    destination: BotTeamDestination
+    project: BotProjectGroupRef
+  } | null>(null)
+  const review = approval?.review
   const [recovery, setRecovery] = useState(readBotTeamRecovery)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'smart' | 'review' | 'deploy' | null>(null)
@@ -77,36 +82,38 @@ export default function BotTeamDeploymentDialog({
     }
   }, [ensureAgents])
 
-  const availableProject = useAppStore((state) =>
-    state.projectGroups.find((group) => matchesProjectGroup(projectGroupRef(group), project))
-  )
   const selectedHost = recovery?.hostId ?? project?.hostId ?? LOCAL_EXECUTION_HOST_ID
+  const { options, fallbackHostLabel } = useBotProjectGroupOptions(selectedHost)
+  const availableProject = options.find((option) => matchesProjectGroup(option.value, project))
   const host = parseRoutableExecutionHostId(selectedHost)
   const hostId = host && host.kind !== 'ssh' ? host.id : LOCAL_EXECUTION_HOST_ID
   const hostSupported = useBotHostHas(hostId, BOTS_TEAM_DEPLOYMENT_RUNTIME_CAPABILITY)
-  const usableHost = host && host.kind !== 'ssh' && hostSupported
-  const hostLabel = useAppStore((state) =>
-    selectExecutionHostDisplayLabel(state, selectedHost, { t })
-  )
+  const usableHost = host?.kind === 'local' && hostSupported
+  const hostLabel = fallbackHostLabel ?? selectedHost
   const catalog = useBotAgentMenu(
     hostId,
     Boolean(usableHost && project && team && !review),
     undefined,
     true
   )
-  const choices = catalog.choices.filter(canUseTeamPermission)
+  const choices = catalog.choices.filter((agent) => canUseTeamPermission(agent))
   const defaultAgent = newBotAgent(choices, catalog.defaultAgent)
   const existingBots = useHostBots(hostId)
   const names = existingBots.map(({ name }) => ({ name }))
   const members = (team?.roles ?? []).map((role) => {
     const edit = edits[role.id]
+    const roleAgent =
+      newBotAgent(
+        choices.filter((agent) => canUseTeamPermission(agent, (edit ?? role).tools)),
+        defaultAgent ?? undefined
+      ) ?? 'claude'
     if (edit) {
       names.push({ name: edit.name })
-      return { ...edit, agent: edit.agent ?? defaultAgent ?? 'claude' }
+      return { ...edit, agent: edit.agent ?? roleAgent }
     }
     const name = freeBotName(role.name, names)
     names.push({ name })
-    return { ...role, name, agent: defaultAgent ?? 'claude' } satisfies BotTeamMemberDraft
+    return { ...role, name, agent: roleAgent } satisfies BotTeamMemberDraft
   })
   const draft = BotTeamDraftSchema.safeParse({
     preset: team?.preset,
@@ -117,7 +124,9 @@ export default function BotTeamDeploymentDialog({
   const canReview =
     Boolean(availableProject && usableHost && defaultAgent) &&
     draft.success &&
-    members.every((member) => choices.includes(member.agent))
+    members.every(
+      (member) => choices.includes(member.agent) && canUseTeamPermission(member.agent, member.tools)
+    )
 
   const selectTeam = (next: Team): void => {
     setTeam(next)
@@ -170,14 +179,38 @@ export default function BotTeamDeploymentDialog({
   }
 
   const prepare = async (): Promise<void> => {
-    if (!canReview || !draft.success || pending.current) {
+    if (!canReview || !draft.success || !availableProject || pending.current) {
       return
     }
     pending.current = true
     setBusy('review')
     setError(null)
     try {
-      setReview(await callBotRpc<BotTeamReview>({ hostId }, 'bots.teams.review', draft.data))
+      const result = await callBotRpc<BotTeamReview>({ hostId }, 'bots.teams.review', draft.data)
+      if (
+        JSON.stringify(result.target) !==
+        JSON.stringify(botTeamTargetSnapshot(availableProject.group))
+      ) {
+        setError(
+          t(
+            'bots.teams.projectChanged',
+            'The project group changed. Check the destination and review again.'
+          )
+        )
+      } else {
+        setReview({
+          review: result,
+          project: availableProject.value,
+          destination: {
+            project: availableProject.label,
+            computer: availableProject.hostLabel,
+            detail:
+              availableProject.detail === availableProject.hostLabel
+                ? undefined
+                : availableProject.detail
+          }
+        })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     }
@@ -191,10 +224,11 @@ export default function BotTeamDeploymentDialog({
     }
     const entry =
       recovery ??
-      (review && {
+      (approval && {
         id: createNonSecureContextUuid(),
-        hostId,
-        projectGroupId: review.draft.projectGroupId
+        hostId: approval.project.hostId,
+        projectGroupId: approval.project.id,
+        destination: approval.destination
       })
     if (!entry) {
       return
@@ -227,34 +261,8 @@ export default function BotTeamDeploymentDialog({
       pending.current = false
       return
     }
-    const destination = { id: entry.projectGroupId, hostId: entry.hostId }
-    const store = useAppStore.getState()
-    const group = result.group && stampBotGroupHost(entry.hostId, result.group)
-    const bot = result.bots[0] && stampBotHost(entry.hostId, result.bots[0])
-    if (!group && bot) {
-      store.setBotProjectGroup(bot, destination)
-    }
-    store.setBotProjectGroupFilter(destination)
-    saveBotTeamRecovery(entry, true)
     pending.current = false
-    onClose()
-    toast.success(
-      group
-        ? t('bots.teams.deployed', 'Deployed {{name}}', { name: group.name })
-        : t('bots.teams.botCreated', 'Created {{name}}', { name: bot?.name })
-    )
-    try {
-      await refreshBotHost(entry.hostId)
-      if (group) {
-        await openBotGroup(group)
-      } else if (bot) {
-        await openBotHomeTab(bot)
-      }
-    } catch {
-      toast.error(
-        t('bots.teams.openFailed', 'The deployment finished. Open it from the Bots sidebar.')
-      )
-    }
+    await displayBotTeamDeployment(entry, result, t, onClose)
   }
 
   const chooseProject = (next: BotProjectGroupRef): void => {
@@ -307,15 +315,9 @@ export default function BotTeamDeploymentDialog({
           </DialogDescription>
         </DialogHeader>
         {recovering ? (
-          <p className="text-sm">
-            {t(
-              'bots.teams.resumeDescription',
-              'Resume the deployment you confirmed on {{computer}}.',
-              { computer: hostLabel }
-            )}
-          </p>
-        ) : review ? (
-          <BotTeamReviewPanel review={review} />
+          <BotTeamRecoveryNotice recovery={recovery} options={options} hostLabel={hostLabel} />
+        ) : approval ? (
+          <BotTeamReviewPanel review={approval.review} destination={approval.destination} />
         ) : team ? (
           <BotTeamEditPanel
             team={team}
@@ -323,6 +325,7 @@ export default function BotTeamDeploymentDialog({
             members={members}
             menu={{ ...catalog, choices }}
             hostLabel={hostLabel}
+            pairedHost={host?.kind === 'runtime'}
             usableHost={Boolean(usableHost)}
             ready={Boolean(defaultAgent)}
             checking={busy === 'review'}
@@ -376,7 +379,11 @@ export default function BotTeamDeploymentDialog({
             </Button>
           ) : null}
           {review || recovery ? (
-            <Button type="button" disabled={busy !== null} onClick={() => void deploy()}>
+            <Button
+              type="button"
+              disabled={busy !== null || !usableHost}
+              onClick={() => void deploy()}
+            >
               {busy === 'deploy'
                 ? t('bots.teams.deploying', 'Deploying…')
                 : recovery

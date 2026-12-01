@@ -56,6 +56,7 @@ export type StructuredAgentLaunchSources = {
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
   /** How a session may only read (a bot's look-around or tidy-up); absent or null: it isn't. */
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
+  recordReadOnlyMode?: (record: AgentSessionRecord) => ReadOnlySessionMode | null
   /** Work every launch of this session waits for, read-only ones too; a rejection stops the launch. */
   prepareLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
   /** The MCP servers Orca adds to the session: a bot's own, and the host's list; absent adds none. */
@@ -206,9 +207,11 @@ async function composedPart<L>(
   })
   let environments = readEnvironments()
   const refresh = sources.refreshAfterMissingProgram
-  const readOnly = isSmartWorkspaceSession(record.sessionId)
-    ? 'workspace-ask'
-    : (sources.readOnlySession?.(record.sessionId) ?? null)
+  const readOnly =
+    sources.recordReadOnlyMode?.(record) ??
+    (isSmartWorkspaceSession(record.sessionId)
+      ? 'workspace-ask'
+      : (sources.readOnlySession?.(record.sessionId) ?? null))
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
@@ -341,6 +344,7 @@ export function structuredAgentLaunchSources(
       ? { resolveInstructions: deps.resolveSessionInstructions }
       : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
+    ...(deps.recordReadOnlyMode ? { recordReadOnlyMode: deps.recordReadOnlyMode } : {}),
     ...(deps.resolveSessionToolServers
       ? { resolveToolServers: deps.resolveSessionToolServers }
       : {}),

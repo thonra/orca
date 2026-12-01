@@ -4,7 +4,13 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 
 const RECOVERY_PREFIX = 'orca:bot-team-deployment:'
-export type BotTeamRecovery = { id: string; hostId: ExecutionHostId; projectGroupId: string }
+export type BotTeamDestination = { project: string; computer: string; detail?: string }
+export type BotTeamRecovery = {
+  id: string
+  hostId: ExecutionHostId
+  projectGroupId: string
+  destination?: BotTeamDestination
+}
 
 export function readBotTeamRecovery(): BotTeamRecovery | null {
   try {
@@ -16,6 +22,7 @@ export function readBotTeamRecovery(): BotTeamRecovery | null {
         hostId?: unknown
         projectGroupId?: unknown
         at?: unknown
+        destination?: Partial<BotTeamDestination>
       } | null = saved ? JSON.parse(saved) : null
       if (
         typeof entry?.id !== 'string' ||
@@ -26,8 +33,25 @@ export function readBotTeamRecovery(): BotTeamRecovery | null {
         return []
       }
       const host = parseRoutableExecutionHostId(entry.hostId)
+      const destination = entry.destination
       return host && host.kind !== 'ssh'
-        ? [{ id: entry.id, hostId: host.id, projectGroupId: entry.projectGroupId, at: entry.at }]
+        ? [
+            {
+              id: entry.id,
+              hostId: host.id,
+              projectGroupId: entry.projectGroupId,
+              at: entry.at,
+              destination:
+                typeof destination?.project === 'string' && typeof destination.computer === 'string'
+                  ? {
+                      project: destination.project,
+                      computer: destination.computer,
+                      detail:
+                        typeof destination.detail === 'string' ? destination.detail : undefined
+                    }
+                  : undefined
+            }
+          ]
         : []
     })
     return entries.sort((left, right) => right.at - left.at)[0] ?? null

@@ -8,8 +8,17 @@ import {
   hasBotTeamDeployment,
   reviewBotTeam
 } from '../../../bots/bot-team-deployment'
-import { defineMethod } from '../core'
-import { assertBotGroupOwner } from './bot-groups'
+import { defineMethod, type RpcContext } from '../core'
+
+function assertTeamOwner(context: RpcContext): void {
+  if (
+    context.caller?.kind !== 'desktop' ||
+    context.plugin ||
+    (context.callerScope && context.callerScope.kind !== 'owner')
+  ) {
+    throw new Error('Use this computer’s Orca desktop to review or deploy a preset team.')
+  }
+}
 
 export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
@@ -17,7 +26,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     permission: 'workspace',
     params: BotTeamDeploymentIdSchema,
     handler: async ({ id }, context) => {
-      assertBotGroupOwner(context)
+      assertTeamOwner(context)
       return { accepted: await hasBotTeamDeployment(context.runtime, id) }
     }
   }),
@@ -26,7 +35,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     permission: 'workspace',
     params: BotTeamDraftSchema,
     handler: (draft, context) => {
-      assertBotGroupOwner(context)
+      assertTeamOwner(context)
       return reviewBotTeam(context.runtime, draft)
     }
   }),
@@ -35,7 +44,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     permission: 'workspace',
     params: BotTeamDeploySchema,
     handler: (submission, context) => {
-      assertBotGroupOwner(context)
+      assertTeamOwner(context)
       return deployBotTeam(context.runtime, submission)
     }
   }),
@@ -44,7 +53,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     permission: 'workspace',
     params: BotTeamDeploymentIdSchema,
     handler: (submission, context) => {
-      assertBotGroupOwner(context)
+      assertTeamOwner(context)
       return deployBotTeam(context.runtime, submission)
     }
   })

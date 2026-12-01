@@ -1,6 +1,8 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto'
+import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
 import type { Bot } from '../../shared/bot-types'
 import type { BotGroup } from '../../shared/bots/bot-group'
+import { restoreCommittedTeam, savedDeployment } from './bot-team-committed'
 import {
   presetTeamMemberMatches,
   teamMemberSoul,
@@ -10,17 +12,13 @@ import {
   type BotTeamReview
 } from '../../shared/bots/bot-team-deployment'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import {
-  getRepoExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
-} from '../../shared/execution-host/execution-host'
-import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { createBotGroup } from './bot-group-membership'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { readBotTeamReceipt, writeBotTeamReceipt } from './bot-team-deployment-store'
 import { validateBotTeamDraft } from './bot-team-review'
+import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 
 type TeamHost = { secret: Buffer; queue: Map<string, Promise<void>> }
 const hosts = new WeakMap<OrcaRuntimeService, TeamHost>()
@@ -34,26 +32,10 @@ function teamHost(runtime: OrcaRuntimeService): TeamHost {
   return host
 }
 
-function projectOnHost(runtime: OrcaRuntimeService, id: string): ProjectGroup {
-  const project = runtime
-    .listVisibleProjectGroups()
-    .find((group) => group.id === id && getRepoExecutionHostId(group) === LOCAL_EXECUTION_HOST_ID)
-  if (!project) {
-    throw new InvalidArgumentError('Choose an available project group on this computer.')
-  }
-  return project
-}
-
-function reviewKey(host: TeamHost, project: ProjectGroup, draft: BotTeamDraft): string {
+function reviewKey(host: TeamHost, target: BotTeamTarget, draft: BotTeamDraft): string {
   return createHmac('sha256', host.secret)
-    .update(
-      JSON.stringify([project.id, project.name, project.createdAt, projectPath(project), draft])
-    )
+    .update(JSON.stringify([target, draft]))
     .digest('hex')
-}
-
-function projectPath(project: ProjectGroup): string | undefined {
-  return project.parentPath ?? project.defaultWorkingDirectory ?? undefined
 }
 
 function fingerprint(submission: BotTeamDeploy): string {
@@ -94,25 +76,17 @@ export async function reviewBotTeam(
   draft: BotTeamDraft
 ): Promise<BotTeamReview> {
   runtime.bots.assertEnabled()
-  const project = projectOnHost(runtime, draft.projectGroupId)
+  const target = botTeamTarget(runtime, draft.projectGroupId)
+  if (!target) {
+    throw new InvalidArgumentError('Choose an available project group on this computer.')
+  }
   await validateBotTeamDraft(runtime, draft)
+  assertBotTeamTarget(runtime, target)
   checkNames(runtime, draft)
   checkGroupName(runtime, draft)
-  const sameName = runtime
-    .listVisibleProjectGroups()
-    .filter(
-      (group) =>
-        group.name === project.name && getRepoExecutionHostId(group) === LOCAL_EXECUTION_HOST_ID
-    )
-    .sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id))
   return {
-    key: reviewKey(teamHost(runtime), project, draft),
-    projectName: project.name,
-    projectPath: projectPath(project),
-    ...(sameName.length > 1
-      ? { projectNumber: sameName.findIndex((group) => group.id === project.id) + 1 }
-      : {}),
-    computer: runtime.readMachineName(),
+    key: reviewKey(teamHost(runtime), target, draft),
+    target,
     draft
   }
 }
@@ -123,26 +97,6 @@ export function hasBotTeamDeployment(runtime: OrcaRuntimeService, id: string): P
     'deploy',
     async () => (await readBotTeamReceipt(id)) !== null
   )
-}
-
-function savedDeployment(
-  runtime: OrcaRuntimeService,
-  group: BotGroup | null,
-  botIds: readonly string[]
-): BotTeamDeployment {
-  const bots = runtime.bots.list()
-  return {
-    group,
-    bots: botIds.map((id) => {
-      const bot = bots.find((entry) => entry.id === id)
-      if (!bot) {
-        throw new InvalidArgumentError(
-          'This deployment completed and one of its bots has since been deleted.'
-        )
-      }
-      return bot
-    })
-  }
 }
 
 export function deployBotTeam(
@@ -168,17 +122,52 @@ export function deployBotTeam(
       throw new InvalidArgumentError('Retry this deployment with its original review.')
     }
     if (receipt?.state === 'complete') {
-      return savedDeployment(runtime, receipt.single ? null : groups.store.get(id), receipt.botIds)
+      if (receipt.target) {
+        assertBotTeamTarget(runtime, receipt.target)
+      }
+      return receipt.single
+        ? savedDeployment(runtime, null, receipt.botIds)
+        : restoreCommittedTeam(
+            runtime,
+            groups.store.get(id),
+            receipt.fingerprint,
+            receipt.botIds,
+            receipt.target
+          )
     }
     const existingGroup = groups.store.get(id, true)
     if (existingGroup) {
       const saved = existingGroup.presetDeployment
-      if (!saved || !existingFingerprint || saved.fingerprint !== existingFingerprint) {
+      if (
+        !saved ||
+        !receipt ||
+        !existingFingerprint ||
+        existingGroup.projectGroupId !== receipt.submission.draft.projectGroupId
+      ) {
         throw new InvalidArgumentError('That group identity is already in use.')
       }
-      // The room was saved before the receipt could be compacted.
-      await writeBotTeamReceipt(id, { state: 'complete', ...saved, single: false })
-      return savedDeployment(runtime, existingGroup, saved.botIds)
+      if (
+        !receipt.target &&
+        (receipt.projectCreatedAt === undefined ||
+          botTeamTarget(runtime, existingGroup.projectGroupId)?.createdAt !==
+            receipt.projectCreatedAt)
+      ) {
+        throw new InvalidArgumentError('The reviewed project group changed. Review the team again.')
+      }
+      const result = await restoreCommittedTeam(
+        runtime,
+        existingGroup,
+        existingFingerprint,
+        saved.botIds,
+        receipt.target
+      )
+      await writeBotTeamReceipt(id, {
+        state: 'complete',
+        ...saved,
+        single: false,
+        target: receipt.target
+      })
+      return result
     }
     let plan = receipt
     if (!plan) {
@@ -188,33 +177,40 @@ export function deployBotTeam(
         )
       }
       const { draft } = submission
-      const project = projectOnHost(runtime, draft.projectGroupId)
-      if (submission.reviewKey !== reviewKey(host, project, draft)) {
+      const target = botTeamTarget(runtime, draft.projectGroupId)
+      if (!target || submission.reviewKey !== reviewKey(host, target, draft)) {
         throw new InvalidArgumentError(
           'The review is out of date on this computer. Review the team again.'
         )
       }
       await validateBotTeamDraft(runtime, draft)
+      assertBotTeamTarget(runtime, target)
       checkNames(runtime, draft)
       checkGroupName(runtime, draft)
-      plan = { state: 'pending', submission, projectCreatedAt: project.createdAt }
+      plan = { state: 'pending', submission, target }
       await writeBotTeamReceipt(id, plan)
     } else {
+      if (!plan.target) {
+        throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
+      }
+      assertBotTeamTarget(runtime, plan.target)
       await validateBotTeamDraft(runtime, plan.submission.draft)
     }
 
-    const { submission: reviewed, projectCreatedAt } = plan
+    const { submission: reviewed, target } = plan
     const { draft } = reviewed
     const requireTarget = (): void => {
-      if (projectOnHost(runtime, draft.projectGroupId).createdAt !== projectCreatedAt) {
-        throw new InvalidArgumentError('The reviewed project group has been replaced.')
+      if (!target || target.id !== draft.projectGroupId) {
+        throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
       }
+      assertBotTeamTarget(runtime, target)
     }
     requireTarget()
     checkNames(runtime, draft, id)
     checkGroupName(runtime, draft)
     const bots: Bot[] = []
     for (const member of draft.members) {
+      requireTarget()
       bots.push(
         await runtime.bots.create(
           { name: member.name, agent: member.agent, launch: member.launch, permissionMode: 'ask' },
@@ -248,6 +244,7 @@ export function deployBotTeam(
       if (groups.store.get(id, true)) {
         throw new InvalidArgumentError('That group identity is already in use.')
       }
+      checkGroupName(runtime, draft)
     }
     const presetDeployment = {
       fingerprint: fingerprint(reviewed),
@@ -268,10 +265,12 @@ export function deployBotTeam(
         }
       )
     }
+    requireTarget()
     await writeBotTeamReceipt(id, {
       state: 'complete',
       ...presetDeployment,
-      single: group === null
+      single: group === null,
+      target
     })
     return { group, bots }
   })

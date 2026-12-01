@@ -34,6 +34,7 @@ export type RuntimeGroupFolderCreateInput = FolderWorkspaceCreateInput &
     | 'onStartupPromptCarry'
     | 'onWorkspaceCreated'
   > & {
+    workspaceId?: string
     creatorProvenance?: FolderWorkspace['creatorProvenance']
     rendererOwnsSetup?: boolean
     signal?: AbortSignal

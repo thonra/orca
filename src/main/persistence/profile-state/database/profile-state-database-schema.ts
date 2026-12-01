@@ -6,6 +6,7 @@ import {
 } from '../automation-runs/profile-state-automation-runs-model'
 
 export const PROFILE_STATE_DATABASE_SCHEMA_VERSION = 3
+export const PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION = 4
 export const PROFILE_STATE_DOCUMENT_VERSION = 1
 
 export const PROFILE_STATE_META_PROFILE_ID = 'profile_id'

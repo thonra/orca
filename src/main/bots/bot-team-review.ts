@@ -38,10 +38,12 @@ export async function validateBotTeamDraft(
     if (
       !agents.includes(member.agent) ||
       unavailable[member.agent] ||
-      !canUseTeamPermission(member.agent)
+      !canUseTeamPermission(member.agent, member.tools)
     ) {
       throw new InvalidArgumentError(
-        `Choose an available agent for “${member.name}” that supports Ask permissions.`
+        member.tools === 'reply-only'
+          ? `Choose Claude for “${member.name}”. Reply-only roles need an agent that disables tools before launch.`
+          : `Choose an available agent for “${member.name}” that supports Ask permissions.`
       )
     }
     const options = botLaunchSeedOptions(member.launch) ?? {}

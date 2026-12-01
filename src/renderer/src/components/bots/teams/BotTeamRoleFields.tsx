@@ -15,6 +15,7 @@ import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../../../../shared/bots/bot-proposal'
 import {
   BOT_TEAM_SOUL_LIMIT,
+  canUseTeamPermission,
   type BotTeamMemberDraft
 } from '../../../../../shared/bots/bot-team-deployment'
 import { BotAgentLaunchPicker } from '../BotAgentLaunchPicker'
@@ -33,6 +34,7 @@ export function BotTeamRoleFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
+  const choices = menu.choices.filter((agent) => canUseTeamPermission(agent, member.tools))
   return (
     <div className="grid gap-3 px-3 pb-3">
       <div className="grid gap-1">
@@ -69,10 +71,10 @@ export function BotTeamRoleFields({
           <Label>{t('bots.teams.model', 'Agent and model')}</Label>
           <BotAgentLaunchPicker
             model={menu.model}
-            choices={menu.choices}
+            choices={choices}
             value={{ agent: member.agent, launch: member.launch }}
             withPermission={false}
-            disabled={menu.choices.length === 0}
+            disabled={choices.length === 0}
             onChange={({ agent, launch }) => onChange({ ...member, agent, launch })}
           />
         </div>
@@ -97,6 +99,15 @@ export function BotTeamRoleFields({
           </Select>
         </div>
       </div>
+      {member.tools === 'reply-only' &&
+      menu.model.state === 'settled' &&
+      !choices.includes(member.agent) ? (
+        <p className="text-xs text-muted-foreground">
+          {choices.length > 0
+            ? t('bots.teams.chooseReplyOnlyAgent', 'Choose Claude for this reply-only role.')
+            : t('bots.teams.noReplyOnlyAgent', 'Set up Claude to use a reply-only role.')}
+        </p>
+      ) : null}
     </div>
   )
 }

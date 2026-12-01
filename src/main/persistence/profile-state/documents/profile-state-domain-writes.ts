@@ -1,4 +1,5 @@
 import { withProfileStateWriteTransaction } from '../database/profile-state-write-transaction'
+import type { ProfileStateReplyOnlyGuard } from '../database/profile-state-reply-only-bots'
 import type Database from '../../../sqlite/sync-database'
 import { readCurrentAutomationRunsState } from '../automation-runs/profile-state-automation-runs-storage'
 import {
@@ -68,6 +69,7 @@ export type ProfileStateDomainTransaction = {
   patches?: readonly ProfileStateDomainPatch[]
   /** The writer's patch support; only the writer worker sends patches. */
   patching?: ProfileStateDomainPatching
+  protectReplyOnlyBots?: ProfileStateReplyOnlyGuard
 }
 
 function rejectPatch(): never {
@@ -88,18 +90,12 @@ export function writeProfileStateDomain(
   db: Database.Database,
   replacement: ProfileStateDomainReplacement
 ): ProfileStateDomainWriteResult {
-  const result = writeProfileStateDomains(db, {
-    expectedRevision: replacement.expectedRevision,
-    replacements: [
-      {
-        domain: replacement.domain,
-        payload: replacement.payload,
-        domainVersion: replacement.domainVersion,
-        now: replacement.now
-      }
-    ]
+  const { expectedRevision, ...mutation } = replacement
+  const { changed, revision } = writeProfileStateDomains(db, {
+    expectedRevision,
+    replacements: [mutation]
   })
-  return { changed: result.changed, revision: result.revision }
+  return { changed, revision }
 }
 
 /** All changed rows share one revision; any validation/write/commit failure rolls back the whole set. */
@@ -122,7 +118,6 @@ export function writeProfileStateDomains(
     rejectPatch()
   }
 
-  // Patched domains as stored once this commits, for the writer's next patch.
   const committed = new Map<string, CommittedPartsTree>()
   let committedRunsCheckpoints: CommittedAutomationRunsCheckpoints | undefined
   const result = withProfileStateWriteTransaction(db, () => {
@@ -131,6 +126,9 @@ export function writeProfileStateDomains(
     const actualRevision = readProfileStateRevision(db)
     if (actualRevision !== transaction.expectedRevision) {
       throw new ProfileStateRevisionConflictError(transaction.expectedRevision, actualRevision)
+    }
+    if (prepared.some(({ requiresReplyOnlyBotSupport }) => requiresReplyOnlyBotSupport)) {
+      transaction.protectReplyOnlyBots?.(db)
     }
     const currentAutomationRuns = readCurrentAutomationRunsState(db, actualRevision)
 

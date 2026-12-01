@@ -1,4 +1,8 @@
 import { withProfileStateWriteTransaction } from '../database/profile-state-write-transaction'
+import {
+  hasReplyOnlyBots,
+  type ProfileStateReplyOnlyGuard
+} from '../database/profile-state-reply-only-bots'
 import { withProfileStateReadSnapshot } from '../database/profile-state-read-snapshot'
 import type Database from '../../../sqlite/sync-database'
 import {
@@ -28,6 +32,7 @@ export type ImportProfileStateOptions = {
   acceptedLegacyJsonHash?: string
   /** Fence the revision observed before constructing the replacement. */
   expectedRevision?: number
+  protectReplyOnlyBots?: ProfileStateReplyOnlyGuard
 }
 
 export type ProfileStateSnapshot = {
@@ -80,6 +85,12 @@ export function importProfileStateJson(
     const actualRevision = readProfileStateRevision(db)
     if (options.expectedRevision !== undefined && actualRevision !== options.expectedRevision) {
       throw new ProfileStateRevisionConflictError(options.expectedRevision, actualRevision)
+    }
+    if (
+      options.protectReplyOnlyBots &&
+      Object.entries(parsed).some(([domain, value]) => hasReplyOnlyBots(domain, value))
+    ) {
+      options.protectReplyOnlyBots(db)
     }
     const revision = actualRevision + 1
     clearProfileStateAutomationRuns(db)

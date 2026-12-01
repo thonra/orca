@@ -48,11 +48,17 @@ export async function createBotGroup(
   const bots = requireGroupBots(groups, input.botIds)
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = deployment?.id ?? randomUUID()
-  const members = await startMembers(groups, bots)
+  deployment?.assertCurrent()
+  const members = await startMembers(groups, bots, deployment?.id)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   let group: BotGroup
   try {
-    home = await groups.runtime.bots.createGroupHome(input.name, bots[0].agent)
+    deployment?.assertCurrent()
+    home = await groups.runtime.bots.createGroupHome(
+      input.name,
+      bots[0].agent,
+      deployment ? { folder: `group-team-${id.toLowerCase()}`, folderWorkspaceId: id } : undefined
+    )
     group = {
       id,
       name: input.name,
@@ -73,9 +79,11 @@ export async function createBotGroup(
     deployment?.assertCurrent()
     groups.store.put(group)
   } catch (error) {
-    await closeSessions(groups, members)
-    if (home) {
-      await groups.runtime.deleteFolderWorkspace(home.folderWorkspaceId)
+    if (!deployment) {
+      await closeSessions(groups, members)
+      if (home) {
+        await groups.runtime.deleteFolderWorkspace(home.folderWorkspaceId)
+      }
     }
     throw error
   }

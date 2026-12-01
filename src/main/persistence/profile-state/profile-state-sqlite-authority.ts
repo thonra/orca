@@ -12,6 +12,7 @@ import {
   readProfileStateSnapshot
 } from './documents/profile-state-documents'
 import { readProfileStateRevision } from './database/profile-state-revision'
+import type { ProfileStateReplyOnlyGuard } from './database/profile-state-reply-only-bots'
 import {
   openWritableProfileStateDatabase,
   openProfileStateDatabaseReadOnly
@@ -47,7 +48,8 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
 
   constructor(
     private readonly databasePath: string,
-    private readonly profileId: string
+    private readonly profileId: string,
+    private readonly protectReplyOnlyBots?: ProfileStateReplyOnlyGuard
   ) {}
 
   retireForWorker(): ProfileStateWriterInitialization {
@@ -151,6 +153,7 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
     this.legacyDocuments.catchUp(this.writableDatabase?.db)
     this.observedRevision = writeProfileStateDomains(opened.db, {
       ...changes,
+      protectReplyOnlyBots: this.protectReplyOnlyBots,
       expectedRevision: this.observedRevision ?? 0,
       replacements
     }).revision
@@ -206,13 +209,15 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
     // Patches need the stored copy, so they never take the empty-database import.
     this.observedRevision = plan.useEmptyImport
       ? importProfileStateJson(opened.db, spliceProfileStateFragments(replacements), {
-          expectedRevision: this.observedRevision
+          expectedRevision: this.observedRevision,
+          protectReplyOnlyBots: this.protectReplyOnlyBots
         })
       : writeProfileStateDomains(opened.db, {
           expectedRevision: this.observedRevision ?? currentRevision,
           replacements: plan.complete,
           patches: plan.changedPatches,
           patching,
+          protectReplyOnlyBots: this.protectReplyOnlyBots,
           ...(plan.appliedRunsPatch ? { automationRunsPatch: plan.appliedRunsPatch } : {})
         }).revision
     this.legacyDocuments.afterWrite(() => this.writableDatabase?.db)

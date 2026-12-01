@@ -10,7 +10,7 @@ import {
 import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
-import { type Bot, botFolderName } from '../../shared/bot-types'
+import type { Bot } from '../../shared/bot-types'
 import { assertBotNameFree } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
 import { type BotRosterEntry, botRosterFields, soulSpecialty } from '../../shared/bot-roster'
@@ -35,9 +35,10 @@ import {
   readBotHomePicture,
   writeBotAvatarImage
 } from './bot-avatar-revision'
-import { makeBotsHome } from './bot-home-workspace'
+import { createBotGroupHome, makeBotsHome, type HomeRecord } from './bot-home-workspace'
 import { newBotRecord, type BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
@@ -46,6 +47,7 @@ export type BotControllerDependencies = {
   notifyBotsWritten: (catalogChanged: boolean) => void
   /** The project-group controller's own create, so path checks match any folder workspace's. */
   createFolderWorkspace: (input: {
+    workspaceId?: string
     projectGroupId: string
     name: string
     folderPath: string
@@ -203,15 +205,9 @@ export class BotController {
   }
 
   /** A hidden home for a bot group, made as a bot's is: `<bots root>/group-<slug>` in Bots. */
-  createGroupHome(name: string, agent: Bot['agent']) {
+  createGroupHome(name: string, agent: Bot['agent'], home?: HomeRecord) {
     return this.serialize(() =>
-      makeBotsHome(
-        this.deps,
-        requireBotStore(this.deps.getStore()),
-        `group-${botFolderName(name)}`,
-        name,
-        agent
-      )
+      createBotGroupHome(this.deps, requireBotStore(this.deps.getStore()), name, agent, home)
     )
   }
 
@@ -237,6 +233,9 @@ export class BotController {
         assertBotNameFree(store.getBots(), updates.name, botId)
       }
       const updated: Bot = { ...applyBotUpdates(bot, updates), updatedAt: Date.now() }
+      if (updated.agent !== bot.agent) {
+        assertBotReplyOnlyAgent(bot, updated.agent)
+      }
       // Any picture, color or outfit choice counts, even one that sets the same value again. Every other edit
       // keeps the highest revision seen, so rewriting bot.json from a record that lost it can't lower it.
       const revision = bot.avatarRevision ?? 0

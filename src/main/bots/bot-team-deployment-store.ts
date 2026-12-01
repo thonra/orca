@@ -6,19 +6,22 @@ import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-file-write'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { BotTeamTargetSchema } from '../../shared/bots/bot-team-target'
 
 const ReceiptSchema = lazyZodSchema(() =>
   z.discriminatedUnion('state', [
     z.object({
       state: z.literal('pending'),
       submission: BotTeamDeploySchema,
-      projectCreatedAt: z.number()
+      projectCreatedAt: z.number().optional(),
+      target: BotTeamTargetSchema.optional()
     }),
     z.object({
       state: z.literal('complete'),
       fingerprint: z.string(),
       single: z.boolean(),
-      botIds: z.array(z.string())
+      botIds: z.array(z.string()),
+      target: BotTeamTargetSchema.optional()
     })
   ])
 )

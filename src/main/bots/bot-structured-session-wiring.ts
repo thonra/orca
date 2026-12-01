@@ -1,5 +1,6 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
 import type { Bot } from '../../shared/bot-types'
+import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
@@ -87,6 +88,7 @@ export function botStructuredSessionWiring(deps: {
     | 'prepareSessionLaunch'
     | 'turnContext'
     | 'readOnlySession'
+    | 'recordReadOnlyMode'
     | 'quietTurnEnd'
     | 'isBotHome'
   >
@@ -270,6 +272,11 @@ export function botStructuredSessionWiring(deps: {
         turnContext.turnEnded?.(sessionId, turnId, readItems, writeNote)
       },
       turnReplied: deps.turnReplied
+    },
+    recordReadOnlyMode: (record) => {
+      const bot = lookup.byHome(record.location.workspaceId)
+      assertBotReplyOnlyAgent(bot, record.provider)
+      return bot?.presetTeam?.tools === 'reply-only' ? 'reply-only' : null
     },
     // A look reads through its allow-list; a tidy-up only replies, its new memory in its reply.
     readOnlySession: (sessionId) =>

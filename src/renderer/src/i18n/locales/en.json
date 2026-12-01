@@ -31582,7 +31582,7 @@
       "title": "Deploy a preset team",
       "reviewDescription": "Check the destination and permissions before deploying.",
       "description": "Choose a template or use Smart to suggest a setup for your goal.",
-      "resumeDescription": "Resume the deployment you confirmed on {{computer}}.",
+      "resumeDescription": "Resume the deployment you confirmed for {{project}} on {{computer}}.",
       "cancel": "Cancel",
       "chooseAnother": "Choose another preset",
       "back": "Back",
@@ -31618,7 +31618,6 @@
       "suggest": "Suggest with Smart",
       "smartUnavailable": "Smart needs a local Codex or Claude agent.",
       "destination": "{{project}} on {{computer}}",
-      "projectNumber": "Project group {{number}}",
       "modelDefault": "Default model",
       "replyOnly": "Reply only · no tools",
       "ask": "Ask",
@@ -31627,7 +31626,12 @@
       "responsibility": "Responsibility",
       "soul": "SOUL guidance",
       "model": "Agent and model",
-      "tools": "Tool access"
+      "tools": "Tool access",
+      "projectChanged": "The project group changed. Check the destination and review again.",
+      "pairedOwner": "Open Orca on {{computer}} to review and deploy this team.",
+      "replyOnlyCompatibility": "Creating a reply-only bot makes this profile require a version of Orca that enforces its tool restrictions.",
+      "noReplyOnlyAgent": "Set up Claude to use a reply-only role.",
+      "chooseReplyOnlyAgent": "Choose Claude for this reply-only role."
     }
   },
   "plugins": {

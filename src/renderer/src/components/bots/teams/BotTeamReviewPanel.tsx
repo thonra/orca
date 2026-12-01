@@ -2,8 +2,15 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { BotTeamReview } from '../../../../../shared/bots/bot-team-deployment'
+import type { BotTeamDestination } from './bot-team-recovery'
 
-export function BotTeamReviewPanel({ review }: { review: BotTeamReview }): React.JSX.Element {
+export function BotTeamReviewPanel({
+  review,
+  destination
+}: {
+  review: BotTeamReview
+  destination: BotTeamDestination
+}): React.JSX.Element {
   const t = useTranslate()
   return (
     <div className="grid gap-4">
@@ -11,16 +18,13 @@ export function BotTeamReviewPanel({ review }: { review: BotTeamReview }): React
         <h3 className="font-semibold break-words">{review.draft.name}</h3>
         <p className="text-sm text-muted-foreground break-words">
           {t('bots.teams.destination', '{{project}} on {{computer}}', {
-            project: review.projectName,
-            computer: review.computer
+            project: destination.project,
+            computer: destination.computer
           })}
         </p>
-        {review.projectPath || review.projectNumber ? (
-          <p className="text-xs text-muted-foreground break-all">
-            {review.projectPath ??
-              t('bots.teams.projectNumber', 'Project group {{number}}', {
-                number: review.projectNumber
-              })}
+        {destination.detail ? (
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {destination.detail}
           </p>
         ) : null}
       </div>
@@ -60,6 +64,14 @@ export function BotTeamReviewPanel({ review }: { review: BotTeamReview }): React
           'Orca app connections, Look around, Tidy-up, and automation triggers start off. Deployment creates the bots without sending them a message.'
         )}
       </p>
+      {review.draft.members.some((member) => member.tools === 'reply-only') ? (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'bots.teams.replyOnlyCompatibility',
+            'Creating a reply-only bot makes this profile require a version of Orca that enforces its tool restrictions.'
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }

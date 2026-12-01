@@ -29,6 +29,9 @@ export async function saveNewBot(
   make: () => Promise<Bot>,
   presetTeam?: Bot['presetTeam']
 ): Promise<Bot> {
+  if (presetTeam && !store.flushPendingOrThrowAsync) {
+    throw new Error('The bot store cannot confirm that the preset bot was saved.')
+  }
   const existing =
     presetTeam &&
     store
