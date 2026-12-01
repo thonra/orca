@@ -100,10 +100,10 @@ export function DraftConversationPanel({
     <aside
       aria-labelledby={title}
       className={cn(
-        'min-w-0 space-y-3 scrollbar-sleek',
+        'min-w-0 space-y-3',
         popup
           ? 'p-3'
-          : 'border-t border-border pt-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0'
+          : 'border-t border-border pt-3 sm:min-h-0 sm:overflow-y-auto sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0 scrollbar-sleek'
       )}
     >
       <header className="flex items-center justify-between">
