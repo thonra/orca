@@ -2,6 +2,7 @@ import type { PersistedUIState } from '../../../../../shared/orca-profiles/persi
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { normalizeBotSidebarView } from '../../../../../shared/bots/bot-sidebar-view'
 import { normalizeBotChatFolds } from '../../../../../shared/bots/bot-chat-tree'
+import { normalizeBotProjectGroups } from '../../../../../shared/bots/bot-project-groups'
 import type { UISlice } from './ui-slice-contract'
 import { hydrateAgentReadState } from './ui-slice-hydration-values'
 
@@ -14,6 +15,7 @@ export function hydrateBotSidebarState(
   UISlice,
   | 'hideBotCreatedWorkspaces'
   | 'botSidebarView'
+  | 'botProjectGroups'
   | 'botChatFolds'
   | 'sidebarBotsHeight'
   | 'sidebarProjectsFirst'
@@ -21,6 +23,7 @@ export function hydrateBotSidebarState(
   return {
     hideBotCreatedWorkspaces: ui.hideBotCreatedWorkspaces !== false,
     botSidebarView: normalizeBotSidebarView(ui.botSidebarView),
+    botProjectGroups: normalizeBotProjectGroups(ui.botProjectGroups),
     botChatFolds: normalizeBotChatFolds(ui.botChatFolds),
     sidebarBotsHeight: normalizeSidebarBotsHeight(ui.sidebarBotsHeight),
     sidebarProjectsFirst: ui.sidebarProjectsFirst === true

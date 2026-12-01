@@ -20,6 +20,7 @@ export function ProjectGroupNameDialogSurface({
   scrollable,
   contentRef,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   children
 }: {
   title: string
@@ -28,6 +29,7 @@ export function ProjectGroupNameDialogSurface({
   scrollable: boolean
   contentRef: (node: HTMLDivElement | null) => void
   onOpenAutoFocus: (event: Event) => void
+  onCloseAutoFocus: (event: Event) => void
   children: ReactNode
 }) {
   const { pane, dismiss } = useContext(ProjectGroupDraftSlots)
@@ -62,6 +64,7 @@ export function ProjectGroupNameDialogSurface({
       }}
       {...(description ? {} : { 'aria-describedby': undefined })}
       onOpenAutoFocus={onOpenAutoFocus}
+      onCloseAutoFocus={onCloseAutoFocus}
     >
       <div className={cn(pane && 'grid gap-4 min-[68rem]:grid-cols-[minmax(0,1fr)_20rem]')}>
         <div className="min-w-0 space-y-4">

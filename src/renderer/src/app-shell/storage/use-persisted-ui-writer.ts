@@ -199,6 +199,7 @@ export function usePersistedUIWriter(): void {
       projectOrderBy: s.projectOrderBy,
       showSleepingWorkspaces: s.showSleepingWorkspaces,
       workspaceHostScope: s.workspaceHostScope,
+      botProjectGroups: s.botProjectGroups,
       visibleWorkspaceHostIds: s.visibleWorkspaceHostIds,
       hideDefaultBranchWorkspace: s.hideDefaultBranchWorkspace,
       hideStandaloneGitProjects: s.hideStandaloneGitProjects,

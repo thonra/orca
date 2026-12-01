@@ -22,6 +22,7 @@ export type PersistedUIWriteBaseline = {
   projectOrderBy: PersistedUIState['projectOrderBy']
   showSleepingWorkspaces: boolean
   workspaceHostScope: PersistedUIState['workspaceHostScope']
+  botProjectGroups?: PersistedUIState['botProjectGroups']
   visibleWorkspaceHostIds: PersistedUIState['visibleWorkspaceHostIds']
   hideDefaultBranchWorkspace: boolean
   hideStandaloneGitProjects: boolean
@@ -59,6 +60,7 @@ const PERSISTED_UI_WRITE_BASELINE_FIELD_SET = {
   projectOrderBy: true,
   showSleepingWorkspaces: true,
   workspaceHostScope: true,
+  botProjectGroups: true,
   visibleWorkspaceHostIds: true,
   hideDefaultBranchWorkspace: true,
   hideStandaloneGitProjects: true,

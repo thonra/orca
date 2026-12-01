@@ -19,6 +19,7 @@ export type SidebarRevealNoneReason =
   | 'archived'
   | 'bots-off'
   | 'bot-hidden'
+  | 'bot-project-group-filter'
 
 type WorkerRef = Pick<Worktree, 'id' | 'hostId'>
 
@@ -52,6 +53,7 @@ export type SidebarRevealOwner = {
   home: Pick<FolderWorkspace, 'id' | 'connectionId' | 'executionHostId'>
   /** Left out of the list by Bot options (paused and hidden). */
   hidden: boolean
+  hiddenByProjectGroup?: boolean
   hostDown: boolean
 }
 
@@ -104,7 +106,7 @@ export type SidebarWorkspaceOwnerInputs = {
 export type SidebarWorkspaceOwner =
   | { section: 'projects' }
   | Omit<SidebarBotsRevealTarget, 'chatId'>
-  | { section: 'none'; reason: 'bots-off' | 'bot-hidden' }
+  | { section: 'none'; reason: 'bots-off' | 'bot-hidden' | 'bot-project-group-filter' }
 
 function ownerOfHome(
   owners: readonly SidebarRevealOwner[],
@@ -162,6 +164,9 @@ export function resolveSidebarWorkspaceOwner(
     if (home.hidden) {
       return { section: 'none', reason: 'bot-hidden' }
     }
+    if (home.hiddenByProjectGroup) {
+      return { section: 'none', reason: 'bot-project-group-filter' }
+    }
     return { section: 'bots', entryKey: home.entryKey, hostDown: home.hostDown }
   }
   // Bots off or Hide bot workspaces off: the worker's project lists it, as any workspace.
@@ -175,6 +180,9 @@ export function resolveSidebarWorkspaceOwner(
   const owner = input.owners.find((candidate) => candidate.entryKey === worker.entryKey)
   if (!owner || owner.hidden) {
     return { section: 'none', reason: 'bot-hidden' }
+  }
+  if (owner.hiddenByProjectGroup) {
+    return { section: 'none', reason: 'bot-project-group-filter' }
   }
   return {
     section: 'bots',

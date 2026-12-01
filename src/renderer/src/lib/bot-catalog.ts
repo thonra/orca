@@ -317,6 +317,7 @@ export async function deleteBot(
   params: Omit<BotDeleteParams, 'botId'> = {}
 ): Promise<void> {
   await callBotRpc(bot, 'bots.delete', { ...params, botId: bot.id })
+  useAppStore.getState().setBotProjectGroup(bot, null)
   await refreshBotHost(bot.hostId)
 }
 

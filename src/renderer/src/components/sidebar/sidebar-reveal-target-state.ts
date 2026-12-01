@@ -26,6 +26,8 @@ import {
 import { readBotGroups, subscribeToBotGroupChanges } from '@/lib/bot-group-catalog-snapshot'
 import { withKeptBotHomes } from '@/lib/bot-host-kept-homes'
 import { selectBotsEnabled } from '@/lib/bots-enabled'
+import { matchesBotProjectGroupFilter } from '@/lib/bot-project-group-filter'
+import type { BotRef } from '@/lib/bot-hosts'
 import { getHostKeyedBotSidebarEntries } from '@/components/bots/bot-sidebar-entry-keys'
 import { getKnownSidebarWorktreeById } from '@/components/sidebar/worktree-list/navigation/folder-reveal'
 import type { Bot } from '../../../../shared/bot-types'
@@ -51,6 +53,7 @@ type OwnerEntry = {
   home: FolderWorkspace
   paused: boolean
   hostId: ExecutionHostId
+  bot?: BotRef
 }
 
 const NO_WORKER_OWNERS: ReadonlyMap<string, BotWorkerOwnership> = new Map()
@@ -88,6 +91,7 @@ function ownerEntries(
           entryKey: entry.id,
           home: entry.home,
           paused: entry.kind === 'bot' && entry.bot.paused,
+          bot: entry.kind === 'bot' ? entry.bot : undefined,
           hostId: entry.kind === 'bot' ? entry.bot.hostId : entry.group.hostId
         }))
   lastEntries = { inputs, entries }
@@ -133,6 +137,7 @@ function ownerInputs(
     entryKey: entry.entryKey,
     home: entry.home,
     hidden: hidePausedBots && entry.paused,
+    hiddenByProjectGroup: !matchesBotProjectGroupFilter(state.botProjectGroups, entry.bot),
     hostDown: readBotHostState(entry.hostId) === 'offline'
   }))
   return {

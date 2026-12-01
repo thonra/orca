@@ -2,6 +2,12 @@ import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../../shared/bots/bot-sidebar-view'
 import { botChatFoldKey, withBotChatFold } from '../../../../../shared/bots/bot-chat-tree'
+import {
+  DEFAULT_BOT_PROJECT_GROUPS,
+  matchesProjectGroup,
+  projectGroupRef
+} from '../../../../../shared/bots/bot-project-groups'
+import { botRefKey } from '@/lib/bot-hosts'
 
 /** The bot sidebar's persisted preferences: its height, view, chat folds and hidden bot workspaces. */
 export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
@@ -12,6 +18,39 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
       window.api.ui.set({ hideBotCreatedWorkspaces: v }).catch(console.error)
     },
     botSidebarView: DEFAULT_BOT_SIDEBAR_VIEW,
+    botProjectGroups: DEFAULT_BOT_PROJECT_GROUPS,
+    setBotProjectGroupFilter: (filter) =>
+      set((s) => {
+        const previous = s.botProjectGroups.filter
+        return previous === filter ||
+          (typeof previous === 'object' &&
+            typeof filter === 'object' &&
+            matchesProjectGroup(previous, filter))
+          ? s
+          : { botProjectGroups: { ...s.botProjectGroups, filter } }
+      }),
+    setBotProjectGroup: (bot, group) =>
+      set((s) => {
+        const key = botRefKey(bot)
+        if (matchesProjectGroup(s.botProjectGroups.assignments[key], group)) {
+          return s
+        }
+        if (
+          group &&
+          !s.projectGroups.some((candidate) =>
+            matchesProjectGroup(projectGroupRef(candidate), group)
+          )
+        ) {
+          return s
+        }
+        const assignments = { ...s.botProjectGroups.assignments }
+        if (group) {
+          assignments[key] = group
+        } else {
+          delete assignments[key]
+        }
+        return { botProjectGroups: { ...s.botProjectGroups, assignments } }
+      }),
     setBotSidebarView: (patch) => {
       const botSidebarView = { ...get().botSidebarView, ...patch }
       set({ botSidebarView })

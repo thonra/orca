@@ -23,6 +23,7 @@ type ProjectGroupNameDialogProps = {
   initialName: string
   confirmLabel: string
   workingDirectory?: { initialPath: string; hostId: ExecutionHostId; focus?: boolean }
+  returnFocusRef?: React.RefObject<HTMLElement | null>
   renderDraftFields?: (args: {
     name: string
     captureSuggestedName: () => (name: string) => void
@@ -41,6 +42,7 @@ export function ProjectGroupNameDialog({
   initialName,
   confirmLabel,
   workingDirectory,
+  returnFocusRef,
   renderDraftFields,
   groupCreated = false,
   onOpenChange,
@@ -115,6 +117,7 @@ export function ProjectGroupNameDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
+    event.stopPropagation()
     if (!trimmedName || submittingRef.current) {
       return
     }
@@ -204,6 +207,13 @@ export function ProjectGroupNameDialog({
         const field = workingDirectory?.focus ? directoryRef : inputRef
         field.current?.focus()
         field.current?.select()
+      }}
+      onCloseAutoFocus={(event) => {
+        const target = returnFocusRef?.current
+        if (target?.isConnected) {
+          event.preventDefault()
+          target.focus({ preventScroll: true })
+        }
       }}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>

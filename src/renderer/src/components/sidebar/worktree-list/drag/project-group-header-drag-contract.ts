@@ -28,6 +28,7 @@ export type UseProjectGroupHeaderDragArgs = RootProjectHeaderDrag & {
     readonly string[]
   >
   projectGroupById: ReadonlyMap<string, ProjectGroupHeaderDragItem>
+  completeOrder?: readonly string[]
   onCommitProjectGroupTabOrder: (groupId: string, tabOrder: number) => void
   getScrollContainer: () => HTMLElement | null
   /** Drag a floating copy of the row, as workspace rows do, rather than lifting it in place. */

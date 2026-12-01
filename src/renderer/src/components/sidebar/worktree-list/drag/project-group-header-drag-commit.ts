@@ -10,6 +10,7 @@ export function commitProjectGroupHeaderDragDrop(
     session: ProjectGroupHeaderDragSession
     sidebarDropIndex: number
     projectGroupById: ReadonlyMap<string, ProjectGroupHeaderDragItem>
+    completeOrder?: readonly string[]
     onCommitProjectGroupTabOrder: (groupId: string, tabOrder: number) => void
   }
 ): void {
@@ -25,6 +26,7 @@ export function commitProjectGroupHeaderDragDrop(
     sidebarProjectGroupHeaderIds: args.session.sidebarProjectGroupHeaderIds,
     draggedGroupId: args.session.groupId,
     sidebarDropIndex: args.sidebarDropIndex,
+    completeOrder: args.completeOrder,
     projectGroupById: args.projectGroupById
   })
   for (const update of updates) {
