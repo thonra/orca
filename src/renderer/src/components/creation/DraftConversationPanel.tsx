@@ -10,7 +10,7 @@ import type {
 import { DraftConversation } from './DraftConversation'
 import { DraftConversationToolbar } from './DraftConversationToolbar'
 import { useSmartDraftAgent } from './use-smart-draft-agent'
-import { DraftWorkspacePicker, type DraftWorkspaceChoice } from './DraftWorkspacePicker'
+import { DraftWorkspacePicker } from './DraftWorkspacePicker'
 import { DraftWorkspaceApproval } from './DraftWorkspaceApproval'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -62,7 +62,7 @@ export function DraftConversationPanel({
   const { agent, detected, ensureAgents } = useSmartDraftAgent()
   const model = agent ? smart.models[agent] : undefined
   const [choice, setChoice] = useState<'draft-only' | 'ask'>('draft-only')
-  const [workspace, setWorkspace] = useState<DraftWorkspaceChoice>()
+  const [workspace, setWorkspace] = useState<DraftWorkspace>()
   const scope = JSON.stringify([targetHost, targetKey, agent])
   const previousScope = useRef(scope)
   const workspaceUnavailable =

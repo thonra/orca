@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { WorkspaceCombobox } from '@/components/automations/authoring/WorkspaceCombobox'
+import { basename } from '@/lib/path'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import {
@@ -8,13 +9,17 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { DraftWorkspace } from '../../../../shared/text-generation/draft-generation'
 
-export type DraftWorkspaceChoice = DraftWorkspace & { path: string }
-
 function localRow(row: Worktree): boolean {
-  return row.hostId === LOCAL_EXECUTION_HOST_ID && !row.isArchived && !row.removing
+  return (
+    row.hostId === LOCAL_EXECUTION_HOST_ID &&
+    !row.isArchived &&
+    !row.removing &&
+    !isWslUncPath(row.path)
+  )
 }
 
 export function DraftWorkspacePicker({
@@ -22,25 +27,22 @@ export function DraftWorkspacePicker({
   disabled,
   onChoose
 }: {
-  chosen: DraftWorkspaceChoice | undefined
+  chosen: DraftWorkspace | undefined
   disabled: boolean
-  onChoose: (next: DraftWorkspaceChoice) => void
+  onChoose: (next: DraftWorkspace) => void
 }) {
   const t = useTranslate()
   const worktrees = useAppStore(selectWorktreesByRepo)
   const folders = useAppStore(selectFolderWorkspaces)
   const { rows, byId } = useMemo(() => {
-    const options = new Map<string, { row: Worktree; scope: DraftWorkspaceChoice }>()
+    const options = new Map<string, { row: Worktree; scope: DraftWorkspace }>()
     for (const row of Object.values(worktrees ?? {}).flat()) {
       if (localRow(row) && row.identity?.executionHostId === LOCAL_EXECUTION_HOST_ID) {
         options.set(row.id, {
-          row,
-          scope: {
-            kind: 'worktree',
-            instanceId: row.identity.instanceId,
-            permission: 'ask',
-            path: row.path
-          }
+          row: row.isMainWorktree
+            ? { ...row, displayName: `${basename(row.path)} · ${row.displayName}` }
+            : row,
+          scope: { kind: 'worktree', instanceId: row.identity.instanceId, permission: 'ask' }
         })
       }
     }
@@ -49,7 +51,7 @@ export function DraftWorkspacePicker({
       if (localRow(row)) {
         options.set(row.id, {
           row,
-          scope: { kind: 'folder', instanceId: folder.id, permission: 'ask', path: row.path }
+          scope: { kind: 'folder', instanceId: folder.id, permission: 'ask' }
         })
       }
     }
