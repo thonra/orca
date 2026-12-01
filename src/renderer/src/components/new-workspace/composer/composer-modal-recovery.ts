@@ -14,7 +14,7 @@ export function offerComposerModalRecovery(
   modalData: ComposerModalData,
   cardProps: UseComposerStateResult['cardProps'],
   quickAgentPick: Omit<NonNullable<ComposerModalData['recovery']>, 'note'>,
-  quickAgent: TuiAgent | null,
+  quickAgentOverride: TuiAgent | null | undefined,
   isSubmissionCancelled: () => boolean
 ): void {
   if (isSubmissionCancelled()) {
@@ -34,7 +34,7 @@ export function offerComposerModalRecovery(
           }
         : modalData.initialWorkspaceTarget,
     linkedWorkItem: cardProps.linkedWorkItem,
-    recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
+    recovery: { ...quickAgentPick, agent: quickAgentOverride, note: cardProps.note }
   }
   toast.error(getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error)), {
     action: {

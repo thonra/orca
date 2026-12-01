@@ -4,19 +4,27 @@ import { isTuiAgentEnabled } from './tui-agent-selection'
 
 /** A saved agent can open as a chat even when its CLI is absent. */
 export function pickQuickWorkspaceAgent(
-  preferred: TuiAgent | 'blank' | null | undefined,
+  settings:
+    | {
+        autoLaunchAgentOnWorkspaceCreate?: boolean
+        defaultTuiAgent?: TuiAgent | 'blank' | null
+      }
+    | null
+    | undefined,
   detectedAgentIds: Iterable<TuiAgent> | null,
   disabledTuiAgents?: Iterable<unknown> | null,
-  offeredAgentIds?: ReadonlySet<TuiAgent> | null,
-  chosenUsable?: (agent: TuiAgent) => boolean
+  offeredAgentIds?: ReadonlySet<TuiAgent> | null
 ): TuiAgent | null {
-  if (!isTuiAgent(preferred) || !isTuiAgentEnabled(preferred, disabledTuiAgents)) {
+  const preferred = settings?.defaultTuiAgent
+  if (
+    settings?.autoLaunchAgentOnWorkspaceCreate !== true ||
+    !isTuiAgent(preferred) ||
+    !isTuiAgentEnabled(preferred, disabledTuiAgents)
+  ) {
     return null
   }
-  return detectedAgentIds === null ||
-    hasDetectedAgent(detectedAgentIds, preferred) ||
-    offeredAgentIds?.has(preferred) ||
-    chosenUsable?.(preferred)
+  return (detectedAgentIds !== null && hasDetectedAgent(detectedAgentIds, preferred)) ||
+    offeredAgentIds?.has(preferred)
     ? preferred
     : null
 }
@@ -76,5 +84,5 @@ export function resolveQuickWorkspaceAgentSelection({
   ) {
     return { quickAgent: quickAgentOverride, quickAgentOverride }
   }
-  return { quickAgent: preferredQuickAgent, quickAgentOverride: preferredQuickAgent }
+  return { quickAgent: preferredQuickAgent, quickAgentOverride: undefined }
 }

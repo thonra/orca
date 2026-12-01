@@ -21,6 +21,9 @@ import { getNewWorkspaceRunTarget } from '../../source-selection/presentation/ne
 import { createGroupWorkspace } from '../group-workspace-create'
 import type { MobileWorkspaceRepo } from '../forms/new-worktree-modal-types'
 import { uncertainCreateMessage } from '../runtime/new-workspace-create-copy'
+import { readWorkspaceAgentSettingsForCreate } from '../read-workspace-agent-settings'
+import { isWorkspaceAgentEnabled, pickWorkspaceAgent } from '../workspace-agent-selection'
+import type { NewWorktreeRuntimeSettings } from '../runtime/new-worktree-agent-selection'
 
 const NO_OPTIONS: NewWorkspaceGroupOption[] = []
 
@@ -110,7 +113,8 @@ export function groupRunTarget(
 export function useGroupWorkspaceCreate(args: {
   group: HostProjectGroup | null
   name: string
-  agent: TuiAgent | '__blank__'
+  agentOverride?: TuiAgent | '__blank__'
+  detectedAgentIds: Set<string> | null
   setError: (error: string) => void
   onCreated: (
     worktreeId: string,
@@ -129,11 +133,25 @@ export function useGroupWorkspaceCreate(args: {
     setCreating(true)
     args.setError('')
     try {
+      const client = group.host.client
+      const settings = await readWorkspaceAgentSettingsForCreate<NewWorktreeRuntimeSettings>(
+        client,
+        {}
+      )
+      const agent = args.agentOverride ?? pickWorkspaceAgent(settings, args.detectedAgentIds)
+      if (
+        agent !== '__blank__' &&
+        agent !== 'blank' &&
+        !isWorkspaceAgentEnabled(agent, settings.disabledTuiAgents)
+      ) {
+        args.setError('Selected agent is disabled. Choose an enabled agent before creating.')
+        return
+      }
       const result = await createGroupWorkspace({
-        client: group.host.client,
+        client,
         projectGroupId: group.group.id,
         name: args.name.trim(),
-        agent: args.agent === '__blank__' ? null : args.agent
+        agent: agent === '__blank__' || agent === 'blank' ? null : agent
       })
       if ('error' in result) {
         triggerError()

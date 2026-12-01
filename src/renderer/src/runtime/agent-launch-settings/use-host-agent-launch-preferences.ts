@@ -1,4 +1,4 @@
-import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppStateValue, useAppViewExternalStore } from '@/store/retained-views/app-state-view'
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -12,6 +12,7 @@ import {
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { workspaceKindForWorktreeId } from '../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { readHostAgentStartupSettings } from './agent-launch-settings-transport'
 import {
   type AgentLaunchPreferences,
   type Snapshot,
@@ -29,6 +30,7 @@ const cancelled = (): DOMException => new DOMException('Agent preferences cancel
 function preferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspace) {
   const desktop: AgentLaunchPreferences = {
     defaultTuiAgent: state.settings?.defaultTuiAgent,
+    autoLaunchAgentOnWorkspaceCreate: state.settings?.autoLaunchAgentOnWorkspaceCreate,
     disabledTuiAgents: state.settings?.disabledTuiAgents,
     ...(state.settings?.agentLaunchChoices !== undefined
       ? { agentLaunchChoices: state.settings.agentLaunchChoices }
@@ -60,6 +62,19 @@ export function readAgentLaunchPreferencesForWorkspace(
       )
     : null
   return effectiveAgentLaunchPreferences(owner, desktop, snapshot)
+}
+
+export async function readWorkspaceCreationAgentSettings(
+  state: AppState,
+  workspace: ProspectiveWorkspace
+) {
+  const { owner } = preferencesForWorkspace(state, workspace)
+  try {
+    return owner ? await readHostAgentStartupSettings(owner) : await window.api.settings.get()
+  } catch {
+    // A failed read cannot confirm an automatic launch.
+    return null
+  }
 }
 
 export function readAgentLaunchPreferencesForWorktree(
@@ -143,6 +158,9 @@ export function useHostAgentMenuSettings(
   active: boolean,
   open: boolean
 ) {
+  const localAutoLaunch = useAppStateValue(
+    (state) => state.settings?.autoLaunchAgentOnWorkspaceCreate
+  )
   const host = parseExecutionHostId(owner?.executionHostId)
   const environmentId = host?.kind === 'runtime' ? host.environmentId : undefined
   const { pairingRevision, runtimeId, contact } = owner ?? {}
@@ -158,6 +176,7 @@ export function useHostAgentMenuSettings(
       environmentId ? { environmentId, pairingRevision, runtimeId: runtimeId ?? undefined } : null,
       {
         defaultTuiAgent: desktopSettings?.defaultTuiAgent,
+        autoLaunchAgentOnWorkspaceCreate: localAutoLaunch,
         disabledTuiAgents: desktopSettings?.disabledTuiAgents,
         agentLaunchChoices: desktopSettings?.agentLaunchChoices
       },
@@ -165,6 +184,7 @@ export function useHostAgentMenuSettings(
     )
     return [
       preferences.defaultTuiAgent,
+      preferences.autoLaunchAgentOnWorkspaceCreate,
       preferences.disabledTuiAgents,
       preferences.agentLaunchChoices,
       preferences.agentDefaultArgs,
@@ -176,6 +196,7 @@ export function useHostAgentMenuSettings(
   })
   const [
     defaultTuiAgent,
+    autoLaunchAgentOnWorkspaceCreate,
     disabledTuiAgents,
     agentLaunchChoices,
     agentDefaultArgs,
@@ -191,15 +212,23 @@ export function useHostAgentMenuSettings(
     () => effectiveSnapshot(undefined),
     () => effectiveSnapshot(undefined)
   )
+  const preferences = {
+    defaultTuiAgent,
+    autoLaunchAgentOnWorkspaceCreate,
+    disabledTuiAgents,
+    agentLaunchChoices
+  }
   if (!environmentId) {
-    return { settings: desktopSettings, pending: false, inherited: false }
+    return { settings: desktopSettings, preferences, pending: false, inherited: false }
   }
   return {
     pending,
     inherited,
+    preferences,
     settings: {
       ...desktopSettings,
       defaultTuiAgent,
+      autoLaunchAgentOnWorkspaceCreate,
       disabledTuiAgents,
       agentLaunchChoices,
       agentDefaultArgs,

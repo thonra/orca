@@ -589,6 +589,8 @@
       "agentActions": "{{agent}} の操作",
       "showAgentDetails": "{{agent}} の詳細を表示",
       "hideAgentDetails": "{{agent}} の詳細を非表示",
+      "workspaceAutoLaunch": "新規ワークスペースで既定の Agent を起動",
+      "workspaceAutoLaunchDescription": "このホストで利用可能な場合、保存済みの既定の Agent を起動します。初期設定ではオフです。ワークスペースごとに Agent を選ぶこともできます。",
       "newAgentsTitle": "新しい Agent",
       "defaultSurfaceServerDescription": "{{host}} が自ら起動する Agent（CLI やオーケストレーションのワーカーからの起動など）のデフォルトです。このコンピュータから開く Agent は「このコンピュータ」の選択に従います。"
     },
@@ -23254,6 +23256,7 @@
       "startInTerminal": "ターミナルで {{value0}} を開始します"
     },
     "newWorkspace": {
+      "noAgent": "Agent なし",
       "agentOptional": "Agent [オプション]",
       "createDescription": "プロジェクトとワークスペース名を選択します。開始する場合は Agent を選択してください。",
       "setupCheckFailed": "セットアップ構成を確認できませんでした。もう一度お試しください。",
