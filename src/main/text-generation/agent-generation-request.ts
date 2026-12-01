@@ -53,6 +53,7 @@ export async function runGenerationRequest(input: {
     toolFree:
       input.operation === 'project-group-draft' ||
       input.operation === 'bot-draft' ||
+      input.operation === 'folder-workspace-draft' ||
       (input.operation === 'dictation-cleanup' && input.params.agentId === 'claude')
   }
   const prompt =

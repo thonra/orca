@@ -128,6 +128,10 @@ const api = {
   repos: reposApi,
   projects: projectsApi,
   projectGroups: projectGroupsApi,
+  folderDraft: {
+    generate: (request) => ipcRenderer.invoke('folderDraft:generate', request),
+    cancel: (requestId) => ipcRenderer.invoke('folderDraft:cancel', requestId)
+  },
   botDraft: {
     generate: (request) => ipcRenderer.invoke('botDraft:generate', request),
     cancel: (requestId) => ipcRenderer.invoke('botDraft:cancel', requestId)

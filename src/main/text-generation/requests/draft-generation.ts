@@ -18,7 +18,7 @@ import type {
 } from '../../../shared/text-generation/draft-generation'
 
 export async function runDraftGeneration(
-  operation: 'project-group-draft' | 'bot-draft',
+  operation: 'project-group-draft' | 'bot-draft' | 'folder-workspace-draft',
   { agent, requestId, model }: DraftGenerationRequest,
   settings: Pick<GlobalSettings, 'sourceControlAi' | 'disabledTuiAgents'>,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,

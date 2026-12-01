@@ -56,6 +56,7 @@ export type TextGenerationOperation =
   | 'bot-suggestions'
   | 'project-group-draft'
   | 'bot-draft'
+  | 'folder-workspace-draft'
   | 'dictation-cleanup'
 
 export type CommitMessageGenerationTarget =

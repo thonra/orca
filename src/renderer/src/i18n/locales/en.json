@@ -31872,5 +31872,12 @@
     "refine": "Message…",
     "infoSaveFailed": "The group was created. Retry saving Group Info, or close and add it from the group menu.",
     "closeCreated": "Close"
+  },
+  "folderSmart": {
+    "goal": "What should this workspace contain?",
+    "failed": "Couldn’t draft a reply. Try again or edit the workspace manually.",
+    "resetChat": "Reset conversation",
+    "repoAmbiguous": "Several repositories match {{repository}}.",
+    "repoUnavailable": "{{repository}} is unavailable in this project group."
   }
 }

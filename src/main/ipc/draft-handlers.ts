@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
+import { folderDraftRequestSchema } from '../../shared/folder-workspaces/folder-workspace-smart-draft'
 import { botSmartDraftRequestSchema } from '../../shared/bots/bot-smart-draft'
 import type { DraftGenerationRequest } from '../../shared/text-generation/draft-generation'
 import type { BrowserWindow } from 'electron'
@@ -88,6 +89,15 @@ export function registerDraftHandlers(
     ['botDraft:generate', 'botDraft:cancel'],
     botSmartDraftRequestSchema,
     async () => (await import('../text-generation/requests/bot-draft-generation')).generateBotDraft,
+    mainWindow,
+    store,
+    runtime
+  )
+  registerDraft(
+    ['folderDraft:generate', 'folderDraft:cancel'],
+    folderDraftRequestSchema,
+    async () =>
+      (await import('../text-generation/requests/folder-draft-generation')).generateFolderDraft,
     mainWindow,
     store,
     runtime

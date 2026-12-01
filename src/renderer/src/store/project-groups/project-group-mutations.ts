@@ -16,7 +16,10 @@ import {
 import { findRepoForHost, repoMatchesHostIdentity } from '../repos/repo-host-identity'
 import { callRuntimeRpc } from '../../runtime/rpc/calls/runtime-rpc-call'
 import { ipcOrRuntimeTargetForHostId } from '../../runtime/rpc/targets/runtime-client-target'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { ProjectRemovalFailure, RepoSlice } from '../repos/repo-state'
 import { applyProjectGroupDeleteCascade } from './project-group-removal-state'
 import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
@@ -28,6 +31,13 @@ export type ProjectGroupCreateOptions = {
   expectedEnvironmentRuntimeId?: string
   expectedEnvironmentPairingRevision?: number
 }
+
+export type ProjectGroupCreator = (
+  name: string,
+  hostId: ExecutionHostId,
+  defaultWorkingDirectory?: string,
+  options?: ProjectGroupCreateOptions
+) => Promise<ProjectGroup | null>
 
 export function createProjectGroupMutationActions(
   set: Parameters<StateCreator<AppState>>[0],
