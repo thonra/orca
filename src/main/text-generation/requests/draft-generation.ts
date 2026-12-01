@@ -1,3 +1,7 @@
+import {
+  applySmartDraftInstructions,
+  type SmartDraftOperation
+} from '../../../shared/text-generation/smart-draft-instructions'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,10 +21,15 @@ import type {
   DraftGenerationFailure
 } from '../../../shared/text-generation/draft-generation'
 
+export type SmartDraftGenerationSettings = Pick<
+  GlobalSettings,
+  'sourceControlAi' | 'disabledTuiAgents' | 'smartDraftInstructions' | 'smartSkillPool'
+>
+
 export async function runDraftGeneration(
-  operation: 'project-group-draft' | 'bot-draft' | 'folder-workspace-draft',
+  operation: SmartDraftOperation,
   { agent, requestId, model }: DraftGenerationRequest,
-  settings: Pick<GlobalSettings, 'sourceControlAi' | 'disabledTuiAgents'>,
+  settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   cancellation: AbortSignal,
   prompt: string
@@ -61,7 +70,7 @@ export async function runDraftGeneration(
           model: selectedModel || spec.defaultModelId,
           usesOrcaDefaultModel: !selectedModel
         },
-        prompt,
+        prompt: applySmartDraftInstructions(operation, settings.smartDraftInstructions, prompt),
         spawnAgent: spawnSourceControlAgent,
         requireRequestedModel: model !== undefined,
         shouldExecute: () => !signal.aborted

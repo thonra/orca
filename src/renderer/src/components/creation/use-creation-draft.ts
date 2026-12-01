@@ -67,7 +67,7 @@ export function useCreationDraft<Input extends object, Draft>(
   const generate = async (
     agent: DraftAgent,
     model: string | undefined,
-    input: Input,
+    input: Input | (() => Promise<Input>),
     apply: (draft: Draft) => void
   ) => {
     if (!api || !source.trim() || active.current) {
@@ -82,12 +82,16 @@ export function useCreationDraft<Input extends object, Draft>(
     await runWithFinally(
       async () => {
         try {
+          const prepared = typeof input === 'function' ? await input() : input
+          if (active.current !== requestId) {
+            return
+          }
           const result = await api.generate({
             requestId,
             agent,
             model,
             source,
-            ...input,
+            ...prepared,
             history: draftConversationHistory(messages)
           })
           if (active.current !== requestId) {

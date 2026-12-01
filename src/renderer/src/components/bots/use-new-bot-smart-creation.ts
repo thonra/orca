@@ -1,3 +1,7 @@
+import type { BotAgent } from '../../../../shared/bot-types'
+import { SMART_SKILLS_RESELECT } from '../../../../shared/bots/bot-smart-skills'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { useSmartBotSkills, type SmartBotSkillCandidate } from './use-smart-bot-skills'
 import { useRef, useState } from 'react'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { pairedBotHostStatus } from '@/lib/bot-host-capability'
@@ -7,6 +11,7 @@ import type { createBot } from '@/lib/bot-catalog'
 import { captureBotReadAuthority } from './bot-read-authority'
 import {
   BOTS_SMART_CREATE_RUNTIME_CAPABILITY,
+  BOTS_SMART_SKILLS_RUNTIME_CAPABILITY,
   BOTS_TEMPLATES_RUNTIME_CAPABILITY
 } from '../../../../shared/bot-runtime-capabilities'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -34,6 +39,7 @@ export type SmartAutomationSuggestion = { id: string; text: string }
 
 export function useNewBotSmartCreation({
   hostId,
+  runtimeAgent,
   name,
   draft,
   setName,
@@ -41,6 +47,7 @@ export function useNewBotSmartCreation({
   templatePackages
 }: {
   hostId: ExecutionHostId
+  runtimeAgent: BotAgent
   name: string
   draft: NewBotDraft
   setName: (name: string) => void
@@ -48,6 +55,7 @@ export function useNewBotSmartCreation({
   templatePackages: boolean
 }) {
   const smart = useNewBotSmart()
+  const skills = useSmartBotSkills(hostId, runtimeAgent, smart.edited)
   const smartTrigger = useRef<HTMLButtonElement>(null)
   const smartSupported = useBotHostHas(hostId, BOTS_SMART_CREATE_RUNTIME_CAPABILITY)
   const [beforeSmart, setBeforeSmart] = useState<{ name: string; draft: NewBotDraft } | null>(null)
@@ -74,8 +82,11 @@ export function useNewBotSmartCreation({
         }
       : null
 
+  const reviewedSoul = soul ?? (smartProposal ? proposalSoul(trimmedName, smartProposal) : '')
+
   const resetSmart = () => {
     smart.reset()
+    skills.reset()
     setBeforeSmart(null)
     setSuggestions([])
     setSoul(undefined)
@@ -99,14 +110,19 @@ export function useNewBotSmartCreation({
     smartTrigger.current?.focus()
   }
 
-  const applySmart = ({
-    name: draftedName,
-    purpose,
-    watches,
-    does,
-    reports,
-    automations
-  }: BotSmartProposal) => {
+  const applySmart = (
+    {
+      name: draftedName,
+      purpose,
+      watches,
+      does,
+      reports,
+      automations,
+      skillRecommendations
+    }: BotSmartProposal,
+    candidates: SmartBotSkillCandidate[]
+  ) => {
+    skills.apply(skillRecommendations ?? [], candidates)
     setBeforeSmart((previous) => previous ?? { name, draft })
     setName(draftedName)
     setDraft({ purpose, watches, does, reports })
@@ -131,7 +147,11 @@ export function useNewBotSmartCreation({
         avatar,
         avatarColor,
         avatarOutfit,
-        smart: { requestId: createNonSecureContextUuid(), soul }
+        smart: {
+          requestId: createNonSecureContextUuid(),
+          soul: reviewedSoul,
+          ...(skills.refs.length ? { skills: skills.refs } : {})
+        }
       }
       smartRequest.current = { hostId, params, options: smartCreateOptions(hostId, params) }
     }
@@ -162,18 +182,34 @@ export function useNewBotSmartCreation({
     proposal: smartProposal,
     start,
     retrying: retryingSmart,
-    failed: () => setRetryingSmart(Boolean(smartRequest.current)),
+    failed: (error: unknown) => {
+      const prefix = `${SMART_SKILLS_RESELECT}: `
+      if (
+        error instanceof RuntimeRpcCallError &&
+        error.code === 'invalid_argument' &&
+        error.message.startsWith(prefix)
+      ) {
+        skills.refuse(error.message.slice(prefix.length).split(', '))
+        smartRequest.current = null
+        setRetryingSmart(false)
+        return true
+      }
+      setRetryingSmart(Boolean(smartRequest.current))
+      return false
+    },
     unsupported: smartUnavailable,
     invalid: smartInvalid,
     reset: resetSmart,
     panel: {
       smart,
       onApply: applySmart,
+      prepareSkills: skills.prepare,
       onHide: hideSmart,
       onDiscard: discardSmart,
       currentDraft: { ...draft, name, automations }
     },
     review: {
+      skillReview: skills.review,
       suggestions,
       onSuggestionChange: (id: string, text: string) => {
         smart.edited()
@@ -189,7 +225,7 @@ export function useNewBotSmartCreation({
       },
       kept: smartSkills,
       onKeptChange: updateSkill,
-      soul: soul ?? (smartProposal ? proposalSoul(trimmedName, smartProposal) : ''),
+      soul: reviewedSoul,
       soulEdited: soul !== undefined,
       onSoulChange: (next: string | undefined) => {
         smart.edited()
@@ -217,7 +253,9 @@ function smartCreateOptions(
     paramsForStatus: (status) => {
       if (
         !status?.capabilities?.includes(BOTS_SMART_CREATE_RUNTIME_CAPABILITY) ||
-        (params.fromTemplate && !status.capabilities.includes(BOTS_TEMPLATES_RUNTIME_CAPABILITY))
+        (params.fromTemplate && !status.capabilities.includes(BOTS_TEMPLATES_RUNTIME_CAPABILITY)) ||
+        (params.smart?.skills?.length &&
+          !status.capabilities.includes(BOTS_SMART_SKILLS_RUNTIME_CAPABILITY))
       ) {
         throw new Error('runtime_unavailable')
       }

@@ -5,7 +5,8 @@ import type {
 import { useCreationDraft } from '@/components/creation/use-creation-draft'
 
 export function useNewBotSmart() {
-  return useCreationDraft<Pick<BotSmartDraftRequest, 'currentDraft'>, BotSmartProposal>(
-    window.api.botDraft
-  )
+  return useCreationDraft<
+    Pick<BotSmartDraftRequest, 'currentDraft' | 'eligibleSkills'>,
+    BotSmartProposal
+  >(window.api.botDraft)
 }

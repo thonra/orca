@@ -1,3 +1,4 @@
+import { BOT_SMART_SKILL_CATALOG_METHOD } from './bots-smart-skill-catalog'
 import {
   BotActivityRead,
   BotAvatarRead,
@@ -185,6 +186,7 @@ export const BOT_METHODS = [
     }
   }),
   BOT_CREATE_METHOD,
+  BOT_SMART_SKILL_CATALOG_METHOD,
   BOT_AGENT_CHOICES_METHOD,
   ...BOT_CHATS_METHODS,
   ...BOT_CHAT_TREE_METHODS,

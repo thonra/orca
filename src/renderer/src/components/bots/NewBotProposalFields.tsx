@@ -53,7 +53,12 @@ export function NewBotProposalFields({
   return (
     <div className="space-y-4">
       {field('watches', t('bots.new.watches', 'Watches'))}
-      {field('does', t('bots.new.does', 'Does'))}
+      {field(
+        'does',
+        bounded
+          ? t('bots.new.smart.responsibilities', 'Responsibilities')
+          : t('bots.new.does', 'Does')
+      )}
       {field('reports', t('bots.new.reports', 'Reports'))}
       <NewBotTakesOver worktrees={worktrees} />
     </div>

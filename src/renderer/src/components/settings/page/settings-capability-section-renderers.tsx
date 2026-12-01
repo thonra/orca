@@ -1,3 +1,5 @@
+import { SmartSuggestionsSettingsPane } from '../smart-suggestions/SmartSuggestionsSettingsPane'
+import { smartSuggestionsSettingsCopy } from '../smart-suggestions/smart-suggestions-settings-copy'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
@@ -53,6 +55,26 @@ export function renderAgentsSettingsSection(
           />
         </div>
       ) : null}
+    </SettingsSection>
+  )
+}
+
+export function renderSmartSuggestionsSettingsSection(
+  { model, navigation, view }: SettingsRenderContext,
+  t: Translate = translate
+): React.JSX.Element | null {
+  if (!model.showDesktopOnlySettings) {
+    return null
+  }
+  const { title, description } = smartSuggestionsSettingsCopy(t)
+  return (
+    <SettingsSection
+      id="smart-suggestions"
+      title={title}
+      description={description}
+      searchEntries={navigation.getSectionSearchEntries('smart-suggestions')}
+    >
+      {view.isSectionMounted('smart-suggestions') ? <SmartSuggestionsSettingsPane /> : null}
     </SettingsSection>
   )
 }
