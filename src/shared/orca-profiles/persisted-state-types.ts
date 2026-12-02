@@ -123,6 +123,7 @@ export type PersistedState = {
   automationRuns: AutomationRun[]
   /** Absent until the first bot is created, so profiles without bots save unchanged. */
   bots?: Bot[]
+  botTeamPresets?: SavedBotTeamPreset[]
   /** Bots on agents an older build cannot read, kept apart so a rollback's save leaves them be. */
   botsNewerAgents?: Bot[]
   /** Ids of `bots` and `botsNewerAgents` in the order saved, which the two lists alone lose. */
@@ -143,3 +144,4 @@ export type PersistedState = {
   /** Main-owned, decided once on the first load of the upgrade; never derived from live settings. */
   chatUiLaunchTipAudience?: ChatUiLaunchTipAudience
 }
+import type { SavedBotTeamPreset } from '../bots/bot-team-library'

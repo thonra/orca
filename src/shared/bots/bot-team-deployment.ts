@@ -2,34 +2,32 @@ import * as z from 'zod'
 import { BotNameSchema, BOT_AGENTS, type Bot } from '../bot-types'
 import { agentChatPermissionModes } from '../agent-launch/permissions/agent-chat-permission-support'
 import type { BotGroup } from './bot-group'
+import type { BotProjectGroupRef } from './bot-project-groups'
 import { BotLaunchSchema } from './bot-launch'
 import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
-import { BOT_PURPOSE_MAX_LENGTH } from './bot-proposal'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import type { BotTeamTarget } from './bot-team-target'
-
-export const BOT_TEAM_SOUL_LIMIT = 6000
+import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
+import { BotTeamPresetMemberSchema } from './bot-team-library'
+import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
 
 export const BotTeamPresetChoice = lazyZodSchema(() => z.enum([...BOT_TEAM_PRESET_IDS, 'single']))
 
 const BotTeamMemberDraftSchema = lazyZodSchema(() =>
-  z.strictObject({
-    id: z.string().regex(/^[a-z-]{1,32}$/),
-    name: BotNameSchema,
-    purpose: z.string().trim().min(1).max(BOT_PURPOSE_MAX_LENGTH),
-    soul: z.string().trim().min(1).max(BOT_TEAM_SOUL_LIMIT),
+  BotTeamPresetMemberSchema.extend({
     agent: z.enum(BOT_AGENTS),
     launch: BotLaunchSchema.optional(),
-    tools: z.enum(['ask', 'reply-only'])
+    tools: z.enum(['ask', 'reply-only']).optional(),
+    homeTarget: BotTeamTargetSchema.optional(),
+    sidebarTarget: BotTeamTargetSchema.optional()
   })
 )
 
 export const BotTeamDraftSchema = lazyZodSchema(() =>
   z.strictObject({
     projectGroupId: z.string().min(1).max(128),
-    preset: BotTeamPresetChoice,
+    preset: z.union([BotTeamPresetChoice, z.enum(['custom', 'custom-single'])]),
     name: BotNameSchema,
-    members: z.array(BotTeamMemberDraftSchema).min(1).max(3)
+    members: z.array(BotTeamMemberDraftSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
   })
 )
 
@@ -43,11 +41,25 @@ export const BotTeamDeploymentIdSchema = lazyZodSchema(() => z.strictObject({ id
 export type BotTeamDraft = z.infer<typeof BotTeamDraftSchema>
 export type BotTeamMemberDraft = z.infer<typeof BotTeamMemberDraftSchema>
 export type BotTeamDeploy = z.infer<typeof BotTeamDeploySchema>
-export type BotTeamDeployment = { group: BotGroup | null; bots: Bot[]; createdSingle?: true }
+export type BotTeamDeployment = {
+  group: BotGroup | null
+  bots: Bot[]
+  sidebarAssignments?: Readonly<Record<string, BotProjectGroupRef>>
+  createdSingle?: true
+}
 export type BotTeamReview = {
   key: string
   target: BotTeamTarget
   draft: BotTeamDraft
+  permissions?: Record<string, string>
+}
+
+export function isSingleBotDeployment(preset: BotTeamDraft['preset']): boolean {
+  return preset === 'single' || preset === 'custom-single'
+}
+
+export function isCustomBotTeam(preset: BotTeamDraft['preset']): boolean {
+  return preset === 'custom' || preset === 'custom-single'
 }
 
 export function canUseTeamPermission(
@@ -68,7 +80,8 @@ export function assertBotReplyOnlyAgent(bot: Bot | null, agent: string): void {
 }
 
 export function teamMemberSoul({ name, purpose, soul }: BotTeamMemberDraft): string {
-  return `# ${name}\n\n${purpose}\n\n${soul}\n`
+  const paragraphs = [`# ${name}`, purpose, soul].filter(Boolean)
+  return `${paragraphs.join('\n\n')}\n`
 }
 
 export function presetTeamMemberMatches(bot: Bot, deploymentId: string, roleId: string): boolean {

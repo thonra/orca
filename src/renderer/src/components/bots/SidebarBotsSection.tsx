@@ -38,11 +38,7 @@ import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-worksp
 import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
 import { botErrorMessage } from './bot-presentation'
 
-import {
-  LazyBotGroupMembersDialog,
-  LazyImportBotDialog,
-  LazyNewBotDialog
-} from './lazy-bot-dialogs'
+import { BotSidebarDialogs } from './BotSidebarDialogs'
 import { BotCollapsedPreview, useBotPreviewFacts } from './BotCollapsedPreview'
 import { summarizeBotPreview } from '../../../../shared/bots/bot-collapsed-preview'
 import { BotSidebarSearchButton, BotSidebarSearchHost } from './BotSidebarSearch'
@@ -92,6 +88,7 @@ export function SidebarBotsSection({
   }
   const [importOpen, setImportOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
+  const [snapshotGroupId, setSnapshotGroupId] = useState<string | null>(null)
   const [pendingRenameKey, setPendingRenameKey] = useState<string | null>(null)
   // Bots and groups share one list and one order; the folded header shows bots only.
   const savedEntries = useMemo(
@@ -365,6 +362,7 @@ export function SidebarBotsSection({
                           onToggle={() => toggleGroup(entry.id)}
                           onOpen={onOpenBot}
                           onManageMembers={() => setEditingGroup(entry.group)}
+                          onSavePreset={() => setSnapshotGroupId(entry.group.id)}
                           onDelete={() => void deleteGroup(entry.group)}
                           dragHandle={draggable}
                         />
@@ -392,24 +390,18 @@ export function SidebarBotsSection({
           </div>
         </BotsRevealProvider>
       </BotSidebarSearchHost>
-      {newBotOpen ? (
-        <LazyNewBotDialog
-          open={newBotOpen}
-          onOpenChange={setNewBotOpen}
-          onCreated={onOpenBot}
-          initialProjectGroup={typeof projectFilter === 'object' ? projectFilter : undefined}
-          onImport={() => setImportOpen(true)}
-        />
-      ) : null}
-      {importOpen ? (
-        <LazyImportBotDialog open={importOpen} onOpenChange={setImportOpen} onCreated={onOpenBot} />
-      ) : null}
-      {editingGroup ? (
-        <LazyBotGroupMembersDialog
-          group={editingGroup === 'new' ? undefined : editingGroup}
-          onClose={() => setEditingGroup(null)}
-        />
-      ) : null}
+      <BotSidebarDialogs
+        newBotOpen={newBotOpen}
+        setNewBotOpen={setNewBotOpen}
+        importOpen={importOpen}
+        setImportOpen={setImportOpen}
+        editingGroup={editingGroup}
+        setEditingGroup={setEditingGroup}
+        snapshotGroupId={snapshotGroupId}
+        setSnapshotGroupId={setSnapshotGroupId}
+        projectFilter={projectFilter}
+        onOpenBot={onOpenBot}
+      />
     </div>
   )
 }

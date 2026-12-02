@@ -13,6 +13,7 @@ const ReceiptSchema = lazyZodSchema(() =>
     z.object({
       state: z.literal('pending'),
       submission: BotTeamDeploySchema,
+      permissions: z.record(z.string(), z.string()).optional(),
       projectCreatedAt: z.number().optional(),
       target: BotTeamTargetSchema.optional()
     }),

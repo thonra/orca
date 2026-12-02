@@ -3,38 +3,38 @@ import { useId } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../../../../shared/bots/bot-proposal'
 import {
   BOT_TEAM_SOUL_LIMIT,
-  canUseTeamPermission,
-  type BotTeamMemberDraft
-} from '../../../../../shared/bots/bot-team-deployment'
+  type BotTeamPresetMember
+} from '../../../../../shared/bots/bot-team-library'
+import { newBotAgent } from '../../../../../shared/bots/bot-agent-choices'
 import { BotAgentLaunchPicker } from '../BotAgentLaunchPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
+import type { BotProjectGroupOption } from '../use-bot-project-group-options'
+import { BotTeamMemberPreferences, type BotTeamMemberTargets } from './BotTeamMemberPreferences'
 
 export function BotTeamRoleFields({
   member,
-  toolsLocked,
   menu,
+  destinations,
+  targets,
+  onTargets,
   onChange
 }: {
-  member: BotTeamMemberDraft
-  toolsLocked: boolean
+  member: BotTeamPresetMember
   menu: BotAgentMenu
-  onChange: (member: BotTeamMemberDraft) => void
+  destinations?: readonly BotProjectGroupOption[]
+  targets?: BotTeamMemberTargets
+  onTargets: (targets: BotTeamMemberTargets) => void
+  onChange: (member: BotTeamPresetMember) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
-  const choices = menu.choices.filter((agent) => canUseTeamPermission(agent, member.tools))
+  const replyOnly = member.tools === 'reply-only'
+  const agent = member.agent ?? newBotAgent(menu.choices, menu.defaultAgent)
   return (
     <div className="grid gap-3 px-3 pb-3">
       <div className="grid gap-1">
@@ -66,48 +66,45 @@ export function BotTeamRoleFields({
           onChange={(event) => onChange({ ...member, soul: event.target.value })}
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid min-w-0 gap-1">
-          <Label>{t('bots.teams.model', 'Agent and model')}</Label>
+      <div className="grid min-w-0 gap-1">
+        <Label>{t('bots.teams.model', 'Agent and model')}</Label>
+        {agent ? (
           <BotAgentLaunchPicker
             model={menu.model}
-            choices={choices}
-            value={{ agent: member.agent, launch: member.launch }}
-            withPermission={false}
-            disabled={choices.length === 0}
-            onChange={({ agent, launch }) => onChange({ ...member, agent, launch })}
-          />
-        </div>
-        <div className="grid min-w-0 gap-1">
-          <Label htmlFor={`${id}-tools`}>{t('bots.teams.tools', 'Tool access')}</Label>
-          <Select
-            value={member.tools}
-            disabled={toolsLocked}
-            onValueChange={(tools) =>
-              onChange({ ...member, tools: tools === 'reply-only' ? 'reply-only' : 'ask' })
+            choices={
+              replyOnly ? menu.choices.filter((choice) => choice === 'claude') : menu.choices
             }
-          >
-            <SelectTrigger id={`${id}-tools`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ask">{t('bots.teams.ask', 'Ask')}</SelectItem>
-              <SelectItem value="reply-only">
-                {t('bots.teams.replyOnly', 'Reply only · no tools')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+            withPermission={!replyOnly}
+            value={{ agent, launch: member.launch, permissionMode: member.permissionMode }}
+            onChange={(setup) =>
+              onChange({
+                ...member,
+                ...setup,
+                launch: setup.launch,
+                permissionMode: replyOnly ? 'ask' : setup.permissionMode
+              })
+            }
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {t('bots.teams.hostAgentDefault', 'Use an agent available at deployment.')}
+          </p>
+        )}
+        {replyOnly ? (
+          <p className="text-xs text-muted-foreground">
+            {t('bots.teams.replyOnly', 'Reply only · no tools')}
+          </p>
+        ) : null}
       </div>
-      {member.tools === 'reply-only' &&
-      menu.model.state === 'settled' &&
-      !choices.includes(member.agent) ? (
-        <p className="text-xs text-muted-foreground">
-          {choices.length > 0
-            ? t('bots.teams.chooseReplyOnlyAgent', 'Choose Claude for this reply-only role.')
-            : t('bots.teams.noReplyOnlyAgent', 'Set up Claude to use a reply-only role.')}
-        </p>
-      ) : null}
+      <BotTeamMemberPreferences
+        agent={agent}
+        replyOnly={replyOnly}
+        preferences={member.preferences}
+        destinations={destinations}
+        targets={targets}
+        onTargets={onTargets}
+        onChange={(preferences) => onChange({ ...member, preferences })}
+      />
     </div>
   )
 }

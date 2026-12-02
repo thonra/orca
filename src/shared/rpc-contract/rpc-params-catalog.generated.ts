@@ -28,6 +28,11 @@ import {
   BotTeamDraftSchema
 } from '../bots/bot-team-deployment'
 import {
+  BotTeamGroupSnapshotSchema,
+  RestoreBotTeamPresetSchema,
+  SaveBotTeamPresetSchema
+} from '../bots/bot-team-library'
+import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
   BrowserClientFileChannelReadParams,
@@ -1458,6 +1463,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.suggestions.start': BotSuggestionAct,
   'bots.takeOver': BotTakeOverParams,
   'bots.teams.deploy': BotTeamDeploySchema,
+  'bots.teams.presets.list': null,
+  'bots.teams.presets.restore': RestoreBotTeamPresetSchema,
+  'bots.teams.presets.save': SaveBotTeamPresetSchema,
+  'bots.teams.presets.snapshot': BotTeamGroupSnapshotSchema,
   'bots.teams.resume': BotTeamDeploymentIdSchema,
   'bots.teams.review': BotTeamDraftSchema,
   'bots.teams.status': BotTeamDeploymentIdSchema,

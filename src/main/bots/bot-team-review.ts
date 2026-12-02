@@ -1,4 +1,8 @@
-import { canUseTeamPermission, type BotTeamDraft } from '../../shared/bots/bot-team-deployment'
+import {
+  canUseTeamPermission,
+  isCustomBotTeam,
+  type BotTeamDraft
+} from '../../shared/bots/bot-team-deployment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
@@ -9,45 +13,143 @@ import {
 import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { hostBotAgentChoices } from '../runtime/rpc/methods/bots-agent-choices'
+import { agentChatPermissionModes } from '../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { newChatPermissionModeForSettings } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { tidyUpSupported } from '../../shared/bot-types'
+import { assertPortableTeamText } from './bot-team-library'
+import { assertBotTeamTarget } from './bot-team-target'
+
+export function assertMemberProjectTargets(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
+  for (const member of draft.members) {
+    for (const [intent, target] of [
+      [member.preferences?.home, member.homeTarget],
+      [member.preferences?.sidebar, member.sidebarTarget]
+    ] as const) {
+      if ((intent === 'choose') !== Boolean(target)) {
+        throw new InvalidArgumentError(`Choose the project groups for “${member.name}”.`)
+      }
+      if (target) {
+        assertBotTeamTarget(runtime, target)
+      }
+    }
+  }
+}
+
+export function botTeamPermissions(
+  runtime: OrcaRuntimeService,
+  draft: BotTeamDraft
+): Record<string, string> | undefined {
+  if (!isCustomBotTeam(draft.preset)) {
+    return undefined
+  }
+  const settings = runtime.requireStore().getSettings()
+  return Object.fromEntries(
+    draft.members.map((member) => [
+      member.id,
+      member.tools === 'reply-only'
+        ? 'ask'
+        : (member.permissionMode ??
+          newChatPermissionModeForSettings(member.agent, settings) ??
+          'provider')
+    ])
+  )
+}
 
 export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft
 ): Promise<void> {
-  const expected: readonly Pick<BotTeamRole, 'id' | 'tools' | 'toolsLocked'>[] =
-    draft.preset === 'single'
-      ? [{ id: SINGLE_BOT_ROLE_ID, tools: 'ask' }]
-      : BOT_TEAM_PRESETS[draft.preset].roles
-  if (
-    expected.length !== draft.members.length ||
-    expected.some(
-      (role, index) =>
-        role.id !== draft.members[index].id ||
-        (role.toolsLocked && draft.members[index].tools !== role.tools)
-    )
-  ) {
-    throw new InvalidArgumentError('The selected preset’s roles or tool restrictions changed.')
+  const custom = isCustomBotTeam(draft.preset)
+  if (draft.preset === 'custom' || draft.preset === 'custom-single') {
+    assertPortableTeamText(draft.name)
+    if (draft.preset === 'custom-single' && draft.members.length !== 1) {
+      throw new InvalidArgumentError('A single Bot setup must have one Bot.')
+    }
+    assertMemberProjectTargets(runtime, draft)
+  } else {
+    const expected: readonly Pick<BotTeamRole, 'id' | 'tools' | 'toolsLocked'>[] =
+      draft.preset === 'single'
+        ? [{ id: SINGLE_BOT_ROLE_ID, tools: 'ask' }]
+        : BOT_TEAM_PRESETS[draft.preset].roles
+    if (
+      expected.length !== draft.members.length ||
+      expected.some(
+        (role, index) =>
+          role.id !== draft.members[index].id ||
+          (role.toolsLocked && draft.members[index].tools !== role.tools)
+      ) ||
+      draft.members.some(
+        (member) =>
+          !member.tools ||
+          member.permissionMode ||
+          member.preferences ||
+          member.homeTarget ||
+          member.sidebarTarget
+      )
+    ) {
+      throw new InvalidArgumentError('The selected preset’s roles or tool restrictions changed.')
+    }
   }
   const { agents, unavailable } = await hostBotAgentChoices(runtime)
   const names = new Set<string>()
+  const ids = new Set<string>()
   for (const member of draft.members) {
     const name = member.name.toLowerCase()
-    if (names.has(name)) {
+    if (names.has(name) || ids.has(member.id)) {
       throw new InvalidArgumentError(
         `Use a different name for each bot. “${member.name}” is repeated.`
       )
     }
     names.add(name)
+    ids.add(member.id)
     if (
       !agents.includes(member.agent) ||
       unavailable[member.agent] ||
-      !canUseTeamPermission(member.agent, member.tools)
+      ((!custom || member.tools === 'reply-only') &&
+        !canUseTeamPermission(member.agent, member.tools))
     ) {
       throw new InvalidArgumentError(
         member.tools === 'reply-only'
           ? `Choose Claude for “${member.name}”. Reply-only roles need an agent that disables tools before launch.`
           : `Choose an available agent for “${member.name}” that supports Ask permissions.`
       )
+    }
+    if (custom) {
+      assertPortableTeamText(
+        member.name,
+        member.purpose,
+        member.soul,
+        member.preferences?.lookAround?.focus ?? ''
+      )
+      if (
+        member.tools === 'ask' ||
+        (member.tools === 'reply-only' &&
+          member.permissionMode &&
+          member.permissionMode !== 'ask') ||
+        (member.permissionMode &&
+          !agentChatPermissionModes(member.agent)?.modes.includes(member.permissionMode))
+      ) {
+        throw new InvalidArgumentError(`Choose a supported permission mode for “${member.name}”.`)
+      }
+      if (
+        member.tools === 'reply-only' &&
+        (member.preferences?.lookAround?.on || member.preferences?.tidyUp?.on)
+      ) {
+        throw new InvalidArgumentError(
+          `Turn off Look around and Memory upkeep for reply-only Bot “${member.name}”.`
+        )
+      }
+      if (member.preferences?.lookAround?.on && !lookAroundSupported(member.agent)) {
+        throw new InvalidArgumentError(
+          `“${member.name}” uses an agent that does not support Look around. Turn it off or choose another agent.`
+        )
+      }
+      if (member.preferences?.tidyUp?.on && !tidyUpSupported(member.agent)) {
+        throw new InvalidArgumentError(
+          `“${member.name}” uses an agent that does not support Memory upkeep. Turn it off or choose another agent.`
+        )
+      }
     }
     const options = botLaunchSeedOptions(member.launch) ?? {}
     const supported = supportedStructuredSeedOptions(member.agent, options)
