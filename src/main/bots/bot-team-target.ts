@@ -10,8 +10,12 @@ export function botTeamTarget(runtime: OrcaRuntimeService, id: string): BotTeamT
   return group && !ambiguous ? botTeamTargetSnapshot(group) : null
 }
 
-export function assertBotTeamTarget(runtime: OrcaRuntimeService, target: BotTeamTarget): void {
+export function assertBotTeamTarget(
+  runtime: OrcaRuntimeService,
+  target: BotTeamTarget,
+  message = 'The reviewed project group changed. Review the team again.'
+): void {
   if (JSON.stringify(botTeamTarget(runtime, target.id)) !== JSON.stringify(target)) {
-    throw new InvalidArgumentError('The reviewed project group changed. Review the team again.')
+    throw new InvalidArgumentError(message)
   }
 }

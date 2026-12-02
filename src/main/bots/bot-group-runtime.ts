@@ -219,7 +219,15 @@ export class BotGroupRuntime {
   }
 
   create = (input: z.infer<typeof BotGroupCreate>) => createBotGroup(this, input).then(this.named)
-  update = (input: z.infer<typeof BotGroupUpdate>) => updateBotGroup(this, input).then(this.named)
+  update = (input: z.infer<typeof BotGroupUpdate>) =>
+    updateBotGroup(this, input).then((group) =>
+      input.projectGroup &&
+      input.name === undefined &&
+      input.botIds === undefined &&
+      input.remoteBots === undefined
+        ? group
+        : this.named(group)
+    )
   delete = (groupId: string) => deleteBotGroup(this, groupId)
   removeBot = (botId: string) => removeBotFromGroups(this, botId)
   send = (input: z.infer<typeof BotGroupSend>, options?: SendBotGroupMessageOptions) =>
