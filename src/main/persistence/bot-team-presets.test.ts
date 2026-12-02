@@ -110,4 +110,41 @@ describe('Bot team preset persistence', () => {
       ).toBe(false)
     }
   })
+
+  it('restores the fixed role on an existing Investigation override without changing personal roles', async () => {
+    testState.dir = mkdtempSync(join(tmpdir(), 'orca-team-presets-'))
+    try {
+      let store = createStore()
+      const oldConfig: BotTeamPresetConfig = {
+        name: 'Local investigation',
+        members: [{ id: 'analyst', name: 'Saved Analyst', purpose: 'Read evidence.', soul: '' }]
+      }
+      store.saveBotTeamPresets([
+        {
+          id: 'investigation',
+          revision: 'fd8381af-13ea-49ce-a130-430a07dc5f54',
+          config: oldConfig
+        },
+        {
+          id: '9745f58c-7a7a-4c41-9ced-0c5a75b5f169',
+          revision: '01669e06-21e1-49be-82ce-7c884cc31921',
+          config: oldConfig
+        }
+      ])
+      await store.flushPendingOrThrowAsync()
+      await closeTestStores()
+      store = createStore()
+      const [builtIn, personal] = await listBotTeamPresets(store)
+      expect(builtIn.config.members[0]).toEqual({
+        ...oldConfig.members[0],
+        agent: 'claude',
+        permissionMode: 'ask',
+        tools: 'reply-only'
+      })
+      expect(personal.config).toEqual(oldConfig)
+    } finally {
+      await closeTestStores()
+      rmSync(testState.dir, { recursive: true, force: true })
+    }
+  })
 })

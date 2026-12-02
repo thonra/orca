@@ -16,7 +16,11 @@ import {
   type BotTeamPresetConfig,
   type SavedBotTeamPreset
 } from '../../../../../shared/bots/bot-team-library'
-import { BOT_TEAM_PRESETS } from '../../../../../shared/bots/bot-team-presets'
+import {
+  BOT_TEAM_PRESETS,
+  builtInBotTeamPreset,
+  type BotTeamPresetId
+} from '../../../../../shared/bots/bot-team-presets'
 import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-target'
 import {
   matchesProjectGroup,
@@ -44,6 +48,7 @@ type Team = {
   config: BotTeamPresetConfig
   id?: string
   revision?: string | null
+  suggestionPreset?: BotTeamPresetId
   single?: boolean
   reason?: string
 }
@@ -130,6 +135,7 @@ export default function BotTeamDeploymentDialog({
   })
   const draft = BotTeamDraftSchema.safeParse({
     preset: team?.single ? 'custom-single' : 'custom',
+    builtInPreset: team?.suggestionPreset ?? builtInBotTeamPreset(team?.id),
     name: team?.single ? members[0]?.name : team?.config.name,
     projectGroupId: project?.id,
     members
@@ -179,6 +185,7 @@ export default function BotTeamDeploymentDialog({
     selectTeam({
       mode: 'deploy',
       single: suggestion.preset === 'single',
+      suggestionPreset: suggestion.preset === 'single' ? undefined : suggestion.preset,
       reason: suggestion.reason,
       config: {
         name: suggestion.name,
