@@ -73,4 +73,11 @@ export type BotTeamSkillLinkReview = {
   name: string
   source: string
   outside?: string
+  changed?: boolean
+}
+
+export function skillLinkNeedsApproval(
+  link: Pick<BotTeamSkillLinkReview, 'outside' | 'changed'>
+): boolean {
+  return Boolean(link.outside || link.changed)
 }

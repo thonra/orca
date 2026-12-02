@@ -1,5 +1,6 @@
 import { isAgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
+  botRefKey,
   normalizeBotProjectGroups,
   type BotProjectGroupRef
 } from '../../shared/bots/bot-project-groups'
@@ -20,6 +21,35 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { confirmLinkedSkillFiles, type ReviewedTeamSkills } from './bot-team-reviewed-skills'
 import { buildTeamAssetFiles } from './bot-team-assets'
 
+export function durableDeploymentBots(runtime: OrcaRuntimeService): Bot[] {
+  const bots = runtime.requireStore().getDurablePresetTeamBots?.()
+  if (!bots) {
+    throw new InvalidArgumentError('This computer could not confirm the saved team members.')
+  }
+  return bots.filter((bot) => bot.hostId === LOCAL_EXECUTION_HOST_ID)
+}
+
+export function unverifiedTeamPersistence(): InvalidArgumentError {
+  return new InvalidArgumentError(
+    'Orca could not confirm which Bots were saved. Restart Orca and try this deployment again.'
+  )
+}
+
+export async function assertDurableTeamRevision(
+  runtime: OrcaRuntimeService,
+  deploymentId: string
+): Promise<void> {
+  const store = runtime.requireStore()
+  if (!store.assertPresetTeamRevision) {
+    throw unverifiedTeamPersistence()
+  }
+  await store
+    .assertPresetTeamRevision({ hostId: LOCAL_EXECUTION_HOST_ID, deploymentId })
+    .catch(() => {
+      throw unverifiedTeamPersistence()
+    })
+}
+
 function memberPermission(
   draft: BotTeamDraft,
   member: BotTeamMemberDraft,
@@ -37,13 +67,29 @@ export async function createDeploymentMembers(
   draft: BotTeamDraft,
   id: string,
   assertTarget: () => void,
-  permissions?: BotTeamReview['permissions'],
-  linkedSkills?: ReviewedTeamSkills
+  {
+    permissions,
+    retainedBots,
+    linkedSkills
+  }: {
+    permissions?: BotTeamReview['permissions']
+    retainedBots?: ReadonlyMap<string, string>
+    linkedSkills: ReviewedTeamSkills
+  }
 ): Promise<Bot[]> {
   const custom = isCustomBotTeam(draft.preset)
   const bots: Bot[] = []
   for (const member of draft.members) {
     assertTarget()
+    const retainedId = retainedBots?.get(member.id)
+    if (retainedId) {
+      const bot = durableDeploymentBots(runtime).find((entry) => entry.id === retainedId)
+      if (!bot || !presetTeamMemberMatches(bot, id, member.id)) {
+        throw new InvalidArgumentError(`The saved role “${member.name}” is no longer available.`)
+      }
+      bots.push(bot)
+      continue
+    }
     const groupId = memberProjectId(draft, member, 'home')
     const links = linkedSkills?.get(member.id)
     if (
@@ -87,11 +133,19 @@ export function assertDeploymentMembers(
   draft: BotTeamDraft,
   id: string,
   botIds: readonly string[],
-  permissions?: BotTeamReview['permissions']
+  permissions?: BotTeamReview['permissions'],
+  retainedBots?: ReadonlyMap<string, string>
 ): void {
-  const saved = runtime.bots.list()
+  const saved = durableDeploymentBots(runtime)
   for (const [index, member] of draft.members.entries()) {
     const bot = saved.find((entry) => entry.id === botIds[index])
+    if (
+      bot &&
+      retainedBots?.get(member.id) === bot.id &&
+      presetTeamMemberMatches(bot, id, member.id)
+    ) {
+      continue
+    }
     if (
       !bot ||
       !presetTeamMemberMatches(bot, id, member.id) ||
@@ -134,7 +188,7 @@ export async function persistSidebarProjects(
   const placements = draft.members.flatMap<{ key: string; group: BotProjectGroupRef }>(
     (member, index) => {
       const id = memberProjectId(draft, member, 'sidebar')
-      const key = `${LOCAL_EXECUTION_HOST_ID}\u0000${botIds[index]}`
+      const key = botRefKey({ hostId: LOCAL_EXECUTION_HOST_ID, id: botIds[index] })
       return id ? [{ key, group: { id, hostId: LOCAL_EXECUTION_HOST_ID } }] : []
     }
   )
@@ -146,7 +200,9 @@ export async function persistSidebarProjects(
     throw new Error('This profile cannot save Bot sidebar placement.')
   }
   const current = normalizeBotProjectGroups(store.getUI().botProjectGroups)
-  const additions = placements.filter(({ key }) => !current.assignments[key])
+  const additions = placements.filter(
+    ({ key }) => !current.assignments[key] && !current.explicitDefaultAssignments?.includes(key)
+  )
   if (additions.length) {
     store.updateUI({
       botProjectGroups: {
@@ -170,7 +226,7 @@ export function sidebarAssignmentsForDeployment(
     return result
   }
   const entries = result.bots.flatMap((bot) => {
-    const placement = assignments[`${bot.hostId}\u0000${bot.id}`]
+    const placement = assignments[botRefKey(bot)]
     return placement ? [[bot.id, placement] as const] : []
   })
   return entries.length ? { ...result, sidebarAssignments: Object.fromEntries(entries) } : result

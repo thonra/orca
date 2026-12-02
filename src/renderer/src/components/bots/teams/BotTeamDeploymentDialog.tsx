@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -42,6 +42,7 @@ import { useBotTeamSmartDraft } from './use-bot-team-smart-draft'
 import { BotTeamReviewPanel } from './BotTeamReviewPanel'
 import { BotTeamRecoveryNotice } from './BotTeamRecoveryNotice'
 import { useBotTeamDeployment } from './use-bot-team-deployment'
+import { useBotTeamLibrary } from './use-bot-team-library'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
 type Team = {
@@ -68,8 +69,6 @@ export default function BotTeamDeploymentDialog({
   const [project, setProject] = useState<BotProjectGroupRef | null>(initialProject ?? null)
   const [team, setTeam] = useState<Team | null>(null)
   const [memberTargets, setMemberTargets] = useState<Record<string, BotTeamMemberTargets>>({})
-  const [library, setLibrary] = useState<SavedBotTeamPreset[] | null>(null)
-  const [loadAttempt, setLoadAttempt] = useState(0)
   const [copyName, setCopyName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'smart' | 'review' | 'deploy' | 'save' | null>(null)
@@ -77,40 +76,11 @@ export default function BotTeamDeploymentDialog({
   const { approval, review, recovery, prepare, deploy, clearReview, clearRecovery } =
     useBotTeamDeployment({ allowRecovery: !initialGroupId, onClose, setBusy, setError })
   const smart = useBotTeamSmartDraft()
-  useEffect(() => {
-    let active = true
-    const request = initialGroupId
-      ? callBotRpc<{ config: BotTeamPresetConfig; revision: number }>(
-          local,
-          'bots.teams.presets.snapshotWithSources',
-          {
-            groupId: initialGroupId
-          }
-        ).then(({ config, revision }) => {
-          if (active) {
-            const assetSources = Object.fromEntries(
-              config.members.map((member, memberIndex) => [
-                member.id,
-                { groupId: initialGroupId, revision, memberIndex }
-              ])
-            )
-            setTeam({ mode: 'edit', config, assetSources })
-          }
-        })
-      : callBotRpc<SavedBotTeamPreset[]>(local, 'bots.teams.presets.list').then((rows) => {
-          if (active) {
-            setLibrary(rows)
-          }
-        })
-    void request.catch((cause: unknown) => {
-      if (active) {
-        setError(cause instanceof Error ? cause.message : String(cause))
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [initialGroupId, loadAttempt])
+  const { library, setLibrary, reloadLibrary } = useBotTeamLibrary(
+    initialGroupId,
+    setTeam,
+    setError
+  )
 
   const selectedHost = recovery?.hostId ?? project?.hostId ?? LOCAL_EXECUTION_HOST_ID
   const { options, fallbackHostLabel } = useBotProjectGroupOptions(selectedHost)
@@ -292,13 +262,26 @@ export default function BotTeamDeploymentDialog({
         busy={busy === 'deploy' || busy === 'review' || busy === 'save'}
         className="sm:max-w-[42rem]"
       >
-        <BotTeamDialogHeader
-          reviewing={Boolean(review)}
-          editing={team?.mode === 'edit' || Boolean(initialGroupId)}
-          deploying={team?.mode === 'deploy'}
-        />
+        {recovering ? null : (
+          <BotTeamDialogHeader
+            reviewing={Boolean(review)}
+            editing={team?.mode === 'edit' || Boolean(initialGroupId)}
+            deploying={team?.mode === 'deploy'}
+          />
+        )}
         {recovering ? (
-          <BotTeamRecoveryNotice recovery={recovery} options={options} hostLabel={hostLabel} />
+          <BotTeamRecoveryNotice
+            recovery={recovery}
+            options={destinations}
+            hostLabel={hostLabel}
+            usableHost={usableHost}
+            busy={busy !== null}
+            onBusy={setBusy}
+            onClose={onClose}
+            onStop={clearRecovery}
+            onResume={deploy}
+            onError={setError}
+          />
         ) : approval ? (
           <BotTeamReviewPanel {...approval} />
         ) : team ? (
@@ -343,7 +326,7 @@ export default function BotTeamDeploymentDialog({
             variant="outline"
             onClick={() => {
               setError(null)
-              setLoadAttempt((n) => n + 1)
+              reloadLibrary()
             }}
           >
             {t('bots.teams.retryLoad', 'Try again')}
@@ -358,49 +341,52 @@ export default function BotTeamDeploymentDialog({
             {error}
           </p>
         ) : null}
-        <BotTeamDialogActions
-          busy={busy}
-          recovering={recovering}
-          reviewing={Boolean(review)}
-          showBack={Boolean(recovering || (team && !recovery && !initialGroupId))}
-          saveCopy={copyName !== null}
-          canSaveCopy={Boolean(copyName?.trim())}
-          showSaveCopy={Boolean(
-            team && !review && !recovery && copyName === null && (team.id || team.mode === 'deploy')
-          )}
-          mode={team?.mode}
-          usableHost={usableHost}
-          canReview={canReview}
-          canDeploy={approval?.skillConsent.canDeploy !== false}
-          canSave={Boolean(team?.config.name.trim() && team.config.members.length)}
-          onCancel={onClose}
-          onBack={() => {
-            setError(null)
-            if (copyName !== null) {
-              setCopyName(null)
-            } else if (recovering) {
-              clearRecovery()
-            } else if (review) {
-              clearReview()
-            } else {
-              setTeam(null)
+        {recovering ? null : (
+          <BotTeamDialogActions
+            busy={busy}
+            reviewing={Boolean(review)}
+            showBack={Boolean(team && !recovery && !initialGroupId)}
+            saveCopy={copyName !== null}
+            canSaveCopy={Boolean(copyName?.trim())}
+            showSaveCopy={Boolean(
+              team &&
+              !review &&
+              !recovery &&
+              copyName === null &&
+              (team.id || team.mode === 'deploy')
+            )}
+            mode={team?.mode}
+            usableHost={usableHost}
+            canReview={canReview}
+            canDeploy={approval?.skillConsent.canDeploy !== false}
+            canSave={Boolean(team?.config.name.trim() && team.config.members.length)}
+            onCancel={onClose}
+            onBack={() => {
+              setError(null)
+              if (copyName !== null) {
+                setCopyName(null)
+              } else if (review) {
+                clearReview()
+              } else {
+                setTeam(null)
+              }
+            }}
+            onStartCopy={() =>
+              setCopyName(
+                t('bots.teams.copyDefaultName', '{{name}} copy', {
+                  name: team?.single ? team.config.members[0]?.name : team?.config.name
+                }).slice(0, BOT_NAME_MAX_LENGTH)
+              )
             }
-          }}
-          onStartCopy={() =>
-            setCopyName(
-              t('bots.teams.copyDefaultName', '{{name}} copy', {
-                name: team?.single ? team.config.members[0]?.name : team?.config.name
-              }).slice(0, BOT_NAME_MAX_LENGTH)
-            )
-          }
-          onSave={(asCopy) => void savePreset(asCopy)}
-          onDeploy={() => void deploy()}
-          onReview={() => {
-            if (canReview && draft.success && availableProject) {
-              void prepare(draft.data, availableProject)
-            }
-          }}
-        />
+            onSave={(asCopy) => void savePreset(asCopy)}
+            onDeploy={() => void deploy()}
+            onReview={() => {
+              if (canReview && draft.success && availableProject) {
+                void prepare(draft.data, availableProject)
+              }
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

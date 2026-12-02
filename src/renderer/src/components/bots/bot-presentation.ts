@@ -5,6 +5,7 @@ import {
 } from '../../../../shared/bots/bot-failure-copy'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
 import { BOT_AVATAR_TOO_BUSY } from '../../../../shared/bots/bot-avatar-square'
 import { refusedForOlderHostPurposeLimit } from '../../../../shared/bots/bot-proposal'
@@ -15,7 +16,10 @@ import {
 } from '../../../../shared/agent-session/failures/agent-session-write-failure'
 import { agentSessionStartRefusalParts } from '../../../../shared/agent-session/failures/agent-session-refusal-notice'
 import { agentSessionWriteNoticeText } from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
-import { structuredAgentSessionTargetPlace } from '@/components/native-chat/pane/ownership/use-structured-agent-session-host-label'
+import {
+  structuredAgentSessionHostLabel,
+  structuredAgentSessionTargetPlace
+} from '@/components/native-chat/pane/ownership/use-structured-agent-session-host-label'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { useAppStore } from '@/store'
 import { GoogleAccountsNeedHostUpdate } from './google/set-bot-google'
@@ -55,6 +59,29 @@ export function botFailureOf(error: unknown): BotFailure | null {
 /** A bot failure the host sent by code, in this reader's language; null when it sent none. */
 export function botFailureMessage(error: unknown): string | null {
   const failure = botFailureOf(error)
+  if (failure?.code === 'profileSaveNeedsRestart' && error instanceof RuntimeRpcCallError) {
+    const target = error.target
+    if (target?.kind !== 'environment' && !isWebClientLocation()) {
+      return translate(
+        'bots.errors.profileSaveRestartLocal',
+        'Orca could not verify a profile save. Restart Orca on this computer before saving Bot changes.'
+      )
+    }
+    const hostLabel =
+      target?.kind === 'environment'
+        ? structuredAgentSessionHostLabel(useAppStore.getState(), target, translate)
+        : null
+    return hostLabel
+      ? translate(
+          'bots.errors.profileSaveRestartHost',
+          'Orca could not verify a profile save. Restart Orca on {{host}} before saving Bot changes.',
+          { host: hostLabel }
+        )
+      : translate(
+          'bots.errors.profileSaveConnectedHost',
+          'Orca could not verify a profile save. Restart Orca on the connected host before saving Bot changes.'
+        )
+  }
   return failure ? botFailureText(failure, translate) : null
 }
 

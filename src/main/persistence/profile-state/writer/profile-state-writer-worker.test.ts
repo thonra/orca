@@ -10,6 +10,13 @@ import { readProfileStateSnapshot } from '../documents/profile-state-documents'
 import { ProfileStateWriteWorkerClient } from './profile-state-writer-worker-client'
 import { profileStateWriterFailureOutcome } from './profile-state-writer-errors'
 import { ProfileStateWorkerAuthority } from '../profile-state-worker-authority'
+import { Store } from '../../loading-store/store'
+import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../loading-store/user-data-path'
+import { newBotRecord } from '../../../bots/bot-new-record'
+import { saveNewBot } from '../../../bots/bot-controller-store'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 
 let bundleRoot: string
 let workerPath: string
@@ -66,7 +73,7 @@ function clientFor(
   return client
 }
 
-function readState(path: string, profileId: string): unknown {
+function readState<T = unknown>(path: string, profileId: string): T {
   const db = openProfileStateDatabase(path, profileId)
   try {
     return JSON.parse(readProfileStateSnapshot(db.db).json)
@@ -218,15 +225,19 @@ describe('persistent profile state write worker', () => {
     expect(readState(f.path, f.profileId)).toEqual({ settings: { theme: 'dark' } })
   })
 
-  async function interruptedAuthority(
+  async function authorityWithInterruptedWrite(
     root: string,
     f: ReturnType<typeof fixture>,
     afterCommit: boolean,
-    onFailure?: (error: Error) => void
+    onFailure?: (error: Error) => void,
+    armedPath?: string
   ) {
     const interruptedPath = join(root, 'interrupted-worker.cjs')
     const marker = JSON.stringify(join(root, 'interrupted-once'))
-    const exitOnce = `if (!require('node:fs').existsSync(${marker})) { require('node:fs').writeFileSync(${marker}, ''); process.exit(17) }`
+    const armed = JSON.stringify(armedPath)
+    const exitOnce = armedPath
+      ? `if (require('node:fs').existsSync(${armed})) { require('node:fs').unlinkSync(${armed}); process.exit(17) }`
+      : `if (!require('node:fs').existsSync(${marker})) { require('node:fs').writeFileSync(${marker}, ''); process.exit(17) }`
     await build({
       entryPoints: [
         resolve('src/main/persistence/profile-state/writer/profile-state-writer-worker-entry.ts')
@@ -256,6 +267,16 @@ describe('persistent profile state write worker', () => {
       onFailure
     })
     await authority.ready
+    return authority
+  }
+
+  async function interruptedAuthority(
+    root: string,
+    f: ReturnType<typeof fixture>,
+    afterCommit: boolean,
+    onFailure?: (error: Error) => void
+  ) {
+    const authority = await authorityWithInterruptedWrite(root, f, afterCommit, onFailure)
     const failure = await authority
       .writeSerializedDomains([{ domain: 'settings', payload: '{"interrupted":true}' }])
       .catch((error: unknown) => error)
@@ -288,4 +309,66 @@ describe('persistent profile state write worker', () => {
       settings: { interrupted: true }
     })
   })
+
+  it.each([false, true])(
+    'keeps Bot persistence consistent when acknowledgement is lost, committed: %s',
+    async (afterCommit) => {
+      const f = fixture()
+      installFakeAppEnvironment({ getPath: () => f.root })
+      initDataPath()
+      const armed = join(f.root, 'arm-bot-write')
+      const initial = JSON.stringify(readState(f.path, f.profileId))
+      const authority = await authorityWithInterruptedWrite(
+        f.root,
+        f,
+        afterCommit,
+        undefined,
+        armed
+      )
+      const store = new Store({
+        dataFile: join(f.root, 'orca-data.json'),
+        profileStateAuthority: authority,
+        initialAuthorityState: { authority, serializedState: initial }
+      })
+      const deployment = { hostId: LOCAL_EXECUTION_HOST_ID, deploymentId: 'local-team' } as const
+      const member = {
+        ...newBotRecord(
+          { name: 'Durable Bot', agent: 'codex' },
+          1,
+          {
+            presetTeam: { deploymentId: deployment.deploymentId, roleId: 'only', tools: 'ask' }
+          },
+          []
+        ),
+        folder: 'durable-bot',
+        folderWorkspaceId: 'durable-bot-workspace'
+      }
+      const diskIds = () =>
+        readState<PersistedState>(f.path, f.profileId).bots?.map(({ id }) => id) ?? []
+      try {
+        await store.flushPendingOrThrowAsync()
+        writeFileSync(armed, '')
+        const interrupted = await saveNewBot(store, async () => member, member.presetTeam).catch(
+          (error: unknown) => error
+        )
+        expect(profileStateWriterFailureOutcome(interrupted)).toBe('indeterminate')
+        expect(store.getDurablePresetTeamBots()).toEqual([])
+        expect(diskIds()).toEqual(afterCommit ? [member.id] : [])
+        if (afterCommit) {
+          await expect(store.assertPresetTeamRevision(deployment)).rejects.toThrow()
+          await expect(store.discardUncommittedPresetTeamBots(deployment)).rejects.toThrow()
+          expect(store.getBots().map(({ id }) => id)).toEqual([member.id])
+          await expect(store.flushPendingOrThrowAsync()).rejects.toThrow()
+        } else {
+          expect(store.getBots()).toEqual([])
+          await expect(store.discardUncommittedPresetTeamBots(deployment)).resolves.toBe(false)
+          await store.flushPendingOrThrowAsync()
+        }
+        expect(diskIds()).toEqual(afterCommit ? [member.id] : [])
+      } finally {
+        await store.freezeWritesAsync().catch(() => {})
+        await authority.close({ refreshLegacyDocuments: false }).catch(() => {})
+      }
+    }
+  )
 })

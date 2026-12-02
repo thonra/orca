@@ -100,7 +100,8 @@ export function botTeamPermissions(
 
 export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
-  draft: BotTeamDraft
+  draft: BotTeamDraft,
+  { groupSaved = false }: { groupSaved?: boolean } = {}
 ): Promise<ReviewedTeamSkills> {
   const custom = isCustomBotTeam(draft.preset)
   assertPortableTeamText(draft.name)
@@ -190,7 +191,7 @@ export async function validateBotTeamDraft(
             `Confirm the Skill installation for “${member.name}” before reviewing.`
           )
         }
-        if (assets.skills?.length) {
+        if (assets.skills?.length && !groupSaved) {
           if (!target) {
             throw new InvalidArgumentError('Choose an available project group on this computer.')
           }

@@ -107,7 +107,12 @@ export function nextJournalDomainQueueCard(
       }
       const mail = orchestrationMailNotice(card.body.from)
       const joins = card.deliveryMode === 'steer' || (mail && selection.mailJoinsTurn !== false)
-      if (steer && (card.body.command || !joins)) {
+      if (
+        steer &&
+        (card.body.command ||
+          !joins ||
+          (card.asyncQuestionItemId && selection.mailJoinsTurn === false))
+      ) {
         continue
       }
       if (selection.mailOnly && !mail) {

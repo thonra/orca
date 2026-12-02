@@ -10,6 +10,7 @@ import {
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
 import {
+  BotGroupAnswerAsyncQuestion,
   BotGroupCreate,
   BotGroupDelete,
   BotGroupNewThread,
@@ -23,6 +24,10 @@ import {
 import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
 import { BotSmartSkillCatalogParams } from '../bots/bot-smart-skills'
 import { BotTeamAssetCaptureSchema, BotTeamAssetSourceSchema } from '../bots/bot-team-assets'
+import {
+  BotTeamRecoveryConfirmationSchema,
+  BotTeamRecoverySelectionSchema
+} from '../bots/bot-team-deployment-recovery'
 import {
   BotTeamDeploySchema,
   BotTeamDeploymentIdSchema,
@@ -1398,6 +1403,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.googleSetup.read': GoogleSetupRead,
   'bots.googleSetup.start': GoogleSetupStart,
   'bots.googleSetup.write': GoogleSetupWrite,
+  'bots.groups.answerAsyncQuestion': BotGroupAnswerAsyncQuestion,
   'bots.groups.create': BotGroupCreate,
   'bots.groups.delete': BotGroupDelete,
   'bots.groups.list': null,
@@ -1471,6 +1477,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.teams.presets.save': SaveBotTeamPresetSchema,
   'bots.teams.presets.snapshot': BotTeamGroupSnapshotSchema,
   'bots.teams.presets.snapshotWithSources': BotTeamGroupSnapshotSchema,
+  'bots.teams.recovery.details': BotTeamDeploymentIdSchema,
+  'bots.teams.recovery.resume': BotTeamRecoveryConfirmationSchema,
+  'bots.teams.recovery.review': BotTeamRecoverySelectionSchema,
+  'bots.teams.recovery.stop': BotTeamDeploymentIdSchema,
   'bots.teams.resume': BotTeamDeploymentIdSchema,
   'bots.teams.review': BotTeamDraftSchema,
   'bots.teams.status': BotTeamDeploymentIdSchema,

@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { smartSkillKey, type PersistedSmartBotSkill } from '../../shared/bots/bot-smart-skills'
-import type { BotTeamSkillLinkReview } from '../../shared/bots/bot-team-assets'
+import {
+  skillLinkNeedsApproval,
+  type BotTeamSkillLinkReview
+} from '../../shared/bots/bot-team-assets'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { ownSkillFiles } from './sharing/bot-share-skills'
 
@@ -74,13 +77,29 @@ export function reviewedSkillSources(skills: ReviewedTeamSkills): BotTeamSkillLi
   return [...skills.values()].flatMap((links) => links.map(({ review }) => review))
 }
 
-export function assertApprovedOutsideSkillSources(
+export function recoveredSkillSources(
   skills: ReviewedTeamSkills,
+  previous?: TeamSkillRevisions
+): BotTeamSkillLinkReview[] {
+  return [...skills].flatMap(([roleId, links]) =>
+    links.map((link, index) => ({
+      ...link.review,
+      changed: skillApprovalRevision(link) !== previous?.[roleId]?.[index]
+    }))
+  )
+}
+
+export function assertApprovedSkillLinks(
+  reviews: readonly BotTeamSkillLinkReview[],
   approved: readonly string[] = []
 ): void {
-  const required = reviewedSkillSources(skills).filter(({ outside }) => outside)
+  const required = reviews.filter(skillLinkNeedsApproval)
   if (required.length !== approved.length || required.some(({ id }) => !approved.includes(id))) {
-    throw new InvalidArgumentError('Confirm the linked Skills from outside the target project.')
+    throw new InvalidArgumentError(
+      required.some(({ changed }) => changed)
+        ? 'Confirm the updated Skill links before resuming.'
+        : 'Confirm the linked Skills from outside the target project.'
+    )
   }
 }
 
@@ -105,7 +124,9 @@ export function linkedSkillReview(
   const ref = smartSkillKey(skill.ref)
   const groups = sourceProjects.get(ref)
   return {
-    id: JSON.stringify([roleId, ref]),
+    id: createHash('sha256')
+      .update(JSON.stringify([roleId, ref]))
+      .digest('hex'),
     roleId,
     name: skill.name,
     source: skill.sourceLabel,

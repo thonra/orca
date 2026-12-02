@@ -7,6 +7,7 @@ import type {
   BotTeamDraft,
   BotTeamReview
 } from '../../../../../shared/bots/bot-team-deployment'
+import type { BotTeamRecoveryConfirmation } from '../../../../../shared/bots/bot-team-deployment-recovery'
 import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-target'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
@@ -96,7 +97,7 @@ export function useBotTeamDeployment({
     pending.current = false
   }
 
-  const deploy = async (): Promise<void> => {
+  const deploy = async (confirmation?: BotTeamRecoveryConfirmation): Promise<void> => {
     if (pending.current || !canDeploy || (!review && !recovery)) {
       return
     }
@@ -118,14 +119,18 @@ export function useBotTeamDeployment({
     saveBotTeamRecovery(entry)
     let result: BotTeamDeployment
     try {
-      result = review
-        ? await callBotRpc(entry, 'bots.teams.deploy', {
-            id: entry.id,
-            reviewKey: review.key,
-            draft: review.draft,
-            approvedOutsideSkills: approvedOutsideSkills.length ? approvedOutsideSkills : undefined
-          })
-        : await callBotRpc(entry, 'bots.teams.resume', { id: entry.id })
+      if (confirmation) {
+        result = await callBotRpc(entry, 'bots.teams.recovery.resume', confirmation)
+      } else if (review) {
+        result = await callBotRpc(entry, 'bots.teams.deploy', {
+          id: entry.id,
+          reviewKey: review.key,
+          draft: review.draft,
+          approvedOutsideSkills: approvedOutsideSkills.length ? approvedOutsideSkills : undefined
+        })
+      } else {
+        result = await callBotRpc(entry, 'bots.teams.resume', { id: entry.id })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
       const status = await callBotRpc<{ accepted: boolean }>(entry, 'bots.teams.status', {
@@ -134,6 +139,8 @@ export function useBotTeamDeployment({
       if (status?.accepted === false) {
         saveBotTeamRecovery(entry, true)
         setRecovery(null)
+      }
+      if (status !== null) {
         setReview(null)
       }
       setBusy(null)
@@ -154,6 +161,11 @@ export function useBotTeamDeployment({
     prepare,
     deploy,
     clearReview: () => setReview(null),
-    clearRecovery: () => setRecovery(null)
+    clearRecovery: () => {
+      if (recovery) {
+        saveBotTeamRecovery(recovery, true)
+        setRecovery(null)
+      }
+    }
   }
 }

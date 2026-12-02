@@ -5,7 +5,6 @@ import { useTranslate } from '@/i18n/use-translate'
 
 export function BotTeamDialogActions({
   busy,
-  recovering,
   reviewing,
   showBack,
   saveCopy,
@@ -24,7 +23,6 @@ export function BotTeamDialogActions({
   onReview
 }: {
   busy: 'smart' | 'save' | 'review' | 'deploy' | null
-  recovering: boolean
   reviewing: boolean
   showBack: boolean
   saveCopy: boolean
@@ -55,9 +53,7 @@ export function BotTeamDialogActions({
       </Button>
       {showBack ? (
         <Button type="button" variant="outline" disabled={busy !== null} onClick={onBack}>
-          {recovering
-            ? t('bots.teams.chooseAnother', 'Choose another preset')
-            : t('bots.teams.back', 'Back')}
+          {t('bots.teams.back', 'Back')}
         </Button>
       ) : null}
       {showSaveCopy ? (
@@ -69,7 +65,7 @@ export function BotTeamDialogActions({
         <Button disabled={busy !== null || !canSaveCopy} onClick={() => onSave(true)}>
           {t('bots.teams.saveCopy', 'Save new preset')}
         </Button>
-      ) : reviewing || recovering || busy === 'deploy' ? (
+      ) : reviewing || busy === 'deploy' ? (
         <Button
           type="button"
           disabled={busy !== null || !usableHost || !canDeploy}
@@ -77,9 +73,7 @@ export function BotTeamDialogActions({
         >
           {busy === 'deploy'
             ? t('bots.teams.deploying', 'Deploying…')
-            : recovering
-              ? t('bots.teams.resume', 'Resume deployment')
-              : t('bots.teams.deploy', 'Deploy')}
+            : t('bots.teams.deploy', 'Deploy')}
         </Button>
       ) : mode === 'deploy' ? (
         <Button type="button" disabled={!canReview || busy !== null} onClick={onReview}>

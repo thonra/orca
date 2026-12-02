@@ -1,7 +1,7 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { sanitizeWebRuntimeWorkspaceSession } from '../workspaces/web-workspace-session'
 import { sessionStorageKeyForHost } from '../workspaces/web-workspace-session-api'
-import { mergeWebUIState, readLocalWebUIState } from '../preferences/web-ui-state'
+import { patchWebUIState, readLocalWebUIState } from '../preferences/web-ui-state'
 import { UI_STORAGE_KEY, writeJson } from '../web-storage'
 
 export function createWebAppApi(): Partial<PreloadApi> {
@@ -37,7 +37,7 @@ export function createWebAppApi(): Partial<PreloadApi> {
         for (const { state, hostId } of sessions) {
           writeJson(sessionStorageKeyForHost(hostId), sanitizeWebRuntimeWorkspaceSession(state))
         }
-        writeJson(UI_STORAGE_KEY, mergeWebUIState(readLocalWebUIState(), ui))
+        writeJson(UI_STORAGE_KEY, patchWebUIState(readLocalWebUIState(), ui))
       },
       // Staging already wrote through to browser storage, so there is nothing left to join.
       awaitBeforeUnloadCheckpoint: () => Promise.resolve(),

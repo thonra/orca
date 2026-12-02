@@ -41,13 +41,14 @@ export function useMobileNativeChatPrompts(args: {
   transcriptLoading: boolean
   asyncSourceScope: string
   hiddenAsyncIds: ReadonlySet<string>
+  targeted?: boolean
 }): MobileNativeChatPrompts {
-  const { enabled, structured = null, status, messages, transcriptLoading } = args
+  const { enabled, structured = null, status, messages, transcriptLoading, targeted } = args
   const scan = useMemo(
-    () => (!transcriptLoading ? scanPendingAsks(messages) : null),
-    [messages, transcriptLoading]
+    () => (!transcriptLoading && !targeted ? scanPendingAsks(messages) : null),
+    [messages, transcriptLoading, targeted]
   )
-  const queuedCards = structured?.queued?.cards
+  const queuedCards = targeted ? undefined : structured?.queued?.cards
   const queuedTexts = useMemo(() => queuedCards?.map((card) => card.text), [queuedCards])
   const skippedThrough = structured?.asyncQuestionSkip?.skippedThrough
   const awaiting = structured?.asyncQuestionSkip?.awaiting
@@ -56,9 +57,10 @@ export function useMobileNativeChatPrompts(args: {
       shownStructuredAgentSessionAsyncQuestions(
         scan?.contributors ?? [],
         transcriptLoading ? null : messages,
-        { awaiting, skippedThrough }
+        { awaiting, skippedThrough },
+        targeted
       ),
-    [scan, transcriptLoading, messages, awaiting, skippedThrough]
+    [scan, transcriptLoading, messages, awaiting, skippedThrough, targeted]
   )
   const pendingAsk = useMemo(
     () =>
