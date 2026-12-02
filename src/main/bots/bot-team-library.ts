@@ -10,11 +10,10 @@ import {
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
-import { botLaunchFromChoices, type BotLaunch } from '../../shared/bots/bot-launch'
+import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
 import { builtInBotTeamPreset, requiresReplyOnlyTeamRole } from '../../shared/bots/bot-team-presets'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
 import { soulDescription } from '../../shared/bot-soul'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
@@ -26,25 +25,10 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
+import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
 
 const libraryWrites = new Map<string, Promise<void>>()
-
-export function assertPortableTeamText(...fields: string[]): void {
-  if (
-    fields.some(
-      (field) =>
-        redactBotText(field).leftOut > 0 || scanBotText(field).some(({ kind }) => kind === 'secret')
-    )
-  ) {
-    throw new InvalidArgumentError('Remove credentials from the team configuration and try again.')
-  }
-}
-
-export function assertPortableTeamLaunch(launch?: BotLaunch): void {
-  if (launch) {
-    assertPortableTeamText(launch.model ?? '', ...Object.entries(launch.options ?? {}).flat())
-  }
-}
 
 function retainBuiltInRolePolicy(
   id: string | undefined,
@@ -99,8 +83,10 @@ export function changeBotTeamPreset(
     }
     const next = previous.filter(({ id }) => id !== input.id)
     if (input.config) {
-      assertPortableTeamText(input.config.name)
-      for (const member of input.config.members) {
+      const config = retainBuiltInRolePolicy(input.id, input.config)
+      assertPortableTeamText(config.name)
+      assertPortableTeamAutomations(config.members, config.automations)
+      for (const member of config.members) {
         assertPortableTeamText(
           member.name,
           member.purpose,
@@ -118,7 +104,7 @@ export function changeBotTeamPreset(
       next.push({
         id: input.id ?? randomUUID(),
         revision: randomUUID(),
-        config: retainBuiltInRolePolicy(input.id, input.config)
+        config
       })
     }
     store.saveBotTeamPresets(next)
@@ -242,5 +228,20 @@ export async function snapshotBotGroup(
   if (groups.get(groupId).revision !== group.revision) {
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
-  return BotTeamPresetConfigSchema.parse({ name: group.name, members })
+  const roleByBotId = new Map(group.members.map(({ botId }, index) => [botId, members[index].id]))
+  const automations = snapshotTeamAutomations(
+    runtime.requireStore().listAutomationsForScope?.({}).automations ?? [],
+    roleByBotId
+  )
+  for (const [botId, roleId] of roleByBotId) {
+    for (const rule of bots.get(botId)?.presetAutomationDrafts ?? []) {
+      automations.push({ ...rule, id: randomUUID(), roleId })
+    }
+  }
+  assertPortableTeamAutomations(members, automations)
+  return BotTeamPresetConfigSchema.parse({
+    name: group.name,
+    members,
+    ...(automations.length ? { automations } : {})
+  })
 }

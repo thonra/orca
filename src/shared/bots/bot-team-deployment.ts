@@ -9,6 +9,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
 import { BotTeamPresetMemberSchema } from './bot-team-library'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
+import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 
 export const BotTeamPresetChoice = lazyZodSchema(() => z.enum([...BOT_TEAM_PRESET_IDS, 'single']))
 
@@ -27,6 +28,7 @@ export const BotTeamDraftSchema = lazyZodSchema(() =>
     projectGroupId: z.string().min(1).max(128),
     preset: z.union([BotTeamPresetChoice, z.enum(['custom', 'custom-single'])]),
     builtInPreset: z.enum(BOT_TEAM_PRESET_IDS).optional(),
+    automations: BotTeamAutomationRulesSchema.optional(),
     name: BotNameSchema,
     members: z.array(BotTeamMemberDraftSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
   })

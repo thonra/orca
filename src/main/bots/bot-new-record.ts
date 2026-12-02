@@ -19,7 +19,15 @@ import type { BotTeamPreferences } from '../../shared/bots/bot-team-library'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
-  Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
+  Pick<
+    Bot,
+    | 'sharedFrom'
+    | 'templateId'
+    | 'smartCreation'
+    | 'smartSkills'
+    | 'presetTeam'
+    | 'presetAutomationDrafts'
+  >
 > & { soul?: string; teamPreferences?: BotTeamPreferences }
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */

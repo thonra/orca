@@ -22,6 +22,7 @@ import {
   validateBotTeamDraft
 } from './bot-team-review'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
+import { createPausedTeamAutomations } from './bot-team-automations'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
@@ -179,6 +180,12 @@ export function deployBotTeam(
         receipt.target
       )
       assertMemberProjectTargets(runtime, receipt.submission.draft)
+      await createPausedTeamAutomations(runtime, id, receipt.submission.draft, result.bots, () => {
+        if (receipt.target) {
+          assertBotTeamTarget(runtime, receipt.target)
+        }
+        assertMemberProjectTargets(runtime, receipt.submission.draft)
+      })
       await persistSidebarProjects(runtime, receipt.submission.draft, saved.botIds)
       if (receipt.target) {
         assertBotTeamTarget(runtime, receipt.target)
@@ -273,6 +280,8 @@ export function deployBotTeam(
         }
       )
     }
+    requireTarget()
+    await createPausedTeamAutomations(runtime, id, draft, bots, requireTarget)
     requireTarget()
     await persistSidebarProjects(runtime, draft, presetDeployment.botIds)
     requireTarget()

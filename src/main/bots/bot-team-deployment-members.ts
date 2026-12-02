@@ -17,6 +17,7 @@ import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { teamAutomationDraftsForRole } from './bot-team-automations'
 
 function memberPermission(
   draft: BotTeamDraft,
@@ -42,6 +43,7 @@ export async function createDeploymentMembers(
   for (const member of draft.members) {
     assertTarget()
     const groupId = memberProjectId(draft, member, 'home')
+    const presetAutomationDrafts = teamAutomationDraftsForRole(draft, member.id)
     bots.push(
       await runtime.bots.create(
         {
@@ -58,6 +60,7 @@ export async function createDeploymentMembers(
         {
           presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools ?? 'ask' },
           teamPreferences: member.preferences,
+          ...(presetAutomationDrafts ? { presetAutomationDrafts } : {}),
           soul: teamMemberSoul(member)
         },
         isSingleBotDeployment(draft.preset) || custom ? assertTarget : undefined

@@ -13,6 +13,7 @@ import { LOOK_AROUND_EVERY_CHOICES, LOOK_AROUND_FOCUS_MAX_LENGTH } from './bot-l
 import { BOT_PURPOSE_MAX_LENGTH } from './bot-proposal'
 import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
 import { TIDY_UP_EVERY_CHOICES } from './bot-tidy-up'
+import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 
 export const BOT_TEAM_SOUL_LIMIT = 6000
 export const BOT_TEAM_PROJECT_INTENTS = ['target', 'choose', 'none'] as const
@@ -55,6 +56,7 @@ export const BotTeamPresetConfigSchema = lazyZodSchema(() =>
   z
     .strictObject({
       name: BotNameSchema,
+      automations: BotTeamAutomationRulesSchema.optional(),
       members: z.array(BotTeamPresetMemberSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
     })
     .refine(

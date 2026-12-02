@@ -136,6 +136,7 @@ export default function BotTeamDeploymentDialog({
   const draft = BotTeamDraftSchema.safeParse({
     preset: team?.single ? 'custom-single' : 'custom',
     builtInPreset: team?.suggestionPreset ?? builtInBotTeamPreset(team?.id),
+    automations: team?.config.automations,
     name: team?.single ? members[0]?.name : team?.config.name,
     projectGroupId: project?.id,
     members
@@ -213,7 +214,11 @@ export default function BotTeamDeploymentDialog({
       name: asCopy ? copyName : team.config.name
     })
     if (!parsed.success) {
-      setError(t('bots.teams.invalidPreset', 'Enter a team name and a distinct name for each Bot.'))
+      setError(
+        parsed.error.issues.some((issue) => issue.path[0] === 'automations')
+          ? t('bots.teams.invalidAutomationRules', 'Review the automation rules before saving.')
+          : t('bots.teams.invalidPreset', 'Enter a team name and a distinct name for each Bot.')
+      )
       return
     }
     pending.current = true
