@@ -29,6 +29,7 @@ import {
   type QueuedImageHistoryPolicy
 } from '../agent-session-wire/publication/history/agent-session-queued-image-reader'
 import { JournalSqlScope } from './journal-sql-scope'
+import { withJournalBotGroupTurnOpener } from './journal-domain-bot-group-turn-opener'
 import { JournalSqlStatusContext } from './journal-sql-status-context'
 import { readJournalSqlWork } from './journal-sql-work-read'
 import type { JournalSqlWorkRead, JournalSqlWorkResult } from './journal-work-read'
@@ -121,6 +122,8 @@ export function readJournalDomainHistoryFrame(
         ? { presentSubmission: queuedImageSubmissionPresenter(request.reader.queuedImages) }
         : {})
     })
+    const scope = new JournalSqlScope(db, request.sessionId, head.epoch)
+    result.page.latestTurn = withJournalBotGroupTurnOpener(scope, result.page.latestTurn)
     const physicalCursor = { epoch: head.epoch, sequence: head.cursor.sequence }
     const answered =
       work &&
@@ -131,7 +134,7 @@ export function readJournalDomainHistoryFrame(
       )
         ? readJournalSqlWork(
             new JournalSqlStatusContext(
-              new JournalSqlScope(db, request.sessionId, head.epoch),
+              scope,
               work.read.operation.kind === 'state' || work.read.operation.kind === 'input'
                 ? work.read.operation.kind
                 : undefined
@@ -140,10 +143,7 @@ export function readJournalDomainHistoryFrame(
           )
         : undefined
     const acceptedUnopened = request.acceptedUnopened
-      ? readJournalDomainAcceptedSendUnopened(
-          new JournalSqlScope(db, request.sessionId, head.epoch),
-          latestTurnItem(db, head)?.sequence ?? -1
-        )
+      ? readJournalDomainAcceptedSendUnopened(scope, latestTurnItem(db, head)?.sequence ?? -1)
       : undefined
     settleJournalLazyOutputs([result, answered, acceptedUnopened])
     db.exec('COMMIT')

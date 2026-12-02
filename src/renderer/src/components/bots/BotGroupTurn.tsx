@@ -21,6 +21,7 @@ import {
 import { useBotAvatarLook } from './bot-avatar-image'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import {
+  botGroupLatestTurnForOperation,
   type BotGroupTurn as Turn,
   withBotGroupTurnAnswer
 } from '../../../../shared/bots/bot-group'
@@ -91,7 +92,10 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     [turn.frozenItems, turn.operationId, turn.workerDispatchIds, readTurn]
   )
   const canonical = items.find((item) => item.body.kind === 'turn')
-  const lifecycle = canonical?.body.kind === 'turn' ? canonical.body : null
+  const latest = turn.frozenItems
+    ? undefined
+    : botGroupLatestTurnForOperation(session?.latestTurn, turn.operationId)
+  const lifecycle = latest?.turn ?? (canonical?.body.kind === 'turn' ? canonical.body : null)
   const submission = submissions.find(
     (item) => item.clientMessageId === turn.operationId || item.queuedMessageId === turn.operationId
   )

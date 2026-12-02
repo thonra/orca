@@ -10,6 +10,7 @@ import { MobileNativeChatRowOverlaysHost } from '../session/native-chat/transcri
 import { Reply, Square } from 'lucide-react-native'
 import { foldMobileNativeChatMessages } from '../session/native-chat/transcript/projection/mobile-native-chat-render-data'
 import {
+  botGroupLatestTurnForOperation,
   botGroupOperationAdmitted,
   createBotGroupJournalIndexer,
   type indexBotGroupJournal,
@@ -75,7 +76,13 @@ export const MobileBotGroupReader = memo(function Reader({
   const indexJournal = useMemo(() => createBotGroupJournalIndexer(), [])
   const groupTurnItems = useMemo(
     () => indexJournal(session.journal, turn.operationIds),
-    [indexJournal, session.journal.items, session.journal.submissions, turn.operationIds]
+    [
+      indexJournal,
+      session.journal.items,
+      session.journal.submissions,
+      session.journal.latestTurn,
+      turn.operationIds
+    ]
   )
   const { hasMore, loadingEarlier, loadEarlier, status } = session.session
   useEffect(() => {
@@ -138,7 +145,10 @@ export function MobileBotGroupTurn({
     [turn.frozenItems, session?.groupTurnItems, turn.operationId, turn.workerDispatchIds]
   )
   const lifecycle = items.find((item) => item.body.kind === 'turn')?.body
-  const clock = lifecycle?.kind === 'turn' ? lifecycle : null
+  const latest = turn.frozenItems
+    ? undefined
+    : botGroupLatestTurnForOperation(session?.journal.latestTurn, turn.operationId)
+  const clock = latest?.turn ?? (lifecycle?.kind === 'turn' ? lifecycle : null)
   const queued = session?.queued.holds(turn.operationId)
   const working = clock?.state === 'running' && !turn.revoked
   const source = useMemo(() => ({ client, sessionId: turn.sessionId }), [client, turn.sessionId])

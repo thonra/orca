@@ -1,5 +1,8 @@
 import type { MobileSessionItemLink } from '../../mobile-session-item-target'
-import type { AgentSessionSlashCommand } from '../../../../../src/shared/agent-session/agent-session-wire'
+import type {
+  AgentSessionLatestTurn,
+  AgentSessionSlashCommand
+} from '../../../../../src/shared/agent-session/agent-session-wire'
 import type { NativeChatSendFollowUp } from '../../../../../src/shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { StructuredAgentSessionHostSupport } from './mobile-structured-agent-session-host-support'
@@ -42,7 +45,9 @@ export type StructuredMobileSession = Omit<
   'contextUsageSupport' | 'accountUsageReported'
 > &
   ReturnType<typeof useMobileStructuredAgentTurnTiming> & {
-    journal: Pick<AgentJournalSnapshot, 'items' | 'submissions'>
+    journal: Pick<AgentJournalSnapshot, 'items' | 'submissions'> & {
+      latestTurn?: AgentSessionLatestTurn | null
+    }
     /** The composer ring's readout; null until the session reports usage. */
     contextUsage: NativeChatContextUsageSummary | null
     submissions: readonly AgentJournalSubmission[]

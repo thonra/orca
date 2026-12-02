@@ -45,6 +45,8 @@ export type AgentSessionLatestTurn = {
   itemId: string
   /** Host clock at the record's creation, as on its own row; a revision does not move it. */
   observedAt: number
+  /** The room operation that opened a bot-group member's turn, including a consumed queue card. */
+  openerOperationId?: string
   turn: AgentJournalTurnLifecycle
 }
 
