@@ -40,6 +40,7 @@ const BotGroupTurnSchema = lazyZodSchema(() =>
     avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
     agent: BotAgentReadSchema,
     sessionId: z.string(),
+    asyncQuestionItemId: z.string().optional(),
     mailbox: z.literal(true).optional(),
     /** Read from the worker relation, never stored on the message. */
     workerDispatchIds: z.array(z.string()).optional(),

@@ -19,6 +19,9 @@ export async function displayBotTeamDeployment(
   const destination = { id: entry.projectGroupId, hostId: entry.hostId }
   const store = useAppStore.getState()
   const group = result.group && stampBotGroupHost(entry.hostId, result.group)
+  const groupPlacement = group?.projectGroupId
+    ? { id: group.projectGroupId, hostId: group.hostId }
+    : 'all'
   const bot = result.bots[0] && stampBotHost(entry.hostId, result.bots[0])
   let placement =
     bot &&
@@ -27,7 +30,7 @@ export async function displayBotTeamDeployment(
     store.setBotProjectGroup(bot, destination)
     placement = destination
   }
-  store.setBotProjectGroupFilter(!group && bot ? (placement ?? 'default') : destination)
+  store.setBotProjectGroupFilter(!group && bot ? (placement ?? 'default') : groupPlacement)
   saveBotTeamRecovery(entry, true)
   onClose()
   toast.success(

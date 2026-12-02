@@ -25,6 +25,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
+import { teamAssetText } from './bot-team-assets'
 import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
 import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
@@ -101,6 +102,12 @@ export function changeBotTeamPreset(
           member.preferences?.lookAround?.focus ?? ''
         )
         assertPortableTeamLaunch(member.launch)
+        if (member.assets) {
+          assertPortableTeamText(...teamAssetText(member.assets))
+          if (member.tools === 'reply-only' && member.assets.skills?.length) {
+            throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
+          }
+        }
         if (
           member.launch &&
           JSON.stringify(member.launch) !== JSON.stringify(botLaunchFromChoices(member.launch))
@@ -193,10 +200,7 @@ async function snapshotMember(
   }
 }
 
-export async function snapshotBotGroup(
-  runtime: OrcaRuntimeService,
-  groupId: string
-): Promise<BotTeamPresetConfig> {
+export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, groupId: string) {
   const groups = runtimeBotGroups(runtime).store
   const group = groups.get(groupId)
   if (group.remoteMembers?.length) {
@@ -247,9 +251,19 @@ export async function snapshotBotGroup(
     }
   }
   assertPortableTeamAutomations(members, automations)
-  return BotTeamPresetConfigSchema.parse({
-    name: group.name,
-    members,
-    ...(automations.length ? { automations } : {})
-  })
+  return {
+    config: BotTeamPresetConfigSchema.parse({
+      name: group.name,
+      members,
+      ...(automations.length ? { automations } : {})
+    }),
+    revision: group.revision
+  }
+}
+
+export async function snapshotBotGroup(
+  runtime: OrcaRuntimeService,
+  groupId: string
+): Promise<BotTeamPresetConfig> {
+  return (await snapshotBotGroupWithSources(runtime, groupId)).config
 }

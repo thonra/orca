@@ -8,6 +8,15 @@ import {
   hasBotTeamDeployment,
   reviewBotTeam
 } from '../../../bots/bot-team-deployment'
+import {
+  reviewTeamRecovery,
+  stopTeamDeployment,
+  teamRecoveryDetails
+} from '../../../bots/bot-team-deployment-recovery'
+import {
+  BotTeamRecoveryConfirmationSchema,
+  BotTeamRecoverySelectionSchema
+} from '../../../../shared/bots/bot-team-deployment-recovery'
 import { defineMethod, type RpcContext } from '../core'
 import {
   BotTeamGroupSnapshotSchema,
@@ -17,8 +26,14 @@ import {
 import {
   changeBotTeamPreset,
   listBotTeamPresets,
-  snapshotBotGroup
+  snapshotBotGroup,
+  snapshotBotGroupWithSources
 } from '../../../bots/bot-team-library'
+import {
+  BotTeamAssetCaptureSchema,
+  BotTeamAssetSourceSchema
+} from '../../../../shared/bots/bot-team-assets'
+import { captureBotTeamAsset, listBotTeamAssetSource } from '../../../bots/bot-team-asset-source'
 
 function assertTeamOwner(context: RpcContext): void {
   if (
@@ -69,6 +84,36 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     }
   }),
   defineMethod({
+    name: 'bots.teams.presets.snapshotWithSources',
+    permission: 'workspace',
+    params: BotTeamGroupSnapshotSchema,
+    handler: ({ groupId }, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return snapshotBotGroupWithSources(context.runtime, groupId)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.assetSources',
+    permission: 'workspace',
+    params: BotTeamAssetSourceSchema,
+    handler: (params, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return listBotTeamAssetSource(context.runtime, params)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.captureAsset',
+    permission: 'workspace',
+    params: BotTeamAssetCaptureSchema,
+    handler: (params, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return captureBotTeamAsset(context.runtime, params)
+    }
+  }),
+  defineMethod({
     name: 'bots.teams.status',
     permission: 'workspace',
     params: BotTeamDeploymentIdSchema,
@@ -102,6 +147,42 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
     handler: (submission, context) => {
       assertTeamOwner(context)
       return deployBotTeam(context.runtime, submission)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.recovery.details',
+    permission: 'workspace',
+    params: BotTeamDeploymentIdSchema,
+    handler: ({ id }, context) => {
+      assertTeamOwner(context)
+      return teamRecoveryDetails(context.runtime, id)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.recovery.review',
+    permission: 'workspace',
+    params: BotTeamRecoverySelectionSchema,
+    handler: (selection, context) => {
+      assertTeamOwner(context)
+      return reviewTeamRecovery(context.runtime, selection)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.recovery.resume',
+    permission: 'workspace',
+    params: BotTeamRecoveryConfirmationSchema,
+    handler: (confirmation, context) => {
+      assertTeamOwner(context)
+      return deployBotTeam(context.runtime, { id: confirmation.id }, confirmation)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.recovery.stop',
+    permission: 'workspace',
+    params: BotTeamDeploymentIdSchema,
+    handler: ({ id }, context) => {
+      assertTeamOwner(context)
+      return stopTeamDeployment(context.runtime, id)
     }
   })
 ] as const

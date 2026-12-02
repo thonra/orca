@@ -38,6 +38,7 @@ export type QueuedMessageRow = {
   queuedAt: AgentJournalCursor | null
   options?: AgentSessionExecutionOptions
   deliveryMode?: 'queue' | 'steer'
+  asyncQuestionItemId?: string
   /** Absent only on rows admitted before the single-list format. */
   unattended?: boolean
 }

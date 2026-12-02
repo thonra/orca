@@ -7,6 +7,7 @@ import type {
   BotTeamDraft,
   BotTeamReview
 } from '../../../../../shared/bots/bot-team-deployment'
+import type { BotTeamRecoveryConfirmation } from '../../../../../shared/bots/bot-team-deployment-recovery'
 import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-target'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
@@ -38,7 +39,16 @@ export function useBotTeamDeployment({
   const pending = useRef(false)
   const [approval, setReview] = useState<Approval | null>(null)
   const [recovery, setRecovery] = useState(() => (allowRecovery ? readBotTeamRecovery() : null))
+  const [approvedOutsideSkills, setApprovedOutsideSkills] = useState<string[]>([])
   const review = approval?.review
+  const canDeploy = !review?.skillLinks?.some(
+    ({ id, outside }) => outside && !approvedOutsideSkills.includes(id)
+  )
+  const approveOutsideSkill = (id: string, approved: boolean): void => {
+    setApprovedOutsideSkills((previous) =>
+      approved ? [...new Set([...previous, id])] : previous.filter((entry) => entry !== id)
+    )
+  }
   const prepare = async (
     draft: BotTeamDraft,
     availableProject: BotProjectGroupOption
@@ -49,6 +59,7 @@ export function useBotTeamDeployment({
     pending.current = true
     setBusy('review')
     setError(null)
+    setApprovedOutsideSkills([])
     try {
       const result = await callBotRpc<BotTeamReview>(
         availableProject.value,
@@ -86,8 +97,8 @@ export function useBotTeamDeployment({
     pending.current = false
   }
 
-  const deploy = async (): Promise<void> => {
-    if (pending.current || (!review && !recovery)) {
+  const deploy = async (confirmation?: BotTeamRecoveryConfirmation): Promise<void> => {
+    if (pending.current || !canDeploy || (!review && !recovery)) {
       return
     }
     const entry =
@@ -108,13 +119,18 @@ export function useBotTeamDeployment({
     saveBotTeamRecovery(entry)
     let result: BotTeamDeployment
     try {
-      result = review
-        ? await callBotRpc(entry, 'bots.teams.deploy', {
-            id: entry.id,
-            reviewKey: review.key,
-            draft: review.draft
-          })
-        : await callBotRpc(entry, 'bots.teams.resume', { id: entry.id })
+      if (confirmation) {
+        result = await callBotRpc(entry, 'bots.teams.recovery.resume', confirmation)
+      } else if (review) {
+        result = await callBotRpc(entry, 'bots.teams.deploy', {
+          id: entry.id,
+          reviewKey: review.key,
+          draft: review.draft,
+          approvedOutsideSkills: approvedOutsideSkills.length ? approvedOutsideSkills : undefined
+        })
+      } else {
+        result = await callBotRpc(entry, 'bots.teams.resume', { id: entry.id })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
       const status = await callBotRpc<{ accepted: boolean }>(entry, 'bots.teams.status', {
@@ -123,6 +139,8 @@ export function useBotTeamDeployment({
       if (status?.accepted === false) {
         saveBotTeamRecovery(entry, true)
         setRecovery(null)
+      }
+      if (status !== null) {
         setReview(null)
       }
       setBusy(null)
@@ -134,12 +152,20 @@ export function useBotTeamDeployment({
   }
 
   return {
-    approval,
+    approval: approval && {
+      ...approval,
+      skillConsent: { approvedOutsideSkills, approveOutsideSkill, canDeploy }
+    },
     review,
     recovery,
     prepare,
     deploy,
     clearReview: () => setReview(null),
-    clearRecovery: () => setRecovery(null)
+    clearRecovery: () => {
+      if (recovery) {
+        saveBotTeamRecovery(recovery, true)
+        setRecovery(null)
+      }
+    }
   }
 }

@@ -17,8 +17,16 @@ import {
   type BotProjectGroupFilter
 } from '../../../../shared/bots/bot-project-groups'
 import { useBotProjectGroupOptions } from './use-bot-project-group-options'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 
-type GroupOption = { key: string; label: string; detail?: string; value: BotProjectGroupFilter }
+type GroupOption = {
+  key: string
+  label: string
+  detail?: string
+  value: BotProjectGroupFilter
+  group?: ProjectGroup
+}
 
 export function BotProjectGroupPicker({
   value,
@@ -29,22 +37,33 @@ export function BotProjectGroupPicker({
   required = false,
   disabled,
   triggerRef,
-  onCreate
+  onCreate,
+  hostId
 }: {
   value: BotProjectGroupFilter | 'unavailable'
   fieldLabel?: string
   ungroupedLabel?: string
-  onChange: (value: BotProjectGroupFilter) => void
+  onChange: (value: BotProjectGroupFilter, group?: ProjectGroup) => void
   sidebar?: boolean
   required?: boolean
   disabled?: boolean
   triggerRef?: Ref<HTMLButtonElement>
   onCreate?: () => void
+  hostId?: ExecutionHostId | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const { options, fallbackHostLabel } = useBotProjectGroupOptions(
+  const { options: allOptions, fallbackHostLabel } = useBotProjectGroupOptions(
     typeof value === 'object' ? value.hostId : undefined
   )
+  const options =
+    hostId === undefined
+      ? allOptions
+      : [...Map.groupBy(allOptions, (option) => option.key).values()].flatMap(
+          ([option, duplicate]) =>
+            !duplicate && option.value.hostId === hostId && !option.group.connectionId
+              ? [option]
+              : []
+        )
 
   const all: GroupOption = { key: 'all', label: t('bots.projectGroup.all', 'All'), value: 'all' }
   const ungrouped: GroupOption = {
@@ -104,7 +123,7 @@ export function BotProjectGroupPicker({
       selection="palette"
       aria-current={option.key === current.key ? 'true' : undefined}
       onSelect={() => {
-        onChange(option.value)
+        onChange(option.value, option.group)
         setOpen(false)
       }}
     >

@@ -26,7 +26,11 @@ import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around
 import { TIDY_UP_EVERY_CHOICES } from '../../../../../shared/bots/bot-tidy-up'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 
-export type BotTeamMemberTargets = { home?: string; sidebar?: string }
+export type BotTeamMemberTargets = {
+  home?: string
+  sidebar?: string
+  installBundledSkills?: boolean
+}
 const defaultPreferences = {}
 const defaultTargets = {}
 

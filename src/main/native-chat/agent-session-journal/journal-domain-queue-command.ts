@@ -136,6 +136,7 @@ export function applyJournalDomainQueueCommand(
         queuedAt: cursor,
         ...(options ? { options } : {}),
         ...(input.deliveryMode !== undefined ? { deliveryMode: input.deliveryMode } : {}),
+        ...(input.asyncQuestionItemId ? { asyncQuestionItemId: input.asyncQuestionItemId } : {}),
         ...(input.unattended !== undefined ? { unattended: input.unattended } : {})
       }
       changes = [{ prior: null, card }]

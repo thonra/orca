@@ -5,17 +5,23 @@ import {
 } from '../../../../shared/agent-accounts/codex/codex-reset-credit-attempt-ledger'
 import {
   stopAfterFailedPrimaryStateMutation,
+  verifyCurrentProfileRevision,
+  verifyFailedProfileWrite,
   type PrimaryStateWriteOperationsRuntime
 } from './primary-state-write-runtime'
 import type { StateSerializationSecretHandlingOperations } from './state-serialization-secret-handling'
 import type { PrimaryStateWriteOperationsContext } from './primary-state-write-context'
 import { writeToDiskSync } from './primary-state-write-sync'
 import { writeProfileStateInWorker } from './primary-state-write-worker'
-import type { DurableProfileStateMutation } from '../store-runtime-state'
+import type {
+  DurableProfileStateMutation,
+  DurableProfileStateMutationOptions
+} from '../store-runtime-state'
 import { profileStateWriterFailureOutcome } from '../../profile-state/writer/profile-state-writer-errors'
 import { notifyWorkspaceSessionOperationEnded } from '../workspace-sessions/workspace-session-write-listeners'
 
 const primaryStateWriteOperationsContext = Symbol('PrimaryStateWriteOperations')
+
 export class PrimaryStateWriteOperations {
   readonly [primaryStateWriteOperationsContext]: PrimaryStateWriteOperationsContext
 
@@ -52,13 +58,18 @@ export class PrimaryStateWriteOperations {
   }
 
   /** Use persist:false for expected refusal; thrown mutations freeze saving to protect partial state. */
-  runDurableMutation<T>(mutate: () => DurableProfileStateMutation<T>): Promise<T> {
+  runDurableMutation<T>(
+    mutate: () => DurableProfileStateMutation<T>,
+    options: DurableProfileStateMutationOptions = {}
+  ): Promise<T> {
     const { runtime } = this[primaryStateWriteOperationsContext]
     if (runtime.writesFrozen || runtime.quitFlushStarted || runtime.profileMaintenancePending) {
       return Promise.reject(new Error('Cannot mutate finalized profile persistence'))
     }
     return enqueuePrimaryStateOperation(this, async () => {
-      if (runtime.profileStateAuthority?.asynchronous) {
+      if (options.verifyRevision) {
+        await verifyCurrentProfileRevision(runtime)
+      } else if (runtime.profileStateAuthority?.asynchronous) {
         runtime.profileStateAuthority.assertWritable()
       }
       let mutation: DurableProfileStateMutation<T>
@@ -87,14 +98,16 @@ export class PrimaryStateWriteOperations {
           throw new Error('Profile mutation changed while preparing its durable snapshot')
         }
       } catch (error) {
-        if (profileStateWriterFailureOutcome(error) !== 'indeterminate') {
-          if (mutation.rollback) {
-            try {
-              this.runAdmittedMutationCallback('rollback', mutation.rollback)
-            } catch (rollbackError) {
-              await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
-              throw rollbackError
-            }
+        if (
+          mutation.rollback &&
+          (profileStateWriterFailureOutcome(error) !== 'indeterminate' ||
+            (await verifyFailedProfileWrite(runtime, mutation)))
+        ) {
+          try {
+            this.runAdmittedMutationCallback('rollback', mutation.rollback)
+          } catch (rollbackError) {
+            await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
+            throw rollbackError
           }
         }
         throw error

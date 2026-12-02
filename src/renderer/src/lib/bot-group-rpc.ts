@@ -10,8 +10,9 @@ import { callBotRpc, type BotOnHost } from './bot-hosts'
 export async function callBotGroupRpc<TResult extends { group: BotGroup }>(
   host: BotOnHost,
   method: string,
-  params: unknown
+  params: unknown,
+  options?: Parameters<typeof callBotRpc>[3]
 ): Promise<TResult> {
-  const result = await callBotRpc<TResult>(host, method, params)
+  const result = await callBotRpc<TResult>(host, method, params, options)
   return { ...result, group: stampBotGroupHost(host.hostId, result.group) }
 }
