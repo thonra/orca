@@ -1,6 +1,9 @@
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
 import type { BotGroup } from '../../shared/bots/bot-group'
-import type { BotTeamDeployment } from '../../shared/bots/bot-team-deployment'
+import {
+  presetTeamMemberMatches,
+  type BotTeamDeployment
+} from '../../shared/bots/bot-team-deployment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
@@ -40,16 +43,13 @@ export async function restoreCommittedTeam(
   if (
     !saved ||
     saved.fingerprint !== fingerprint ||
-    JSON.stringify(saved.botIds) !== JSON.stringify(botIds) ||
-    (target && group.projectGroupId !== target.id)
+    JSON.stringify(saved.botIds) !== JSON.stringify(botIds)
   ) {
     throw new InvalidArgumentError('That group identity is already in use.')
   }
   const result = savedDeployment(runtime, group, botIds)
   if (target) {
     assertBotTeamTarget(runtime, target)
-  } else if (!group.projectGroupId || !botTeamTarget(runtime, group.projectGroupId)) {
-    throw new InvalidArgumentError('The original project group is unavailable on this computer.')
   }
   await runtime.bots.createGroupHome(group.name, result.bots[0].agent, group)
   if (target) {
@@ -67,20 +67,31 @@ export async function finishSavedTeam(
   const saved = group.presetDeployment
   const {
     submission: { id, draft },
-    target
+    target: reviewedTarget
   } = receipt
-  if (saved?.fingerprint !== fingerprint || group.projectGroupId !== draft.projectGroupId) {
+  if (
+    group.id !== id ||
+    saved?.fingerprint !== fingerprint ||
+    saved.botIds.length !== draft.members.length
+  ) {
     throw new InvalidArgumentError('That group identity is already in use.')
   }
+  const { bots } = savedDeployment(runtime, group, saved.botIds)
+  if (
+    draft.members.some(({ id: roleId }, index) => !presetTeamMemberMatches(bots[index], id, roleId))
+  ) {
+    throw new InvalidArgumentError('The saved team members changed. Review the deployment again.')
+  }
+  const target = reviewedTarget ?? botTeamTarget(runtime, draft.projectGroupId)
+  if (
+    !target ||
+    target.id !== draft.projectGroupId ||
+    (!reviewedTarget && target.createdAt !== receipt.projectCreatedAt)
+  ) {
+    throw new InvalidArgumentError('The reviewed project group changed. Review the team again.')
+  }
   const requireTargets = (): void => {
-    if (target) {
-      assertBotTeamTarget(runtime, target)
-    } else if (
-      receipt.projectCreatedAt === undefined ||
-      botTeamTarget(runtime, draft.projectGroupId)?.createdAt !== receipt.projectCreatedAt
-    ) {
-      throw new InvalidArgumentError('The reviewed project group changed. Review the team again.')
-    }
+    assertBotTeamTarget(runtime, target)
     assertMemberProjectTargets(runtime, draft)
   }
   requireTargets()
