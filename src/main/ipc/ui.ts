@@ -3,10 +3,11 @@ import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
 import {
-  matchesProjectGroup,
   normalizeBotProjectGroups,
-  readProjectGroupRef
+  readProjectGroupRef,
+  updateBotProjectGroupAssignment
 } from '../../shared/bots/bot-project-groups'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import {
   isTrustedMainRendererSender,
@@ -103,17 +104,15 @@ export function registerUIHandlers(
       throw new Error('Invalid Bot sidebar placement.')
     }
     const current = normalizeBotProjectGroups(store.getUI().botProjectGroups)
-    const key = `${bot.hostId}\u0000${bot.id}`
-    if (matchesProjectGroup(current.assignments[key], group)) {
-      return
+    // A pending deployment must distinguish an owner clearing placement from an unfinished write.
+    const rememberDefault =
+      group === null &&
+      bot.hostId === LOCAL_EXECUTION_HOST_ID &&
+      store.getBots().some((candidate) => candidate.id === bot.id && candidate.presetTeam)
+    const next = updateBotProjectGroupAssignment(current, bot, group, rememberDefault)
+    if (current !== next) {
+      store.updateUI({ botProjectGroups: next })
     }
-    const assignments = { ...current.assignments }
-    if (group) {
-      assignments[key] = group
-    } else {
-      delete assignments[key]
-    }
-    store.updateUI({ botProjectGroups: { ...current, assignments } })
   })
 
   ipcMain.handle('ui:recordFeatureInteraction', (_event, id: unknown) => {

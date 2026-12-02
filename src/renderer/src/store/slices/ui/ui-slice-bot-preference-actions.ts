@@ -7,7 +7,6 @@ import {
   matchesProjectGroup,
   projectGroupRef
 } from '../../../../../shared/bots/bot-project-groups'
-import { botRefKey } from '@/lib/bot-hosts'
 
 /** The bot sidebar's persisted preferences: its height, view, chat folds and hidden bot workspaces. */
 export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
@@ -30,7 +29,6 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
           : { botProjectGroups: { ...s.botProjectGroups, filter } }
       }),
     setBotProjectGroup: (bot, group) => {
-      const key = botRefKey(bot)
       if (
         group &&
         !get().projectGroups.some((candidate) =>
@@ -39,23 +37,17 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
       ) {
         return
       }
-      const assign = window.api?.ui?.setBotProjectGroup
-      if (assign) {
-        void assign(bot, group).catch(console.error)
-        return
-      }
-      set((s) => {
-        if (matchesProjectGroup(s.botProjectGroups.assignments[key], group)) {
-          return s
-        }
-        const assignments = { ...s.botProjectGroups.assignments }
-        if (group) {
-          assignments[key] = group
-        } else {
-          delete assignments[key]
-        }
-        return { botProjectGroups: { ...s.botProjectGroups, assignments } }
-      })
+      void window.api.ui
+        .setBotProjectGroup(bot, group)
+        .then((preferences) => {
+          // Desktop publishes its own UI state. Web acknowledges its local update directly.
+          if (preferences) {
+            set((s) => ({
+              botProjectGroups: { ...preferences, filter: s.botProjectGroups.filter }
+            }))
+          }
+        })
+        .catch(console.error)
     },
     setBotSidebarView: (patch) => {
       const botSidebarView = { ...get().botSidebarView, ...patch }

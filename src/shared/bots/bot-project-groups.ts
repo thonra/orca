@@ -11,6 +11,7 @@ export type BotProjectGroupFilter = 'all' | 'default' | BotProjectGroupRef
 export type BotProjectGroupPreferences = {
   filter: BotProjectGroupFilter
   assignments: Readonly<Record<string, BotProjectGroupRef>>
+  explicitDefaultAssignments?: readonly string[]
 }
 
 export const DEFAULT_BOT_PROJECT_GROUPS: BotProjectGroupPreferences = {
@@ -24,6 +25,11 @@ export function projectGroupRef(group: ProjectGroup): BotProjectGroupRef {
 
 export function botProjectGroupKey({ hostId, id }: BotProjectGroupRef): string {
   return JSON.stringify([hostId, id])
+}
+
+/** A Bot's ID identifies it only on its own host. */
+export function botRefKey({ hostId, id }: BotProjectGroupRef): string {
+  return `${hostId}\u0000${id}`
 }
 
 export function matchesProjectGroup(
@@ -50,14 +56,59 @@ export function normalizeBotProjectGroups(value: unknown): BotProjectGroupPrefer
   const assignments = 'assignments' in value ? value.assignments : undefined
   const entries =
     typeof assignments === 'object' && assignments !== null ? Object.entries(assignments) : []
+  const validAssignments = Object.fromEntries(
+    entries.flatMap(([bot, group]) => {
+      const ref = readProjectGroupRef(group)
+      return ref ? [[bot, ref]] : []
+    })
+  )
+  const explicit = 'explicitDefaultAssignments' in value ? value.explicitDefaultAssignments : null
+  const explicitDefaults = Array.isArray(explicit)
+    ? [
+        ...new Set(
+          explicit.filter(
+            (key): key is string => typeof key === 'string' && !Object.hasOwn(validAssignments, key)
+          )
+        )
+      ]
+    : []
   return {
     filter: filter === 'default' ? 'default' : (readProjectGroupRef(filter) ?? 'all'),
-    assignments: Object.fromEntries(
-      entries.flatMap(([bot, group]) => {
-        const ref = readProjectGroupRef(group)
-        return ref ? [[bot, ref]] : []
-      })
-    )
+    assignments: validAssignments,
+    ...(explicitDefaults.length ? { explicitDefaultAssignments: explicitDefaults } : {})
+  }
+}
+
+export function updateBotProjectGroupAssignment(
+  preferences: BotProjectGroupPreferences,
+  bot: BotProjectGroupRef,
+  group: BotProjectGroupRef | null,
+  rememberDefault = false
+): BotProjectGroupPreferences {
+  const key = botRefKey(bot)
+  const { explicitDefaultAssignments = [], ...current } = preferences
+  const isExplicitDefault = explicitDefaultAssignments.includes(key)
+  const nextExplicitDefault = group === null && rememberDefault
+  if (
+    matchesProjectGroup(current.assignments[key], group) &&
+    isExplicitDefault === nextExplicitDefault
+  ) {
+    return preferences
+  }
+  const assignments = { ...current.assignments }
+  if (group) {
+    assignments[key] = group
+  } else {
+    delete assignments[key]
+  }
+  const defaults = explicitDefaultAssignments.filter((existing) => existing !== key)
+  if (nextExplicitDefault) {
+    defaults.push(key)
+  }
+  return {
+    ...current,
+    assignments,
+    ...(defaults.length ? { explicitDefaultAssignments: defaults } : {})
   }
 }
 
@@ -71,6 +122,6 @@ export function pruneBotProjectGroups(
   const retained = entries.filter(([, group]) => !isRemoved(group))
   const nextFilter = typeof filter === 'object' && isRemoved(filter) ? 'all' : filter
   return retained.length !== entries.length || nextFilter !== filter
-    ? { filter: nextFilter, assignments: Object.fromEntries(retained) }
+    ? { ...preferences, filter: nextFilter, assignments: Object.fromEntries(retained) }
     : preferences
 }
