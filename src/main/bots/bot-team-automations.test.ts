@@ -124,12 +124,21 @@ it('removes private path segments from saved conditions without losing ordinary 
     { path: 'body.severity', op: '=', values: ['notify,urgent'] },
     { path: 'headers.X-GitHub-Event', op: '=', values: ['push'] },
     { path: 'body.records[0].category', op: 'exists' },
-    { path: 'body.records[1].detail', op: '!exists' }
+    { path: 'body.records[1].detail', op: '!exists' },
+    { path: 'body.metrics.totalTokens', op: 'exists' },
+    { path: 'body.metadata.sourceCategory', op: '=', values: ['release'] }
   ] satisfies NonNullable<Parameters<typeof portableWebhookConditions>[0]['where']>
   const privatePaths = [
     'body.metadata.CLIENT_Secret',
     'body.metadata.connectionId',
     'body.metadata.Session-ID[0].label',
+    'body.metadata.sessionToken',
+    'body.metadata.sourceWorkspaceId',
+    'body.metadata.Source-GitHub_InstallationID',
+    'body.metadata.webhookTokenValue',
+    'body.metadata.oidcIdToken',
+    'body.metadata.apiTokenValue',
+    'body.metadata.clientSecretValue',
     'body.credentials.hint'
   ]
   const rejected = privatePaths.map((path) => ({
@@ -156,7 +165,7 @@ it('removes private path segments from saved conditions without losing ordinary 
           source: 'webhook',
           event: 'call',
           where: [...allowed, ...rejected],
-          subjectFrom: 'body.metadata.session_id',
+          subjectFrom: 'body.metadata.sessionToken',
           subject: 'synthetic-placeholder'
         }
       ]

@@ -30,7 +30,11 @@ const eventHeaders = new Set([
   'x-sentry-hook-resource'
 ])
 const credentialField =
-  /(?:authorization|cookies?|credentials?|secrets?|secretkeys?|passwords?|passwd|passphrases?|privatekeys?|signatures?|(?:api|auth|access|refresh|oauth|bearer)(?:key(?:id)?|token)s?)$|^tokens?$/
+  /(?:authorization|cookies?|credentials?|secret(?:key|value)?s?|passwords?|passwd|passphrases?|privatekeys?|signatures?|(?:api|auth|access|refresh|oauth|bearer)key(?:id)?s?)$/
+const credentialTokenField =
+  /(?:^|access|account|api|auth|authentication|authorization|bearer|bot|client|connection|connector|credential|csrf|id|identity|installation|oauth|personal|refresh|security|service|session|user|webhook|xsrf)token(?:id|value)?s?$/
+const bindingScope =
+  /^(?:source|target|original|origin|remote|local|provider|github|gitlab|slack|linear|notion|google)+/
 const bindingField =
   /^(?:id|project(?:id|ref|key|uuid)|webhook(?:id|url|key)|(?:account|actor|bot|call|channel|client|connection|connector|executionhost|host|installation|org|organization|owner|repo|repository|session|team|tenant|thread|user|workspace)(?:id|ref|key|name|slug|uuid)?)(?:s)?$/
 const boundValue =
@@ -50,7 +54,11 @@ function portablePath(path: string): boolean {
       return true
     }
     const name = part.toLowerCase().replace(/[^a-z0-9]/g, '')
-    return !credentialField.test(name) && !bindingField.test(name)
+    return (
+      !credentialField.test(name) &&
+      !credentialTokenField.test(name) &&
+      !bindingField.test(name.replace(bindingScope, ''))
+    )
   })
 }
 
