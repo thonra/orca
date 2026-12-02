@@ -33,10 +33,20 @@ export const BotGroupSessionReader = memo(function BotGroupSessionReader({
   const groupTurnItems = useMemo(
     () =>
       indexJournal(
-        { items: controller.journalItems, submissions: controller.submissions },
+        {
+          items: controller.journalItems,
+          submissions: controller.submissions,
+          latestTurn: controller.latestTurn
+        },
         turn.operationIds
       ),
-    [indexJournal, controller.journalItems, controller.submissions, turn.operationIds]
+    [
+      indexJournal,
+      controller.journalItems,
+      controller.submissions,
+      controller.latestTurn,
+      turn.operationIds
+    ]
   )
   const { readCurrent, hasOlder, loadingOlder, loadOlder } = controller
   useEffect(() => {

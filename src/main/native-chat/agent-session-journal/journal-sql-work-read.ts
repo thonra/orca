@@ -25,6 +25,7 @@ import type {
 } from './journal-work-read'
 import { journalInputAttemptEndedFromFacts } from './input-order/journal-input-attempt-ended'
 import { readJournalSqlInput } from './journal-sql-input-reads'
+import { withJournalBotGroupTurnOpener } from './journal-domain-bot-group-turn-opener'
 
 /** The same finished work state serves observers and action readers. */
 export function readJournalSqlWorkState(
@@ -79,9 +80,11 @@ export function readJournalSqlWorkState(
     owedSendingSubmissions: owedPhaseSubmissions(context, work, 'sending-submissions'),
     activeTurn: work.activeTurn(),
     activeTurnOpener: work.activeTurn() ? newestTurnOpener(context) : null,
-    latestTurn: work.publishedLatestTurn(
-      latestStructuredAgentSessionTurn(boundary ? [boundary] : [])
-    ),
+    latestTurn:
+      withJournalBotGroupTurnOpener(
+        context.scope,
+        work.publishedLatestTurn(latestStructuredAgentSessionTurn(boundary ? [boundary] : []))
+      ) ?? null,
     actionablePrompts,
     restatedSubmissions: work.restatedSubmissions(),
     viewKey: work.viewKey(),
