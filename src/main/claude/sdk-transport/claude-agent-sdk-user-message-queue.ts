@@ -42,6 +42,8 @@ export type ClaudeUserMessageQueue = {
   messages: AsyncIterable<SDKUserMessage>
   /** Resolves once the SDK has finished writing the frame to the child. */
   push: (message: SDKUserMessage, ...gates: ClaudeUserMessageGates) => Promise<void>
+  /** In the SDK's stdin call, after its input iterator and serialization have completed. */
+  prepareSdkWrite: (line: string) => string | null
   /** Reject every unsettled frame; an in-flight frame carries an ambiguous write outcome. */
   fail: (error: Error) => void
   end: () => void
@@ -74,6 +76,45 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
     inFlight = null
     abandoned?.reject(error)
   }
+  const checkWrite = (next: QueuedMessage): boolean => {
+    try {
+      next.beforeWrite?.()
+      return true
+    } catch (error) {
+      rejectInFlight(error instanceof Error ? error : new Error('claude dispatch refused'))
+      return false
+    }
+  }
+
+  const prepareSdkWrite = (line: string): string | null => {
+    const next = inFlight
+    const uuid = next?.message.uuid
+    if (!next?.beforeWrite || !uuid || !line.includes(uuid)) {
+      return line
+    }
+    // Control frames may interleave with streamed user input.
+    const frame: unknown = JSON.parse(line)
+    if (
+      typeof frame !== 'object' ||
+      frame === null ||
+      !('type' in frame) ||
+      frame.type !== 'user' ||
+      !('uuid' in frame) ||
+      frame.uuid !== uuid ||
+      !('message' in frame) ||
+      typeof frame.message !== 'object' ||
+      frame.message === null
+    ) {
+      return line
+    }
+    if (!checkWrite(next)) {
+      return null
+    }
+    return `${JSON.stringify({
+      ...frame,
+      message: { ...frame.message, content: next.message.message.content }
+    })}\n`
+  }
 
   async function* drain(): AsyncGenerator<SDKUserMessage> {
     for (;;) {
@@ -87,7 +128,6 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
             if (failure) {
               throw claudeUnwrittenUserMessageError(failure)
             }
-            next.beforeWrite?.()
           } catch (error) {
             inFlight = null
             next.reject(error instanceof Error ? error : new Error('claude dispatch refused'))
@@ -129,6 +169,9 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
       if (next.done) {
         return
       }
+      if (inFlight && !checkWrite(inFlight)) {
+        continue
+      }
       try {
         await write(next.value)
       } catch (error) {
@@ -147,6 +190,7 @@ export function createClaudeUserMessageQueue(): ClaudeUserMessageQueue {
 
   return {
     writeEach,
+    prepareSdkWrite,
     messages: drain(),
     push: (message, beforeDispatch, beforeWrite) =>
       new Promise<void>((resolve, reject) => {

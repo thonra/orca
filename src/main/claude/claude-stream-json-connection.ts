@@ -26,6 +26,7 @@ import { claudeStreamJsonExitError } from './sdk-transport/claude-stream-json-ex
 import { withObservedProviderExit } from '../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import type { ProviderProcessCloseOptions } from '../provider-process/provider-process-close'
 import { withLostProviderOutcome } from '../provider-process/provider-process-exit-status'
+import { guardClaudeSdkStdin } from './sdk-transport/claude-agent-sdk-stdin-guard'
 
 /** Bound output draining after proven exit so inherited pipes cannot hold close open. */
 export const CLAUDE_READER_DRAIN_AFTER_EXIT_MS = 2_000
@@ -37,10 +38,6 @@ let claudeAgentSdk: Promise<typeof ClaudeAgentSdk> | null = null
 export function loadClaudeAgentSdk(): Promise<typeof ClaudeAgentSdk> {
   claudeAgentSdk ??= import('@anthropic-ai/claude-agent-sdk')
   return claudeAgentSdk
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 export type ClaudeStreamJsonLaunch = {
@@ -136,6 +133,7 @@ export async function openClaudeStreamJsonConnection(
   if (!child || !managed) {
     throw new Error('the claude agent SDK returned without spawning a child')
   }
+  guardClaudeSdkStdin(child.stdin, inbox.prepareSdkWrite)
   const exited = Promise.withResolvers<Error>()
   let closing = false
   let terminalError: Error | null = null
@@ -225,7 +223,7 @@ export async function openClaudeStreamJsonConnection(
             break
           }
           await waitUntilReadable()
-          if (!isRecord(next.value)) {
+          if (typeof next.value !== 'object' || next.value === null) {
             throw new Error('claude stream-json yielded a non-object message')
           }
           handlers.onMessage?.(next.value)
