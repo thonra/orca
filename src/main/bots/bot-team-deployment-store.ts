@@ -1,7 +1,8 @@
 import { mkdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import * as z from 'zod'
-import { BotTeamDeploySchema } from '../../shared/bots/bot-team-deployment'
+import { BotTeamDeploySchema, type BotTeamDeploy } from '../../shared/bots/bot-team-deployment'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-file-write'
@@ -34,6 +35,10 @@ const ReceiptSchema = lazyZodSchema(() =>
 
 export type BotTeamReceipt = z.infer<typeof ReceiptSchema>
 export type PendingBotTeamReceipt = Extract<BotTeamReceipt, { state: 'pending' }>
+
+export function botTeamSubmissionFingerprint(submission: BotTeamDeploy): string {
+  return createHash('sha256').update(JSON.stringify(submission)).digest('hex')
+}
 
 export async function readBotTeamReceipt(id: string): Promise<BotTeamReceipt | null> {
   const path = join(receiptDirectory(), `${id}.json`)

@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
-import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
+import { BotTeamTargetSchema } from './bot-team-target'
 
 export const BotTeamRecoverySelectionSchema = lazyZodSchema(() =>
   z.strictObject({
@@ -9,7 +9,11 @@ export const BotTeamRecoverySelectionSchema = lazyZodSchema(() =>
     placements: z
       .array(
         z.strictObject({
-          roleId: z.string().min(1).max(128),
+          memberIndex: z
+            .number()
+            .int()
+            .min(0)
+            .max(BOT_GROUP_MAX_MEMBERS - 1),
           field: z.enum(['home', 'sidebar']),
           target: BotTeamTargetSchema.nullable()
         })
@@ -25,16 +29,23 @@ export const BotTeamRecoveryConfirmationSchema = lazyZodSchema(() =>
 export type BotTeamRecoverySelection = z.infer<typeof BotTeamRecoverySelectionSchema>
 export type BotTeamRecoveryConfirmation = z.infer<typeof BotTeamRecoveryConfirmationSchema>
 export type BotTeamRecoveryPlacement = BotTeamRecoverySelection['placements'][number]
-export type BotTeamRecoveryDetails = {
+export type BotTeamRecoveryProgress = {
   name: string
-  target: BotTeamTarget | null
-  savedBotNames: string[]
+  members: { name: string; state: 'saved' | 'pending' }[]
   groupSaved: boolean
+}
+export type BotTeamRecoveryDetails = BotTeamRecoveryProgress & {
+  targetName: string | null
   placements: {
-    roleId: string
+    memberIndex: number
     field: BotTeamRecoveryPlacement['field']
     name: string
-    previous: BotTeamTarget
-    current: BotTeamTarget | null
+    previousName: string
+    currentTargetId: string | null
   }[]
+}
+export type BotTeamRecoveryReview = {
+  key: string
+  targetName: string
+  progress: BotTeamRecoveryProgress
 }

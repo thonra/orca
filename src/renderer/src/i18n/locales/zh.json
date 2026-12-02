@@ -27601,6 +27601,11 @@
       "duplicate": "{{host}} · 组 {{number}}"
     },
     "teams": {
+      "recoveryMembers": "部署成员",
+      "recoveryMemberSaved": "已保存 · 将保留",
+      "recoveryMemberPending": "待创建",
+      "recoveryProgressUnavailable": "无法读取成员进度。请尝试继续部署。",
+      "recoveryNumberedTarget": "{{project}} · 第 {{number}} 组",
       "libraryMenu": "团队预设…",
       "libraryTitle": "团队预设",
       "builtInPresets": "内置预设",
@@ -27690,8 +27695,6 @@
       "resumeDescription": "继续已确认的部署，目标为 {{computer}} 上的 {{project}}。",
       "recoveryUnavailable": "此部署已无需修改目标。请尝试继续部署。",
       "recoveryTitle": "继续团队部署",
-      "recoverySavedBots": "已保存 {{bots}}。这些 Bot 的设置和权限会保留。",
-      "recoveryNoSavedBots": "目前尚未保存任何 Bot。",
       "recoverySavedGroup": "Bot 组已保存并会保留。",
       "recoveryStopExplanation": "停止创建剩余的 Bot。之后可以选择其他预设。",
       "recoveryTeamDestination": "团队将部署至 {{target}}",

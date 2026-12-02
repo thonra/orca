@@ -10,6 +10,8 @@ import {
 import { closeTestStores, createStore, testState } from './persistence-test-harness'
 import { BotGroupStore } from '../bots/bot-group-store'
 import Database from '../sqlite/sync-database'
+import { profileStateDatabaseFile } from '../../shared/orca-profiles/profile-state-storage-paths'
+import { newBotRecord } from '../bots/bot-new-record'
 
 const config = {
   name: 'Development with QA',
@@ -31,6 +33,46 @@ const config = {
 } satisfies BotTeamPresetConfig
 
 describe('Bot team preset persistence', () => {
+  it('counts only committed preset Bots as saved across a failed write and retry', async () => {
+    testState.dir = mkdtempSync(join(tmpdir(), 'orca-team-progress-'))
+    const store = createStore()
+    const db = new Database(profileStateDatabaseFile(testState.dir))
+    try {
+      const member = (name: string, roleId: string) => ({
+        ...newBotRecord(
+          { name, agent: 'codex' },
+          1,
+          { presetTeam: { deploymentId: 'team', roleId, tools: 'ask' } },
+          []
+        ),
+        folder: roleId,
+        folderWorkspaceId: `workspace-${roleId}`
+      })
+      const planner = member('Planner', 'planner')
+      const reviewer = member('Reviewer', 'reviewer')
+      store.saveBot(planner)
+      await store.flushPendingOrThrowAsync()
+      db.exec(`CREATE TRIGGER fail_fixture_member BEFORE INSERT ON profile_state_documents
+        WHEN NEW.domain = 'bots' AND EXISTS (
+          SELECT 1 FROM json_each(NEW.payload) WHERE json_extract(value, '$.name') = 'Reviewer'
+        ) BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END;`)
+      store.saveBot(reviewer)
+      await expect(store.flushPendingOrThrowAsync()).rejects.toThrow()
+      expect(store.getBots().map(({ id }) => id)).toEqual([planner.id, reviewer.id])
+      expect(store.getDurablePresetTeamBots().map(({ id }) => id)).toEqual([planner.id])
+      db.exec('DROP TRIGGER fail_fixture_member')
+      await store.flushPendingOrThrowAsync()
+      expect(store.getDurablePresetTeamBots().map(({ id }) => id)).toEqual([
+        planner.id,
+        reviewer.id
+      ])
+    } finally {
+      db.close()
+      await closeTestStores()
+      rmSync(testState.dir, { recursive: true, force: true })
+    }
+  })
+
   it('reads a deployed quartet back from the Bot Group catalog', () => {
     const db = new Database(':memory:')
     try {

@@ -8,6 +8,8 @@ import {
 import type {
   BotTeamRecoveryDetails,
   BotTeamRecoveryPlacement,
+  BotTeamRecoveryProgress,
+  BotTeamRecoveryReview,
   BotTeamRecoverySelection
 } from '../../shared/bots/bot-team-deployment-recovery'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
@@ -15,6 +17,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-h
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
+  botTeamSubmissionFingerprint,
   readBotTeamReceipt,
   writeBotTeamReceipt,
   type PendingBotTeamReceipt
@@ -24,6 +27,7 @@ import { teamDeploymentHost } from './bot-team-deployment-host'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
+import { assertPortableTeamText } from './bot-team-library'
 
 function savedMember(bots: Bot[], id: string, roleId: string): Bot | undefined {
   return bots.find((bot) => presetTeamMemberMatches(bot, id, roleId))
@@ -38,39 +42,63 @@ function localHomeId(bot: Bot): string | undefined {
     : undefined
 }
 
+function recoveryName(name: string, fallback: string): string {
+  try {
+    assertPortableTeamText(name)
+    return name
+  } catch {
+    return fallback
+  }
+}
+
+function readRecoveryReceipt(id: string) {
+  return readBotTeamReceipt(id).catch(() => {
+    throw new InvalidArgumentError('The saved team deployment could not be read.')
+  })
+}
+
 function describeTeamRecovery(
   runtime: OrcaRuntimeService,
   receipt: PendingBotTeamReceipt
 ): BotTeamRecoveryDetails {
   const { id, draft } = receipt.submission
-  const saved = runtime.bots.list()
+  const saved = runtime.requireStore().getDurablePresetTeamBots?.() ?? runtime.bots.list()
   const group = runtimeBotGroups(runtime).store.get(id, true)
+  const deployed = group?.presetDeployment
+  const fingerprint =
+    receipt.originalFingerprint ?? botTeamSubmissionFingerprint(receipt.submission)
+  const groupSaved =
+    deployed?.fingerprint === fingerprint &&
+    draft.members.length === deployed.botIds.length &&
+    draft.members.every(
+      ({ id: roleId }, index) => savedMember(saved, id, roleId)?.id === deployed.botIds[index]
+    )
   const placements: BotTeamRecoveryDetails['placements'] = []
-  const savedBotNames: string[] = []
-  for (const member of draft.members) {
+  const members: BotTeamRecoveryProgress['members'] = []
+  for (const [memberIndex, member] of draft.members.entries()) {
     const bot = savedMember(saved, id, member.id)
-    if (bot) {
-      savedBotNames.push(bot.name)
-    }
+    const name = recoveryName(bot?.name ?? member.name, 'Bot')
+    members.push({ name, state: bot ? 'saved' : 'pending' })
     for (const field of ['home', 'sidebar'] as const) {
       const previous = field === 'home' ? member.homeTarget : member.sidebarTarget
       const current = previous && botTeamTarget(runtime, previous.id)
       if (previous && JSON.stringify(previous) !== JSON.stringify(current)) {
         placements.push({
-          roleId: member.id,
+          memberIndex,
           field,
-          name: bot?.name ?? member.name,
-          previous,
-          current: current ?? null
+          name,
+          previousName: recoveryName(previous.name, 'Project Group'),
+          currentTargetId: current?.id ?? null
         })
       }
     }
   }
+  const target = botTeamTarget(runtime, draft.projectGroupId)
   return {
-    name: group?.name ?? draft.name,
-    target: botTeamTarget(runtime, draft.projectGroupId),
-    savedBotNames,
-    groupSaved: Boolean(group),
+    name: recoveryName(groupSaved && group ? group.name : draft.name, 'Bot team'),
+    members,
+    groupSaved,
+    targetName: target ? recoveryName(target.name, 'Project Group') : null,
     placements
   }
 }
@@ -97,21 +125,24 @@ export async function prepareTeamRecovery(
   key: string
   draft: BotTeamDraft
   target: BotTeamTarget
+  progress: BotTeamRecoveryProgress
   retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']>
 }> {
-  const before = describeTeamRecovery(runtime, receipt)
-  if (!before.target) {
+  const { placements: changed, name, members, groupSaved } = describeTeamRecovery(runtime, receipt)
+  const progress = { name, members, groupSaved }
+  const target = botTeamTarget(runtime, receipt.submission.draft.projectGroupId)
+  if (!target) {
     throw new InvalidArgumentError(
       'The team’s project group is unavailable. Stop this deployment to keep the saved Bots.'
     )
   }
-  const target = before.target
   if (
-    placements.length !== before.placements.length ||
-    before.placements.some(
+    placements.length !== changed.length ||
+    changed.some(
       (entry) =>
-        placements.filter(({ roleId, field }) => entry.roleId === roleId && entry.field === field)
-          .length !== 1
+        placements.filter(
+          ({ memberIndex, field }) => entry.memberIndex === memberIndex && entry.field === field
+        ).length !== 1
     )
   ) {
     throw new InvalidArgumentError('The affected project groups changed. List the targets again.')
@@ -120,7 +151,7 @@ export async function prepareTeamRecovery(
   const retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']> = []
   const draft = {
     ...receipt.submission.draft,
-    members: receipt.submission.draft.members.map((member) => {
+    members: receipt.submission.draft.members.map((member, index) => {
       const bot = savedMember(saved, id, member.id)
       const previous = receipt.retainedBots?.find((entry) => entry.botId === bot?.id)
       if (bot) {
@@ -129,16 +160,18 @@ export async function prepareTeamRecovery(
           scope === member.homeTarget?.id || scope === previous?.homeWas ? scope : undefined
         retainedBots.push({ roleId: member.id, botId: bot.id, homeWas })
       }
-      return placements.filter(({ roleId }) => member.id === roleId).reduce(applyPlacement, member)
+      return placements
+        .filter(({ memberIndex }) => index === memberIndex)
+        .reduce(applyPlacement, member)
     })
   }
   await validateBotTeamDraft(runtime, draft)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)
   const key = createHmac('sha256', secret)
-    .update(JSON.stringify([receipt, target, draft, retainedBots, before.savedBotNames]))
+    .update(JSON.stringify([receipt, target, draft, retainedBots, progress]))
     .digest('hex')
-  return { key, draft, target, retainedBots }
+  return { key, draft, target, retainedBots, progress }
 }
 
 export async function restoreRecoveredHomes(
@@ -173,7 +206,7 @@ export async function restoreRecoveredHomes(
 
 export function teamRecoveryDetails(runtime: OrcaRuntimeService, id: string) {
   return runKeyedSerializedOperation(teamDeploymentHost(runtime).queue, 'deploy', async () => {
-    const receipt = await readBotTeamReceipt(id)
+    const receipt = await readRecoveryReceipt(id)
     return receipt?.state === 'pending' ? describeTeamRecovery(runtime, receipt) : null
   })
 }
@@ -181,27 +214,26 @@ export function teamRecoveryDetails(runtime: OrcaRuntimeService, id: string) {
 export function reviewTeamRecovery(
   runtime: OrcaRuntimeService,
   selection: BotTeamRecoverySelection
-) {
+): Promise<BotTeamRecoveryReview> {
   const host = teamDeploymentHost(runtime)
   return runKeyedSerializedOperation(host.queue, 'deploy', async () => {
     runtime.bots.assertEnabled()
-    const receipt = await readBotTeamReceipt(selection.id)
+    const receipt = await readRecoveryReceipt(selection.id)
     if (receipt?.state !== 'pending') {
       throw new InvalidArgumentError('This deployment is no longer waiting for review.')
     }
     const review = await prepareTeamRecovery(runtime, receipt, selection, host.secret)
     return {
       key: review.key,
-      target: review.target,
-      draft: review.draft,
-      permissions: receipt.permissions
+      targetName: recoveryName(review.target.name, 'Project Group'),
+      progress: review.progress
     }
   })
 }
 
 export function stopTeamDeployment(runtime: OrcaRuntimeService, id: string) {
   return runKeyedSerializedOperation(teamDeploymentHost(runtime).queue, 'deploy', async () => {
-    const receipt = await readBotTeamReceipt(id)
+    const receipt = await readRecoveryReceipt(id)
     if (receipt?.state === 'pending') {
       await writeBotTeamReceipt(id, { state: 'abandoned' })
     } else if (receipt?.state !== 'abandoned') {

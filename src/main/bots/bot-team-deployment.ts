@@ -1,4 +1,4 @@
-import { createHash, createHmac } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
 import type { BotGroup } from '../../shared/bots/bot-group'
 import type { BotTeamRecoveryConfirmation } from '../../shared/bots/bot-team-deployment-recovery'
@@ -16,7 +16,11 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { createBotGroup } from './bot-group-membership'
 import { runtimeBotGroups } from './bot-group-runtime'
-import { readBotTeamReceipt, writeBotTeamReceipt } from './bot-team-deployment-store'
+import {
+  botTeamSubmissionFingerprint,
+  readBotTeamReceipt,
+  writeBotTeamReceipt
+} from './bot-team-deployment-store'
 import { prepareTeamRecovery, restoreRecoveredHomes } from './bot-team-deployment-recovery'
 import { teamDeploymentHost, type TeamDeploymentHost } from './bot-team-deployment-host'
 import {
@@ -41,10 +45,6 @@ function reviewKey(
   return createHmac('sha256', host.secret)
     .update(JSON.stringify(permissions ? [target, draft, permissions] : [target, draft]))
     .digest('hex')
-}
-
-function fingerprint(submission: BotTeamDeploy): string {
-  return createHash('sha256').update(JSON.stringify(submission)).digest('hex')
 }
 
 function checkNames(
@@ -134,11 +134,12 @@ export function deployBotTeam(
     const existingFingerprint =
       receipt?.state === 'complete'
         ? receipt.fingerprint
-        : receipt && (receipt.originalFingerprint ?? fingerprint(receipt.submission))
+        : receipt &&
+          (receipt.originalFingerprint ?? botTeamSubmissionFingerprint(receipt.submission))
     if (
       existingFingerprint &&
       'draft' in submission &&
-      fingerprint(submission) !== existingFingerprint
+      botTeamSubmissionFingerprint(submission) !== existingFingerprint
     ) {
       throw new InvalidArgumentError('Retry this deployment with its original review.')
     }
@@ -257,7 +258,7 @@ export function deployBotTeam(
       checkGroupName(runtime, draft)
     }
     const presetDeployment = {
-      fingerprint: plan.originalFingerprint ?? fingerprint(reviewed),
+      fingerprint: plan.originalFingerprint ?? botTeamSubmissionFingerprint(reviewed),
       botIds
     }
     let group: BotGroup | null = null
