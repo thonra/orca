@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { RuntimeRpcFailure } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { botCreateErrorMessage, botErrorMessage } from './bot-presentation'
@@ -82,6 +82,48 @@ describe('botErrorMessage on invalid_argument', () => {
     'Refused: tidy_now_busy happened.'
   ])('keeps the generic copy for %j', (message) => {
     expect(botErrorMessage(refusal(message))).toBe(generic)
+  })
+})
+
+describe('Bot writes while the host profile requires a restart', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    [
+      false,
+      'Orca could not verify a profile save. Restart Orca on this computer before saving Bot changes.'
+    ],
+    [
+      true,
+      'Orca could not verify a profile save. Restart Orca on the connected host before saving Bot changes.'
+    ]
+  ])('shows the restart action for the current client (web client %s)', (web, expected) => {
+    vi.stubGlobal('window', { __ORCA_WEB_CLIENT__: web })
+    const refusal: RuntimeRpcFailure = {
+      id: 'bot-write',
+      ok: false,
+      error: {
+        code: 'runtime_error',
+        message: 'Internal details from the host',
+        data: { botFailure: { code: 'profileSaveNeedsRestart' } }
+      },
+      _meta: { runtimeId: 'synthetic-host' }
+    }
+    const error = new RuntimeRpcCallError(refusal, { kind: 'local' })
+
+    expect.soft(botCreateErrorMessage(error, undefined, 'Selected host')).toBe(expected)
+    expect.soft(botErrorMessage(error)).toBe(expected)
+    expect(
+      botErrorMessage(
+        new RuntimeRpcCallError(
+          {
+            ...refusal,
+            error: { code: 'runtime_error', message: expected }
+          },
+          { kind: 'local' }
+        )
+      )
+    ).toBe('Something went wrong. Try again.')
   })
 })
 

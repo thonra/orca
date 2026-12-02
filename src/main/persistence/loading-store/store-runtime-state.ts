@@ -42,11 +42,15 @@ export type DurableProfileStateMutation<T> = {
   /** if-dirty fences prior changes without rewriting a durable generation. */
   persist?: boolean | 'if-dirty'
   rollback?: () => void
+  /** An unchanged writer revision proves this isolated mutation did not commit. */
+  rollbackIfRevisionUnchanged?: true
   /** Absent means any host may have changed; otherwise notify only listed partitions. */
   writtenHostIds?: readonly ExecutionHostId[]
   /** The workspaces a listed host's write changed; a listed host absent here may have changed any. */
   writtenWorkspaces?: ReadonlyMap<ExecutionHostId, ReadonlySet<string>>
 }
+
+export type DurableProfileStateMutationOptions = { verifyRevision?: true }
 
 export type StoreRuntimeOptions = {
   dataFile?: string
@@ -107,7 +111,10 @@ export class StoreRuntimeState {
   loadNeedsSave = false
   originalExperimentalNativeChat?: { readonly experimentalNativeChat: unknown }
   flushOrThrow!: () => void
-  runDurableMutation!: <T>(mutate: () => DurableProfileStateMutation<T>) => Promise<T>
+  runDurableMutation!: <T>(
+    mutate: () => DurableProfileStateMutation<T>,
+    options?: DurableProfileStateMutationOptions
+  ) => Promise<T>
   settingsChangeListeners = new Set<
     (
       updates: Partial<GlobalSettings>,

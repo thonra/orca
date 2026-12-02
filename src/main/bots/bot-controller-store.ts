@@ -1,4 +1,5 @@
 import type { Bot } from '../../shared/bot-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotHostUpdates } from '../../shared/rpc-contract/bots-params'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 
@@ -16,7 +17,13 @@ export type BotStore = Required<
     | 'updateFolderWorkspace'
   >
 > &
-  Pick<RuntimeStore, 'flushPendingOrThrowAsync'>
+  Pick<
+    RuntimeStore,
+    | 'assertBotProfileWritable'
+    | 'discardUncommittedPresetTeamBots'
+    | 'flushPendingOrThrowAsync'
+    | 'runDurableMutation'
+  >
 
 // Its home folder is already made or gone on disk, so the record must not wait out the save debounce: a
 // quit or crash inside it would bring back a deleted bot, or lose a new one's record beside its folder.
@@ -27,24 +34,53 @@ export async function persistBotStore(store: BotStore): Promise<void> {
 export async function saveNewBot(
   store: BotStore,
   make: () => Promise<Bot>,
-  presetTeam?: Bot['presetTeam']
+  presetTeam?: Bot['presetTeam'],
+  assertCurrent?: () => void
 ): Promise<Bot> {
-  if (presetTeam && !store.flushPendingOrThrowAsync) {
+  if (!presetTeam) {
+    const bot = await make()
+    store.saveBot(bot)
+    await persistBotStore(store)
+    return bot
+  }
+  if (!store.runDurableMutation || !store.discardUncommittedPresetTeamBots) {
     throw new Error('The bot store cannot confirm that the preset bot was saved.')
   }
-  const existing =
-    presetTeam &&
-    store
-      .getBots()
-      .find(
-        ({ presetTeam: saved }) =>
-          saved?.deploymentId === presetTeam.deploymentId && saved.roleId === presetTeam.roleId
-      )
-  const bot = existing || (await make())
-  if (!existing) {
-    store.saveBot(bot)
+  await store.discardUncommittedPresetTeamBots({
+    hostId: LOCAL_EXECUTION_HOST_ID,
+    deploymentId: presetTeam.deploymentId
+  })
+  const existing = store
+    .getBots()
+    .find(
+      ({ hostId, presetTeam: saved }) =>
+        hostId === LOCAL_EXECUTION_HOST_ID &&
+        saved?.deploymentId === presetTeam.deploymentId &&
+        saved.roleId === presetTeam.roleId
+    )
+  if (existing) {
+    await persistBotStore(store)
+    return existing
   }
-  await persistBotStore(store)
+  const bot = await make()
+  const refusal = await store.runDurableMutation<{ error: unknown } | null>(() => {
+    try {
+      assertCurrent?.()
+    } catch (error) {
+      return { value: { error }, persist: false }
+    }
+    store.saveBot(bot)
+    return {
+      value: null,
+      rollbackIfRevisionUnchanged: true,
+      rollback: () => {
+        store.removeBot(bot)
+      }
+    }
+  })
+  if (refusal) {
+    throw refusal.error
+  }
   return bot
 }
 
@@ -60,9 +96,15 @@ function isBotStore(store: RuntimeStore | null): store is RuntimeStore & BotStor
   )
 }
 
-export function requireBotStore(store: RuntimeStore | null): BotStore {
+export function requireBotStore(
+  store: RuntimeStore | null,
+  access: 'read' | 'write' = 'read'
+): BotStore {
   if (!isBotStore(store)) {
     throw new Error('runtime_unavailable')
+  }
+  if (access === 'write') {
+    store.assertBotProfileWritable?.()
   }
   return store
 }
