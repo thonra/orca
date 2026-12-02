@@ -2,6 +2,12 @@ import { BrowserWindow, ipcMain, webContents, type WebContents } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
+import {
+  normalizeBotProjectGroups,
+  readProjectGroupRef,
+  updateBotProjectGroupAssignment
+} from '../../shared/bots/bot-project-groups'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import {
   isTrustedMainRendererSender,
@@ -74,7 +80,38 @@ export function registerUIHandlers(
   ipcMain.handle('ui:set', (_event, args: Partial<PersistedUIState>) => {
     // A window a WSL move rewrote under is stale until main reloads it.
     if (!isWslMoveWindowWriteHeld()) {
-      store.updateUI(args)
+      if (args.botProjectGroups === undefined) {
+        store.updateUI(args)
+        return
+      }
+      store.updateUI({
+        ...args,
+        botProjectGroups: {
+          ...normalizeBotProjectGroups(store.getUI().botProjectGroups),
+          filter: normalizeBotProjectGroups({ filter: args.botProjectGroups?.filter }).filter
+        }
+      })
+    }
+  })
+
+  ipcMain.handle('ui:setBotProjectGroup', (event, rawBot: unknown, rawGroup: unknown) => {
+    if (!isTrustedUIRenderer(event.sender) || isWslMoveWindowWriteHeld()) {
+      throw new Error('The current window cannot move Bots between project groups.')
+    }
+    const bot = readProjectGroupRef(rawBot)
+    const group = rawGroup === null ? null : readProjectGroupRef(rawGroup)
+    if (!bot || group === undefined) {
+      throw new Error('Invalid Bot sidebar placement.')
+    }
+    const current = normalizeBotProjectGroups(store.getUI().botProjectGroups)
+    // A pending deployment must distinguish an owner clearing placement from an unfinished write.
+    const rememberDefault =
+      group === null &&
+      bot.hostId === LOCAL_EXECUTION_HOST_ID &&
+      store.getBots().some((candidate) => candidate.id === bot.id && candidate.presetTeam)
+    const next = updateBotProjectGroupAssignment(current, bot, group, rememberDefault)
+    if (current !== next) {
+      store.updateUI({ botProjectGroups: next })
     }
   })
 
