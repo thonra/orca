@@ -10,12 +10,12 @@ import { projectStructuredAgentSessionMessages } from '../../../shared/agent-ses
 import { isDeliveredNativeChatUserMessage } from '../../../shared/native-chat/input/questions/native-chat-ask-answer'
 import type { AgentSessionAwaitedQuestion } from '../../../shared/agent-session/agent-session-wire'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
-import { compareAgentJournalItems } from '../../../shared/agent-session/journal/agent-session-journal-position'
 import type { JournalSqlStatusContext } from './journal-sql-status-context'
 import type { JournalStatusPosition } from './journal-status-items'
 import { JOURNAL_ASYNC_ANSWER_ID } from './database/journal-async-question-index'
 import { journalDomainSubmission } from './journal-domain-status-inputs'
 import { asyncAnswerRejectedBeforeDelivery } from './queued-messages/journal-queue-fold'
+import { readJournalSqlRoomAsyncQuestion } from './journal-sql-room-async-questions'
 
 export function journalSqlAsyncQuestionIsOpen(
   state: JournalSqlStatusContext,
@@ -67,8 +67,11 @@ export function readJournalSqlOpenAsyncQuestion(
   floor: number,
   skippedThrough?: string
 ): AgentSessionAwaitedQuestion | undefined {
-  const room = isBotGroupMemberSession(state.scope.sessionId)
-  const skipped = room && skippedThrough ? state.item(skippedThrough) : undefined
+  if (isBotGroupMemberSession(state.scope.sessionId)) {
+    return readJournalSqlRoomAsyncQuestion(state, floor, skippedThrough, (itemId) =>
+      journalSqlHasAsyncQuestionAnswer(state, itemId)
+    )
+  }
   let later: AgentJournalRenderItem[] = []
   const submissions: AgentJournalSubmission[] = []
   let before: JournalStatusPosition | undefined
@@ -77,15 +80,6 @@ export function readJournalSqlOpenAsyncQuestion(
     // Skip prose rows that only mention the tool name before querying person messages after them.
     const ask = question && newestOpenStructuredAgentSessionAsyncQuestion([question], [])
     if (!question || !ask) {
-      continue
-    }
-    if (room) {
-      if (skipped && compareAgentJournalItems(question, skipped) <= 0) {
-        return undefined
-      }
-      if (!journalSqlHasAsyncQuestionAnswer(state, ask.itemId)) {
-        return ask
-      }
       continue
     }
     const after = candidate.position

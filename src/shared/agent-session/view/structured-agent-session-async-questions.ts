@@ -33,9 +33,12 @@ export function newestOpenStructuredAgentSessionAsyncQuestion(
   )
   const start = messages.findLastIndex(isDeliveredNativeChatUserMessage)
   const open = scanPendingAsks(messages.slice(Math.max(start, 0))).contributors.at(-1)
-  if (!open) {
-    return undefined
-  }
+  return open && awaitedStructuredAgentSessionAsyncQuestion(open)
+}
+
+export function awaitedStructuredAgentSessionAsyncQuestion(
+  open: AsyncQuestionContributor
+): AgentSessionAwaitedQuestion {
   // Kept whole and multiline, bounded like the assistant's own prose, so a card can show it as asked.
   const text = open.questions.map((question) => question.question).join('\n\n')
   return {
