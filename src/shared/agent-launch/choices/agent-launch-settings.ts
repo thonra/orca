@@ -45,6 +45,7 @@ export type AgentLaunchSettingsSource = Partial<
   Pick<
     GlobalSettings,
     | 'defaultTuiAgent'
+    | 'autoLaunchAgentOnWorkspaceCreate'
     | 'newWorkspaceSetupOnly'
     | 'disabledTuiAgents'
     | 'agentCmdOverrides'
@@ -60,6 +61,7 @@ export type AgentLaunchSettingsSource = Partial<
 
 export type AgentLaunchSettings = {
   defaultTuiAgent: GlobalSettings['defaultTuiAgent']
+  autoLaunchAgentOnWorkspaceCreate?: boolean
   newWorkspaceSetupOnly?: boolean
   disabledTuiAgents: TuiAgent[]
   agentCmdOverrides: NonNullable<GlobalSettings['agentCmdOverrides']>
@@ -125,6 +127,7 @@ export function projectAgentLaunchSettings(
   const permissionMode = resolveAgentPermissionModeSummary(composed)
   return {
     defaultTuiAgent: settings.defaultTuiAgent ?? null,
+    autoLaunchAgentOnWorkspaceCreate: settings.autoLaunchAgentOnWorkspaceCreate === true,
     newWorkspaceSetupOnly: false,
     disabledTuiAgents: normalizeDisabledTuiAgents(settings.disabledTuiAgents),
     agentCmdOverrides: { ...settings.agentCmdOverrides },

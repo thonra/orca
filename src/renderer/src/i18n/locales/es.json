@@ -594,6 +594,8 @@
       "agentActions": "Acciones de {{agent}}",
       "showAgentDetails": "Mostrar detalles de {{agent}}",
       "hideAgentDetails": "Ocultar detalles de {{agent}}",
+      "workspaceAutoLaunch": "Iniciar el agente predeterminado en los espacios de trabajo nuevos",
+      "workspaceAutoLaunchDescription": "Inicia el agente guardado como predeterminado si está disponible en este equipo. Desactivado de forma predeterminada. Puedes elegir un agente para un solo espacio de trabajo.",
       "newAgentsTitle": "Agentes nuevos",
       "defaultSurfaceServerDescription": "El valor predeterminado para los agentes que {{host}} inicia por sí mismo, como desde su CLI o los trabajadores de orquestación. Los agentes que abres desde este equipo siguen la elección de Este equipo."
     },
@@ -23936,6 +23938,7 @@
       "startInTerminal": "Inicie {{value0}} en una terminal"
     },
     "newWorkspace": {
+      "noAgent": "Sin agente",
       "agentOptional": "Agente [Opcional]",
       "createDescription": "Elige el proyecto y el nombre del espacio de trabajo. Selecciona un agente si quieres iniciar uno.",
       "setupCheckFailed": "No se pudo comprobar la configuración inicial. Vuelve a intentarlo.",

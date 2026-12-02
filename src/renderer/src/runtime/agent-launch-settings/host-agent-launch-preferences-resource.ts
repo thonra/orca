@@ -17,6 +17,7 @@ import {
 
 export type AgentLaunchPreferences = Readonly<{
   defaultTuiAgent: GlobalSettings['defaultTuiAgent'] | undefined
+  autoLaunchAgentOnWorkspaceCreate?: boolean
   disabledTuiAgents: GlobalSettings['disabledTuiAgents'] | undefined
   agentLaunchChoices?: GlobalSettings['agentLaunchChoices']
   agentDefaultArgs?: GlobalSettings['agentDefaultArgs']
@@ -95,6 +96,7 @@ function refresh(entry: Resource): void {
         entry.answer = settings
           ? {
               defaultTuiAgent: settings.defaultTuiAgent,
+              autoLaunchAgentOnWorkspaceCreate: settings.autoLaunchAgentOnWorkspaceCreate,
               disabledTuiAgents: settings.disabledTuiAgents,
               agentLaunchChoices: settings.agentLaunchChoices,
               agentDefaultArgs: settings.agentDefaultArgs,

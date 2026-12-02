@@ -98,6 +98,7 @@ export function normalizeLoadedGlobalSettings(
       defaults.settings
     ),
     defaultTuiAgent: normalizeDefaultTuiAgent(parsed.settings?.defaultTuiAgent),
+    autoLaunchAgentOnWorkspaceCreate: parsed.settings?.autoLaunchAgentOnWorkspaceCreate === true,
     agentDefaultSurface: normalizeAgentDefaultSurface(parsed.settings?.agentDefaultSurface),
     nativeChatAppearance: normalizeNativeChatAppearanceSettings(
       parsed.settings?.nativeChatAppearance

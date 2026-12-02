@@ -195,7 +195,7 @@ export function renderMobileTasksWorkspaceCreateDrawer(
                   workspaceCreateDraft.item,
                   workspaceCreateDraft.repoIdOverride,
                   undefined,
-                  resolvedWorkspaceAgent,
+                  model.workspaceAgentSelection.overridden ? resolvedWorkspaceAgent : undefined,
                   workspaceNameDraft.trim(),
                   undefined,
                   workspaceBaseBranch?.refName,

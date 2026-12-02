@@ -11,6 +11,7 @@ import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-car
 type NewWorkspaceComposerAgentSectionProps = Pick<
   NewWorkspaceComposerCardProps,
   | 'quickAgent'
+  | 'quickAgentIsUnselected'
   | 'agentSurfaceRows'
   | 'agentPickerDraft'
   | 'agentSetupDisabled'
@@ -32,6 +33,7 @@ type NewWorkspaceComposerAgentSectionProps = Pick<
 
 export function NewWorkspaceComposerAgentSection({
   quickAgent,
+  quickAgentIsUnselected,
   agentSurfaceRows,
   agentPickerDraft,
   agentSetupDisabled,
@@ -82,9 +84,14 @@ export function NewWorkspaceComposerAgentSection({
           cli={agentSurfaceRows?.selection.cli === true}
           setupDisabled={agentSetupDisabled}
           onTriggerEnter={createDisabled ? undefined : onCreate}
-          emptyLabel={t('auto.components.agent.AgentCombobox.986f946354', 'Blank Terminal')}
+          emptyLabel={
+            quickAgentIsUnselected
+              ? t('components.newWorkspace.noAgent', 'No agent')
+              : t('auto.components.agent.AgentCombobox.986f946354', 'Blank Terminal')
+          }
           defaultAgent={defaultTuiAgent}
           onSetDefault={handleSetDefaultAgent}
+          blankTerminalSelected={quickAgent === null && !quickAgentIsUnselected}
           onSelectBlankTerminal={() => onQuickAgentChange(null)}
           onPick={(agent, draft, entry) => onQuickAgentChange(agent, draft?.surface, draft, entry)}
         />

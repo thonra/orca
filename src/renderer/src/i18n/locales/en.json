@@ -1370,6 +1370,8 @@
       "showAgentDetails": "Show {{agent}} details",
       "hideAgentDetails": "Hide {{agent}} details",
       "defaultAgentTitle": "Default agent",
+      "workspaceAutoLaunch": "Start the default agent in new workspaces",
+      "workspaceAutoLaunchDescription": "Starts the saved default agent if it is available on this host. Off by default. You can always pick an agent for a single workspace.",
       "defaultAgentAuto": "Auto",
       "newAgentsTitle": "New agents",
       "defaultSurfaceServerDescription": "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice."
@@ -24619,6 +24621,7 @@
       "startInTerminal": "Start {{value0}} in a terminal"
     },
     "newWorkspace": {
+      "noAgent": "No agent",
       "agentOptional": "Agent [Optional]",
       "createDescription": "Choose the project and workspace name. Select an agent if you want to start one.",
       "setupCheckFailed": "Could not check setup configuration. Try again.",
@@ -26390,6 +26393,7 @@
   },
   "workspace": {
     "folderChildren": {
+      "agentDefault": "The Agent choice applies to the Folder. Child worktrees use the host’s automatic Agent setting.",
       "add": "Add child worktree",
       "base": "Base branch",
       "cancelled": "Creation was cancelled.",

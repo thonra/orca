@@ -13,8 +13,9 @@ import { TUI_AGENT_DISPLAY_NAMES as MOBILE_TUI_AGENT_LABELS } from '../../../../
 
 export type WorkspaceAgentChoice = TuiAgent | 'blank'
 
-type WorkspaceAgentSettings = {
+export type WorkspaceAgentSettings = {
   defaultTuiAgent?: TuiAgent | 'blank' | null
+  autoLaunchAgentOnWorkspaceCreate?: boolean
   disabledTuiAgents?: unknown
 }
 
@@ -49,7 +50,7 @@ export function pickWorkspaceAgent(
 ): WorkspaceAgentChoice {
   return (
     pickQuickWorkspaceAgent(
-      normalizeWorkspaceAgent(settings.defaultTuiAgent),
+      settings,
       detectedTuiAgents(detectedAgentIds),
       asDisabledList(settings.disabledTuiAgents)
     ) ?? 'blank'

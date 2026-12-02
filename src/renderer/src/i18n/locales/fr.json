@@ -972,6 +972,8 @@
       "agentActions": "Actions de {{agent}}",
       "showAgentDetails": "Afficher les détails de {{agent}}",
       "hideAgentDetails": "Masquer les détails de {{agent}}",
+      "workspaceAutoLaunch": "Démarrer l’agent par défaut dans les nouveaux espaces de travail",
+      "workspaceAutoLaunchDescription": "Démarre l’agent enregistré par défaut s’il est disponible sur cet hôte. Désactivé par défaut. Vous pouvez toujours choisir un agent pour un seul espace de travail.",
       "newAgentsTitle": "Nouveaux agents",
       "defaultSurfaceServerDescription": "Valeur par défaut pour les agents que {{host}} lance lui-même, par exemple depuis son CLI ou des workers d'orchestration. Les agents que vous ouvrez depuis cet ordinateur suivent le choix de « Cet ordinateur »."
     },
@@ -24304,6 +24306,7 @@
       "startInTerminal": "Démarrer {{value0}} dans un terminal"
     },
     "newWorkspace": {
+      "noAgent": "Aucun agent",
       "agentOptional": "Agent (facultatif)",
       "createDescription": "Choisissez le projet et le nom de l'espace de travail. Sélectionnez un agent si vous souhaitez en démarrer un.",
       "setupCheckFailed": "Impossible de vérifier la configuration d'installation. Réessayez.",

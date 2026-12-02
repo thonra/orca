@@ -34,6 +34,8 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
+import { WorkspaceAgentAutoLaunchSetting } from './launch/WorkspaceAgentAutoLaunchSetting'
+import { WORKSPACE_AGENT_AUTO_LAUNCH_SECTION_ID } from './launch/workspace-agent-auto-launch-copy'
 
 type AgentSettingProps = {
   settings: GlobalSettings
@@ -64,6 +66,9 @@ export function AgentsPane({
   const t = useTranslate()
   return (
     <div className="space-y-8">
+      <SettingsGroup id={WORKSPACE_AGENT_AUTO_LAUNCH_SECTION_ID}>
+        <WorkspaceAgentAutoLaunchSetting settings={settings} hostScope={hostScope} />
+      </SettingsGroup>
       <AgentLaunchSettingsSection
         settings={settings}
         updateSettings={updateSettings}

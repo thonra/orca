@@ -4,6 +4,8 @@ import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { readNewWorktreeRuntimeCapabilities } from '../../new-workspace/creation/worktree-create-capability'
 import { createWorktreeWithNameRetry } from '../../new-workspace/creation/worktree-create-retry'
+import { startupAgentCreateFields } from '../../new-workspace/creation/workspace-create-params'
+import { readFolderChildStartupAgent } from './read-folder-child-startup-agent'
 
 // The host's refusal before creating, when the repo asks to run or skip setup; desktop matches the same text.
 const SETUP_DECISION_REQUIRED = 'Setup decision required for this repository'
@@ -173,6 +175,7 @@ export async function createFolderRepoWorktree(args: {
   /** The client that creates: the desktop's own, or scoped to the folder's server. */
   client: RpcClient
   name: string
+  connectionId?: string | null
   /** Resends this unconfirmed hold without setup; nothing is sent once the folder shows it or it is replaced. */
   skipSetupFor?: number
 }): Promise<FolderRepoCreateOutcome> {
@@ -194,6 +197,11 @@ export async function createFolderRepoWorktree(args: {
     return outcome
   }
   try {
+    const agent = await readFolderChildStartupAgent(
+      args.client,
+      args.target.repoId,
+      args.connectionId
+    )
     const result = await createWorktreeWithNameRetry({
       client: args.client,
       baseName: name,
@@ -210,6 +218,7 @@ export async function createFolderRepoWorktree(args: {
         displayNameKind: 'user',
         branchIntent: 'create-exact',
         setupDecision: args.skipSetupFor === undefined ? 'inherit' : 'skip',
+        ...startupAgentCreateFields(agent),
         parentWorkspace: args.target.folderWorktreeId,
         parentWorkspaceOrigin: 'manual'
       })

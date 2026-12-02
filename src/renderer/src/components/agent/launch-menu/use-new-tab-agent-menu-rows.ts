@@ -264,10 +264,9 @@ export function useAgentMenuObservation(
           key: JSON.stringify([workspace, launchCwd, facts])
         }
       }
-  const { defaultTuiAgent, disabledTuiAgents, agentLaunchChoices } = settings ?? {}
   return {
     model,
-    preferences: { defaultTuiAgent, disabledTuiAgents, agentLaunchChoices },
+    preferences: hostPreferences.preferences,
     preferencesPending,
     preferencesInherited: hostPreferences.inherited,
     detection,

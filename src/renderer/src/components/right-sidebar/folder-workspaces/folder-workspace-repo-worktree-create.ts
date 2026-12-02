@@ -2,13 +2,23 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
+import { readFolderChildStartupAgent } from '@/lib/workspace/creation/folder-child-startup-agent'
+import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { runtimeTargetSupportsCapability } from '@/runtime/rpc/compatibility/runtime-target-capability'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
-import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { WORKTREE_CREATE_EXACT_NAME_TAKEN_CODE } from '../../../../../shared/new-workspace/worktree-create-collision'
 import { hasRuntimeRpcErrorCode } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
-import { WORKTREE_CREATE_EXACT_NAME_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
+import {
+  WORKTREE_CREATE_EXACT_NAME_RUNTIME_CAPABILITY,
+  WORKTREE_CREATE_REQUIRED_FOLDER_PARENT_CAPABILITY
+} from '../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
@@ -73,18 +83,24 @@ async function createWhileStillInFolder(
 ): Promise<void> {
   const name = folderWorkspace.name.trim()
   const hostId = getRepoExecutionHostId(repo)
+  const host = parseExecutionHostId(hostId)
+  const pairingRevision =
+    host?.kind === 'runtime' ? getRuntimeEnvironmentRevision(host.environmentId) : undefined
   const folderHostId = useAppStore.getState().activeWorkspaceExecutionHostId
   // The parent is the active folder at create time; a user who moved on keeps their new view.
   const stillInFolder = (): boolean => {
     const state = useAppStore.getState()
     return (
       state.activeWorkspaceKey === folderWorkspaceKey(folderWorkspace.id) &&
-      state.activeWorkspaceExecutionHostId === folderHostId
+      state.activeWorkspaceExecutionHostId === folderHostId &&
+      (host?.kind !== 'runtime' ||
+        getRuntimeEnvironmentRevision(host.environmentId) === pairingRevision)
     )
   }
   // The same target createWorktree resolves for this host; only that host can promise an exact name.
+  const target = runtimeRpcTargetForAuthorityKey(hostId)
   const supported = await runtimeTargetSupportsCapability(
-    runtimeRpcTargetForAuthorityKey(hostId) ?? { kind: 'local' },
+    target ?? { kind: 'local' },
     WORKTREE_CREATE_EXACT_NAME_RUNTIME_CAPABILITY
   )
   if (!stillInFolder()) {
@@ -107,6 +123,20 @@ async function createWhileStillInFolder(
     return
   }
   try {
+    const guardedFolderCreate =
+      target &&
+      !folderWorkspace.botTaskItemId &&
+      hostId === (folderHostId ?? LOCAL_EXECUTION_HOST_ID) &&
+      (await runtimeTargetSupportsCapability(
+        target,
+        WORKTREE_CREATE_REQUIRED_FOLDER_PARENT_CAPABILITY
+      ))
+    const agent = guardedFolderCreate
+      ? await readFolderChildStartupAgent(repo.id, hostId)
+      : undefined
+    if (!stillInFolder()) {
+      return
+    }
     await store.createWorktree(
       repo.id,
       name,
@@ -133,7 +163,20 @@ async function createWhileStillInFolder(
       undefined,
       undefined,
       undefined,
-      { executionHostId: hostId, branchIntent: 'create-exact' }
+      {
+        executionHostId: hostId,
+        branchIntent: 'create-exact',
+        ...(guardedFolderCreate && {
+          folderChildStartupAgent: agent,
+          expectedEnvironmentPairingRevision: pairingRevision,
+          requiredFolderParent: {
+            folderWorkspaceId: folderWorkspace.id,
+            projectGroupId: folderWorkspace.projectGroupId,
+            repoPath: repo.path,
+            requestId: createNonSecureContextUuid()
+          }
+        })
+      }
     )
     toast.success(
       translate(

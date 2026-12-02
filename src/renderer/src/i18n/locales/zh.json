@@ -587,6 +587,8 @@
       "choiceChipRemove": "移除 {{flag}}",
       "choiceChipTooltip": "由 {{choice}} 添加，移除后使用默认值",
       "agentActions": "{{agent}} 操作",
+      "workspaceAutoLaunch": "在新工作区启动默认 Agent",
+      "workspaceAutoLaunchDescription": "如果此主机可以使用已保存的默认 Agent，创建时就会启动它。此设置默认关闭。你也可以为单个工作区选择 Agent。",
       "newAgentsTitle": "新智能体",
       "defaultSurfaceServerDescription": "{{host}} 自行启动的智能体（例如通过其 CLI 或编排工作者启动）所用的默认设置。你从这台电脑打开的智能体遵循“这台电脑”的选择",
       "hideAgentDetails": "隐藏 {{agent}} 详情",
@@ -23308,6 +23310,7 @@
       "startInTerminal": "在终端中启动 {{value0}}"
     },
     "newWorkspace": {
+      "noAgent": "无 Agent",
       "agentOptional": "代理 [可选]",
       "createDescription": "选择项目和工作区名称，如果想启动代理，请选择一个",
       "directSetup": {

@@ -1333,6 +1333,8 @@
       "agentActions": "{{agent}} işlemleri",
       "showAgentDetails": "{{agent}} ayrıntılarını göster",
       "hideAgentDetails": "{{agent}} ayrıntılarını gizle",
+      "workspaceAutoLaunch": "Yeni çalışma alanlarında varsayılan aracıyı başlat",
+      "workspaceAutoLaunchDescription": "Kayıtlı varsayılan aracı bu ana makinede kullanılabiliyorsa başlatır. Varsayılan olarak kapalıdır. Tek bir çalışma alanı için her zaman bir aracı seçebilirsiniz.",
       "newAgentsTitle": "Yeni ajanlar",
       "defaultSurfaceServerDescription": "{{host}} cihazının CLI veya orkestrasyon işçileri üzerinden kendi başlattığı ajanlar için varsayılan ayar. Bu bilgisayardan açtığınız ajanlar, Bu bilgisayar seçeneğindeki ayarı kullanır."
     },
@@ -24307,6 +24309,7 @@
       "startInTerminal": "{{value0}} ajanını bir terminalde başlat"
     },
     "newWorkspace": {
+      "noAgent": "Aracı yok",
       "agentOptional": "Ajan [İsteğe bağlı]",
       "createDescription": "Projeyi ve çalışma alanı adını seçin. Bir ajan başlatmak istiyorsanız ajan seçin.",
       "directSetup": {

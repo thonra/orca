@@ -5,8 +5,8 @@ import {
   type CreatedWorkspaceWarning
 } from '../../host-new-worktree-session-route'
 import { workspaceRouteHref } from '../../navigation/workspace-execution-host'
-import { taskRepoServer } from '../repositories/task-repo-host-routing'
-import { settingsRead } from '../../settings/mobile-settings-read-operations'
+import { taskRepoClient, taskRepoServer } from '../repositories/task-repo-host-routing'
+import { readWorkspaceAgentSettingsForCreate } from '../../new-workspace/creation/read-workspace-agent-settings'
 import type { WorkspaceSshStateModel } from './use-mobile-tasks-workspace-ssh-state'
 import { WORKTREE_CREATE_TIMEOUT_MS } from '../../new-workspace/creation/workspace-create-timeout'
 import {
@@ -30,7 +30,6 @@ import { shouldResolveHostedReviewStartPoint } from '../../new-workspace/creatio
 import { useCallback } from 'react'
 import type { ActionableTaskItem, HostedStartPoint } from '../mobile-tasks-project-workspace-types'
 import type { SetupDecision } from '../mobile-tasks-provider-detail-types'
-import type { RuntimeTaskSettings } from '../mobile-tasks-view-state-types'
 import type { WorkspaceCreateParams } from '../../new-workspace/creation/workspace-create-params'
 import {
   worktreeCreateRun,
@@ -91,17 +90,13 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
           )
         }
         await ensureWorkspaceSshReady(targetRepo)
-        let latestRuntimeTaskSettings = runtimeTaskSettings
-        try {
-          const settingsReply = await settingsRead.request(client)
-          const settingsResult = settingsRead.interpret(settingsReply)
-          if (settingsResult.accepted) {
-            // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
-            latestRuntimeTaskSettings = (settingsResult.value ?? {}) as RuntimeTaskSettings
-            setRuntimeTaskSettings(latestRuntimeTaskSettings)
-          }
-        } catch {
-          // Detection refresh is best-effort; the runtime validates again before spawning.
+        const repoClient = taskRepoClient(client, targetRepo)
+        const latestRuntimeTaskSettings = await readWorkspaceAgentSettingsForCreate(
+          repoClient,
+          runtimeTaskSettings
+        )
+        if (repoClient === client) {
+          setRuntimeTaskSettings(latestRuntimeTaskSettings)
         }
         const selectedAgent =
           agentOverride &&

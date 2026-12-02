@@ -15,6 +15,7 @@ export function useNewWorkspaceAgentSelection(args: {
   detectedAgentIds: Set<string> | null
 }): {
   selectedAgent: NewWorktreeAgentOption
+  agentOverridden: boolean
   setSelectedAgent: (agent: NewWorktreeAgentOption) => void
   setAgentOverridden: (overridden: boolean) => void
   pickerAgentOptions: NewWorktreeAgentOption[]
@@ -49,6 +50,7 @@ export function useNewWorkspaceAgentSelection(args: {
     label: t('components.newWorktreeAgentSelection.blankTerminal', 'Blank terminal')
   }
   return {
+    agentOverridden: resolution.agentOverridden,
     selectedAgent:
       resolution.selectedAgent.id === '__blank__' ? blankAgent : resolution.selectedAgent,
     setSelectedAgent,

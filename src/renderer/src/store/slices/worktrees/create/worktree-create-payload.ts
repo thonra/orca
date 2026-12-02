@@ -45,6 +45,8 @@ export type CreateWorktreeCallOptions = {
   /** Parent picked in the composer. Sets sidebar nesting only; ignored if it no longer exists. */
   parentWorktreeId?: string
   requiredFolderParent?: CreateWorktreeArgs['requiredFolderParent']
+  /** A Folder child starts its terminal as part of the idempotent checkout. */
+  folderChildStartupAgent?: TuiAgent
   expectedEnvironmentPairingRevision?: number
   /** Saved with the workspace, so a task id in it nests the workspace at creation. */
   note?: string
@@ -194,6 +196,9 @@ export function buildRuntimeWorktreeCreateParams(
       ? { creationId: request.creationId }
       : {}),
     ...(options?.startupDraft ? { startupDraft: options.startupDraft } : {}),
+    ...(options?.requiredFolderParent && options.folderChildStartupAgent
+      ? { startupAgent: options.folderChildStartupAgent }
+      : {}),
     ...(creationAgentLaunch
       ? {
           ...(creationAgentLaunch.draft

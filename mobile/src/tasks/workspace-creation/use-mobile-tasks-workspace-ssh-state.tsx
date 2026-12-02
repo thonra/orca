@@ -23,7 +23,6 @@ import {
 export function useMobileTasksWorkspaceSshState(model: WorkspaceSparseActionsModel) {
   const {
     client,
-    runtimeTaskSettings,
     setWorkspaceAgent,
     setWorkspaceAgentOverridden,
     setWorkspaceDetectedAgentIds,
@@ -32,6 +31,7 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceSparseActionsMod
     tasksSupported,
     workspaceAgent,
     workspaceAgentOverridden,
+    workspaceAgentSettings,
     workspaceCreateDraft,
     workspaceCreateRequiresSshConnection,
     workspaceCreateSshStatus,
@@ -153,7 +153,7 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceSparseActionsMod
 
   const workspaceAgentSelection = resolveWorkspaceAgentSelection({
     selectionActive: tasksSupported && workspaceCreateDraft !== null,
-    settings: runtimeTaskSettings,
+    settings: workspaceAgentSettings,
     detectedAgentIds: workspaceDetectedAgentIds,
     agent: workspaceAgent,
     overridden: workspaceAgentOverridden
@@ -171,8 +171,8 @@ export function useMobileTasksWorkspaceSshState(model: WorkspaceSparseActionsMod
   }
 
   const resolvedWorkspaceAgent = useMemo(
-    () => workspaceAgent ?? pickWorkspaceAgent(runtimeTaskSettings, workspaceDetectedAgentIds),
-    [runtimeTaskSettings, workspaceAgent, workspaceDetectedAgentIds]
+    () => workspaceAgent ?? pickWorkspaceAgent(workspaceAgentSettings, workspaceDetectedAgentIds),
+    [workspaceAgentSettings, workspaceAgent, workspaceDetectedAgentIds]
   )
   const workspaceAgentDetectionPending =
     workspaceCreateDraft != null &&

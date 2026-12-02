@@ -197,6 +197,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     repos: allRepos,
     selectedRepo,
     selectedAgent: agentSelection.selectedAgent,
+    agentOverridden: agentSelection.agentOverridden,
     setSelectedAgent: agentSelection.setSelectedAgent,
     setAgentOverridden: agentSelection.setAgentOverridden,
     runtimeSettings: runtime.runtimeSettings,
@@ -242,7 +243,8 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   const groupCreate = useGroupWorkspaceCreate({
     group,
     name: composer.name,
-    agent: agentSelection.selectedAgent.id,
+    agentOverride: agentSelection.agentOverridden ? agentSelection.selectedAgent.id : undefined,
+    detectedAgentIds: executionTarget.detectedAgentIds,
     setError,
     onCreated,
     onClose

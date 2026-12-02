@@ -54,7 +54,7 @@ type AgentLaunchPickerDropdownProps = {
   onClose: () => void
   /** Rows under the card that are not agents; `leading` ones go over the agent tabs instead. */
   choices?: readonly AgentPickerChoice[]
-  /** A tile ahead of the agent tabs, also listed by search; current when the form holds no agent. */
+  /** A tile ahead of the agent tabs, also listed by search. */
   blankTerminal?: AgentPickerChoice
 }
 
@@ -83,9 +83,17 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
     setSwitched(true)
     onPaneChange(next)
   }
+  const blankTerminalPane = blankTerminal && (
+    <AgentPickerBlankTerminalPane
+      label={blankTerminal.label}
+      disabled={props.disabled}
+      checked={blankTerminal.checked}
+      onSelect={blankTerminal.onSelect}
+    />
+  )
   if (!pane) {
     if (!props.selectAgentOnTab) {
-      return null
+      return blankTerminalPane ?? null
     }
     return props.choices?.length ? (
       props.choices.map((choice) => (
@@ -159,12 +167,8 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
           }
         }}
       />
-      {terminalPane && blankTerminal ? (
-        <AgentPickerBlankTerminalPane
-          label={blankTerminal.label}
-          disabled={props.disabled}
-          onClose={props.onClose}
-        />
+      {terminalPane && blankTerminalPane ? (
+        blankTerminalPane
       ) : (
         // Why keyed: each agent's pane owns its own kept setup and search.
         <AgentLaunchPickerPane
