@@ -1,5 +1,4 @@
 import { withProfileStateWriteTransaction } from '../database/profile-state-write-transaction'
-import type { ProfileStateReplyOnlyGuard } from '../database/profile-state-reply-only-bots'
 import type Database from '../../../sqlite/sync-database'
 import { readCurrentAutomationRunsState } from '../automation-runs/profile-state-automation-runs-storage'
 import {
@@ -69,7 +68,6 @@ export type ProfileStateDomainTransaction = {
   patches?: readonly ProfileStateDomainPatch[]
   /** The writer's patch support; only the writer worker sends patches. */
   patching?: ProfileStateDomainPatching
-  protectReplyOnlyBots?: ProfileStateReplyOnlyGuard
 }
 
 function rejectPatch(): never {
@@ -120,15 +118,12 @@ export function writeProfileStateDomains(
 
   const committed = new Map<string, CommittedPartsTree>()
   let committedRunsCheckpoints: CommittedAutomationRunsCheckpoints | undefined
-  const result = withProfileStateWriteTransaction(db, () => {
+  const write = (): ProfileStateDomainTransactionResult => {
     committed.clear()
     committedRunsCheckpoints = undefined
     const actualRevision = readProfileStateRevision(db)
     if (actualRevision !== transaction.expectedRevision) {
       throw new ProfileStateRevisionConflictError(transaction.expectedRevision, actualRevision)
-    }
-    if (prepared.some(({ requiresReplyOnlyBotSupport }) => requiresReplyOnlyBotSupport)) {
-      transaction.protectReplyOnlyBots?.(db)
     }
     const currentAutomationRuns = readCurrentAutomationRunsState(db, actualRevision)
 
@@ -313,7 +308,12 @@ export function writeProfileStateDomains(
       revision: nextRevision,
       changedDomains: [...updates, ...partsUpdates].map(({ domain }) => domain)
     }
-  })
+  }
+  const result = withProfileStateWriteTransaction(
+    db,
+    write,
+    prepared.some(({ requiresReplyOnlyBotSupport }) => requiresReplyOnlyBotSupport)
+  )
   // Whole writes are cached too, so the next patch doesn't re-read what was just written.
   patching?.remember(db, committed, new Set(result.changedDomains))
   if (committedRunsCheckpoints) {

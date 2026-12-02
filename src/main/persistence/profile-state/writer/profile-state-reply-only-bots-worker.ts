@@ -6,7 +6,7 @@ import {
 } from '../database/profile-state-database-schema'
 
 /** Old runtimes discard the policy. Raise this profile's compatibility floor inside the write. */
-export function protectReplyOnlyBotProfile(db: Database.Database): void {
+function protectReplyOnlyBotProfile(db: Database.Database): void {
   if (db.pragma('user_version', { simple: true }) === PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
     db.pragma(`user_version = ${PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION}`)
   }

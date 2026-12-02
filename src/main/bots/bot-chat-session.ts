@@ -8,6 +8,7 @@ import {
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import type { Bot, BotAgent } from '../../shared/bot-types'
+import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
 import { botOnSetup } from '../../shared/bots/bot-agent-setup'
 import type { StructuredAgentSessionCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -271,6 +272,7 @@ export async function startBotSession(
     refuseDuringShutdown?: true
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
 ): Promise<string> {
+  assertBotReplyOnlyAgent(bot, bot.agent)
   const sessionId = input.sessionId ?? randomUUID()
   if (input.actsFor) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
@@ -347,6 +349,7 @@ export function closeBotSession(
 /** The bot as a chat on `agent` runs it: another agent starts on its own defaults, since the bot's
  *  launch belongs to its agent. */
 export function botOnAgent(bot: Bot, agent: BotAgent | undefined): Bot {
+  assertBotReplyOnlyAgent(bot, agent ?? bot.agent)
   return agent && agent !== bot.agent ? botOnSetup(bot, { agent }) : bot
 }
 

@@ -26,7 +26,7 @@ export async function writeProfileStateBackup(job: ProfileStateBackupJob): Promi
 function validateProfileStateBackup(path: string, profileId: string): void {
   const snapshot = openProfileStateDatabaseReadOnly(path, profileId)
   try {
-    validateProfileStateSnapshot(snapshot.db)
+    validateProfileStateSnapshot(snapshot.db, snapshot.schemaVersion)
   } finally {
     snapshot.db.close()
   }
