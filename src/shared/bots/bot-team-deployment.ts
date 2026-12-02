@@ -9,6 +9,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
 import { BotTeamPresetMemberSchema } from './bot-team-library'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
+import type { LOCAL_EXECUTION_HOST_ID } from '../execution-host/execution-host'
 
 export const BotTeamPresetChoice = lazyZodSchema(() => z.enum([...BOT_TEAM_PRESET_IDS, 'single']))
 
@@ -42,6 +43,7 @@ export const BotTeamDeploymentIdSchema = lazyZodSchema(() => z.strictObject({ id
 export type BotTeamDraft = z.infer<typeof BotTeamDraftSchema>
 export type BotTeamMemberDraft = z.infer<typeof BotTeamMemberDraftSchema>
 export type BotTeamDeploy = z.infer<typeof BotTeamDeploySchema>
+export type BotTeamDeploymentRef = { hostId: typeof LOCAL_EXECUTION_HOST_ID; deploymentId: string }
 export type BotTeamDeployment = {
   group: BotGroup | null
   bots: Bot[]
