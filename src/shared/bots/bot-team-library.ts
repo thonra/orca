@@ -14,8 +14,9 @@ import { BOT_PURPOSE_MAX_LENGTH } from './bot-proposal'
 import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
 import { TIDY_UP_EVERY_CHOICES } from './bot-tidy-up'
 import { BotTeamAssetsSchema } from './bot-team-assets'
-import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
+import { BotTeamPresentationSchema } from './bot-team-presentation'
+import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 
 export const BOT_TEAM_SOUL_LIMIT = 6000
 export const BOT_TEAM_PROJECT_INTENTS = ['target', 'choose', 'none'] as const
@@ -51,6 +52,7 @@ export const BotTeamPresetMemberSchema = lazyZodSchema(() =>
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     tools: z.literal('reply-only').optional(),
     assets: BotTeamAssetsSchema.optional(),
+    presentation: BotTeamPresentationSchema.optional(),
     preferences: BotTeamPreferencesSchema.optional(),
     connections: BotTeamConnectionRequirementsSchema.optional()
   })

@@ -15,9 +15,10 @@ import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotProjectGroupScopeSchema } from './bot-project-group-scope'
+import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
+import { BotTeamIntroSchema } from './bot-team-presentation'
 import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 import { BOT_AGENTS } from './bot-native-agents'
-import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
 
 export { BOT_AGENTS, BOT_HELD_BACK_AGENTS } from './bot-native-agents'
 
@@ -146,6 +147,7 @@ export const BotSchema = lazyZodSchema(() =>
     projectGroupScope: BotProjectGroupScopeSchema.optional().catch(undefined),
     /** An owner's override; absent, the bot's chats start like any native chat. */
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
+    presetIntro: BotTeamIntroSchema.optional().catch(undefined),
     presetTeam: z
       .object({
         deploymentId: z.uuid(),
@@ -153,8 +155,8 @@ export const BotSchema = lazyZodSchema(() =>
         tools: z.enum(['ask', 'reply-only'])
       })
       .optional(),
-    presetAutomationDrafts: BotTeamAutomationRulesSchema.optional().catch(undefined),
     presetConnections: BotTeamConnectionRequirementsSchema.optional().catch(undefined),
+    presetAutomationDrafts: BotTeamAutomationRulesSchema.optional().catch(undefined),
     /** The owner's model and options for `agent`; absent on older bots and dropped by older hosts. */
     // A malformed value reads as unset rather than losing the whole bot.
     launch: BotLaunchSchema.optional().catch(undefined),

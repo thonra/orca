@@ -1,4 +1,5 @@
 // @protected-copy scope=file
+import { BotTeamPicturePreview } from './BotTeamPicturePreview'
 import { useTranslate } from '@/i18n/use-translate'
 import { CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION } from '../../../../../shared/agent-launch/startup/codex-cli-installation'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
@@ -86,7 +87,12 @@ export function BotTeamReviewPanel({
           }
           return (
             <li key={member.id} className="grid min-w-0 gap-1 rounded-md border p-3">
-              <h4 className="text-sm font-semibold break-words">{member.name}</h4>
+              <h4 className="flex items-center gap-2 text-sm font-semibold break-words">
+                {member.presentation?.picture ? (
+                  <BotTeamPicturePreview picture={member.presentation.picture} />
+                ) : null}
+                <span className="min-w-0">{member.name}</span>
+              </h4>
               <p className="text-xs text-muted-foreground break-words">
                 {[
                   tuiAgentDisplayName(member.agent),
@@ -174,6 +180,12 @@ export function BotTeamReviewPanel({
                     </div>
                   ))}
                 </dl>
+              ) : null}
+              {member.presentation?.intro ? (
+                <div className="grid gap-1 text-xs text-muted-foreground">
+                  <span className="font-medium">{t('bots.teams.intro', 'Introduction note')}</span>
+                  <p className="whitespace-pre-wrap break-words">{member.presentation.intro}</p>
+                </div>
               ) : null}
               <p className="text-sm whitespace-pre-wrap break-words">{member.purpose}</p>
               <p className="text-xs whitespace-pre-wrap break-words text-muted-foreground">

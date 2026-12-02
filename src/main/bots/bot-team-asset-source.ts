@@ -24,6 +24,14 @@ import { ownPath, validPartName, within, type Home } from './sharing/bot-share-o
 import { ownSkillFiles } from './sharing/bot-share-skills'
 import { skillMdFor, withoutHiddenCharacters } from './sharing/bot-package-content'
 
+import { BOT_AVATAR_FILE, parseBotAvatar } from '../../shared/bot-avatar'
+import { packagedMascotLook } from '../../shared/bots/bot-package'
+import {
+  BOT_TEAM_PICTURE_MAX_BYTES,
+  type BotTeamPresentation
+} from '../../shared/bots/bot-team-presentation'
+import { normalizeTeamPresentation } from './bot-team-presentation'
+
 function sourceBot(runtime: OrcaRuntimeService, source: BotTeamAssetSource) {
   const group = runtimeBotGroups(runtime).store.get(source.groupId)
   if (group.revision !== source.revision || group.remoteMembers?.length) {
@@ -61,11 +69,12 @@ async function listStarter(home: Home): Promise<string[]> {
     .slice(0, 64)
 }
 
-async function readSourceText(
+async function readSourceBytes(
   home: Home,
   segments: string[],
+  maxBytes: number,
   expectedHash?: string
-): Promise<string> {
+): Promise<Buffer> {
   const entry = await ownPath(home, ...segments)
   if (!entry || entry === 'linked') {
     throw new Error('team-source-file-not-owned')
@@ -76,7 +85,7 @@ async function readSourceText(
   )
   try {
     const before = await file.stat()
-    if (!before.isFile() || before.size > BOT_TEAM_ASSET_DOCUMENT_MAX_BYTES) {
+    if (!before.isFile() || before.size > maxBytes) {
       throw new Error('team-source-file-size')
     }
     const buffer = Buffer.alloc(before.size + 1)
@@ -94,10 +103,62 @@ async function readSourceText(
     ) {
       throw new Error('team-source-file-changed')
     }
-    return new TextDecoder('utf-8', { fatal: true }).decode(content).replace(/\r\n?/g, '\n')
+    return content
   } finally {
     await file.close()
   }
+}
+
+async function readSourceText(
+  home: Home,
+  segments: string[],
+  expectedHash?: string
+): Promise<string> {
+  const content = await readSourceBytes(
+    home,
+    segments,
+    BOT_TEAM_ASSET_DOCUMENT_MAX_BYTES,
+    expectedHash
+  )
+  return new TextDecoder('utf-8', { fatal: true }).decode(content).replace(/\r\n?/g, '\n')
+}
+
+export async function captureTeamPresentation(
+  runtime: OrcaRuntimeService,
+  source: BotTeamAssetSource
+): Promise<BotTeamPresentation> {
+  const bot = sourceBot(runtime, source)
+  const avatar = parseBotAvatar(bot.avatar)
+  const presentation: BotTeamPresentation = { intro: bot.presetIntro }
+  if (avatar?.kind === 'mascot') {
+    presentation.picture = { kind: 'mascot', id: avatar.id, ...packagedMascotLook(bot) }
+  }
+  if (avatar?.kind === 'upload') {
+    const home = await sourceHome(runtime, source)
+    try {
+      const bytes = await readSourceBytes(home, [BOT_AVATAR_FILE], BOT_TEAM_PICTURE_MAX_BYTES)
+      presentation.picture = { kind: 'image', png: bytes.toString('base64') }
+    } catch {
+      throw new InvalidArgumentError(
+        'The source picture is missing, linked, changed, or too large.'
+      )
+    }
+  }
+  const current = sourceBot(runtime, source)
+  if (
+    current.avatar !== bot.avatar ||
+    current.presetIntro !== bot.presetIntro ||
+    current.avatarColor !== bot.avatarColor ||
+    current.avatarOutfit !== bot.avatarOutfit
+  ) {
+    throw new InvalidArgumentError('The source appearance changed. Choose it again.')
+  }
+  const clean = normalizeTeamPresentation(presentation)
+  if (!clean) {
+    throw new InvalidArgumentError('This Bot has no reusable picture or introduction.')
+  }
+  assertPortableTeamText(clean.intro ?? '')
+  return clean
 }
 
 export async function listBotTeamAssetSource(

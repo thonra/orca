@@ -1,6 +1,6 @@
 // A new bot's record before its home exists: its id, defaults, and what an import made it from.
 import { randomUUID } from 'node:crypto'
-import { randomMascotAvatar } from '../../shared/bot-avatar'
+import { BOT_AVATAR_FILE, randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import { BOT_IMPORT_REPLY_FILE, type BotImportedFrom } from '../../shared/bots/bot-import'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
@@ -30,12 +30,14 @@ export type BotOrigin = Partial<
     | 'smartCreation'
     | 'smartSkills'
     | 'presetTeam'
-    | 'presetAutomationDrafts'
     | 'presetConnections'
+    | 'presetIntro'
+    | 'presetAutomationDrafts'
   >
 > & {
   soul?: string
   teamPreferences?: BotTeamPreferences
+  initialAvatarPng?: Buffer
   teamFiles?: BotTeamAssetDocument[]
   teamSkillLinks?: readonly ReviewedSkillLink[]
 }
@@ -54,7 +56,7 @@ export function newBotRecord(
   {
     teamPreferences: preferences,
     ...origin
-  }: Omit<BotOrigin, 'soul' | 'teamFiles' | 'teamSkillLinks'>,
+  }: Omit<BotOrigin, 'soul' | 'initialAvatarPng' | 'teamFiles' | 'teamSkillLinks'>,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -115,7 +117,7 @@ export async function prepareNewBot(
   >,
   store: BotStore,
   input: BotCreateParams,
-  { soul, teamFiles, teamSkillLinks, ...origin }: BotOrigin = {},
+  { soul, initialAvatarPng, teamFiles, teamSkillLinks, ...origin }: BotOrigin = {},
   assertCurrent?: () => void
 ): Promise<Bot> {
   const { filesystem } = deps
@@ -137,6 +139,9 @@ export async function prepareNewBot(
           { ...draft, folder, folderWorkspaceId: '' },
           initialSoul
         )
+        if (initialAvatarPng) {
+          await filesystem.writeBytes(join(path, BOT_AVATAR_FILE), initialAvatarPng)
+        }
         if (teamFiles?.length) {
           await writeTeamAssetFiles(filesystem, path, teamFiles)
           await linkBotOwnSkills(path)

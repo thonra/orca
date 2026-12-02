@@ -27,13 +27,14 @@ import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
 import { teamAssetText } from './bot-team-assets'
-import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
-import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
-import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 import {
   snapshotTeamConnections,
   type BotTeamConnectionSnapshot
 } from './bot-team-connection-source'
+import { normalizeTeamPresentation } from './bot-team-presentation'
+import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 
 const libraryWrites = new Map<string, Promise<void>>()
 
@@ -99,12 +100,14 @@ export function changeBotTeamPreset(
       const config = retainBuiltInRolePolicy(input.id, input.config)
       assertPortableTeamText(config.name)
       assertPortableTeamAutomations(config.members, config.automations)
-      for (const member of config.members) {
+      const members = config.members.map((member) => {
+        const presentation = normalizeTeamPresentation(member.presentation)
         assertPortableTeamText(
           member.name,
           member.purpose,
           member.soul,
           member.preferences?.lookAround?.focus ?? '',
+          presentation?.intro ?? '',
           ...(member.connections?.tools ?? [])
         )
         if (member.tools === 'reply-only' && member.connections) {
@@ -123,11 +126,12 @@ export function changeBotTeamPreset(
         ) {
           throw new InvalidArgumentError(`Review the launch options for “${member.name}”.`)
         }
-      }
+        return { ...member, presentation }
+      })
       next.push({
         id: input.id ?? randomUUID(),
         revision: randomUUID(),
-        config
+        config: { ...config, members }
       })
     }
     store.saveBotTeamPresets(next)
@@ -258,9 +262,6 @@ export async function snapshotBotGroupWithSources(
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
   const members = snapshots.map(({ member }) => member)
-  const choices = snapshots.flatMap(({ member, mcpChoices }) =>
-    mcpChoices ? [[member.id, mcpChoices] as const] : []
-  )
   const roleByBotId = new Map(group.members.map(({ botId }, index) => [botId, members[index].id]))
   const automations = snapshotTeamAutomations(
     runtime.requireStore().listAutomationsForScope?.({}).automations ?? [],
@@ -273,6 +274,9 @@ export async function snapshotBotGroupWithSources(
     }
   }
   assertPortableTeamAutomations(members, automations)
+  const choices = snapshots.flatMap(({ member, mcpChoices }) =>
+    mcpChoices ? [[member.id, mcpChoices] as const] : []
+  )
   return {
     config: BotTeamPresetConfigSchema.parse({
       name: group.name,

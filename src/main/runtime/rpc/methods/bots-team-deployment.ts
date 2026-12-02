@@ -33,7 +33,11 @@ import {
   BotTeamAssetCaptureSchema,
   BotTeamAssetSourceSchema
 } from '../../../../shared/bots/bot-team-assets'
-import { captureBotTeamAsset, listBotTeamAssetSource } from '../../../bots/bot-team-asset-source'
+import {
+  captureBotTeamAsset,
+  captureTeamPresentation,
+  listBotTeamAssetSource
+} from '../../../bots/bot-team-asset-source'
 
 function assertTeamOwner(context: RpcContext): void {
   if (
@@ -111,6 +115,16 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
       assertTeamOwner(context)
       context.runtime.bots.assertEnabled()
       return captureBotTeamAsset(context.runtime, params)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.capturePresentation',
+    permission: 'workspace',
+    params: BotTeamAssetSourceSchema,
+    handler: (params, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return captureTeamPresentation(context.runtime, params)
     }
   }),
   defineMethod({
