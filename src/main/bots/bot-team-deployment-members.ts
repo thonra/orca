@@ -122,6 +122,7 @@ export async function createDeploymentMembers(
             ? { smartSkills: links.map(({ skill }) => skill), teamSkillLinks: links }
             : {}),
           ...(presetAutomationDrafts ? { presetAutomationDrafts } : {}),
+          ...(member.connections ? { presetConnections: member.connections } : {}),
           soul: teamMemberSoul(member)
         },
         isSingleBotDeployment(draft.preset) || custom ? assertTarget : undefined

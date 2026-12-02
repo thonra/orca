@@ -13,6 +13,7 @@ import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around
 import type { BotTeamDestination } from './bot-team-recovery'
 import { BotTeamReviewedSkillLink } from './BotTeamReviewedSkillLink'
 import { BotTeamAutomationSummary } from './BotTeamAutomationSummary'
+import { BotTeamConnectionSummary } from './BotTeamConnectionSummary'
 
 export function BotTeamReviewPanel({
   review,
@@ -160,6 +161,9 @@ export function BotTeamReviewPanel({
                     </li>
                   ) : null}
                 </ul>
+              ) : null}
+              {member.connections ? (
+                <BotTeamConnectionSummary requirements={member.connections} />
               ) : null}
               {member.launch?.options && Object.keys(member.launch.options).length ? (
                 <dl className="text-xs text-muted-foreground">

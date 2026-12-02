@@ -12,6 +12,8 @@ import { BOT_TOOL_HEADER_NAME_PATTERN, BOT_TOOL_NAME_PATTERN, BotToolUrl } from 
 import { BotAgentReadSchema, BotNameSchema, type BotAgent } from '../bot-types'
 import { validateSkillPackageName } from '../skills/packages/skill-package-manifest'
 import type { BotTextFlagKind } from './bot-text-scan'
+import { BOT_PACKAGE_CONNECTORS } from './bot-connector-kinds'
+export { BOT_PACKAGE_CONNECTORS } from './bot-connector-kinds'
 
 export const BOT_PACKAGE_SCHEMA_VERSION = 1
 export const BOT_PACKAGE_MANIFEST_PATH = 'dev.orca.bot-sharing/bot.json'
@@ -40,7 +42,6 @@ const Prompt = lazyZodSchema(() => z.string().min(1).max(20_000))
 /** Where a copy's results go, by kind only: the channel or issue is the recipient's to pick. */
 export const BOT_PACKAGE_RESULTS = ['chat', 'slack-channel', 'linear-issue', 'none'] as const
 export const BOT_PACKAGE_EVENT_RESULTS = [...BOT_PACKAGE_RESULTS, 'thread'] as const
-export const BOT_PACKAGE_CONNECTORS = ['github', 'slack', 'linear', 'google', 'composio'] as const
 const EVENT_SOURCES = ['slack', 'github', 'linear', ...GOOGLE_EVENT_SOURCES] as const
 
 const EventSuggestionSchema = lazyZodSchema(() =>

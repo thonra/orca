@@ -7,6 +7,7 @@ import {
   BOT_TEAM_SOUL_LIMIT,
   SavedBotTeamPresetSchema,
   type BotTeamPresetConfig,
+  type BotTeamGroupSnapshot,
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
@@ -29,6 +30,10 @@ import { teamAssetText } from './bot-team-assets'
 import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
 import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
+import {
+  snapshotTeamConnections,
+  type BotTeamConnectionSnapshot
+} from './bot-team-connection-source'
 
 const libraryWrites = new Map<string, Promise<void>>()
 
@@ -99,8 +104,12 @@ export function changeBotTeamPreset(
           member.name,
           member.purpose,
           member.soul,
-          member.preferences?.lookAround?.focus ?? ''
+          member.preferences?.lookAround?.focus ?? '',
+          ...(member.connections?.tools ?? [])
         )
+        if (member.tools === 'reply-only' && member.connections) {
+          throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)
+        }
         assertPortableTeamLaunch(member.launch)
         if (member.assets) {
           assertPortableTeamText(...teamAssetText(member.assets))
@@ -167,19 +176,23 @@ async function snapshotMember(
   bot: Bot,
   root: string,
   sidebarAssigned: boolean
-): Promise<BotTeamPresetMember> {
-  const source = await readSnapshotSoul(bot, root)
+): Promise<{ member: BotTeamPresetMember; mcpChoices?: string[] }> {
+  const emptyConnections: BotTeamConnectionSnapshot = {}
+  const [source, { requirements: connections, mcpChoices }] = await Promise.all([
+    readSnapshotSoul(bot, root),
+    bot.presetTeam?.tools === 'reply-only' ? emptyConnections : snapshotTeamConnections(bot, root)
+  ])
   const text = source.replace(/\r\n/g, '\n').trim()
   const purpose = soulDescription(text) ?? ''
   const paragraphs = text.replace(/^# [^\n]+\n+/, '').split(/\n\s*\n/)
   const first = paragraphs[0]?.replace(/\s*\n\s*/g, ' ')
   const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
   const { every, weekdaysOnly, focus } = botLookAround(bot)
-  assertPortableTeamText(bot.name, source, focus)
+  assertPortableTeamText(bot.name, source, focus, ...(connections?.tools ?? []))
   const launch = bot.launch && botLaunchFromChoices(bot.launch)
   assertPortableTeamLaunch(launch)
   const tidyUp = botTidyUp(bot)
-  return {
+  const member: BotTeamPresetMember = {
     id: randomUUID(),
     name: bot.name,
     purpose: usePurpose ? purpose : '',
@@ -187,6 +200,7 @@ async function snapshotMember(
     agent: bot.agent,
     launch,
     permissionMode: bot.permissionMode,
+    connections,
     ...(bot.presetTeam?.tools === 'reply-only' ? { tools: 'reply-only' } : {}),
     preferences: {
       routeWorkersByTaskWorkspace: bot.routeWorkersByTaskWorkspace,
@@ -198,9 +212,13 @@ async function snapshotMember(
       tidyUp: { on: false, every: tidyUp.every }
     }
   }
+  return { member, mcpChoices }
 }
 
-export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, groupId: string) {
+export async function snapshotBotGroupWithSources(
+  runtime: OrcaRuntimeService,
+  groupId: string
+): Promise<BotTeamGroupSnapshot> {
   const groups = runtimeBotGroups(runtime).store
   const group = groups.get(groupId)
   if (group.remoteMembers?.length) {
@@ -211,7 +229,7 @@ export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, g
   const bots = new Map(runtime.bots.list().map((bot) => [bot.id, bot]))
   const assignments = runtime.requireStore().getUI?.().botProjectGroups?.assignments
   const root = await realpath(botsRootFolder())
-  const members = await Promise.all(
+  const snapshots = await Promise.all(
     group.members.map(async ({ botId }) => {
       const bot = bots.get(botId)
       if (!bot || bot.hostId !== LOCAL_EXECUTION_HOST_ID) {
@@ -220,15 +238,15 @@ export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, g
         )
       }
       try {
-        const member = await snapshotMember(
+        const snapshot = await snapshotMember(
           bot,
           root,
           Boolean(assignments?.[`${bot.hostId}\u0000${bot.id}`])
         )
-        if (member.soul.length > BOT_TEAM_SOUL_LIMIT) {
+        if (snapshot.member.soul.length > BOT_TEAM_SOUL_LIMIT) {
           throw new InvalidArgumentError('SOUL.md is too large.')
         }
-        return member
+        return snapshot
       } catch (error) {
         throw new InvalidArgumentError(
           `Could not read “${bot.name}”: ${error instanceof InvalidArgumentError ? error.message : 'Check its SOUL.md file.'}`
@@ -239,6 +257,10 @@ export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, g
   if (groups.get(groupId).revision !== group.revision) {
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
+  const members = snapshots.map(({ member }) => member)
+  const choices = snapshots.flatMap(({ member, mcpChoices }) =>
+    mcpChoices ? [[member.id, mcpChoices] as const] : []
+  )
   const roleByBotId = new Map(group.members.map(({ botId }, index) => [botId, members[index].id]))
   const automations = snapshotTeamAutomations(
     runtime.requireStore().listAutomationsForScope?.({}).automations ?? [],
@@ -257,13 +279,15 @@ export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, g
       members,
       ...(automations.length ? { automations } : {})
     }),
-    revision: group.revision
+    revision: group.revision,
+    ...(choices.length ? { mcpChoices: Object.fromEntries(choices) } : {})
   }
 }
 
 export async function snapshotBotGroup(
   runtime: OrcaRuntimeService,
   groupId: string
-): Promise<BotTeamPresetConfig> {
-  return (await snapshotBotGroupWithSources(runtime, groupId)).config
+): Promise<BotTeamPresetConfig & Pick<BotTeamGroupSnapshot, 'mcpChoices'>> {
+  const { config, mcpChoices } = await snapshotBotGroupWithSources(runtime, groupId)
+  return mcpChoices ? { ...config, mcpChoices } : config
 }

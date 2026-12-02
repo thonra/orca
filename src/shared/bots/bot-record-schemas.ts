@@ -17,6 +17,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotProjectGroupScopeSchema } from './bot-project-group-scope'
 import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 import { BOT_AGENTS } from './bot-native-agents'
+import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
 
 export { BOT_AGENTS, BOT_HELD_BACK_AGENTS } from './bot-native-agents'
 
@@ -153,6 +154,7 @@ export const BotSchema = lazyZodSchema(() =>
       })
       .optional(),
     presetAutomationDrafts: BotTeamAutomationRulesSchema.optional().catch(undefined),
+    presetConnections: BotTeamConnectionRequirementsSchema.optional().catch(undefined),
     /** The owner's model and options for `agent`; absent on older bots and dropped by older hosts. */
     // A malformed value reads as unset rather than losing the whole bot.
     launch: BotLaunchSchema.optional().catch(undefined),

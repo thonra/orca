@@ -1,4 +1,5 @@
 // @protected-copy scope=file
+import type { BotTeamSnapshotSource } from './use-bot-team-library'
 import { useEffect, useRef } from 'react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -6,7 +7,6 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import type { BotTeamPresetConfig } from '../../../../../shared/bots/bot-team-library'
-import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import type { BotProjectGroupRef } from '../../../../../shared/bots/bot-project-groups'
 import { BotProjectGroupPicker } from '../BotProjectGroupPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
@@ -28,7 +28,8 @@ export function BotTeamDialogEditor({
   ready,
   destinations,
   memberTargets,
-  assetSources,
+  snapshotSources,
+  onMcpReviewed,
   copyName,
   onProject,
   onCopyName,
@@ -47,7 +48,8 @@ export function BotTeamDialogEditor({
   ready: boolean
   destinations: readonly BotProjectGroupOption[]
   memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
-  assetSources?: Readonly<Record<string, BotTeamAssetSource>>
+  snapshotSources?: Readonly<Record<string, BotTeamSnapshotSource>>
+  onMcpReviewed: (id: string) => void
   copyName: string | null
   onProject: (project: BotProjectGroupRef) => void
   onCopyName: (name: string) => void
@@ -92,7 +94,8 @@ export function BotTeamDialogEditor({
         menu={menu}
         destinations={deploying ? destinations : undefined}
         memberTargets={memberTargets}
-        assetSources={assetSources}
+        snapshotSources={snapshotSources}
+        onMcpReviewed={onMcpReviewed}
         onMemberTargets={onMemberTargets}
         onChange={onChange}
       />

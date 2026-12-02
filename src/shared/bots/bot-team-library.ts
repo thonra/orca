@@ -15,6 +15,7 @@ import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
 import { TIDY_UP_EVERY_CHOICES } from './bot-tidy-up'
 import { BotTeamAssetsSchema } from './bot-team-assets'
 import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
+import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
 
 export const BOT_TEAM_SOUL_LIMIT = 6000
 export const BOT_TEAM_PROJECT_INTENTS = ['target', 'choose', 'none'] as const
@@ -50,7 +51,8 @@ export const BotTeamPresetMemberSchema = lazyZodSchema(() =>
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     tools: z.literal('reply-only').optional(),
     assets: BotTeamAssetsSchema.optional(),
-    preferences: BotTeamPreferencesSchema.optional()
+    preferences: BotTeamPreferencesSchema.optional(),
+    connections: BotTeamConnectionRequirementsSchema.optional()
   })
 )
 
@@ -97,6 +99,12 @@ export type BotTeamPreferences = z.infer<typeof BotTeamPreferencesSchema>
 export type BotTeamPresetMember = z.infer<typeof BotTeamPresetMemberSchema>
 export type BotTeamPresetConfig = z.infer<typeof BotTeamPresetConfigSchema>
 export type SavedBotTeamPreset = z.infer<typeof SavedBotTeamPresetSchema>
+
+export type BotTeamGroupSnapshot = {
+  config: BotTeamPresetConfig
+  revision: number
+  mcpChoices?: Record<string, string[]>
+}
 
 export function botTeamBuiltInPermissions(
   tools: 'ask' | 'reply-only' = 'ask'

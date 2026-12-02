@@ -8,7 +8,6 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { BOTS_TEAM_DEPLOYMENT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { BotTeamDraftSchema } from '../../../../../shared/bots/bot-team-deployment'
-import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import { newBotAgent } from '../../../../../shared/bots/bot-agent-choices'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import {
@@ -42,7 +41,7 @@ import { useBotTeamSmartDraft } from './use-bot-team-smart-draft'
 import { BotTeamReviewPanel } from './BotTeamReviewPanel'
 import { BotTeamRecoveryNotice } from './BotTeamRecoveryNotice'
 import { useBotTeamDeployment } from './use-bot-team-deployment'
-import { useBotTeamLibrary } from './use-bot-team-library'
+import { useBotTeamLibrary, type BotTeamSnapshotSource } from './use-bot-team-library'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
 type Team = {
@@ -53,7 +52,7 @@ type Team = {
   suggestionPreset?: BotTeamPresetId
   single?: boolean
   reason?: string
-  assetSources?: Record<string, BotTeamAssetSource>
+  snapshotSources?: Record<string, BotTeamSnapshotSource>
 }
 
 export default function BotTeamDeploymentDialog({
@@ -94,6 +93,9 @@ export default function BotTeamDeploymentDialog({
   const defaultAgent = newBotAgent(catalog.choices, catalog.defaultAgent)
   const existingBots = useHostBots(LOCAL_EXECUTION_HOST_ID)
   const destinations = options.filter((option) => option.value.hostId === LOCAL_EXECUTION_HOST_ID)
+  const needsMcpChoice = team?.config.members.some(({ id }) =>
+    Boolean(team.snapshotSources?.[id]?.mcpChoices)
+  )
   const members = (team?.config.members ?? []).map((member) => {
     const choices = memberTargets[member.id]
     const target = (field: 'home' | 'sidebar') => {
@@ -186,7 +188,7 @@ export default function BotTeamDeploymentDialog({
   }
 
   const savePreset = async (asCopy: boolean): Promise<void> => {
-    if (!team || pending.current) {
+    if (!team || pending.current || needsMcpChoice) {
       return
     }
     const parsed = BotTeamPresetConfigSchema.safeParse({
@@ -298,7 +300,17 @@ export default function BotTeamDeploymentDialog({
             ready={Boolean(defaultAgent)}
             destinations={destinations}
             memberTargets={memberTargets}
-            assetSources={team.assetSources}
+            snapshotSources={team.snapshotSources}
+            onMcpReviewed={(id) =>
+              setTeam((current) => {
+                const sources = current?.snapshotSources
+                if (!current || !sources?.[id]) {
+                  return current
+                }
+                const { assets } = sources[id]
+                return { ...current, snapshotSources: { ...sources, [id]: { assets } } }
+              })
+            }
             copyName={copyName}
             onProject={(next) => {
               setProject(next)
@@ -347,7 +359,7 @@ export default function BotTeamDeploymentDialog({
             reviewing={Boolean(review)}
             showBack={Boolean(team && !recovery && !initialGroupId)}
             saveCopy={copyName !== null}
-            canSaveCopy={Boolean(copyName?.trim())}
+            canSaveCopy={Boolean(copyName?.trim() && !needsMcpChoice)}
             showSaveCopy={Boolean(
               team &&
               !review &&
@@ -359,7 +371,9 @@ export default function BotTeamDeploymentDialog({
             usableHost={usableHost}
             canReview={canReview}
             canDeploy={approval?.skillConsent.canDeploy !== false}
-            canSave={Boolean(team?.config.name.trim() && team.config.members.length)}
+            canSave={Boolean(
+              team?.config.name.trim() && team.config.members.length && !needsMcpChoice
+            )}
             onCancel={onClose}
             onBack={() => {
               setError(null)

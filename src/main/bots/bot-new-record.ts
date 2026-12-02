@@ -31,6 +31,7 @@ export type BotOrigin = Partial<
     | 'smartSkills'
     | 'presetTeam'
     | 'presetAutomationDrafts'
+    | 'presetConnections'
   >
 > & {
   soul?: string
@@ -77,6 +78,7 @@ export function newBotRecord(
     },
     members: [],
     slack: null,
+    ...(origin.presetConnections?.slackReplies ? { slackMirror: false } : {}),
     chatSessionId: null,
     ...(origin.presetTeam
       ? { lookAround: { ...LOOK_AROUND_DEFAULTS, on: false }, tidyUp: { on: false } }

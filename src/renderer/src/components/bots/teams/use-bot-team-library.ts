@@ -2,16 +2,22 @@ import { useEffect, useState } from 'react'
 import { callBotRpc } from '@/lib/bot-hosts'
 import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import type {
+  BotTeamGroupSnapshot,
   BotTeamPresetConfig,
   SavedBotTeamPreset
 } from '../../../../../shared/bots/bot-team-library'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
+export type BotTeamSnapshotSource = {
+  assets: BotTeamAssetSource
+  mcpChoices?: readonly string[]
+}
+
 type Snapshot = {
   mode: 'edit'
   config: BotTeamPresetConfig
-  assetSources: Record<string, BotTeamAssetSource>
+  snapshotSources: Record<string, BotTeamSnapshotSource>
 }
 
 export function useBotTeamLibrary(
@@ -24,21 +30,20 @@ export function useBotTeamLibrary(
   useEffect(() => {
     let active = true
     const request = initialGroupId
-      ? callBotRpc<{ config: BotTeamPresetConfig; revision: number }>(
-          local,
-          'bots.teams.presets.snapshotWithSources',
-          {
-            groupId: initialGroupId
-          }
-        ).then(({ config, revision }) => {
+      ? callBotRpc<BotTeamGroupSnapshot>(local, 'bots.teams.presets.snapshotWithSources', {
+          groupId: initialGroupId
+        }).then(({ config, revision, mcpChoices }) => {
           if (active) {
-            const assetSources = Object.fromEntries(
+            const snapshotSources = Object.fromEntries(
               config.members.map((member, memberIndex) => [
                 member.id,
-                { groupId: initialGroupId, revision, memberIndex }
+                {
+                  assets: { groupId: initialGroupId, revision, memberIndex },
+                  mcpChoices: mcpChoices?.[member.id]
+                }
               ])
             )
-            onSnapshot({ mode: 'edit', config, assetSources })
+            onSnapshot({ mode: 'edit', config, snapshotSources })
           }
         })
       : callBotRpc<SavedBotTeamPreset[]>(local, 'bots.teams.presets.list').then((rows) => {

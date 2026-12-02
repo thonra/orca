@@ -19,6 +19,7 @@ import type { BotAgentMenu } from '../use-bot-agent-choices'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamMemberPreferences, type BotTeamMemberTargets } from './BotTeamMemberPreferences'
 import { BotTeamMemberAssets } from './BotTeamMemberAssets'
+import { BotTeamConnectionFields } from './BotTeamConnectionFields'
 
 export function BotTeamRoleFields({
   member,
@@ -26,6 +27,8 @@ export function BotTeamRoleFields({
   destinations,
   targets,
   assetSource,
+  mcpChoices,
+  onMcpReviewed,
   onTargets,
   onChange
 }: {
@@ -34,6 +37,8 @@ export function BotTeamRoleFields({
   destinations?: readonly BotProjectGroupOption[]
   targets?: BotTeamMemberTargets
   assetSource?: BotTeamAssetSource
+  mcpChoices?: readonly string[]
+  onMcpReviewed: () => void
   onTargets: (targets: BotTeamMemberTargets) => void
   onChange: (member: BotTeamPresetMember) => void
 }): React.JSX.Element {
@@ -146,6 +151,14 @@ export function BotTeamRoleFields({
           onChange({ ...member, assets })
         }}
       />
+      {!replyOnly ? (
+        <BotTeamConnectionFields
+          value={member.connections}
+          mcpChoices={mcpChoices}
+          onMcpReviewed={onMcpReviewed}
+          onChange={(connections) => onChange({ ...member, connections })}
+        />
+      ) : null}
     </div>
   )
 }
