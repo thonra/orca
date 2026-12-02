@@ -48,6 +48,10 @@ export const agentLaunchPolicyRead = bindDeferredRpcOperation(
               .custom<TuiAgent | 'blank'>((value) => isTuiAgent(value) || value === 'blank')
               .nullable()
           ),
+          autoLaunchAgentOnWorkspaceCreate: salvagedOptional(
+            'autoLaunchAgentOnWorkspaceCreate',
+            z.boolean()
+          ),
           disabledTuiAgents: z.array(z.string()).optional()
         })
       })

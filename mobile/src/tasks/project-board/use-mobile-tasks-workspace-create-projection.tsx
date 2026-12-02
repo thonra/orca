@@ -22,10 +22,12 @@ import {
 } from '../mobile-tasks-project-workspace-types'
 import type { RepoSummary } from '../mobile-tasks-provider-detail-types'
 import { taskWorkspaceSuggestedName } from '../task-list/mobile-tasks-options'
+import { useTaskWorkspaceAgentSettings } from '../workspace-creation/use-task-workspace-agent-settings'
 
 export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLoadingModel) {
   const t = useMobileTranslation()
   const {
+    client,
     repos,
     runtimeTaskSettings,
     setError,
@@ -90,6 +92,11 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
         : null,
     [getWorkspaceTargetRepo, workspaceCreateDraft]
   )
+  const workspaceAgentSettings = useTaskWorkspaceAgentSettings(
+    client,
+    workspaceCreateTargetRepo,
+    runtimeTaskSettings
+  )
   const workspaceCreateTargetConnectionId = workspaceCreateTargetRepo?.connectionId ?? null
   const workspaceCreateSshGate = deriveWorkspaceSshGate({
     connectionId: workspaceCreateTargetConnectionId,
@@ -144,7 +151,7 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
   const workspaceAgentOptions = useMemo<PickerOption<WorkspaceAgentChoice>[]>(() => {
     const enabledAgents = filterWorkspaceAgents(
       MOBILE_TUI_AGENT_AUTO_PICK_ORDER,
-      runtimeTaskSettings.disabledTuiAgents
+      workspaceAgentSettings.disabledTuiAgents
     )
     const availableAgents =
       workspaceDetectedAgentIds === null
@@ -153,7 +160,7 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
     if (
       workspaceAgent &&
       workspaceAgent !== 'blank' &&
-      isWorkspaceAgentEnabled(workspaceAgent, runtimeTaskSettings.disabledTuiAgents) &&
+      isWorkspaceAgentEnabled(workspaceAgent, workspaceAgentSettings.disabledTuiAgents) &&
       (workspaceDetectedAgentIds === null || workspaceDetectedAgentIds.has(workspaceAgent))
     ) {
       availableAgents.add(workspaceAgent)
@@ -173,7 +180,7 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
         renderIcon: () => <MobileAgentIcon agentId="__blank__" size={18} />
       }
     ]
-  }, [runtimeTaskSettings.disabledTuiAgents, t, workspaceAgent, workspaceDetectedAgentIds])
+  }, [workspaceAgentSettings.disabledTuiAgents, t, workspaceAgent, workspaceDetectedAgentIds])
   const openWorkspaceCreate = useCallback((item: ActionableTaskItem, repoIdOverride?: string) => {
     const suggestedName = taskWorkspaceSuggestedName(item)
     setWorkspaceCreateDraft({ item, ...(repoIdOverride ? { repoIdOverride } : {}) })
@@ -267,6 +274,7 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
     workspaceSparseDraftName,
     workspaceSparseDraftError,
     canSaveWorkspaceSparseDraft,
+    workspaceAgentSettings,
     workspaceAgentOptions,
     openWorkspaceCreate,
     handleWorkspaceNameDraftChange,

@@ -5,7 +5,7 @@ import {
   type CreatedWorkspaceWarning
 } from '../../host-new-worktree-session-route'
 import { workspaceRouteHref } from '../../navigation/workspace-execution-host'
-import { taskRepoServer } from '../repositories/task-repo-host-routing'
+import { taskRepoClient, taskRepoServer } from '../repositories/task-repo-host-routing'
 import { readWorkspaceAgentSettingsForCreate } from '../../new-workspace/creation/read-workspace-agent-settings'
 import type { WorkspaceSshStateModel } from './use-mobile-tasks-workspace-ssh-state'
 import { WORKTREE_CREATE_TIMEOUT_MS } from '../../new-workspace/creation/workspace-create-timeout'
@@ -90,11 +90,14 @@ export function useMobileTasksWorkspaceCreateActions(model: WorkspaceSshStateMod
           )
         }
         await ensureWorkspaceSshReady(targetRepo)
+        const repoClient = taskRepoClient(client, targetRepo)
         const latestRuntimeTaskSettings = await readWorkspaceAgentSettingsForCreate(
-          client,
+          repoClient,
           runtimeTaskSettings
         )
-        setRuntimeTaskSettings(latestRuntimeTaskSettings)
+        if (repoClient === client) {
+          setRuntimeTaskSettings(latestRuntimeTaskSettings)
+        }
         const selectedAgent =
           agentOverride &&
           (agentOverride === 'blank' ||
