@@ -20,6 +20,7 @@ type RoomQuestion = {
   position: JournalStatusPosition
   ask: AgentSessionAwaitedQuestion
   quotes: Set<string>
+  ambiguous: boolean
 }
 
 function* roomQuestions(state: JournalSqlStatusContext, floor: number): Generator<RoomQuestion> {
@@ -31,11 +32,14 @@ function* roomQuestions(state: JournalSqlStatusContext, floor: number): Generato
     const { contributors } = scanPendingAsks(projectStructuredAgentSessionMessages([item], [], []))
     const newest = contributors.at(-1)
     if (newest) {
+      const headings = contributors.flatMap(({ questions }) => questions.map(askAnswerQuote))
+      const quotes = new Set(headings)
       yield {
         item,
         position: candidate.position,
         ask: awaitedStructuredAgentSessionAsyncQuestion(newest),
-        quotes: new Set(contributors.flatMap(({ questions }) => questions.map(askAnswerQuote)))
+        quotes,
+        ambiguous: quotes.size !== headings.length
       }
     }
   }
@@ -56,6 +60,9 @@ export function readJournalSqlRoomAsyncQuestion(
     const { ask } = question
     if (reserved(ask.itemId)) {
       continue
+    }
+    if (question.ambiguous) {
+      return ask
     }
     if (!legacyAnswers && !roomReplies(state, floor, question).next().done) {
       legacyAnswers = matchedRoomReplies([...roomQuestions(state, floor)].toReversed(), [
@@ -187,8 +194,9 @@ function matchedRoomReplies(questions: RoomQuestion[], replies: RoomReply[]): Se
       }
     }
     for (const question of matched) {
-      if (remaining.get(question)?.size === 0) {
+      if (!question.ambiguous && remaining.get(question)?.size === 0) {
         answered.add(question.ask.itemId)
+        remaining.delete(question)
         for (const quote of question.quotes) {
           byQuote.get(quote)?.delete(question)
         }

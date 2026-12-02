@@ -21,6 +21,7 @@ it.each([
   { name: 'an unconfirmed quote', text: answer, outcome: 'unknown' },
   { name: 'a complete set of quotes', text: combined, titles: [color, size], closed: true },
   { name: 'a partial set of quotes', text: answer, titles: [color, size] },
+  { name: 'an ambiguous quote within one card', text: answer, titles: [color, color] },
   { name: 'a repeated question after the reply queued', text: answer, repeat: 'after' },
   { name: 'an ambiguous quote for two existing occurrences', text: answer, repeat: 'before' }
 ])('reads room history with $name after reopening SQLite', async (testCase) => {
