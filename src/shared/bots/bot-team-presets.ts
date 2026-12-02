@@ -4,6 +4,7 @@ export type BotTeamRole = {
   purpose: string
   soul: string
   tools: 'ask' | 'reply-only'
+  toolsLocked?: boolean
 }
 
 type BotTeamPreset = { roles: readonly BotTeamRole[] }
@@ -72,7 +73,8 @@ export const BOT_TEAM_PRESETS: Record<BotTeamPresetId, BotTeamPreset> = {
         name: 'Investigation analyst',
         purpose: 'Independently compare explanations and identify the smallest next check.',
         soul: 'Use the evidence supplied in the room. Say what it supports, what it rules out, and what evidence would change your assessment.',
-        tools: 'reply-only'
+        tools: 'reply-only',
+        toolsLocked: true
       }
     ]
   },
@@ -84,14 +86,15 @@ export const BOT_TEAM_PRESETS: Record<BotTeamPresetId, BotTeamPreset> = {
         purpose:
           'Summarize supplied logs or status, flag anomalies, and recommend what to inspect next.',
         soul: 'Work only from observations supplied in the conversation. Report their source and uncertainty, and suggest follow-up for the owner.',
-        tools: 'reply-only'
+        tools: 'ask'
       },
       {
         id: 'operator',
         name: 'Operator',
         purpose: 'Prepare a bounded response with verification and recovery steps for the owner.',
         soul: 'Wait for the owner to ask for an operation explicitly. Record the target and recovery plan, and follow the session’s permission settings.',
-        tools: 'ask'
+        tools: 'ask',
+        toolsLocked: true
       }
     ]
   }

@@ -31614,7 +31614,7 @@
         },
         "monitoring": {
           "name": "Monitoring and operations team",
-          "description": "Triage supplied observations and keep any execution with a separate operator."
+          "description": "Triage supplied observations and plan a response with a separate operator."
         }
       },
       "smartGoal": "Describe your goal",

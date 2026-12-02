@@ -100,7 +100,7 @@ export default function BotTeamDeploymentDialog({
   const defaultAgent = newBotAgent(choices, catalog.defaultAgent)
   const existingBots = useHostBots(hostId)
   const names = existingBots.map(({ name }) => ({ name }))
-  const members = (team?.roles ?? []).map((role) => {
+  const members = (team?.roles ?? []).map(({ toolsLocked: _toolsLocked, ...role }) => {
     const edit = edits[role.id]
     const roleAgent =
       newBotAgent(
@@ -172,8 +172,8 @@ export default function BotTeamDeploymentDialog({
       name: suggestion.name,
       reason: suggestion.reason,
       roles: suggestion.members.map((member, index) => ({
-        ...member,
-        tools: defaults[index]?.tools ?? 'ask'
+        ...(defaults[index] ?? { tools: 'ask' }),
+        ...member
       }))
     })
   }

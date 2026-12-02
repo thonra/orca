@@ -48,7 +48,7 @@ export function BotTeamPresetPicker({
       name: t('bots.teams.presets.monitoring.name', 'Monitoring and operations team'),
       description: t(
         'bots.teams.presets.monitoring.description',
-        'Triage supplied observations and keep any execution with a separate operator.'
+        'Triage supplied observations and plan a response with a separate operator.'
       )
     }
   }

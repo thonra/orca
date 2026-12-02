@@ -1,7 +1,11 @@
 import { canUseTeamPermission, type BotTeamDraft } from '../../shared/bots/bot-team-deployment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
-import { BOT_TEAM_PRESETS, SINGLE_BOT_ROLE_ID } from '../../shared/bots/bot-team-presets'
+import {
+  BOT_TEAM_PRESETS,
+  SINGLE_BOT_ROLE_ID,
+  type BotTeamRole
+} from '../../shared/bots/bot-team-presets'
 import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { hostBotAgentChoices } from '../runtime/rpc/methods/bots-agent-choices'
@@ -10,7 +14,7 @@ export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft
 ): Promise<void> {
-  const expected =
+  const expected: readonly Pick<BotTeamRole, 'id' | 'tools' | 'toolsLocked'>[] =
     draft.preset === 'single'
       ? [{ id: SINGLE_BOT_ROLE_ID, tools: 'ask' }]
       : BOT_TEAM_PRESETS[draft.preset].roles
@@ -19,9 +23,8 @@ export async function validateBotTeamDraft(
     expected.some(
       (role, index) =>
         role.id !== draft.members[index].id ||
-        (role.tools === 'reply-only' && draft.members[index].tools !== 'reply-only')
-    ) ||
-    (draft.preset === 'monitoring' && draft.members[1].tools !== 'ask')
+        (role.toolsLocked && draft.members[index].tools !== role.tools)
+    )
   ) {
     throw new InvalidArgumentError('The selected preset’s roles or tool restrictions changed.')
   }

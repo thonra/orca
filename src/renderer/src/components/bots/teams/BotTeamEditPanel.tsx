@@ -105,7 +105,7 @@ export function BotTeamEditPanel({
             <BotTeamRoleFields
               member={member}
               menu={menu}
-              toolsLocked={team.roles[index].tools === 'reply-only' || team.preset === 'monitoring'}
+              toolsLocked={team.roles[index].toolsLocked === true}
               onChange={onMember}
             />
           </details>
