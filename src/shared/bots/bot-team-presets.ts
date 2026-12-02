@@ -101,3 +101,19 @@ export const BOT_TEAM_PRESETS: Record<BotTeamPresetId, BotTeamPreset> = {
 }
 
 export const SINGLE_BOT_ROLE_ID = 'assistant'
+
+export function builtInBotTeamPreset(id: string | undefined): BotTeamPresetId | undefined {
+  return BOT_TEAM_PRESET_IDS.find((preset) => preset === id)
+}
+
+export function requiresReplyOnlyTeamRole(
+  preset: BotTeamPresetId | undefined,
+  memberId: string
+): boolean {
+  return (
+    preset !== undefined &&
+    BOT_TEAM_PRESETS[preset].roles.some(
+      ({ id, tools, toolsLocked }) => id === memberId && tools === 'reply-only' && toolsLocked
+    )
+  )
+}

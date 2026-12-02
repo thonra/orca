@@ -10,7 +10,8 @@ import {
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
-import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
+import { botLaunchFromChoices, type BotLaunch } from '../../shared/bots/bot-launch'
+import { builtInBotTeamPreset, requiresReplyOnlyTeamRole } from '../../shared/bots/bot-team-presets'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
 import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
@@ -39,11 +40,40 @@ export function assertPortableTeamText(...fields: string[]): void {
   }
 }
 
+export function assertPortableTeamLaunch(launch?: BotLaunch): void {
+  if (launch) {
+    assertPortableTeamText(launch.model ?? '', ...Object.entries(launch.options ?? {}).flat())
+  }
+}
+
+function retainBuiltInRolePolicy(
+  id: string | undefined,
+  config: BotTeamPresetConfig
+): BotTeamPresetConfig {
+  const preset = builtInBotTeamPreset(id)
+  return {
+    ...config,
+    members: config.members.map((member) =>
+      requiresReplyOnlyTeamRole(preset, member.id)
+        ? {
+            ...member,
+            agent: member.agent ?? 'claude',
+            permissionMode: member.permissionMode ?? 'ask',
+            tools: 'reply-only'
+          }
+        : member
+    )
+  }
+}
+
 function loadLibrary(saved: unknown): SavedBotTeamPreset[] {
   if (!Array.isArray(saved)) {
     throw new Error('The saved team preset library could not be read.')
   }
-  return saved.map((entry) => SavedBotTeamPresetSchema.parse(entry))
+  return saved.map((entry) => {
+    const row = SavedBotTeamPresetSchema.parse(entry)
+    return { ...row, config: retainBuiltInRolePolicy(row.id, row.config) }
+  })
 }
 
 export function listBotTeamPresets(store: RuntimeStore): Promise<SavedBotTeamPreset[]> {
@@ -77,6 +107,7 @@ export function changeBotTeamPreset(
           member.soul,
           member.preferences?.lookAround?.focus ?? ''
         )
+        assertPortableTeamLaunch(member.launch)
         if (
           member.launch &&
           JSON.stringify(member.launch) !== JSON.stringify(botLaunchFromChoices(member.launch))
@@ -84,7 +115,11 @@ export function changeBotTeamPreset(
           throw new InvalidArgumentError(`Review the launch options for “${member.name}”.`)
         }
       }
-      next.push({ id: input.id ?? randomUUID(), revision: randomUUID(), config: input.config })
+      next.push({
+        id: input.id ?? randomUUID(),
+        revision: randomUUID(),
+        config: retainBuiltInRolePolicy(input.id, input.config)
+      })
     }
     store.saveBotTeamPresets(next)
     try {
@@ -141,6 +176,8 @@ async function snapshotMember(
   const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
   const { every, weekdaysOnly, focus } = botLookAround(bot)
   assertPortableTeamText(bot.name, source, focus)
+  const launch = bot.launch && botLaunchFromChoices(bot.launch)
+  assertPortableTeamLaunch(launch)
   const tidyUp = botTidyUp(bot)
   return {
     id: randomUUID(),
@@ -148,7 +185,7 @@ async function snapshotMember(
     purpose: usePurpose ? purpose : '',
     soul: usePurpose ? paragraphs.slice(1).join('\n\n') : text.replace(/^# [^\n]+\n+/, ''),
     agent: bot.agent,
-    launch: bot.launch && botLaunchFromChoices(bot.launch),
+    launch,
     permissionMode: bot.permissionMode,
     ...(bot.presetTeam?.tools === 'reply-only' ? { tools: 'reply-only' } : {}),
     preferences: {
