@@ -17,6 +17,7 @@ const BotTeamMemberDraftSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS),
     launch: BotLaunchSchema.optional(),
     tools: z.enum(['ask', 'reply-only']).optional(),
+    installBundledSkills: z.boolean().optional(),
     homeTarget: BotTeamTargetSchema.optional(),
     sidebarTarget: BotTeamTargetSchema.optional()
   })

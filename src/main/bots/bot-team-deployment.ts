@@ -193,6 +193,7 @@ export function deployBotTeam(
       return result
     }
     let plan = receipt
+    let linkedSkills: Awaited<ReturnType<typeof validateBotTeamDraft>>
     if (!plan) {
       if (!('draft' in submission)) {
         throw new InvalidArgumentError(
@@ -206,7 +207,7 @@ export function deployBotTeam(
           'The review is out of date on this computer. Review the team again.'
         )
       }
-      await validateBotTeamDraft(runtime, draft)
+      linkedSkills = await validateBotTeamDraft(runtime, draft)
       assertBotTeamTarget(runtime, target)
       assertMemberProjectTargets(runtime, draft)
       const permissions = botTeamPermissions(runtime, draft)
@@ -224,7 +225,7 @@ export function deployBotTeam(
         throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
       }
       assertBotTeamTarget(runtime, plan.target)
-      await validateBotTeamDraft(runtime, plan.submission.draft)
+      linkedSkills = await validateBotTeamDraft(runtime, plan.submission.draft)
     }
 
     const { submission: reviewed, target } = plan
@@ -243,7 +244,14 @@ export function deployBotTeam(
     const createdSingle =
       draft.preset === 'single' &&
       !runtime.bots.list().some((bot) => presetTeamMemberMatches(bot, id, draft.members[0].id))
-    const bots = await createDeploymentMembers(runtime, draft, id, requireTarget, plan.permissions)
+    const bots = await createDeploymentMembers(
+      runtime,
+      draft,
+      id,
+      requireTarget,
+      plan.permissions,
+      linkedSkills
+    )
     const botIds = bots.map((bot) => bot.id)
     const assertCurrent = (): void => {
       runtime.bots.assertEnabled()

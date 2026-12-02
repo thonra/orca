@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_GROUP_MAX_MEMBERS } from '../../../../../shared/bots/bot-group-record-schema'
+import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import type {
   BotTeamPresetConfig,
   BotTeamPresetMember
@@ -22,6 +23,7 @@ export function BotTeamEditPanel({
   menu,
   destinations,
   memberTargets,
+  assetSources,
   onMemberTargets,
   onChange
 }: {
@@ -31,6 +33,7 @@ export function BotTeamEditPanel({
   menu: BotAgentMenu
   destinations?: readonly BotProjectGroupOption[]
   memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
+  assetSources?: Readonly<Record<string, BotTeamAssetSource>>
   onMemberTargets: (id: string, targets: BotTeamMemberTargets) => void
   onChange: (config: BotTeamPresetConfig) => void
 }): React.JSX.Element {
@@ -67,6 +70,7 @@ export function BotTeamEditPanel({
               menu={menu}
               destinations={destinations}
               targets={memberTargets[member.id]}
+              assetSource={assetSources?.[member.id]}
               onTargets={(targets) => onMemberTargets(member.id, targets)}
               onChange={(next) =>
                 updateMembers(config.members.map((row) => (row.id === next.id ? next : row)))

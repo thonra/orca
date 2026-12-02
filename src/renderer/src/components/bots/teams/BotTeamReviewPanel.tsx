@@ -104,6 +104,25 @@ export function BotTeamReviewPanel({
                       group: placement('sidebar')
                     })}
                   </li>
+                  {member.assets?.skills?.map((skill) => (
+                    <li key={skill.name} className="break-words">
+                      {skill.kind === 'bundled'
+                        ? t('bots.teams.assetsReviewInstall', 'Install Skill · {{name}}', {
+                            name: skill.name
+                          })
+                        : t('bots.teams.assetsReviewLink', 'Link Skill · {{name}} · {{source}}', {
+                            name: skill.name,
+                            source: skill.source
+                          })}
+                    </li>
+                  ))}
+                  {member.assets?.starter?.map(({ path }) => (
+                    <li key={path} className="break-words">
+                      {t('bots.teams.assetsReviewStarter', 'Copy starter document · {{name}}', {
+                        name: path
+                      })}
+                    </li>
+                  ))}
                   {preferences?.routeWorkersByTaskWorkspace ? (
                     <li>{t('bots.teams.routeWorkers', 'Route workers by task workspace')}</li>
                   ) : null}

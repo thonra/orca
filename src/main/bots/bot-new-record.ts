@@ -16,11 +16,14 @@ import type { BotStore } from './bot-controller-store'
 import { botHomeFolder, writeBotHome } from './bot-home'
 import { makeBotsHome } from './bot-home-workspace'
 import type { BotTeamPreferences } from '../../shared/bots/bot-team-library'
+import type { BotTeamAssetDocument } from '../../shared/bots/bot-team-assets'
+import { writeTeamAssetFiles } from './bot-team-assets'
+import { linkBotOwnSkills } from './bot-own-skills'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
   Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
-> & { soul?: string; teamPreferences?: BotTeamPreferences }
+> & { soul?: string; teamPreferences?: BotTeamPreferences; teamFiles?: BotTeamAssetDocument[] }
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
 function importedFrom({
@@ -33,7 +36,7 @@ function importedFrom({
 export function newBotRecord(
   input: BotCreateParams,
   now: number,
-  { teamPreferences: preferences, ...origin }: Omit<BotOrigin, 'soul'>,
+  { teamPreferences: preferences, ...origin }: Omit<BotOrigin, 'soul' | 'teamFiles'>,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -93,7 +96,7 @@ export async function prepareNewBot(
   >,
   store: BotStore,
   input: BotCreateParams,
-  { soul, ...origin }: BotOrigin = {},
+  { soul, teamFiles, ...origin }: BotOrigin = {},
   assertCurrent?: () => void
 ): Promise<Bot> {
   const { filesystem } = deps
@@ -108,8 +111,18 @@ export async function prepareNewBot(
       templateBotFolderName(draft.name, botTemplate(origin.templateId), input.templateNameShown),
       draft.name,
       draft.agent,
-      (path, folder) =>
-        writeBotHome(filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, initialSoul),
+      async (path, folder) => {
+        await writeBotHome(
+          filesystem,
+          path,
+          { ...draft, folder, folderWorkspaceId: '' },
+          initialSoul
+        )
+        if (teamFiles?.length) {
+          await writeTeamAssetFiles(filesystem, path, teamFiles)
+          await linkBotOwnSkills(path)
+        }
+      },
       assertCurrent
     ))
   }

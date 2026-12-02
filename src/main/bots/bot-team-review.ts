@@ -20,6 +20,8 @@ import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { tidyUpSupported } from '../../shared/bot-types'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-library'
 import { assertBotTeamTarget } from './bot-team-target'
+import { resolveTeamAssetSkills, teamAssetText } from './bot-team-assets'
+import type { PersistedSmartBotSkill } from '../../shared/bots/bot-smart-skills'
 
 export function assertMemberProjectTargets(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
   for (const member of draft.members) {
@@ -60,7 +62,7 @@ export function botTeamPermissions(
 export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft
-): Promise<void> {
+): Promise<ReadonlyMap<string, PersistedSmartBotSkill[]>> {
   const custom = isCustomBotTeam(draft.preset)
   assertPortableTeamText(draft.name)
   if (draft.preset === 'custom' || draft.preset === 'custom-single') {
@@ -86,6 +88,8 @@ export async function validateBotTeamDraft(
           !member.tools ||
           member.permissionMode ||
           member.preferences ||
+          member.assets ||
+          member.installBundledSkills ||
           member.homeTarget ||
           member.sidebarTarget
       )
@@ -96,6 +100,7 @@ export async function validateBotTeamDraft(
   const { agents, unavailable } = await hostBotAgentChoices(runtime)
   const names = new Set<string>()
   const ids = new Set<string>()
+  const linkedSkills = new Map<string, PersistedSmartBotSkill[]>()
   for (const member of draft.members) {
     const name = member.name.toLowerCase()
     if (names.has(name) || ids.has(member.id)) {
@@ -131,6 +136,25 @@ export async function validateBotTeamDraft(
       )
     }
     if (custom) {
+      const assets = member.assets
+      if (assets) {
+        assertPortableTeamText(...teamAssetText(assets))
+        if (assets.skills?.length && member.tools === 'reply-only') {
+          throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
+        }
+        if (
+          assets.skills?.some((skill) => skill.kind === 'bundled') &&
+          !member.installBundledSkills
+        ) {
+          throw new InvalidArgumentError(
+            `Confirm the Skill installation for “${member.name}” before reviewing.`
+          )
+        }
+        linkedSkills.set(
+          member.id,
+          await resolveTeamAssetSkills(runtime, assets, member.agent, member.name)
+        )
+      }
       if (
         member.tools === 'ask' ||
         (member.tools === 'reply-only' &&
@@ -172,4 +196,5 @@ export async function validateBotTeamDraft(
       )
     }
   }
+  return linkedSkills
 }

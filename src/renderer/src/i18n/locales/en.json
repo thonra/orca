@@ -31692,7 +31692,24 @@
       "reviewMemory": "Memory upkeep · {{frequency}}",
       "customSafety": "Deployment creates the Bots without sending a message. New connections and automations require their own setup.",
       "hostAgentDefault": "Use an agent available at deployment.",
-      "libraryMenu": "Team presets…"
+      "libraryMenu": "Team presets…",
+      "assetsTitle": "Skills and starter documents",
+      "assetsUnsupported": "Skill selection requires a supported Agent with tools.",
+      "assetsBundled": "Included Skill files",
+      "assetsMissing": "Unavailable here. Replace or remove it to skip.",
+      "assetsRemove": "Remove {{name}}",
+      "assetsLinkSkill": "Link installed Skill",
+      "assetsChooseSkill": "Choose an installed Skill",
+      "assetsRefresh": "Refresh installed Skills",
+      "assetsSourceUnavailable": "The source files are unavailable. Reopen the snapshot to try again.",
+      "assetsCopySkill": "Include a source Bot Skill",
+      "assetsChooseSourceSkill": "Choose a source Skill",
+      "assetsCopyStarter": "Include a starter document",
+      "assetsChooseDocument": "Choose a source document",
+      "assetsApproveInstall": "Install the included Skills in this Bot’s home",
+      "assetsReviewInstall": "Install Skill · {{name}}",
+      "assetsReviewLink": "Link Skill · {{name}} · {{source}}",
+      "assetsReviewStarter": "Copy starter document · {{name}}"
     }
   },
   "plugins": {

@@ -8,6 +8,7 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { BOTS_TEAM_DEPLOYMENT_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { BotTeamDraftSchema } from '../../../../../shared/bots/bot-team-deployment'
+import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import { newBotAgent } from '../../../../../shared/bots/bot-agent-choices'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import {
@@ -51,6 +52,7 @@ type Team = {
   suggestionPreset?: BotTeamPresetId
   single?: boolean
   reason?: string
+  assetSources?: Record<string, BotTeamAssetSource>
 }
 
 export default function BotTeamDeploymentDialog({
@@ -78,11 +80,21 @@ export default function BotTeamDeploymentDialog({
   useEffect(() => {
     let active = true
     const request = initialGroupId
-      ? callBotRpc<BotTeamPresetConfig>(local, 'bots.teams.presets.snapshot', {
-          groupId: initialGroupId
-        }).then((config) => {
+      ? callBotRpc<{ config: BotTeamPresetConfig; revision: number }>(
+          local,
+          'bots.teams.presets.snapshotWithSources',
+          {
+            groupId: initialGroupId
+          }
+        ).then(({ config, revision }) => {
           if (active) {
-            setTeam({ mode: 'edit', config })
+            const assetSources = Object.fromEntries(
+              config.members.map((member, memberIndex) => [
+                member.id,
+                { groupId: initialGroupId, revision, memberIndex }
+              ])
+            )
+            setTeam({ mode: 'edit', config, assetSources })
           }
         })
       : callBotRpc<SavedBotTeamPreset[]>(local, 'bots.teams.presets.list').then((rows) => {
@@ -129,6 +141,7 @@ export default function BotTeamDeploymentDialog({
     return {
       ...member,
       agent: member.agent ?? defaultAgent,
+      installBundledSkills: choices?.installBundledSkills || undefined,
       homeTarget: target('home'),
       sidebarTarget: target('sidebar')
     }
@@ -147,6 +160,8 @@ export default function BotTeamDeploymentDialog({
     draft.data.members.every(
       (member) =>
         catalog.choices.includes(member.agent) &&
+        (!member.assets?.skills?.some((skill) => skill.kind === 'bundled') ||
+          member.installBundledSkills) &&
         (member.preferences?.home !== 'choose' || member.homeTarget) &&
         (member.preferences?.sidebar !== 'choose' || member.sidebarTarget)
     )
@@ -300,6 +315,7 @@ export default function BotTeamDeploymentDialog({
             ready={Boolean(defaultAgent)}
             destinations={destinations}
             memberTargets={memberTargets}
+            assetSources={team.assetSources}
             copyName={copyName}
             onProject={(next) => {
               setProject(next)
