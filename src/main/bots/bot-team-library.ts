@@ -1,0 +1,208 @@
+import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
+import { open, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  BotTeamPresetConfigSchema,
+  BOT_TEAM_SOUL_LIMIT,
+  SavedBotTeamPresetSchema,
+  type BotTeamPresetConfig,
+  type BotTeamPresetMember,
+  type SavedBotTeamPreset
+} from '../../shared/bots/bot-team-library'
+import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
+import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { botTidyUp } from '../../shared/bots/bot-tidy-up'
+import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
+import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
+import { soulDescription } from '../../shared/bot-soul'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import type { Bot } from '../../shared/bot-types'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
+import { InvalidArgumentError } from '../runtime/rpc/core'
+import { botHomeFolder, botsRootFolder } from './bot-home'
+import { runtimeBotGroups } from './bot-group-runtime'
+import { ownPath, within } from './sharing/bot-share-own-path'
+
+const libraryWrites = new Map<string, Promise<void>>()
+
+export function assertPortableTeamText(...fields: string[]): void {
+  if (
+    fields.some(
+      (field) =>
+        redactBotText(field).leftOut > 0 || scanBotText(field).some(({ kind }) => kind === 'secret')
+    )
+  ) {
+    throw new InvalidArgumentError('Remove credentials from the team configuration and try again.')
+  }
+}
+
+function loadLibrary(saved: unknown): SavedBotTeamPreset[] {
+  if (!Array.isArray(saved)) {
+    throw new Error('The saved team preset library could not be read.')
+  }
+  return saved.map((entry) => SavedBotTeamPresetSchema.parse(entry))
+}
+
+export function listBotTeamPresets(store: RuntimeStore): Promise<SavedBotTeamPreset[]> {
+  return runKeyedSerializedOperation(libraryWrites, 'library', async () =>
+    loadLibrary(store.getBotTeamPresets?.() ?? [])
+  )
+}
+
+export function changeBotTeamPreset(
+  store: RuntimeStore,
+  input: { id?: string; revision: string | null; config?: BotTeamPresetConfig }
+): Promise<SavedBotTeamPreset[]> {
+  return runKeyedSerializedOperation(libraryWrites, 'library', async () => {
+    if (!store.getBotTeamPresets || !store.saveBotTeamPresets || !store.flushPendingOrThrowAsync) {
+      throw new Error('This profile cannot save team presets.')
+    }
+    const previous = loadLibrary(store.getBotTeamPresets())
+    const current = previous.find(({ id }) => id === input.id)
+    if ((current?.revision ?? null) !== input.revision) {
+      throw new InvalidArgumentError(
+        'This preset changed in another window. Reopen it and try again.'
+      )
+    }
+    const next = previous.filter(({ id }) => id !== input.id)
+    if (input.config) {
+      assertPortableTeamText(input.config.name)
+      for (const member of input.config.members) {
+        assertPortableTeamText(
+          member.name,
+          member.purpose,
+          member.soul,
+          member.preferences?.lookAround?.focus ?? ''
+        )
+        if (
+          member.launch &&
+          JSON.stringify(member.launch) !== JSON.stringify(botLaunchFromChoices(member.launch))
+        ) {
+          throw new InvalidArgumentError(`Review the launch options for “${member.name}”.`)
+        }
+      }
+      next.push({ id: input.id ?? randomUUID(), revision: randomUUID(), config: input.config })
+    }
+    store.saveBotTeamPresets(next)
+    try {
+      await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
+    } catch (error) {
+      store.saveBotTeamPresets(previous)
+      throw error
+    }
+    return next
+  })
+}
+
+async function readSnapshotSoul(bot: Bot, root: string): Promise<string> {
+  const path = botHomeFolder(bot)
+  const real = await realpath(path)
+  if (real !== join(root, bot.folder) || !within(root, real)) {
+    throw new InvalidArgumentError('SOUL.md is outside the Bot home.')
+  }
+  const soulPath = await ownPath({ path, real }, 'SOUL.md')
+  if (!soulPath || soulPath === 'linked') {
+    throw new InvalidArgumentError('SOUL.md is missing or linked.')
+  }
+  const file = await open(
+    soulPath.own,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  )
+  try {
+    const stat = await file.stat()
+    const { size } = stat
+    if (size > BOT_TEAM_SOUL_LIMIT * 4 || !stat.isFile()) {
+      throw new InvalidArgumentError('SOUL.md is too large or is not a file.')
+    }
+    const buffer = Buffer.alloc(size + 1)
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, 0)
+    if (bytesRead !== size) {
+      throw new InvalidArgumentError('SOUL.md changed. Open a new snapshot.')
+    }
+    return buffer.toString('utf8', 0, bytesRead)
+  } finally {
+    await file.close()
+  }
+}
+
+async function snapshotMember(
+  bot: Bot,
+  root: string,
+  sidebarAssigned: boolean
+): Promise<BotTeamPresetMember> {
+  const source = await readSnapshotSoul(bot, root)
+  const text = source.replace(/\r\n/g, '\n').trim()
+  const purpose = soulDescription(text) ?? ''
+  const paragraphs = text.replace(/^# [^\n]+\n+/, '').split(/\n\s*\n/)
+  const first = paragraphs[0]?.replace(/\s*\n\s*/g, ' ')
+  const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
+  const { on, every, weekdaysOnly, focus } = botLookAround(bot)
+  assertPortableTeamText(bot.name, source, focus)
+  const tidyUp = botTidyUp(bot)
+  return {
+    id: randomUUID(),
+    name: bot.name,
+    purpose: usePurpose ? purpose : '',
+    soul: usePurpose ? paragraphs.slice(1).join('\n\n') : text.replace(/^# [^\n]+\n+/, ''),
+    agent: bot.agent,
+    launch: bot.launch && botLaunchFromChoices(bot.launch),
+    permissionMode: bot.permissionMode,
+    preferences: {
+      routeWorkersByTaskWorkspace: bot.routeWorkersByTaskWorkspace,
+      itemsStale: bot.itemsStale,
+      notifications: bot.notifications,
+      home: typeof bot.projectGroupScope === 'object' && bot.projectGroupScope ? 'choose' : 'none',
+      sidebar: sidebarAssigned ? 'choose' : 'none',
+      lookAround: { on: on && lookAroundSupported(bot.agent), every, weekdaysOnly, focus },
+      tidyUp: { on: tidyUp.on, every: tidyUp.every }
+    }
+  }
+}
+
+export async function snapshotBotGroup(
+  runtime: OrcaRuntimeService,
+  groupId: string
+): Promise<BotTeamPresetConfig> {
+  const groups = runtimeBotGroups(runtime).store
+  const group = groups.get(groupId)
+  if (group.remoteMembers?.length) {
+    throw new InvalidArgumentError(
+      `Open the member’s computer to read its full configuration: ${group.remoteMembers.map(({ name }) => name).join(', ')}.`
+    )
+  }
+  const bots = new Map(runtime.bots.list().map((bot) => [bot.id, bot]))
+  const assignments = runtime.requireStore().getUI?.().botProjectGroups?.assignments
+  const root = await realpath(botsRootFolder())
+  const members = await Promise.all(
+    group.members.map(async ({ botId }) => {
+      const bot = bots.get(botId)
+      if (!bot || bot.hostId !== LOCAL_EXECUTION_HOST_ID) {
+        throw new InvalidArgumentError(
+          `A member of “${group.name}” is unavailable. Check the group’s members and try again.`
+        )
+      }
+      try {
+        const member = await snapshotMember(
+          bot,
+          root,
+          Boolean(assignments?.[`${bot.hostId}\u0000${bot.id}`])
+        )
+        if (member.soul.length > BOT_TEAM_SOUL_LIMIT) {
+          throw new InvalidArgumentError('SOUL.md is too large.')
+        }
+        return member
+      } catch (error) {
+        throw new InvalidArgumentError(
+          `Could not read “${bot.name}”: ${error instanceof InvalidArgumentError ? error.message : 'Check its SOUL.md file.'}`
+        )
+      }
+    })
+  )
+  if (groups.get(groupId).revision !== group.revision) {
+    throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
+  }
+  return BotTeamPresetConfigSchema.parse({ name: group.name, members })
+}

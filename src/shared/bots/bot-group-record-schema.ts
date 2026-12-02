@@ -4,6 +4,8 @@ import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
+export const BOT_GROUP_MAX_MEMBERS = 32
+
 // Read back through readBotFailure, which drops a code this build doesn't know.
 export const StoredBotFailureSchema = lazyZodSchema(() =>
   z
@@ -109,7 +111,7 @@ export const BotGroupSchema = lazyZodSchema(() =>
     presetDeployment: z
       .object({
         fingerprint: z.string(),
-        botIds: z.array(z.string()).min(1).max(3)
+        botIds: z.array(z.string()).min(1).max(BOT_GROUP_MAX_MEMBERS)
       })
       .optional(),
     revision: z.number().int().positive(),

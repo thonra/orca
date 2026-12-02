@@ -14,6 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { LazyBotTeamDeploymentDialog } from './lazy-bot-dialogs'
 import { openBotShareLink } from './sharing/bot-share-receive-open'
 import { openBotTemplates } from './templates/bot-templates-open'
@@ -116,12 +117,14 @@ export function BotSidebarNewMenu({
             {t('bots.groups.newGroup', 'New group')}
           </span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
-          <span className={BOT_MENU_ROW}>
-            <LayoutTemplate className="size-3.5" />
-            {t('bots.teams.menu', 'Deploy preset team…')}
-          </span>
-        </DropdownMenuItem>
+        {!isPairedWebClientWindow() ? (
+          <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
+            <span className={BOT_MENU_ROW}>
+              <LayoutTemplate className="size-3.5" />
+              {t('bots.teams.libraryMenu', 'Team presets…')}
+            </span>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
       {teamOpen ? (
         <LazyBotTeamDeploymentDialog

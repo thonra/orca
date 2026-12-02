@@ -1,124 +1,128 @@
-import { ChevronDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Plus, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
+import { BOT_GROUP_MAX_MEMBERS } from '../../../../../shared/bots/bot-group-record-schema'
 import type {
-  BotTeamDraft,
-  BotTeamMemberDraft
-} from '../../../../../shared/bots/bot-team-deployment'
-import type { BotProjectGroupRef } from '../../../../../shared/bots/bot-project-groups'
-import type { BotTeamRole } from '../../../../../shared/bots/bot-team-presets'
-import { BotProjectGroupPicker } from '../BotProjectGroupPicker'
+  BotTeamPresetConfig,
+  BotTeamPresetMember
+} from '../../../../../shared/bots/bot-team-library'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
+import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamRoleFields } from './BotTeamRoleFields'
-
-export type Team = {
-  preset: BotTeamDraft['preset']
-  name: string
-  roles: readonly BotTeamRole[]
-  reason?: string
-}
+import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
 
 export function BotTeamEditPanel({
-  team,
-  project,
-  members,
+  config,
+  single,
+  reason,
   menu,
-  hostLabel,
-  pairedHost,
-  usableHost,
-  ready,
-  checking,
-  onName,
-  onProject,
-  onMember
+  destinations,
+  memberTargets,
+  onMemberTargets,
+  onChange
 }: {
-  team: Team
-  project: BotProjectGroupRef | null
-  members: readonly BotTeamMemberDraft[]
+  config: BotTeamPresetConfig
+  single?: boolean
+  reason?: string
   menu: BotAgentMenu
-  hostLabel: string
-  pairedHost: boolean
-  usableHost: boolean
-  ready: boolean
-  checking: boolean
-  onName: (name: string) => void
-  onProject: (project: BotProjectGroupRef) => void
-  onMember: (member: BotTeamMemberDraft) => void
+  destinations?: readonly BotProjectGroupOption[]
+  memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
+  onMemberTargets: (id: string, targets: BotTeamMemberTargets) => void
+  onChange: (config: BotTeamPresetConfig) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const updateMembers = (members: BotTeamPresetMember[]): void => onChange({ ...config, members })
+  const move = (index: number, other: number): void => {
+    const next = [...config.members]
+    ;[next[index], next[other]] = [next[other], next[index]]
+    updateMembers(next)
+  }
   return (
-    <div className="grid gap-4" inert={checking}>
-      {team.reason ? <p className="text-sm text-muted-foreground">{team.reason}</p> : null}
-      {team.preset !== 'single' ? (
+    <div className="grid gap-4">
+      {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
+      {!single ? (
         <div className="grid gap-1">
-          <Label htmlFor="bot-team-name">{t('bots.teams.groupName', 'Bot group name')}</Label>
+          <Label htmlFor="bot-team-name">{t('bots.teams.presetName', 'Team name')}</Label>
           <Input
             id="bot-team-name"
             maxLength={BOT_NAME_MAX_LENGTH}
-            value={team.name}
-            onChange={(event) => onName(event.target.value)}
+            value={config.name}
+            onChange={(event) => onChange({ ...config, name: event.target.value })}
           />
         </div>
       ) : null}
-      <div className="grid gap-1">
-        <Label>{t('bots.projectGroup.field', 'Project group')}</Label>
-        <BotProjectGroupPicker
-          required
-          value={project ?? 'default'}
-          onChange={(next) => {
-            if (typeof next === 'object') {
-              onProject(next)
-            }
-          }}
-        />
-        {team.preset !== 'single' ? (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'bots.teams.roomProjectScope',
-              'This group places the room in the Bots sidebar. Set each member’s Home Chat project group in that Bot’s settings.'
-            )}
-          </p>
-        ) : null}
-        {project ? (
-          <p className="text-xs text-muted-foreground">
-            {pairedHost
-              ? t(
-                  'bots.teams.pairedOwner',
-                  'Open Orca on {{computer}} to review and deploy this team.',
-                  { computer: hostLabel }
-                )
-              : usableHost
-                ? t('bots.teams.host', 'Runs on {{computer}}', { computer: hostLabel })
-                : t(
-                    'bots.teams.unsupportedHost',
-                    'This computer does not support preset team deployment. Choose a different project group.'
-                  )}
-          </p>
-        ) : null}
-        {project && usableHost && menu.model.state === 'settled' && !ready ? (
-          <p className="text-xs text-muted-foreground">
-            {t('bots.teams.noAgents', 'Set up an agent that supports Ask on this computer.')}
-          </p>
-        ) : null}
-      </div>
       <div className="grid gap-2">
-        {members.map((member, index) => (
+        {config.members.map((member, index) => (
           <details key={member.id} className="group rounded-md border">
             <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm font-medium break-words">
               <ChevronDown className="size-4 shrink-0 -rotate-90 group-open:rotate-0" aria-hidden />
-              {member.name || team.roles[index].name}
+              {member.name || t('bots.teams.unnamedMember', 'New Bot')}
             </summary>
             <BotTeamRoleFields
               member={member}
               menu={menu}
-              toolsLocked={team.roles[index].toolsLocked === true}
-              onChange={onMember}
+              destinations={destinations}
+              targets={memberTargets[member.id]}
+              onTargets={(targets) => onMemberTargets(member.id, targets)}
+              onChange={(next) =>
+                updateMembers(config.members.map((row) => (row.id === next.id ? next : row)))
+              }
             />
+            {!single ? (
+              <div className="flex flex-wrap gap-1 px-3 pb-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                >
+                  <ArrowUp />
+                  {t('bots.teams.moveUp', 'Move up')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={index === config.members.length - 1}
+                  onClick={() => move(index, index + 1)}
+                >
+                  <ArrowDown />
+                  {t('bots.teams.moveDown', 'Move down')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    updateMembers(config.members.filter((row) => row.id !== member.id))
+                  }
+                >
+                  <X />
+                  {t('bots.teams.removeMember', 'Remove Bot')}
+                </Button>
+              </div>
+            ) : null}
           </details>
         ))}
       </div>
+      {!single ? (
+        <Button
+          className="justify-self-start"
+          variant="outline"
+          disabled={config.members.length >= BOT_GROUP_MAX_MEMBERS}
+          onClick={() =>
+            updateMembers([
+              ...config.members,
+              { id: createNonSecureContextUuid(), name: '', purpose: '', soul: '' }
+            ])
+          }
+        >
+          <Plus />
+          {t('bots.teams.addMember', 'Add Bot')}
+        </Button>
+      ) : null}
     </div>
   )
 }

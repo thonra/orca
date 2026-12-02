@@ -8,6 +8,7 @@ import type { StoreRuntimeState } from '../store-runtime-state'
 import type { WriteSchedulingOperations } from '../profile-writing/write-scheduling'
 import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
+import type { SavedBotTeamPreset } from '../../../../shared/bots/bot-team-library'
 
 type BotRuntime = Pick<StoreRuntimeState, 'state'>
 
@@ -68,6 +69,16 @@ export class BotPersistence {
 
   constructor(runtime: BotRuntime, scheduling: WriteSchedulingOperations) {
     this[botPersistenceContext] = { runtime, scheduling, cached: null }
+  }
+
+  getBotTeamPresets(): readonly SavedBotTeamPreset[] {
+    return this[botPersistenceContext].runtime.state.botTeamPresets ?? []
+  }
+
+  saveBotTeamPresets(presets: SavedBotTeamPreset[]): void {
+    const { runtime, scheduling } = this[botPersistenceContext]
+    runtime.state.botTeamPresets = presets
+    scheduleSave(scheduling, ['botTeamPresets'])
   }
 
   getBots(): Bot[] {

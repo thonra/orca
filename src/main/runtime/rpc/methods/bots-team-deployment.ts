@@ -9,6 +9,16 @@ import {
   reviewBotTeam
 } from '../../../bots/bot-team-deployment'
 import { defineMethod, type RpcContext } from '../core'
+import {
+  BotTeamGroupSnapshotSchema,
+  RestoreBotTeamPresetSchema,
+  SaveBotTeamPresetSchema
+} from '../../../../shared/bots/bot-team-library'
+import {
+  changeBotTeamPreset,
+  listBotTeamPresets,
+  snapshotBotGroup
+} from '../../../bots/bot-team-library'
 
 function assertTeamOwner(context: RpcContext): void {
   if (
@@ -21,6 +31,43 @@ function assertTeamOwner(context: RpcContext): void {
 }
 
 export const BOT_TEAM_DEPLOYMENT_METHODS = [
+  defineMethod({
+    name: 'bots.teams.presets.list',
+    permission: 'workspace',
+    params: null,
+    handler: (_params, context) => {
+      assertTeamOwner(context)
+      return listBotTeamPresets(context.runtime.requireStore())
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.save',
+    permission: 'workspace',
+    params: SaveBotTeamPresetSchema,
+    handler: (preset, context) => {
+      assertTeamOwner(context)
+      return changeBotTeamPreset(context.runtime.requireStore(), preset)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.restore',
+    permission: 'workspace',
+    params: RestoreBotTeamPresetSchema,
+    handler: (preset, context) => {
+      assertTeamOwner(context)
+      return changeBotTeamPreset(context.runtime.requireStore(), preset)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.snapshot',
+    permission: 'workspace',
+    params: BotTeamGroupSnapshotSchema,
+    handler: ({ groupId }, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return snapshotBotGroup(context.runtime, groupId)
+    }
+  }),
   defineMethod({
     name: 'bots.teams.status',
     permission: 'workspace',

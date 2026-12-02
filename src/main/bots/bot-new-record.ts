@@ -15,11 +15,12 @@ import type { BotControllerDependencies } from './bot-controller'
 import type { BotStore } from './bot-controller-store'
 import { botHomeFolder, writeBotHome } from './bot-home'
 import { makeBotsHome } from './bot-home-workspace'
+import type { BotTeamPreferences } from '../../shared/bots/bot-team-library'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
   Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
-> & { soul?: string }
+> & { soul?: string; teamPreferences?: BotTeamPreferences }
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
 function importedFrom({
@@ -32,7 +33,7 @@ function importedFrom({
 export function newBotRecord(
   input: BotCreateParams,
   now: number,
-  origin: Omit<BotOrigin, 'soul'>,
+  { teamPreferences: preferences, ...origin }: Omit<BotOrigin, 'soul'>,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -49,7 +50,11 @@ export function newBotRecord(
     ...(input.projectGroupScope !== undefined
       ? { projectGroupScope: input.projectGroupScope }
       : {}),
-    notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+    notifications: preferences?.notifications ?? {
+      needsPermission: true,
+      taskComplete: true,
+      couldNotFinish: true
+    },
     members: [],
     slack: null,
     chatSessionId: null,
@@ -57,6 +62,21 @@ export function newBotRecord(
       ? { lookAround: { ...LOOK_AROUND_DEFAULTS, on: false }, tidyUp: { on: false } }
       : { firstRun: true }),
     ...origin,
+    ...(preferences?.routeWorkersByTaskWorkspace !== undefined
+      ? { routeWorkersByTaskWorkspace: preferences.routeWorkersByTaskWorkspace }
+      : {}),
+    ...(preferences?.itemsStale !== undefined ? { itemsStale: preferences.itemsStale } : {}),
+    ...(preferences?.lookAround
+      ? {
+          lookAround: {
+            ...preferences.lookAround,
+            ...(preferences.lookAround.on ? { since: now } : {})
+          }
+        }
+      : {}),
+    ...(preferences?.tidyUp
+      ? { tidyUp: { ...preferences.tidyUp, ...(preferences.tidyUp.on ? { since: now } : {}) } }
+      : {}),
     ...(input.importFrom ? { importedFrom: importedFrom(input.importFrom) } : {}),
     linear: null,
     github: null,

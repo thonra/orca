@@ -48,6 +48,7 @@ export function BotGroupRow({
   onToggle,
   onOpen,
   onManageMembers,
+  onSavePreset,
   onDelete,
   dragHandle = false
 }: {
@@ -61,6 +62,7 @@ export function BotGroupRow({
   onToggle: () => void
   onOpen: () => void
   onManageMembers: () => void
+  onSavePreset?: () => void
   onDelete: () => void
   dragHandle?: boolean
 }): React.JSX.Element {
@@ -144,10 +146,19 @@ export function BotGroupRow({
           />
         )}
         menuItems={
-          <ContextMenuItem onSelect={onManageMembers}>
-            <Users className="size-3.5" />
-            {t('bots.groups.manageMembersMenu', 'Manage members…')}
-          </ContextMenuItem>
+          <>
+            <ContextMenuItem onSelect={onManageMembers}>
+              <Users className="size-3.5" />
+              {t('bots.groups.manageMembersMenu', 'Manage members…')}
+            </ContextMenuItem>
+            {onSavePreset &&
+            group.hostId === LOCAL_EXECUTION_HOST_ID &&
+            !isPairedWebClientWindow() ? (
+              <ContextMenuItem onSelect={onSavePreset}>
+                {t('bots.teams.saveGroupPreset', 'Save as team preset…')}
+              </ContextMenuItem>
+            ) : null}
+          </>
         }
         menuFooter={
           <>

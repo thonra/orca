@@ -62,6 +62,7 @@ export const WSL_DRIVE_UNC_STATE_DISPOSITIONS = {
   chatUiLaunchTipAudience: 'keep',
   // A bot's home is an Orca-owned folder, never a converted project.
   bots: 'keep',
+  botTeamPresets: 'keep',
   botsNewerAgents: 'keep',
   botOrder: 'keep',
   botsPermissionDefaultMigrated: 'keep'
