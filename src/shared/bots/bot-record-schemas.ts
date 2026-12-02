@@ -4,7 +4,6 @@ import { BotImportedFromSchema } from './bot-import'
 import { BotSharedFromSchema } from './bot-shared-from'
 import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
 import { optionalConnectorAvatarUrl } from '../connector-message-asker'
-import type { NativeChatAgent } from '../agent-launch/permissions/agent-chat-permission-support'
 import { LOCAL_EXECUTION_HOST_ID } from '../execution-host/execution-host'
 import { BotLookAroundSchema } from './bot-look-around'
 import { BotLaunchSchema } from './bot-launch'
@@ -17,35 +16,9 @@ import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './b
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotProjectGroupScopeSchema } from './bot-project-group-scope'
 import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
+import { BOT_AGENTS } from './bot-native-agents'
 
-/** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */
-export const BOT_HELD_BACK_AGENTS = [] as const
-
-/** Bots run in a native chat; every native-chat agent but the held-back ones. */
-export const BOT_AGENTS = [
-  'claude',
-  'codex',
-  'antigravity',
-  'grok',
-  'opencode',
-  'omp',
-  'pi',
-  'cursor',
-  'hermes',
-  'copilot',
-  'opencode2',
-  'kimi',
-  'kiro',
-  'aug',
-  'goose',
-  'kilo',
-  'mimo-code',
-  'droid',
-  'qwen-code',
-  'cline',
-  'devin',
-  'codebuddy'
-] as const satisfies readonly Exclude<NativeChatAgent, (typeof BOT_HELD_BACK_AGENTS)[number]>[]
+export { BOT_AGENTS, BOT_HELD_BACK_AGENTS } from './bot-native-agents'
 
 /** A new bot's automatic agent, by priority: Antigravity is listed right after Codex for display only. */
 export const BOT_NEW_AGENT_PRIORITY: readonly BotAgent[] = BOT_AGENTS.flatMap((agent) =>
