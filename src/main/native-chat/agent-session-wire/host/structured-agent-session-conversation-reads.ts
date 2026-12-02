@@ -150,14 +150,27 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
     setUserConversationName,
     /** Skip on an async question card: saved on the chat, so every device and the status agree.
      *  Only moves forward: a device that has not loaded the newest question cannot bring it back. */
-    skipAsyncQuestions: async (sessionId: string, itemId: string) => {
+    skipAsyncQuestions: async (sessionId: string, itemId: string, openOnly = false) => {
       // Opening serializes on this chat too, so it runs before the write takes the slot.
       await context().conversation(sessionId)
       return context().serialize(sessionId, async () => {
         const { deps, sessions, publishStatus } = context()
-        const reads = sessions.get(sessionId)?.journal.reads
-        if (!reads) {
+        const journal = sessions.get(sessionId)?.journal
+        if (!journal) {
           return
+        }
+        const { reads } = journal
+        if (openOnly) {
+          const [status, queued] = await Promise.all([
+            reads.statusState(),
+            journal.queuedMessages.list()
+          ])
+          if (
+            status.summary.openAsyncQuestion?.itemId !== itemId ||
+            queued.some((card) => card.asyncQuestionItemId === itemId)
+          ) {
+            return
+          }
         }
         const saved = deps.store.getRecord(sessionId)?.asyncQuestionsSkippedThrough
         const [previous, next] = await Promise.all([

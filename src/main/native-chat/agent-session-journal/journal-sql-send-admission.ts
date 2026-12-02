@@ -24,6 +24,10 @@ import {
 } from './queued-messages/queued-message-published-bytes'
 import type { JournalWriterCommand } from './journal-writer-command'
 import type { JournalSendAdmissionResult } from './journal-send-admission'
+import {
+  journalSqlAsyncQuestionIsOpen,
+  journalSqlHasAsyncQuestionAnswer
+} from './journal-sql-status-async-questions'
 
 /** Replay, queue eligibility, byte budget and acceptance share this writer position. */
 export function applyJournalSqlSendAdmission(
@@ -145,6 +149,19 @@ export function applyJournalSqlSendAdmission(
       )
     })
   }
+  const question = operation.expectedAsyncQuestionItemId
+  if (
+    question &&
+    (eligibility.prompts.length > 0 ||
+      !journalSqlAsyncQuestionIsOpen(
+        eligibility.context,
+        question,
+        eligibility.record?.asyncQuestionsSkippedThrough
+      ) ||
+      journalSqlHasAsyncQuestionAnswer(eligibility.context, question))
+  ) {
+    return superseded()
+  }
   // A connector message's carried cards: read again here, so a Retry or edit since never sends twice.
   const carried = journalDomainCarriedCards(db, scope, input.body, savedAt)
   if (!carried) {
@@ -185,7 +202,7 @@ export function applyJournalSqlSendAdmission(
   ) {
     return superseded()
   }
-  if (queue) {
+  if (queue || question) {
     // Cards this message carries leave the queue with it; its own body already holds their text.
     const carriedIds = carried.map((row) => row.card.messageId)
     const queuedBytes = Number(
@@ -214,6 +231,7 @@ export function applyJournalSqlSendAdmission(
           body: input.body,
           options: input.options,
           deliveryMode: operation.deliveryMode,
+          ...(question ? { asyncQuestionItemId: question } : {}),
           unattended: !operation.fromPerson,
           ...(input.origin === 'client' ? { requireAttachments: true as const } : {})
         }

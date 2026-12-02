@@ -11,6 +11,42 @@ import { isDeliveredNativeChatUserMessage } from '../../../shared/native-chat/in
 import type { AgentSessionAwaitedQuestion } from '../../../shared/agent-session/agent-session-wire'
 import type { JournalSqlStatusContext } from './journal-sql-status-context'
 import type { JournalStatusPosition } from './journal-status-items'
+import {
+  SELECT_JOURNAL_DOMAIN_QUEUE_ROW,
+  readJournalDomainQueueRow
+} from './journal-domain-queue-rows'
+import { journalDomainSubmission } from './journal-domain-status-inputs'
+
+export function journalSqlAsyncQuestionIsOpen(
+  state: JournalSqlStatusContext,
+  itemId: string,
+  skippedThrough: string | undefined
+): boolean {
+  const floor = state.select({ kind: 'clear' })[Symbol.iterator]().next().value?.item.sequence ?? 0
+  return (
+    skippedThrough !== itemId && readJournalSqlOpenAsyncQuestion(state, floor)?.itemId === itemId
+  )
+}
+
+/** A queued answer reserves the occurrence through its dispatch, even before the provider echoes it. */
+export function journalSqlHasAsyncQuestionAnswer(
+  state: JournalSqlStatusContext,
+  itemId: string
+): boolean {
+  const { scope } = state
+  const rows = scope.db
+    .prepare(`${SELECT_JOURNAL_DOMAIN_QUEUE_ROW} WHERE session_id=? AND epoch=?
+      AND state IN ('waiting','returned','dispatched') AND json_extract(payload_json,'$.asyncQuestionItemId')=?`)
+    .all(...scope.prefix, itemId)
+  return rows.some((row) => {
+    const { card } = readJournalDomainQueueRow(scope.sessionId, row)
+    if (card.state !== 'dispatched') {
+      return true
+    }
+    const input = card.consumedAs && journalDomainSubmission(scope, card.consumedAs)
+    return input && ['pending', 'unknown'].includes(input.dispatchState)
+  })
+}
 
 /** The shared rule over only the rows it needs: question rows newest first from their index, and
  *  the person's messages after each, until one is open or a delivered message answers the rest.

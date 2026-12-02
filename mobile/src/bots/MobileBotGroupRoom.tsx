@@ -18,7 +18,7 @@ import {
 } from '../../../src/shared/bot-runtime-capabilities'
 import { MobileBotGroupItems } from './MobileBotGroupItems'
 import { MobileBotGroupRepliesSheet } from './MobileBotGroupRepliesSheet'
-import { MobileBotGroupApprovalDock } from './MobileBotGroupApprovalDock'
+import { MobileBotGroupRequests } from './MobileBotGroupRequests'
 import { botGroupReplyDraft } from '../../../src/shared/bots/bot-group-mentions'
 import { useMobileBotGroupComposer } from './use-mobile-bot-group-composer'
 import { MobileBotGroupDeleteConfirm } from './MobileBotGroupDeleteConfirm'
@@ -109,7 +109,7 @@ export function MobileBotGroupRoom({
       }),
     []
   )
-  const onError = useCallback((message: string) => setError(message), [])
+  const onError = useCallback((message: string | null) => setError(message), [])
   const {
     data,
     group: anyRoomGroup,
@@ -259,9 +259,10 @@ export function MobileBotGroupRoom({
             />
           ))}
         </MobileBotGroupTranscript>
-        {group ? (
-          <MobileBotGroupApprovalDock {...{ group, bots, sessions }} composer={dockComposer} />
-        ) : null}
+        <MobileBotGroupRequests
+          {...{ group, bots, sessions, client, threadId, connected, onError }}
+          composer={dockComposer}
+        />
         <MobileNativeChatInputLockStatus
           lockReason="disconnected"
           waitingText=""

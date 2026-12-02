@@ -116,20 +116,21 @@ export function useNativeChatAsyncQuestions({
     [contributors, sourceScope, hidden, queuedTexts]
   )
   const save = skip?.save
+  const itemId = newestShownAsyncQuestionRow(contributors, sourceScope, prompt)
   const dismiss = useCallback(() => {
     if (active.current !== owner) {
       return
     }
     const ids = prompt?.occurrenceIds ?? []
     dismissals.hideAsync(scopeKey, ids)
-    const newest = newestShownAsyncQuestionRow(contributors, sourceScope, prompt)
     // A Skip the host did not save shows its card again, as the status still waits on it.
-    if (save && newest) {
-      void save(newest).catch(() => dismissals.forgetAsync(scopeKey, ids))
+    if (save && itemId) {
+      void save(itemId).catch(() => dismissals.forgetAsync(scopeKey, ids))
     }
-  }, [owner, scopeKey, prompt, contributors, sourceScope, save])
+  }, [owner, scopeKey, prompt, itemId, save])
   return {
     prompt,
+    itemId,
     answerPending: scan?.answerPending === true,
     blocking: scan?.blocking ?? null,
     dismiss,

@@ -3,7 +3,7 @@ import { structuredAgentSessionHostKey } from '../../../runtime/native-chat/host
 import type { NativeChatStructuredViewProps } from '../native-chat-view-types'
 import type { useStructuredAgentSession } from '../session/structured/use-structured-agent-session'
 import { nativeChatAskDismissKey } from '../../../../../shared/native-chat/input/questions/native-chat-ask-dismiss-key'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import {
   KEPT_PROMPT_VIEWS,
   useNativeChatViewState
@@ -43,6 +43,8 @@ export function NativeChatStructuredAsyncQuestion({
   sourceScope,
   blocked = false,
   send,
+  sendAnswer,
+  label,
   sendFollowUp,
   queuedCards,
   submissions = NO_SUBMISSIONS
@@ -54,7 +56,9 @@ export function NativeChatStructuredAsyncQuestion({
   sourceScope: string
   blocked?: boolean
   session: Pick<NativeChatLiveSession, 'messages' | 'readPhase'>
-  send: NativeChatStructuredComposerTransport['send']
+  send?: NativeChatStructuredComposerTransport['send']
+  sendAnswer?: (text: string, itemId: string) => Promise<string | undefined>
+  label?: ReactNode
   sendFollowUp?: NativeChatStructuredComposerTransport['sendFollowUp']
   queuedCards?: readonly Pick<QueuedMessageCard, 'text'>[]
   submissions?: readonly AgentJournalSubmission[]
@@ -67,7 +71,7 @@ export function NativeChatStructuredAsyncQuestion({
     KEPT_PROMPT_VIEWS
   )
   const queuedTexts = useMemo(() => queuedCards?.map((card) => card.text), [queuedCards])
-  const { prompt, dismiss, ownerKey, answerPending } = useNativeChatAsyncQuestions({
+  const { prompt, itemId, dismiss, ownerKey, answerPending } = useNativeChatAsyncQuestions({
     paneKey,
     sourceKey,
     sourceScope,
@@ -100,7 +104,7 @@ export function NativeChatStructuredAsyncQuestion({
     return null
   }
   const promptKey = JSON.stringify([ownerKey, nativeChatAskDismissKey(prompt)])
-  return (
+  const card = (
     <NativeChatQuestionCard
       key={promptKey}
       prompt={prompt}
@@ -108,7 +112,19 @@ export function NativeChatStructuredAsyncQuestion({
       isSubmitting={answerPending || (operation?.promptKey === promptKey && operationPending)}
       onAnswer={(selections) => {
         const current: PromptAnswerOperation = { promptKey, inFlight: true }
-        const sent = send(formatAskAnswer(prompt, selections), [], {
+        const text = formatAskAnswer(prompt, selections)
+        if (sendAnswer && itemId) {
+          setOperation(current)
+          void sendAnswer(text, itemId).then(
+            (clientMessageId) =>
+              setOperation((active) =>
+                active === current ? { ...current, clientMessageId, inFlight: false } : active
+              ),
+            () => setOperation((active) => (active === current ? null : active))
+          )
+          return
+        }
+        const sent = send?.(text, [], {
           ...nativeChatAnswerSendIntent(sendFollowUp),
           callerKeepsText: true,
           onCreated: (id) => {
@@ -126,9 +142,17 @@ export function NativeChatStructuredAsyncQuestion({
       onCancel={dismiss}
     />
   )
+  return label ? (
+    <div className="flex min-h-0 shrink flex-col">
+      {label}
+      {card}
+    </div>
+  ) : (
+    card
+  )
 }
 
-function NativeChatHostAsyncQuestion({
+export function NativeChatHostAsyncQuestion({
   target,
   sessionId,
   ...props

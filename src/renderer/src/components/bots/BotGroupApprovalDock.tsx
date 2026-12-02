@@ -6,8 +6,17 @@ import { chatApprovalFromJournal } from '../../../../shared/native-chat/input/na
 import { agentSessionPromptQuestions } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import { useStructuredPromptResponseHold } from '../native-chat/prompts/use-structured-prompt-response-hold'
 import type { BotGroupSession } from './BotGroupSessionReader'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import { useBots } from '@/lib/bot-catalog'
+import { botTarget, callBotRpc } from '@/lib/bot-hosts'
+import { toast } from 'sonner'
+import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
+import { asyncQuestionSourceScope } from '../../../../shared/native-chat/input/native-chat-ask'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
+import { BOTS_GROUP_ASYNC_QUESTIONS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import { NativeChatHostAsyncQuestion } from '../native-chat/prompts/NativeChatStructuredAsyncQuestion'
+import { botErrorText } from './bot-presentation'
 import {
   Select,
   SelectContent,
@@ -18,10 +27,12 @@ import {
 
 export function BotGroupApprovalDock({
   group,
-  sessions
+  sessions,
+  threadId
 }: {
-  group: Pick<BotGroup, 'hostId' | 'members'>
+  group: Pick<BotGroup, 'id' | 'hostId' | 'members'>
   sessions: ReadonlyMap<string, BotGroupSession>
+  threadId?: string
 }): React.JSX.Element | null {
   const t = useTranslate()
   const bots = useBots()
@@ -33,8 +44,76 @@ export function BotGroupApprovalDock({
   const [selected, setSelected] = useState<string | null>(null)
   const member = waiting.find((member) => member.botId === selected) ?? waiting[0]
   const session = member && sessions.get(member.sessionId)
+  const target = botTarget(group)
+  const asyncSupported =
+    useStructuredAgentSessionHostCapabilityState(
+      target,
+      BOTS_GROUP_ASYNC_QUESTIONS_RUNTIME_CAPABILITY
+    ) === 'supported'
   if (!member || !session) {
-    return null
+    return asyncSupported ? (
+      <div className="scrollbar-sleek min-h-0 max-h-[50dvh] overflow-y-auto">
+        {members.map(({ botId, sessionId }) => {
+          const chat = sessions.get(sessionId)
+          if (!chat || !chat.readCurrent) {
+            return null
+          }
+          const bot = bots.find((bot) => bot.id === botId && bot.hostId === group.hostId)
+          if (!bot) {
+            return null
+          }
+          const source = {
+            kind: 'journal' as const,
+            agent: bot.agent,
+            sessionId,
+            epoch: chat.epoch
+          }
+          return (
+            <NativeChatHostAsyncQuestion
+              key={sessionId}
+              target={target}
+              sessionId={sessionId}
+              paneKey={chatPaneKey(sessionId)}
+              sourceKey={JSON.stringify([group.hostId, source])}
+              sourceScope={asyncQuestionSourceScope(source)}
+              session={{ messages: chat.messages, readPhase: 'ready' }}
+              submissions={chat.submissions}
+              queuedCards={chat.queuedMessages.cards}
+              label={
+                <div className="mx-auto w-full max-w-3xl shrink-0 px-4 text-xs text-chat-foreground-faint">
+                  {bot.name} {t('bots.groups.needsYou', '· Needs you')}
+                </div>
+              }
+              sendAnswer={async (text, itemId) => {
+                try {
+                  const { message } = await callBotRpc<{ message: BotGroupMessage | null }>(
+                    group,
+                    'bots.groups.answerAsyncQuestion',
+                    {
+                      groupId: group.id,
+                      threadId,
+                      sessionId,
+                      itemId,
+                      text,
+                      messageId: createNonSecureContextUuid()
+                    }
+                  )
+                  const turn = message?.turns[0]
+                  if (turn?.error) {
+                    toast.error(turn.error)
+                    return undefined
+                  }
+                  return turn?.operationId
+                } catch (error) {
+                  toast.error(botErrorText(error))
+                  return undefined
+                }
+              }}
+            />
+          )
+        })}
+      </div>
+    ) : null
   }
   return (
     <div
