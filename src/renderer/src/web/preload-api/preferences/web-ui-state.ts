@@ -23,11 +23,12 @@ import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { mergeWorkspaceCleanupUIState } from '../../../../../shared/workspace-cleanup/workspace-cleanup-ui-state'
 import { getDefaultUIState } from '../../../../../shared/orca-profiles/constants'
+import { normalizeBotProjectGroups } from '../../../../../shared/bots/bot-project-groups'
 import { pinnedBotUiState } from './paired-bot-ui-state'
 import { getStoredSettings } from './web-preferences-store'
 import { UI_STORAGE_KEY, readJson } from '../web-storage'
 
-export function mergeWebUIState(
+function mergeWebUIState(
   base: PersistedUIState,
   updates: Partial<PersistedUIState>
 ): PersistedUIState {
@@ -61,6 +62,20 @@ export function mergeWebUIState(
       safeUpdates.statusBarUsageFormat ?? base.statusBarUsageFormat
     )
   }
+}
+
+export function patchWebUIState(
+  current: PersistedUIState,
+  updates: Partial<PersistedUIState>
+): PersistedUIState {
+  const merged = mergeWebUIState(current, updates)
+  if (updates.botProjectGroups) {
+    merged.botProjectGroups = {
+      ...normalizeBotProjectGroups(current.botProjectGroups),
+      filter: normalizeBotProjectGroups({ filter: updates.botProjectGroups.filter }).filter
+    }
+  }
+  return merged
 }
 
 export function mergeHostWebUIState(
