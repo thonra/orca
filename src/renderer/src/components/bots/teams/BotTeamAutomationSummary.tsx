@@ -7,6 +7,8 @@ import {
 } from '../../../../../shared/bots/bot-team-automation-rules'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { eventLabel } from '../bot-automation-when'
+import { WebhookOnlyWhen, hasWebhookFilters } from '../webhooks/webhook-filter-text'
+import { BotTeamWebhookConditionNotice } from './BotTeamWebhookConditions'
 
 export function BotTeamAutomationSummary({
   rule,
@@ -23,7 +25,8 @@ export function BotTeamAutomationSummary({
       return kind
         ? [
             eventLabel(kind),
-            textContains &&
+            source !== 'webhook' &&
+              textContains &&
               t('bots.teams.automationEventMatch', 'Matches “{{text}}”', { text: textContains }),
             minutesBefore !== undefined &&
               t('bots.teams.automationEventOffset', '{{minutes}} min before', {
@@ -56,6 +59,25 @@ export function BotTeamAutomationSummary({
       <p className="text-xs text-muted-foreground">
         {[...details, rule.timezone].filter(Boolean).join(' · ')}
       </p>
+      {(rule.events ?? [])
+        .filter(({ source }) => source === 'webhook')
+        .map((event) => (
+          <div key={event.id} className="text-xs text-muted-foreground">
+            {hasWebhookFilters(event) ? (
+              <p>
+                <WebhookOnlyWhen filters={event} />
+              </p>
+            ) : null}
+            {event.subjectFrom ? (
+              <p>
+                {t('bots.teams.webhookSubjectFrom', 'Subject from {{path}}', {
+                  path: event.subjectFrom
+                })}
+              </p>
+            ) : null}
+            {event.requiresConditionSetup ? <BotTeamWebhookConditionNotice /> : null}
+          </div>
+        ))}
       <p className="text-xs text-muted-foreground">
         {[
           rule.runsIn === 'new'

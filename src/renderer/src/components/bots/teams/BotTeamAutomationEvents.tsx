@@ -20,6 +20,7 @@ import type { BotTeamAutomationRule } from '../../../../../shared/bots/bot-team-
 import { MAX_MINUTES_BEFORE } from '../../../../../shared/automation-google-triggers'
 import { eventLabel } from '../bot-automation-when'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { BotTeamWebhookConditions } from './BotTeamWebhookConditions'
 
 type RuleEvents = NonNullable<BotTeamAutomationRule['events']>
 const sources = ['slack', 'github', 'linear', 'webhook', 'gmail', 'calendar'] as const
@@ -142,6 +143,12 @@ export function BotTeamAutomationEvents({
                 />
               </div>
             )}
+            {entry.source === 'webhook' ? (
+              <BotTeamWebhookConditions
+                event={entry}
+                onChange={(next) => updateEvent(index, next)}
+              />
+            ) : null}
             <Button
               size="sm"
               variant="ghost"

@@ -4,6 +4,7 @@ import { automationEventKind, MAX_AUTOMATION_EVENT_TRIGGERS } from '../automatio
 import { MAX_MINUTES_BEFORE } from '../automation-google-triggers'
 import { isValidAutomationSchedule } from '../automations/scheduling/automation-schedule-parsing'
 import { BotAgentSetupSchema } from './bot-agent-setup'
+import { WEBHOOK_FILTER_LIMITS, WebhookWhereSchema } from '../connector-webhook-contract'
 
 export const BOT_TEAM_AUTOMATION_LIMIT = 32
 export const BOT_TEAM_AUTOMATION_RESULTS = [
@@ -21,7 +22,11 @@ const PortableEventSchema = lazyZodSchema(() =>
       source: z.enum(['slack', 'github', 'linear', 'webhook', 'gmail', 'calendar']),
       event: z.string().max(64),
       textContains: z.string().max(200).optional(),
-      minutesBefore: z.number().int().min(0).max(MAX_MINUTES_BEFORE).optional()
+      minutesBefore: z.number().int().min(0).max(MAX_MINUTES_BEFORE).optional(),
+      where: z.array(WebhookWhereSchema).max(WEBHOOK_FILTER_LIMITS.maxWhere).optional(),
+      subjectFrom: z.string().min(1).max(WEBHOOK_FILTER_LIMITS.maxPathLength).optional(),
+      subject: z.string().min(1).max(WEBHOOK_FILTER_LIMITS.maxValueLength).optional(),
+      requiresConditionSetup: z.literal(true).optional()
     })
     .refine(
       ({ source, event }) => automationEventKind(source, event) !== null,
@@ -34,6 +39,15 @@ const PortableEventSchema = lazyZodSchema(() =>
     .refine(
       ({ source, textContains }) => source !== 'calendar' || textContains === undefined,
       'Use a text filter with a text event.'
+    )
+    .refine(
+      ({ source, where, subjectFrom, subject, requiresConditionSetup }) =>
+        source === 'webhook' ||
+        (where === undefined &&
+          subjectFrom === undefined &&
+          subject === undefined &&
+          requiresConditionSetup === undefined),
+      'Use payload conditions with a webhook event.'
     )
 )
 
@@ -81,6 +95,7 @@ export const BotTeamAutomationRulesSchema = lazyZodSchema(() =>
 )
 
 export type BotTeamAutomationRule = z.infer<typeof BotTeamAutomationRuleSchema>
+export type BotTeamAutomationEvent = z.infer<typeof PortableEventSchema>
 
 export function teamAutomationNeedsBinding(rule: BotTeamAutomationRule): boolean {
   return Boolean(rule.events?.length) || (rule.results !== 'chat' && rule.results !== 'none')

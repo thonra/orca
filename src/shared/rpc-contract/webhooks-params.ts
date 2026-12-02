@@ -5,7 +5,7 @@ import {
   WEBHOOK_ADAPTERS,
   WEBHOOK_CALL_ID_PATTERN,
   WEBHOOK_HOOK_ID_PATTERN,
-  WEBHOOK_WHERE_OPS,
+  WebhookWhereSchema,
   type WebhookAdapterId,
   type WebhookCallState,
   type WebhookFilters
@@ -49,17 +49,7 @@ export const WebhookCheck = lazyZodSchema(() =>
     hookId: HookId,
     filters: z
       .object({
-        where: z
-          .array(
-            z
-              .object({
-                path: Filter,
-                op: z.enum(WEBHOOK_WHERE_OPS),
-                values: z.array(z.string()).optional()
-              })
-              .strict()
-          )
-          .optional(),
+        where: z.array(WebhookWhereSchema).optional(),
         textContains: Filter.optional(),
         pick: z.array(Filter).optional(),
         subjectFrom: Filter.optional(),

@@ -50,7 +50,17 @@ export function BotTeamAutomationDrafts({ bot }: { bot: Bot }): React.JSX.Elemen
                   'bots.teams.automationBindingChatDraft',
                   'Help me configure this automation for this Bot. Ask me to choose the actual event sources, accounts, and output destinations before creating it. Save it paused and wait for my confirmation before enabling it.'
                 )
-                void openBotHomeTab(bot, { draft: `${intro}\n\n${setupInstructions(rule)}` })
+                const conditions = rule.events?.some(
+                  ({ requiresConditionSetup }) => requiresConditionSetup
+                )
+                  ? t(
+                      'bots.teams.webhookConditionSetupInstructions',
+                      'Re-enter the omitted webhook conditions with me. Ask me to confirm the full set of conditions before creating the paused webhook.'
+                    )
+                  : null
+                void openBotHomeTab(bot, {
+                  draft: [intro, conditions, setupInstructions(rule)].filter(Boolean).join('\n\n')
+                })
               }}
             >
               {t('bots.teams.automationOpenBindingChat', 'Set up in Bot Home')}

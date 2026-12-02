@@ -2,7 +2,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AUTOMATION_EVENT_KINDS } from '../automation-event-triggers'
-import { WEBHOOK_WHERE_OPS } from '../connector-webhook-contract'
+import { WebhookWhereSchema } from '../connector-webhook-contract'
 import { requiredString } from './rpc-param-primitives'
 import { BotAgentSetupSchema } from '../bots/bot-agent-setup'
 
@@ -114,17 +114,7 @@ export const AutomationEventTriggers = lazyZodSchema(() => {
             source: z.literal('webhook'),
             event: z.enum(AUTOMATION_EVENT_KINDS.webhook),
             rev: z.number().int().nonnegative(),
-            where: z
-              .array(
-                z
-                  .object({
-                    path: FilterText,
-                    op: z.enum(WEBHOOK_WHERE_OPS),
-                    values: z.array(z.string()).optional()
-                  })
-                  .strict()
-              )
-              .optional(),
+            where: z.array(WebhookWhereSchema).optional(),
             textContains: FilterText.optional(),
             pick: z.array(FilterText).optional(),
             subjectFrom: FilterText.optional(),

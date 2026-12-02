@@ -14,6 +14,7 @@ import { withoutIgnoredRruleParts } from '../../shared/automations/scheduling/au
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { portableWebhookConditions, snapshotWebhookConditions } from './bot-team-webhook-conditions'
 
 export function assertPortableTeamAutomations(
   members: readonly Pick<BotTeamMemberDraft, 'id' | 'name' | 'tools'>[],
@@ -45,6 +46,13 @@ export function assertPortableTeamAutomations(
       rule.prompt,
       ...(rule.events ?? []).map(({ textContains }) => textContains ?? '')
     )
+    if (
+      rule.events?.some((event) => event.source === 'webhook' && !portableWebhookConditions(event))
+    ) {
+      throw new InvalidArgumentError(
+        'Use valid, portable webhook payload conditions and re-enter account or credential filters when setting up the webhook.'
+      )
+    }
     assertPortableTeamLaunch(rule.agentSetup?.launch)
     seen.add(rule.id)
   }
@@ -74,12 +82,16 @@ export function snapshotTeamAutomations(
         id: randomUUID(),
         source: rule.source,
         event: rule.event,
-        textContains:
-          rule.source === 'gmail'
-            ? rule.subjectContains
-            : 'textContains' in rule
-              ? rule.textContains
-              : undefined,
+        ...(rule.source === 'webhook'
+          ? snapshotWebhookConditions(rule)
+          : {
+              textContains:
+                rule.source === 'gmail'
+                  ? rule.subjectContains
+                  : 'textContains' in rule
+                    ? rule.textContains
+                    : undefined
+            }),
         ...(rule.source === 'calendar' ? { minutesBefore: rule.minutesBefore } : {})
       })),
       runsIn: bot.runsIn,
