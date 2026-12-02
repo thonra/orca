@@ -151,7 +151,14 @@ export function diffPersistedUIWriteFields(
 ): Partial<PersistedUIWriteBaseline> {
   const changed = {} as Record<string, unknown>
   for (const field of PERSISTED_UI_WRITE_BASELINE_FIELDS) {
-    if (!writeFieldEqual(field, current[field], baseline[field])) {
+    const equal =
+      field === 'botProjectGroups'
+        ? persistedUIValuesEqual(
+            current.botProjectGroups?.filter,
+            baseline.botProjectGroups?.filter
+          )
+        : writeFieldEqual(field, current[field], baseline[field])
+    if (!equal) {
       changed[field] = current[field]
     }
   }

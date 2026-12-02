@@ -1,7 +1,8 @@
 // The agent and launch a bot automation's new conversations start on, and how a save compares them.
 import * as z from 'zod'
 import type { AutomationBotTarget } from '../automation-bot-target'
-import { BOT_AGENTS, type Bot } from '../bot-types'
+import type { Bot } from '../bot-types'
+import { BOT_AGENTS } from './bot-native-agents'
 import { BotLaunchSchema } from './bot-launch'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 

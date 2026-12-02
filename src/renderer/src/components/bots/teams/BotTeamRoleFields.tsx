@@ -8,6 +8,7 @@ import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/
 import { agentChatPermissionModes } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../../../../shared/bots/bot-proposal'
+import type { BotTeamAssetSource } from '../../../../../shared/bots/bot-team-assets'
 import {
   BOT_TEAM_SOUL_LIMIT,
   type BotTeamPresetMember
@@ -17,6 +18,7 @@ import { BotAgentLaunchPicker } from '../BotAgentLaunchPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamMemberPreferences, type BotTeamMemberTargets } from './BotTeamMemberPreferences'
+import { BotTeamMemberAssets } from './BotTeamMemberAssets'
 import { BotTeamConnectionFields } from './BotTeamConnectionFields'
 
 export function BotTeamRoleFields({
@@ -24,6 +26,9 @@ export function BotTeamRoleFields({
   menu,
   destinations,
   targets,
+  assetSource,
+  mcpChoices,
+  onMcpReviewed,
   onTargets,
   onChange
 }: {
@@ -31,6 +36,9 @@ export function BotTeamRoleFields({
   menu: BotAgentMenu
   destinations?: readonly BotProjectGroupOption[]
   targets?: BotTeamMemberTargets
+  assetSource?: BotTeamAssetSource
+  mcpChoices?: readonly string[]
+  onMcpReviewed: () => void
   onTargets: (targets: BotTeamMemberTargets) => void
   onChange: (member: BotTeamPresetMember) => void
 }): React.JSX.Element {
@@ -128,9 +136,26 @@ export function BotTeamRoleFields({
         onTargets={onTargets}
         onChange={(preferences) => onChange({ ...member, preferences })}
       />
+      <BotTeamMemberAssets
+        agent={agent}
+        replyOnly={replyOnly}
+        assets={member.assets}
+        source={assetSource}
+        deploying={destinations !== undefined}
+        install={targets?.installBundledSkills === true}
+        onInstall={(installBundledSkills) => onTargets({ ...targets, installBundledSkills })}
+        onChange={(assets) => {
+          if (targets?.installBundledSkills) {
+            onTargets({ ...targets, installBundledSkills: false })
+          }
+          onChange({ ...member, assets })
+        }}
+      />
       {!replyOnly ? (
         <BotTeamConnectionFields
           value={member.connections}
+          mcpChoices={mcpChoices}
+          onMcpReviewed={onMcpReviewed}
           onChange={(connections) => onChange({ ...member, connections })}
         />
       ) : null}

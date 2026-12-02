@@ -16,7 +16,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
-import { openBotGroup } from '@/lib/bot-group-catalog'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { Bot } from '../../../../shared/bot-types'
@@ -36,21 +35,23 @@ import {
   BOT_GROUP_NAME_MAX_LENGTH,
   botGroupMissing,
   botGroupNameSuggestion,
-  botGroupPickOrder,
-  botGroupUnchanged
+  botGroupPickOrder
 } from '../../../../shared/bots/bot-group-pick'
 import { useBotGroupDelete } from './use-bot-group-delete'
-import { toast } from 'sonner'
+import { useBotGroupProjectPlacement } from './use-bot-group-project-placement'
+import { openCreatedGroup } from './open-created-bot-group'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 
 export function BotGroupMembersDialog({
-  group,
+  group: currentGroup,
   onClose
 }: {
   group?: BotGroup
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  // A draft uses the revision it opened on, even if the room refreshes while editing.
+  const [group] = useState(currentGroup)
   const listedBots = useBots()
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
@@ -85,19 +86,30 @@ export function BotGroupMembersDialog({
   const order = botGroupPickOrder(savedKeys, selected)
   const picked = order.flatMap((key) => allBots.find((bot) => botRefKey(bot) === key) ?? [])
   const pickHosts = new Set(picked.map((bot) => bot.hostId))
+  const spans = pickHosts.size > 1 || (group?.remoteMembers?.length ?? 0) > 0
+  const hostId =
+    group?.hostId ??
+    (spans ? LOCAL_EXECUTION_HOST_ID : picked[0]?.hostId) ??
+    LOCAL_EXECUTION_HOST_ID
+  const project = useBotGroupProjectPlacement(hostId, saving, group)
   // Bots on several computers make a room here, which needs one of this computer's own.
   const hostedHere = group ? group.hostId === LOCAL_EXECUTION_HOST_ID : pickHosts.size > 1
   const needsLocal =
     canMix && hostedHere && order.length > 0 && !pickHosts.has(LOCAL_EXECUTION_HOST_ID)
   const suggestion = name ? null : suggestGroupName(picked.map((bot) => bot.name))
-  const missing = needsLocal
-    ? group
-      ? t('bots.groups.needsLocalBot', 'This group needs at least one bot on this computer.')
-      : t('bots.groups.pickLocalBot', 'Pick a bot on this computer')
-    : missingText(botGroupMissing(order.length, name, group !== undefined))
-  // Editing saves only a real change: a new name, or other members or order.
-  const unchanged =
-    group !== undefined && botGroupUnchanged({ name: group.name, botIds: savedKeys }, name, order)
+  const rosterChanged =
+    order.length !== savedKeys.length || order.some((key, index) => key !== savedKeys[index])
+  const nameChanged = name.trim() !== group?.name
+  const missing =
+    project.error ??
+    (needsLocal
+      ? group
+        ? t('bots.groups.needsLocalBot', 'This group needs at least one bot on this computer.')
+        : t('bots.groups.pickLocalBot', 'Pick a bot on this computer')
+      : project.placement && !rosterChanged && group && !nameChanged
+        ? null
+        : missingText(botGroupMissing(order.length, name, group !== undefined)))
+  const unchanged = group !== undefined && !nameChanged && !rosterChanged && !project.placement
   const shownBots = filterByName(allBots, query, (bot) => bot.name)
   // Keep the controls from moving mid-click after the user has interacted with search.
   const showFilter = allBots.length > FILTER_FROM || (!group && (query !== '' || filterUsed))
@@ -139,25 +151,28 @@ export function BotGroupMembersDialog({
       return
     }
     setSaving(true)
+    setError(null)
     try {
-      // A group whose bots share a computer lives there; one spanning computers lives here.
-      const spans = pickHosts.size > 1 || (group?.remoteMembers?.length ?? 0) > 0
-      const host = group ?? (spans ? { hostId: LOCAL_EXECUTION_HOST_ID } : picked[0])
-      const local = picked.filter((bot) => bot.hostId === host.hostId)
+      const local = picked.filter((bot) => bot.hostId === hostId)
       const remoteBots =
-        canMix && host.hostId === LOCAL_EXECUTION_HOST_ID
+        canMix && hostId === LOCAL_EXECUTION_HOST_ID
           ? remoteRoster(order, allBots, group)
           : undefined
       const roster = {
-        name: name.trim(),
         botIds: local.map((bot) => bot.id),
         // Sent only where a room spans computers, so a same-computer room's call is as before.
         ...(spans && remoteBots ? { remoteBots } : {})
       }
       const { group: saved } = await callBotGroupRpc<{ group: BotGroup }>(
-        host,
+        { hostId },
         group ? 'bots.groups.update' : 'bots.groups.create',
-        group ? { groupId: group.id, revision: group.revision, ...roster } : roster
+        {
+          ...(group && { groupId: group.id, revision: group.revision }),
+          ...(nameChanged && { name: name.trim() }),
+          ...((!group || rosterChanged) && roster),
+          ...(project.placement && { projectGroup: project.placement })
+        },
+        { expectedEnvironmentRuntimeId: project.placement?.runtimeId }
       )
       await refreshBotGroups()
       onClose()
@@ -251,6 +266,7 @@ export function BotGroupMembersDialog({
             />
           </div>
           <BotNameSuggestion suggestion={suggestion} onTake={setName} compact={!group} />
+          {project.field}
         </div>
         {/* Size the picker in the dialog grid so a wrapped error still leaves room to scroll it. */}
         <div className={group ? undefined : 'contents'}>
@@ -357,28 +373,6 @@ export function BotGroupMembersDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** Opens a group just made. It exists now, so a failed open is a toast with Retry: pressing
- *  Create again would make a second group. */
-function openCreatedGroup(group: BotGroup): void {
-  void openBotGroup(group).catch((error: unknown) =>
-    toast.error(
-      translate('bots.groups.createdNotOpened', 'Created “{{name}}”, but couldn’t open it.', {
-        name: group.name
-      }),
-      {
-        id: `bot-group-open:${group.id}`,
-        description: botErrorText(error),
-        // Time to read which computer and reach Retry.
-        duration: 10000,
-        action: {
-          label: translate('bots.groups.retryOpen', 'Retry'),
-          onClick: () => openCreatedGroup(group)
-        }
-      }
-    )
   )
 }
 

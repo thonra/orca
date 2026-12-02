@@ -23,6 +23,7 @@ import {
 } from './bot-automation-card'
 import type { BotNeedsYouAsks } from './BotNeedsYouSection'
 import { BotUpcomingSection } from './BotUpcomingSection'
+import { BotTeamAutomationDrafts } from './teams/BotTeamAutomationDrafts'
 import { BotTeamConnectionSetup } from './teams/BotTeamConnectionSetup'
 import { useBotForWorkspace, useBotGroupForWorkspace } from './bot-workspace'
 import { BotGroupItemsPanel } from './BotGroupItemsPanel'
@@ -254,6 +255,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           hasConnectorNeed={hasConnectorNeed}
           now={clock}
         />
+        <BotTeamAutomationDrafts bot={bot} />
         {activity.upNext ? (
           <BotUpNextSection key={bot.id} bot={bot} upNext={activity.upNext} />
         ) : null}

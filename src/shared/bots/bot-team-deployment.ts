@@ -9,6 +9,9 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
 import { BotTeamPresetMemberSchema } from './bot-team-library'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
+import type { BotTeamSkillLinkReview } from './bot-team-assets'
+import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
+import type { LOCAL_EXECUTION_HOST_ID } from '../execution-host/execution-host'
 
 export const BotTeamPresetChoice = lazyZodSchema(() => z.enum([...BOT_TEAM_PRESET_IDS, 'single']))
 
@@ -17,6 +20,7 @@ const BotTeamMemberDraftSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS),
     launch: BotLaunchSchema.optional(),
     tools: z.enum(['ask', 'reply-only']).optional(),
+    installBundledSkills: z.boolean().optional(),
     homeTarget: BotTeamTargetSchema.optional(),
     sidebarTarget: BotTeamTargetSchema.optional()
   })
@@ -27,6 +31,7 @@ export const BotTeamDraftSchema = lazyZodSchema(() =>
     projectGroupId: z.string().min(1).max(128),
     preset: z.union([BotTeamPresetChoice, z.enum(['custom', 'custom-single'])]),
     builtInPreset: z.enum(BOT_TEAM_PRESET_IDS).optional(),
+    automations: BotTeamAutomationRulesSchema.optional(),
     name: BotNameSchema,
     members: z.array(BotTeamMemberDraftSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
   })
@@ -35,13 +40,19 @@ export const BotTeamDraftSchema = lazyZodSchema(() =>
 const reviewKey = () => z.string().regex(/^[0-9a-f]{64}$/)
 
 export const BotTeamDeploySchema = lazyZodSchema(() =>
-  z.strictObject({ id: z.uuid(), reviewKey: reviewKey(), draft: BotTeamDraftSchema })
+  z.strictObject({
+    id: z.uuid(),
+    reviewKey: reviewKey(),
+    draft: BotTeamDraftSchema,
+    approvedOutsideSkills: z.array(z.string().min(1).max(2_048)).max(64).optional()
+  })
 )
 export const BotTeamDeploymentIdSchema = lazyZodSchema(() => z.strictObject({ id: z.uuid() }))
 
 export type BotTeamDraft = z.infer<typeof BotTeamDraftSchema>
 export type BotTeamMemberDraft = z.infer<typeof BotTeamMemberDraftSchema>
 export type BotTeamDeploy = z.infer<typeof BotTeamDeploySchema>
+export type BotTeamDeploymentRef = { hostId: typeof LOCAL_EXECUTION_HOST_ID; deploymentId: string }
 export type BotTeamDeployment = {
   group: BotGroup | null
   bots: Bot[]
@@ -53,6 +64,7 @@ export type BotTeamReview = {
   target: BotTeamTarget
   draft: BotTeamDraft
   permissions?: Record<string, string>
+  skillLinks?: BotTeamSkillLinkReview[]
 }
 
 export function isSingleBotDeployment(preset: BotTeamDraft['preset']): boolean {

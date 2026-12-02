@@ -1,4 +1,5 @@
 // @protected-copy scope=file
+import type { BotTeamSnapshotSource } from './use-bot-team-library'
 import { useEffect, useRef } from 'react'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { BotProjectGroupPicker } from '../BotProjectGroupPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamEditPanel } from './BotTeamEditPanel'
+import { BotTeamAutomationRules } from './BotTeamAutomationRules'
 import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
 
 export function BotTeamDialogEditor({
@@ -26,6 +28,8 @@ export function BotTeamDialogEditor({
   ready,
   destinations,
   memberTargets,
+  snapshotSources,
+  onMcpReviewed,
   copyName,
   onProject,
   onCopyName,
@@ -44,6 +48,8 @@ export function BotTeamDialogEditor({
   ready: boolean
   destinations: readonly BotProjectGroupOption[]
   memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
+  snapshotSources?: Readonly<Record<string, BotTeamSnapshotSource>>
+  onMcpReviewed: (id: string) => void
   copyName: string | null
   onProject: (project: BotProjectGroupRef) => void
   onCopyName: (name: string) => void
@@ -88,9 +94,12 @@ export function BotTeamDialogEditor({
         menu={menu}
         destinations={deploying ? destinations : undefined}
         memberTargets={memberTargets}
+        snapshotSources={snapshotSources}
+        onMcpReviewed={onMcpReviewed}
         onMemberTargets={onMemberTargets}
         onChange={onChange}
       />
+      <BotTeamAutomationRules config={config} menu={menu} onChange={onChange} />
       {copyName !== null ? (
         <div className="grid gap-1">
           <Label htmlFor="bot-team-copy-name">{t('bots.teams.copyName', 'New preset name')}</Label>

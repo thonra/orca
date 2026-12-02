@@ -7964,6 +7964,7 @@
       "tidyUpTooManyFiled": "上次整理一次归档了超过 {{max}} 行，因此没有任何变化",
       "tidyUpChanged": "上次整理期间 MEMORY.md 发生了变化，因此没有任何变化",
       "tidyUpNotApplied": "上次整理的更改无法保存，因此没有任何变化",
+      "profileSaveNeedsRestart": "Orca 无法确认档案是否已保存。请先在运行该 Bot 的宿主上重启 Orca，再保存更改。",
       "toolGone": "这个机器人已经没有那个工具了",
       "toolDetailsInvalid": "工具信息无效。请检查名称、URL 或可执行文件以及各项值",
       "toolDestinationChanged": "凭据的目标地址已更改。请重新输入已保存的值，或删除对应的行",

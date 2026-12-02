@@ -55,6 +55,18 @@ export const groupSend = bindDeferredRpcOperation(
     read: rpcResultVariant('group-sent', z.object({ message: BotGroupMessageSchema }))
   })
 )
+export const groupAnswerAsyncQuestion = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'bot-groups.answer-async-question',
+    method: 'bots.groups.answerAsyncQuestion',
+    acceptance: 'require-result-or-throw-message',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant(
+      'group-answered',
+      z.object({ message: BotGroupMessageSchema.nullable() })
+    )
+  })
+)
 export const groupStop = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'bot-groups.stop',

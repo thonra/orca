@@ -9,8 +9,17 @@ import type { WriteSchedulingOperations } from '../profile-writing/write-schedul
 import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
 import type { SavedBotTeamPreset } from '../../../../shared/bots/bot-team-library'
+import type { BotTeamDeploymentRef } from '../../../../shared/bots/bot-team-deployment'
+import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 
-type BotRuntime = Pick<StoreRuntimeState, 'state'>
+type BotRuntime = Pick<
+  StoreRuntimeState,
+  | 'fatalMutationError'
+  | 'lastDurableWriteGeneration'
+  | 'runDurableMutation'
+  | 'state'
+  | 'writeGeneration'
+>
 
 /** The profile domains a bot write changes. */
 const BOT_SAVE_DOMAINS = [
@@ -62,17 +71,38 @@ type BotPersistenceContext = {
   runtime: BotRuntime
   scheduling: WriteSchedulingOperations
   cached: CachedBots | null
+  pendingPresetBots: Map<string, number>
+}
+
+function pendingPresetBirths({ runtime, pendingPresetBots }: BotPersistenceContext) {
+  for (const [id, generation] of pendingPresetBots) {
+    if (generation <= runtime.lastDurableWriteGeneration) {
+      pendingPresetBots.delete(id)
+    }
+  }
+  return pendingPresetBots
 }
 
 export class BotPersistence {
   readonly [botPersistenceContext]: BotPersistenceContext
 
   constructor(runtime: BotRuntime, scheduling: WriteSchedulingOperations) {
-    this[botPersistenceContext] = { runtime, scheduling, cached: null }
+    this[botPersistenceContext] = {
+      runtime,
+      scheduling,
+      cached: null,
+      pendingPresetBots: new Map()
+    }
   }
 
   getBotTeamPresets(): readonly SavedBotTeamPreset[] {
     return this[botPersistenceContext].runtime.state.botTeamPresets ?? []
+  }
+
+  assertBotProfileWritable(): void {
+    if (this[botPersistenceContext].runtime.fatalMutationError) {
+      throw new BotFailureError('profileSaveNeedsRestart')
+    }
   }
 
   saveBotTeamPresets(presets: SavedBotTeamPreset[]): void {
@@ -123,6 +153,49 @@ export class BotPersistence {
     return ordered
   }
 
+  getDurablePresetTeamBots(): Bot[] {
+    const pendingPresetBots = pendingPresetBirths(this[botPersistenceContext])
+    return this.getBots().filter((bot) => bot.presetTeam && !pendingPresetBots.has(bot.id))
+  }
+
+  private pendingTeamMembers(deployment: BotTeamDeploymentRef): Bot[] {
+    const context = this[botPersistenceContext]
+    const pending = pendingPresetBirths(context)
+    return pending.size
+      ? this.getBots().filter(
+          (bot) =>
+            bot.hostId === deployment.hostId &&
+            bot.presetTeam?.deploymentId === deployment.deploymentId &&
+            pending.has(bot.id)
+        )
+      : []
+  }
+
+  async assertPresetTeamRevision(deployment: BotTeamDeploymentRef): Promise<void> {
+    if (this.pendingTeamMembers(deployment).length > 0) {
+      await this[botPersistenceContext].runtime.runDurableMutation(
+        () => ({ value: undefined, persist: false }),
+        { verifyRevision: true }
+      )
+    }
+  }
+
+  async discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<boolean> {
+    if (this.pendingTeamMembers(deployment).length === 0) {
+      return false
+    }
+    return this[botPersistenceContext].runtime.runDurableMutation(
+      () => {
+        const members = this.pendingTeamMembers(deployment)
+        for (const bot of members) {
+          this.removeBot(bot)
+        }
+        return { value: members.length > 0, persist: false }
+      },
+      { verifyRevision: true }
+    )
+  }
+
   private setBots(bots: Bot[]): void {
     const context = this[botPersistenceContext]
     const { state } = context.runtime
@@ -168,25 +241,28 @@ export class BotPersistence {
   /** Replaces by id in place, or appends: the cloud's older hello takes the first bots in this order. */
   saveBot(bot: Bot): void {
     revokeAgentSessionPublicationFences([JSON.stringify(['bot', bot.id])])
-    const { runtime, scheduling } = this[botPersistenceContext]
+    const context = this[botPersistenceContext]
+    const { runtime, scheduling } = context
     const bots = this.getBots()
-    this.setBots(
-      bots.some((entry) => entry.id === bot.id)
-        ? bots.map((entry) => (entry.id === bot.id ? bot : entry))
-        : [...bots, bot]
-    )
+    const exists = bots.some((entry) => entry.id === bot.id)
+    if (!exists && bot.presetTeam) {
+      // scheduleSave gives this new row the next generation, which a recovery view must see committed.
+      pendingPresetBirths(context).set(bot.id, runtime.writeGeneration + 1)
+    }
+    this.setBots(exists ? bots.map((entry) => (entry.id === bot.id ? bot : entry)) : [...bots, bot])
     runtime.state.botsPermissionDefaultMigrated = true
     scheduleSave(scheduling, BOT_SAVE_DOMAINS)
   }
 
   removeBot(bot: Pick<Bot, 'id' | 'hostId'>): boolean {
-    const { scheduling } = this[botPersistenceContext]
+    const { scheduling, pendingPresetBots } = this[botPersistenceContext]
     const bots = this.getBots()
     const remaining = bots.filter((entry) => entry.id !== bot.id || entry.hostId !== bot.hostId)
     if (remaining.length === bots.length) {
       return false
     }
     revokeAgentSessionPublicationFences([JSON.stringify(['bot', bot.id])])
+    pendingPresetBots.delete(bot.id)
     this.setBots(remaining)
     scheduleSave(scheduling, BOT_SAVE_DOMAINS)
     return true

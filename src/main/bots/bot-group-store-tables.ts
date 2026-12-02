@@ -1,5 +1,6 @@
 import type Database from '../sqlite/sync-database'
 import type { BotGroup } from '../../shared/bots/bot-group'
+import { BotGroupSchema } from '../../shared/bots/bot-group-schema'
 
 // The group store's tables, and what keeps their records whole across builds.
 
@@ -11,19 +12,33 @@ import type { BotGroup } from '../../shared/bots/bot-group'
  */
 const KEPT_FIELDS = [
   ['bot_groups', 'remoteMembers'],
-  ['bot_groups', 'projectGroupId'],
   ['bot_groups', 'presetDeployment'],
   ['bot_group_messages', 'images'],
   ['bot_group_messages', 'remoteAsks']
 ] as const
 
-function keepFieldTrigger(table: string, field: string): string {
+function keepFieldTrigger(table: string, field: string, unlessCleared?: string): string {
   const path = `'$.${field}'`
-  return `CREATE TRIGGER IF NOT EXISTS ${table}_keep_${field} AFTER UPDATE OF record ON ${table}
+  const name = `${table}_keep_${field}${unlessCleared ? '_unless_cleared' : ''}`
+  return `CREATE TRIGGER IF NOT EXISTS ${name} AFTER UPDATE OF record ON ${table}
     WHEN json_type(NEW.record, ${path}) IS NULL AND json_type(OLD.record, ${path}) IS NOT NULL
+    ${unlessCleared ? `AND json_type(NEW.record, '$.${unlessCleared}') IS NULL` : ''}
     BEGIN
       UPDATE ${table} SET record = json_set(record, ${path}, OLD.record -> ${path}) WHERE rowid = NEW.rowid;
     END;`
+}
+
+export function serializeBotGroupRecord(group: BotGroup): string {
+  // The rollback triggers distinguish intentional clears from fields an older writer omits.
+  return JSON.stringify({
+    ...group,
+    remoteMembers: group.remoteMembers ?? [],
+    projectGroupCleared: group.projectGroupId === undefined ? true : undefined
+  })
+}
+
+export function parseBotGroupRecord(record: string): BotGroup {
+  return withoutClearedRoster(BotGroupSchema.parse(JSON.parse(record)))
 }
 
 /** `put` stores no remote members as an empty list; it reads as none. */
@@ -97,7 +112,10 @@ export function createBotGroupTables(db: Database): boolean {
     -- The post each remote question went with, so its answer's mail finds it without reading rooms.
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks (request_id TEXT PRIMARY KEY, message_id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS bot_group_remote_asks_message ON bot_group_remote_asks(message_id);
-    CREATE TABLE IF NOT EXISTS bot_group_remote_asks_scanned (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL);`)
+    CREATE TABLE IF NOT EXISTS bot_group_remote_asks_scanned (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL);
+    -- The old trigger only understood a write by a build that dropped the field.
+    ${keepFieldTrigger('bot_groups', 'projectGroupId', 'projectGroupCleared')}
+    DROP TRIGGER IF EXISTS bot_groups_keep_projectGroupId;`)
   for (const [table, field] of KEPT_FIELDS) {
     db.exec(keepFieldTrigger(table, field))
   }

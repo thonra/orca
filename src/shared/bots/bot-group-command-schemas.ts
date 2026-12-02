@@ -8,17 +8,23 @@ import {
   BotGroupReplyMode
 } from './bot-group-schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { BotTeamTargetSchema } from './bot-team-target'
 
 const GroupId = lazyZodSchema(() => z.object({ groupId: z.string().min(1) }))
 /** A room in the group: one of its threads, or the original room when absent. */
 const Room = lazyZodSchema(() => GroupId.extend({ threadId: z.string().min(1).optional() }))
 const Revision = lazyZodSchema(() => GroupId.extend({ revision: z.number().int().positive() }))
+const ProjectPlacement = lazyZodSchema(() =>
+  z.object({ runtimeId: z.string().min(1), target: BotTeamTargetSchema.nullable() })
+)
+export type BotGroupProjectPlacement = z.infer<typeof ProjectPlacement>
 
 export const BotGroupCreate = lazyZodSchema(() =>
   z.object({
     name: BotNameSchema,
     botIds: z.array(z.string().min(1)).min(1).max(BOT_GROUP_MAX_MEMBERS),
-    remoteBots: RemoteBots.optional()
+    remoteBots: RemoteBots.optional(),
+    projectGroup: ProjectPlacement.optional()
   })
 )
 
@@ -34,7 +40,8 @@ export const BotGroupUpdate = lazyZodSchema(() =>
     botIds: z.array(z.string().min(1)).min(1).max(BOT_GROUP_MAX_MEMBERS).optional(),
     /** The whole remote roster when present; absent keeps it. */
     remoteBots: RemoteBots.optional(),
-    replyMode: BotGroupReplyMode.optional()
+    replyMode: BotGroupReplyMode.optional(),
+    projectGroup: ProjectPlacement.optional()
   })
 )
 
@@ -59,6 +66,15 @@ export const BotGroupSend = lazyZodSchema(() =>
 
 export const BotGroupStop = lazyZodSchema(() =>
   Room.extend({ botId: z.string().min(1).optional() })
+)
+
+export const BotGroupAnswerAsyncQuestion = lazyZodSchema(() =>
+  Room.extend({
+    sessionId: z.string().min(1).max(512),
+    itemId: z.string().min(1).max(4096),
+    messageId: z.string().uuid(),
+    text: z.string().trim().min(1).max(100_000)
+  })
 )
 
 export const BotGroupNewThread = lazyZodSchema(() => GroupId.extend({}))

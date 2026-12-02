@@ -17,6 +17,7 @@ import {
   orderBotsBySavedOrder
 } from '../../../../shared/bots/bot-lookup-index'
 import { withBotAutomationAgents } from '../../../bots/bot-automation-agent-sync'
+import { sanitizeStoredTeamWebhookConditions } from '../../../bots/bot-team-webhook-conditions'
 import {
   normalizeSshRemotePtyLease,
   normalizeSshTarget
@@ -66,6 +67,13 @@ export function normalizeLoadedProfileState(
   // Saved Gemini CLI bots load as Antigravity bots; save once so the switch is on disk.
   if (savedBots.some((bot) => migrateRetiredBotAgent(bot) !== bot)) {
     markNeedsSave()
+  }
+  for (const bot of normalizedBots ?? []) {
+    const drafts = sanitizeStoredTeamWebhookConditions(bot.presetAutomationDrafts)
+    if (drafts !== bot.presetAutomationDrafts) {
+      bot.presetAutomationDrafts = drafts
+      markNeedsSave()
+    }
   }
   const allBots =
     normalizedBots && parsedBotOrder

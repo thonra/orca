@@ -7,14 +7,14 @@ import {
   BOT_TEAM_SOUL_LIMIT,
   SavedBotTeamPresetSchema,
   type BotTeamPresetConfig,
+  type BotTeamGroupSnapshot,
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
-import { botLaunchFromChoices, type BotLaunch } from '../../shared/bots/bot-launch'
+import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
 import { builtInBotTeamPreset, requiresReplyOnlyTeamRole } from '../../shared/bots/bot-team-presets'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
 import { soulDescription } from '../../shared/bot-soul'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
@@ -26,26 +26,16 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
-import { snapshotTeamConnections } from './bot-team-connection-source'
+import { teamAssetText } from './bot-team-assets'
+import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
+import {
+  snapshotTeamConnections,
+  type BotTeamConnectionSnapshot
+} from './bot-team-connection-source'
 
 const libraryWrites = new Map<string, Promise<void>>()
-
-export function assertPortableTeamText(...fields: string[]): void {
-  if (
-    fields.some(
-      (field) =>
-        redactBotText(field).leftOut > 0 || scanBotText(field).some(({ kind }) => kind === 'secret')
-    )
-  ) {
-    throw new InvalidArgumentError('Remove credentials from the team configuration and try again.')
-  }
-}
-
-export function assertPortableTeamLaunch(launch?: BotLaunch): void {
-  if (launch) {
-    assertPortableTeamText(launch.model ?? '', ...Object.entries(launch.options ?? {}).flat())
-  }
-}
 
 function retainBuiltInRolePolicy(
   id: string | undefined,
@@ -73,7 +63,12 @@ function loadLibrary(saved: unknown): SavedBotTeamPreset[] {
   }
   return saved.map((entry) => {
     const row = SavedBotTeamPresetSchema.parse(entry)
-    return { ...row, config: retainBuiltInRolePolicy(row.id, row.config) }
+    const config = retainBuiltInRolePolicy(row.id, row.config)
+    const automations = sanitizeStoredTeamWebhookConditions(config.automations)
+    return {
+      ...row,
+      config: automations === config.automations ? config : { ...config, automations }
+    }
   })
 }
 
@@ -91,7 +86,8 @@ export function changeBotTeamPreset(
     if (!store.getBotTeamPresets || !store.saveBotTeamPresets || !store.flushPendingOrThrowAsync) {
       throw new Error('This profile cannot save team presets.')
     }
-    const previous = loadLibrary(store.getBotTeamPresets())
+    const stored = store.getBotTeamPresets()
+    const previous = loadLibrary(stored)
     const current = previous.find(({ id }) => id === input.id)
     if ((current?.revision ?? null) !== input.revision) {
       throw new InvalidArgumentError(
@@ -100,8 +96,9 @@ export function changeBotTeamPreset(
     }
     const next = previous.filter(({ id }) => id !== input.id)
     if (input.config) {
-      assertPortableTeamText(input.config.name)
       const config = retainBuiltInRolePolicy(input.id, input.config)
+      assertPortableTeamText(config.name)
+      assertPortableTeamAutomations(config.members, config.automations)
       for (const member of config.members) {
         assertPortableTeamText(
           member.name,
@@ -114,6 +111,12 @@ export function changeBotTeamPreset(
           throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)
         }
         assertPortableTeamLaunch(member.launch)
+        if (member.assets) {
+          assertPortableTeamText(...teamAssetText(member.assets))
+          if (member.tools === 'reply-only' && member.assets.skills?.length) {
+            throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
+          }
+        }
         if (
           member.launch &&
           JSON.stringify(member.launch) !== JSON.stringify(botLaunchFromChoices(member.launch))
@@ -131,7 +134,7 @@ export function changeBotTeamPreset(
     try {
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
     } catch (error) {
-      store.saveBotTeamPresets(previous)
+      store.saveBotTeamPresets([...stored])
       throw error
     }
     return next
@@ -173,10 +176,11 @@ async function snapshotMember(
   bot: Bot,
   root: string,
   sidebarAssigned: boolean
-): Promise<BotTeamPresetMember> {
-  const [source, connections] = await Promise.all([
+): Promise<{ member: BotTeamPresetMember; mcpChoices?: string[] }> {
+  const emptyConnections: BotTeamConnectionSnapshot = {}
+  const [source, { requirements: connections, mcpChoices }] = await Promise.all([
     readSnapshotSoul(bot, root),
-    bot.presetTeam?.tools === 'reply-only' ? undefined : snapshotTeamConnections(bot, root)
+    bot.presetTeam?.tools === 'reply-only' ? emptyConnections : snapshotTeamConnections(bot, root)
   ])
   const text = source.replace(/\r\n/g, '\n').trim()
   const purpose = soulDescription(text) ?? ''
@@ -188,7 +192,7 @@ async function snapshotMember(
   const launch = bot.launch && botLaunchFromChoices(bot.launch)
   assertPortableTeamLaunch(launch)
   const tidyUp = botTidyUp(bot)
-  return {
+  const member: BotTeamPresetMember = {
     id: randomUUID(),
     name: bot.name,
     purpose: usePurpose ? purpose : '',
@@ -208,12 +212,13 @@ async function snapshotMember(
       tidyUp: { on: false, every: tidyUp.every }
     }
   }
+  return { member, mcpChoices }
 }
 
-export async function snapshotBotGroup(
+export async function snapshotBotGroupWithSources(
   runtime: OrcaRuntimeService,
   groupId: string
-): Promise<BotTeamPresetConfig> {
+): Promise<BotTeamGroupSnapshot> {
   const groups = runtimeBotGroups(runtime).store
   const group = groups.get(groupId)
   if (group.remoteMembers?.length) {
@@ -224,7 +229,7 @@ export async function snapshotBotGroup(
   const bots = new Map(runtime.bots.list().map((bot) => [bot.id, bot]))
   const assignments = runtime.requireStore().getUI?.().botProjectGroups?.assignments
   const root = await realpath(botsRootFolder())
-  const members = await Promise.all(
+  const snapshots = await Promise.all(
     group.members.map(async ({ botId }) => {
       const bot = bots.get(botId)
       if (!bot || bot.hostId !== LOCAL_EXECUTION_HOST_ID) {
@@ -233,15 +238,15 @@ export async function snapshotBotGroup(
         )
       }
       try {
-        const member = await snapshotMember(
+        const snapshot = await snapshotMember(
           bot,
           root,
           Boolean(assignments?.[`${bot.hostId}\u0000${bot.id}`])
         )
-        if (member.soul.length > BOT_TEAM_SOUL_LIMIT) {
+        if (snapshot.member.soul.length > BOT_TEAM_SOUL_LIMIT) {
           throw new InvalidArgumentError('SOUL.md is too large.')
         }
-        return member
+        return snapshot
       } catch (error) {
         throw new InvalidArgumentError(
           `Could not read “${bot.name}”: ${error instanceof InvalidArgumentError ? error.message : 'Check its SOUL.md file.'}`
@@ -252,5 +257,37 @@ export async function snapshotBotGroup(
   if (groups.get(groupId).revision !== group.revision) {
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
-  return BotTeamPresetConfigSchema.parse({ name: group.name, members })
+  const members = snapshots.map(({ member }) => member)
+  const choices = snapshots.flatMap(({ member, mcpChoices }) =>
+    mcpChoices ? [[member.id, mcpChoices] as const] : []
+  )
+  const roleByBotId = new Map(group.members.map(({ botId }, index) => [botId, members[index].id]))
+  const automations = snapshotTeamAutomations(
+    runtime.requireStore().listAutomationsForScope?.({}).automations ?? [],
+    roleByBotId
+  )
+  for (const [botId, roleId] of roleByBotId) {
+    const drafts = sanitizeStoredTeamWebhookConditions(bots.get(botId)?.presetAutomationDrafts)
+    for (const rule of drafts ?? []) {
+      automations.push({ ...rule, id: randomUUID(), roleId })
+    }
+  }
+  assertPortableTeamAutomations(members, automations)
+  return {
+    config: BotTeamPresetConfigSchema.parse({
+      name: group.name,
+      members,
+      ...(automations.length ? { automations } : {})
+    }),
+    revision: group.revision,
+    ...(choices.length ? { mcpChoices: Object.fromEntries(choices) } : {})
+  }
+}
+
+export async function snapshotBotGroup(
+  runtime: OrcaRuntimeService,
+  groupId: string
+): Promise<BotTeamPresetConfig & Pick<BotTeamGroupSnapshot, 'mcpChoices'>> {
+  const { config, mcpChoices } = await snapshotBotGroupWithSources(runtime, groupId)
+  return mcpChoices ? { ...config, mcpChoices } : config
 }

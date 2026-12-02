@@ -3,6 +3,8 @@ import { BOT_TOOL_NAME_PATTERN } from '../bot-tools'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_PACKAGE_CONNECTORS } from './bot-connector-kinds'
 
+export const BOT_TEAM_MCP_REQUIREMENT_LIMIT = 32
+
 export const BotTeamConnectionRequirementsSchema = lazyZodSchema(() =>
   z
     .strictObject({
@@ -10,7 +12,10 @@ export const BotTeamConnectionRequirementsSchema = lazyZodSchema(() =>
         .array(z.enum(BOT_PACKAGE_CONNECTORS))
         .max(BOT_PACKAGE_CONNECTORS.length)
         .optional(),
-      tools: z.array(z.string().regex(BOT_TOOL_NAME_PATTERN)).max(32).optional(),
+      tools: z
+        .array(z.string().regex(BOT_TOOL_NAME_PATTERN))
+        .max(BOT_TEAM_MCP_REQUIREMENT_LIMIT)
+        .optional(),
       reviewHostTools: z.literal(true).optional(),
       access: z.enum(['owner', 'choose-people']).optional(),
       slackReplies: z.enum(['orca', 'mirror']).optional()

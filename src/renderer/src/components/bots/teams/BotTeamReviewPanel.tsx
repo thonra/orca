@@ -11,14 +11,21 @@ import { isAgentChatPermissionMode } from '../../../../../shared/agent-launch/pe
 import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
 import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around-every-label'
 import type { BotTeamDestination } from './bot-team-recovery'
+import { BotTeamReviewedSkillLink } from './BotTeamReviewedSkillLink'
+import { BotTeamAutomationSummary } from './BotTeamAutomationSummary'
 import { BotTeamConnectionSummary } from './BotTeamConnectionSummary'
 
 export function BotTeamReviewPanel({
   review,
-  destination
+  destination,
+  skillConsent
 }: {
   review: BotTeamReview
   destination: BotTeamDestination
+  skillConsent: {
+    approvedOutsideSkills: readonly string[]
+    approveOutsideSkill: (id: string, approved: boolean) => void
+  }
 }): React.JSX.Element {
   const t = useTranslate()
   const custom = isCustomBotTeam(review.draft.preset)
@@ -105,6 +112,30 @@ export function BotTeamReviewPanel({
                       group: placement('sidebar')
                     })}
                   </li>
+                  {member.assets?.skills
+                    ?.filter(({ kind }) => kind === 'bundled')
+                    .map(({ name }) => (
+                      <li key={name} className="break-words">
+                        {t('bots.teams.assetsReviewInstall', 'Install Skill · {{name}}', { name })}
+                      </li>
+                    ))}
+                  {review.skillLinks
+                    ?.filter(({ roleId }) => roleId === member.id)
+                    .map((link) => (
+                      <BotTeamReviewedSkillLink
+                        key={link.id}
+                        link={link}
+                        checked={skillConsent.approvedOutsideSkills.includes(link.id)}
+                        onChange={skillConsent.approveOutsideSkill}
+                      />
+                    ))}
+                  {member.assets?.starter?.map(({ path }) => (
+                    <li key={path} className="break-words">
+                      {t('bots.teams.assetsReviewStarter', 'Copy starter document · {{name}}', {
+                        name: path
+                      })}
+                    </li>
+                  ))}
                   {preferences?.routeWorkersByTaskWorkspace ? (
                     <li>{t('bots.teams.routeWorkers', 'Route workers by task workspace')}</li>
                   ) : null}
@@ -152,6 +183,21 @@ export function BotTeamReviewPanel({
           )
         })}
       </ul>
+      {review.draft.automations?.length ? (
+        <section className="grid gap-2">
+          <h3 className="text-sm font-semibold">
+            {t('bots.teams.automationRules', 'Automation rules')}
+          </h3>
+          {review.draft.automations.map((rule) => (
+            <div key={rule.id} className="rounded-md border p-3">
+              <BotTeamAutomationSummary
+                rule={rule}
+                memberName={review.draft.members.find(({ id }) => id === rule.roleId)?.name}
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         {custom
           ? t(

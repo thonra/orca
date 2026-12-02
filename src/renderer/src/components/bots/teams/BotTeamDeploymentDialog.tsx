@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -41,6 +41,7 @@ import { useBotTeamSmartDraft } from './use-bot-team-smart-draft'
 import { BotTeamReviewPanel } from './BotTeamReviewPanel'
 import { BotTeamRecoveryNotice } from './BotTeamRecoveryNotice'
 import { useBotTeamDeployment } from './use-bot-team-deployment'
+import { useBotTeamLibrary, type BotTeamSnapshotSource } from './use-bot-team-library'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
 type Team = {
@@ -51,6 +52,7 @@ type Team = {
   suggestionPreset?: BotTeamPresetId
   single?: boolean
   reason?: string
+  snapshotSources?: Record<string, BotTeamSnapshotSource>
 }
 
 export default function BotTeamDeploymentDialog({
@@ -66,8 +68,6 @@ export default function BotTeamDeploymentDialog({
   const [project, setProject] = useState<BotProjectGroupRef | null>(initialProject ?? null)
   const [team, setTeam] = useState<Team | null>(null)
   const [memberTargets, setMemberTargets] = useState<Record<string, BotTeamMemberTargets>>({})
-  const [library, setLibrary] = useState<SavedBotTeamPreset[] | null>(null)
-  const [loadAttempt, setLoadAttempt] = useState(0)
   const [copyName, setCopyName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'smart' | 'review' | 'deploy' | 'save' | null>(null)
@@ -75,30 +75,11 @@ export default function BotTeamDeploymentDialog({
   const { approval, review, recovery, prepare, deploy, clearReview, clearRecovery } =
     useBotTeamDeployment({ allowRecovery: !initialGroupId, onClose, setBusy, setError })
   const smart = useBotTeamSmartDraft()
-  useEffect(() => {
-    let active = true
-    const request = initialGroupId
-      ? callBotRpc<BotTeamPresetConfig>(local, 'bots.teams.presets.snapshot', {
-          groupId: initialGroupId
-        }).then((config) => {
-          if (active) {
-            setTeam({ mode: 'edit', config })
-          }
-        })
-      : callBotRpc<SavedBotTeamPreset[]>(local, 'bots.teams.presets.list').then((rows) => {
-          if (active) {
-            setLibrary(rows)
-          }
-        })
-    void request.catch((cause: unknown) => {
-      if (active) {
-        setError(cause instanceof Error ? cause.message : String(cause))
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [initialGroupId, loadAttempt])
+  const { library, setLibrary, reloadLibrary } = useBotTeamLibrary(
+    initialGroupId,
+    setTeam,
+    setError
+  )
 
   const selectedHost = recovery?.hostId ?? project?.hostId ?? LOCAL_EXECUTION_HOST_ID
   const { options, fallbackHostLabel } = useBotProjectGroupOptions(selectedHost)
@@ -108,15 +89,13 @@ export default function BotTeamDeploymentDialog({
   const hostSupported = useBotHostHas(hostId, BOTS_TEAM_DEPLOYMENT_RUNTIME_CAPABILITY)
   const usableHost = host?.kind === 'local' && hostSupported
   const hostLabel = fallbackHostLabel ?? selectedHost
-  const catalog = useBotAgentMenu(
-    LOCAL_EXECUTION_HOST_ID,
-    Boolean(team && !review),
-    undefined,
-    true
-  )
+  const catalog = useBotAgentMenu(local.hostId, Boolean(team && !review), undefined, true)
   const defaultAgent = newBotAgent(catalog.choices, catalog.defaultAgent)
   const existingBots = useHostBots(LOCAL_EXECUTION_HOST_ID)
   const destinations = options.filter((option) => option.value.hostId === LOCAL_EXECUTION_HOST_ID)
+  const needsMcpChoice = team?.config.members.some(({ id }) =>
+    Boolean(team.snapshotSources?.[id]?.mcpChoices)
+  )
   const members = (team?.config.members ?? []).map((member) => {
     const choices = memberTargets[member.id]
     const target = (field: 'home' | 'sidebar') => {
@@ -129,6 +108,7 @@ export default function BotTeamDeploymentDialog({
     return {
       ...member,
       agent: member.agent ?? defaultAgent,
+      installBundledSkills: choices?.installBundledSkills || undefined,
       homeTarget: target('home'),
       sidebarTarget: target('sidebar')
     }
@@ -136,6 +116,7 @@ export default function BotTeamDeploymentDialog({
   const draft = BotTeamDraftSchema.safeParse({
     preset: team?.single ? 'custom-single' : 'custom',
     builtInPreset: team?.suggestionPreset ?? builtInBotTeamPreset(team?.id),
+    automations: team?.config.automations,
     name: team?.single ? members[0]?.name : team?.config.name,
     projectGroupId: project?.id,
     members
@@ -147,6 +128,8 @@ export default function BotTeamDeploymentDialog({
     draft.data.members.every(
       (member) =>
         catalog.choices.includes(member.agent) &&
+        (!member.assets?.skills?.some((skill) => skill.kind === 'bundled') ||
+          member.installBundledSkills) &&
         (member.preferences?.home !== 'choose' || member.homeTarget) &&
         (member.preferences?.sidebar !== 'choose' || member.sidebarTarget)
     )
@@ -205,7 +188,7 @@ export default function BotTeamDeploymentDialog({
   }
 
   const savePreset = async (asCopy: boolean): Promise<void> => {
-    if (!team || pending.current) {
+    if (!team || pending.current || needsMcpChoice) {
       return
     }
     const parsed = BotTeamPresetConfigSchema.safeParse({
@@ -213,7 +196,11 @@ export default function BotTeamDeploymentDialog({
       name: asCopy ? copyName : team.config.name
     })
     if (!parsed.success) {
-      setError(t('bots.teams.invalidPreset', 'Enter a team name and a distinct name for each Bot.'))
+      setError(
+        parsed.error.issues.some((issue) => issue.path[0] === 'automations')
+          ? t('bots.teams.invalidAutomationRules', 'Review the automation rules before saving.')
+          : t('bots.teams.invalidPreset', 'Enter a team name and a distinct name for each Bot.')
+      )
       return
     }
     pending.current = true
@@ -277,15 +264,28 @@ export default function BotTeamDeploymentDialog({
         busy={busy === 'deploy' || busy === 'review' || busy === 'save'}
         className="sm:max-w-[42rem]"
       >
-        <BotTeamDialogHeader
-          reviewing={Boolean(review)}
-          editing={team?.mode === 'edit' || Boolean(initialGroupId)}
-          deploying={team?.mode === 'deploy'}
-        />
+        {recovering ? null : (
+          <BotTeamDialogHeader
+            reviewing={Boolean(review)}
+            editing={team?.mode === 'edit' || Boolean(initialGroupId)}
+            deploying={team?.mode === 'deploy'}
+          />
+        )}
         {recovering ? (
-          <BotTeamRecoveryNotice recovery={recovery} options={options} hostLabel={hostLabel} />
+          <BotTeamRecoveryNotice
+            recovery={recovery}
+            options={destinations}
+            hostLabel={hostLabel}
+            usableHost={usableHost}
+            busy={busy !== null}
+            onBusy={setBusy}
+            onClose={onClose}
+            onStop={clearRecovery}
+            onResume={deploy}
+            onError={setError}
+          />
         ) : approval ? (
-          <BotTeamReviewPanel review={approval.review} destination={approval.destination} />
+          <BotTeamReviewPanel {...approval} />
         ) : team ? (
           <BotTeamDialogEditor
             config={team.config}
@@ -300,6 +300,17 @@ export default function BotTeamDeploymentDialog({
             ready={Boolean(defaultAgent)}
             destinations={destinations}
             memberTargets={memberTargets}
+            snapshotSources={team.snapshotSources}
+            onMcpReviewed={(id) =>
+              setTeam((current) => {
+                const sources = current?.snapshotSources
+                if (!current || !sources?.[id]) {
+                  return current
+                }
+                const { assets } = sources[id]
+                return { ...current, snapshotSources: { ...sources, [id]: { assets } } }
+              })
+            }
             copyName={copyName}
             onProject={(next) => {
               setProject(next)
@@ -327,7 +338,7 @@ export default function BotTeamDeploymentDialog({
             variant="outline"
             onClick={() => {
               setError(null)
-              setLoadAttempt((n) => n + 1)
+              reloadLibrary()
             }}
           >
             {t('bots.teams.retryLoad', 'Try again')}
@@ -342,48 +353,54 @@ export default function BotTeamDeploymentDialog({
             {error}
           </p>
         ) : null}
-        <BotTeamDialogActions
-          busy={busy}
-          recovering={recovering}
-          reviewing={Boolean(review)}
-          showBack={Boolean(recovering || (team && !recovery && !initialGroupId))}
-          saveCopy={copyName !== null}
-          canSaveCopy={Boolean(copyName?.trim())}
-          showSaveCopy={Boolean(
-            team && !review && !recovery && copyName === null && (team.id || team.mode === 'deploy')
-          )}
-          mode={team?.mode}
-          usableHost={usableHost}
-          canReview={canReview}
-          canSave={Boolean(team?.config.name.trim() && team.config.members.length)}
-          onCancel={onClose}
-          onBack={() => {
-            setError(null)
-            if (copyName !== null) {
-              setCopyName(null)
-            } else if (recovering) {
-              clearRecovery()
-            } else if (review) {
-              clearReview()
-            } else {
-              setTeam(null)
+        {recovering ? null : (
+          <BotTeamDialogActions
+            busy={busy}
+            reviewing={Boolean(review)}
+            showBack={Boolean(team && !recovery && !initialGroupId)}
+            saveCopy={copyName !== null}
+            canSaveCopy={Boolean(copyName?.trim() && !needsMcpChoice)}
+            showSaveCopy={Boolean(
+              team &&
+              !review &&
+              !recovery &&
+              copyName === null &&
+              (team.id || team.mode === 'deploy')
+            )}
+            mode={team?.mode}
+            usableHost={usableHost}
+            canReview={canReview}
+            canDeploy={approval?.skillConsent.canDeploy !== false}
+            canSave={Boolean(
+              team?.config.name.trim() && team.config.members.length && !needsMcpChoice
+            )}
+            onCancel={onClose}
+            onBack={() => {
+              setError(null)
+              if (copyName !== null) {
+                setCopyName(null)
+              } else if (review) {
+                clearReview()
+              } else {
+                setTeam(null)
+              }
+            }}
+            onStartCopy={() =>
+              setCopyName(
+                t('bots.teams.copyDefaultName', '{{name}} copy', {
+                  name: team?.single ? team.config.members[0]?.name : team?.config.name
+                }).slice(0, BOT_NAME_MAX_LENGTH)
+              )
             }
-          }}
-          onStartCopy={() =>
-            setCopyName(
-              t('bots.teams.copyDefaultName', '{{name}} copy', {
-                name: team?.single ? team.config.members[0]?.name : team?.config.name
-              }).slice(0, BOT_NAME_MAX_LENGTH)
-            )
-          }
-          onSave={(asCopy) => void savePreset(asCopy)}
-          onDeploy={() => void deploy()}
-          onReview={() => {
-            if (canReview && draft.success && availableProject) {
-              void prepare(draft.data, availableProject)
-            }
-          }}
-        />
+            onSave={(asCopy) => void savePreset(asCopy)}
+            onDeploy={() => void deploy()}
+            onReview={() => {
+              if (canReview && draft.success && availableProject) {
+                void prepare(draft.data, availableProject)
+              }
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

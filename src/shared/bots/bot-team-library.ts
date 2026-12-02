@@ -13,6 +13,8 @@ import { LOOK_AROUND_EVERY_CHOICES, LOOK_AROUND_FOCUS_MAX_LENGTH } from './bot-l
 import { BOT_PURPOSE_MAX_LENGTH } from './bot-proposal'
 import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
 import { TIDY_UP_EVERY_CHOICES } from './bot-tidy-up'
+import { BotTeamAssetsSchema } from './bot-team-assets'
+import { BotTeamAutomationRulesSchema } from './bot-team-automation-rules'
 import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
 
 export const BOT_TEAM_SOUL_LIMIT = 6000
@@ -48,6 +50,7 @@ export const BotTeamPresetMemberSchema = lazyZodSchema(() =>
     launch: BotLaunchSchema.optional(),
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
     tools: z.literal('reply-only').optional(),
+    assets: BotTeamAssetsSchema.optional(),
     preferences: BotTeamPreferencesSchema.optional(),
     connections: BotTeamConnectionRequirementsSchema.optional()
   })
@@ -57,6 +60,7 @@ export const BotTeamPresetConfigSchema = lazyZodSchema(() =>
   z
     .strictObject({
       name: BotNameSchema,
+      automations: BotTeamAutomationRulesSchema.optional(),
       members: z.array(BotTeamPresetMemberSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
     })
     .refine(
@@ -95,6 +99,12 @@ export type BotTeamPreferences = z.infer<typeof BotTeamPreferencesSchema>
 export type BotTeamPresetMember = z.infer<typeof BotTeamPresetMemberSchema>
 export type BotTeamPresetConfig = z.infer<typeof BotTeamPresetConfigSchema>
 export type SavedBotTeamPreset = z.infer<typeof SavedBotTeamPresetSchema>
+
+export type BotTeamGroupSnapshot = {
+  config: BotTeamPresetConfig
+  revision: number
+  mcpChoices?: Record<string, string[]>
+}
 
 export function botTeamBuiltInPermissions(
   tools: 'ask' | 'reply-only' = 'ask'

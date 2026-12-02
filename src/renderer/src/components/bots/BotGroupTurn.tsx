@@ -228,7 +228,11 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     onRevealDiff: () => {},
     actionablePromptIds: session?.hostWork?.actionablePromptIds
   }
-  const waiting = !lifecycle && !rejection
+  const noAnswerEvidence = Boolean(
+    turn.asyncQuestionItemId && session?.readCurrent && !queued && !submission && !lifecycle
+  )
+  const acceptedAnswer = turn.asyncQuestionItemId && submission?.dispatchState === 'accepted'
+  const waiting = !lifecycle && !rejection && !noAnswerEvidence && !acceptedAnswer
   const membershipEnded = turn.revoked && lifecycle?.state !== 'completed'
   const pendingLabel = membershipEnded
     ? t('bots.groups.memberRemoved', 'Member removed')

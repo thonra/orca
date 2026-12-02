@@ -34,7 +34,10 @@ import {
 import { createBotGroupHome, type HomeRecord } from './bot-home-workspace'
 import { prepareNewBot, type BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
-import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
+import {
+  assertBotReplyOnlyAgent,
+  type BotTeamDeploymentRef
+} from '../../shared/bots/bot-team-deployment'
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
@@ -151,20 +154,33 @@ export class BotController {
   create(input: BotCreateParams, origin?: BotOrigin, assertCurrent?: () => void): Promise<Bot> {
     return this.serialize(async () => {
       assertCurrent?.()
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const bot = await saveNewBot(
         store,
         () => prepareNewBot(this.deps, store, input, origin, assertCurrent),
-        origin?.presetTeam
+        origin?.presetTeam,
+        assertCurrent
       )
       this.deps.notifyBotsWritten(true)
       return bot
     })
   }
 
+  discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<void> {
+    return this.serialize(async () => {
+      const store = requireBotStore(this.deps.getStore())
+      if (!store.discardUncommittedPresetTeamBots) {
+        throw new Error('The bot store cannot confirm which preset bots were saved.')
+      }
+      if (await store.discardUncommittedPresetTeamBots(deployment)) {
+        this.deps.notifyBotsWritten(false)
+      }
+    })
+  }
+
   /** One bot per offer card, with any `install` (a template's package) in the same step; see bot-offer-creation. */
   readonly createFromOffer = botOfferCreation<BotStore, BotOrigin>({
-    queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore()))),
+    queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore(), 'write'))),
     makeBot: (store, input, origin) => prepareNewBot(this.deps, store, input, origin),
     saved: async (store) => {
       await persistBotStore(store)
@@ -182,7 +198,7 @@ export class BotController {
   /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
   update(botId: string, edit: BotEdit): Promise<Bot> {
     return this.serialize(async () => {
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const home = await readBotHomePicture(this.deps, requireStoredBot(store, botId))
       const updates = typeof edit === 'function' ? edit(home.bot) : edit
       if (updates === null) {
@@ -230,6 +246,24 @@ export class BotController {
     })
   }
 
+  setReviewedHomeProject(
+    botId: string,
+    resolve: (bot: Bot) => Bot['projectGroupScope']
+  ): Promise<void> {
+    return this.serialize(async () => {
+      const store = requireBotStore(this.deps.getStore())
+      const bot = requireStoredBot(store, botId)
+      const scope = resolve(bot)
+      if (scope !== undefined) {
+        store.saveBot({ ...bot, projectGroupScope: scope, updatedAt: Date.now() })
+      }
+      await persistBotStore(store)
+      if (scope !== undefined) {
+        this.deps.notifyBotsWritten(false)
+      }
+    })
+  }
+
   /** A square PNG of at least Slack's 512 px becomes the bot's picture, kept in its home. With
    *  `expectedAvatarRevision`, refused (bot_avatar_changed, nothing written) once any other picture,
    *  color or outfit write has landed since that revision. */
@@ -240,7 +274,7 @@ export class BotController {
     expectedAvatarEpoch?: string
   ): Promise<Bot> {
     return this.serialize(async () => {
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const bot = requireStoredBot(store, botId)
       const next = await writeBotAvatarImage(
         this.deps,

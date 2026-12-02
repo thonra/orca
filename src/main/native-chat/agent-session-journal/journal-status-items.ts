@@ -19,6 +19,7 @@ export type JournalStatusItemSelection =
       floor?: number
       unknown?: true
       fromPerson?: true
+      roomQuote?: true
       after?: JournalStatusPosition
       before?: JournalStatusPosition
     }

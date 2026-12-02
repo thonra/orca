@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, Plus, X } from 'lucide-react'
+import type { BotTeamSnapshotSource } from './use-bot-team-library'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,6 +23,8 @@ export function BotTeamEditPanel({
   menu,
   destinations,
   memberTargets,
+  snapshotSources,
+  onMcpReviewed,
   onMemberTargets,
   onChange
 }: {
@@ -31,6 +34,8 @@ export function BotTeamEditPanel({
   menu: BotAgentMenu
   destinations?: readonly BotProjectGroupOption[]
   memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
+  snapshotSources?: Readonly<Record<string, BotTeamSnapshotSource>>
+  onMcpReviewed: (id: string) => void
   onMemberTargets: (id: string, targets: BotTeamMemberTargets) => void
   onChange: (config: BotTeamPresetConfig) => void
 }): React.JSX.Element {
@@ -61,12 +66,20 @@ export function BotTeamEditPanel({
             <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm font-medium break-words">
               <ChevronDown className="size-4 shrink-0 -rotate-90 group-open:rotate-0" aria-hidden />
               {member.name || t('bots.teams.unnamedMember', 'New Bot')}
+              {snapshotSources?.[member.id]?.mcpChoices ? (
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {t('bots.teams.connectionsChooseMcp', 'Choose MCP names')}
+                </span>
+              ) : null}
             </summary>
             <BotTeamRoleFields
               member={member}
               menu={menu}
               destinations={destinations}
               targets={memberTargets[member.id]}
+              assetSource={snapshotSources?.[member.id]?.assets}
+              mcpChoices={snapshotSources?.[member.id]?.mcpChoices}
+              onMcpReviewed={() => onMcpReviewed(member.id)}
               onTargets={(targets) => onMemberTargets(member.id, targets)}
               onChange={(next) =>
                 updateMembers(config.members.map((row) => (row.id === next.id ? next : row)))
