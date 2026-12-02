@@ -1,6 +1,10 @@
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../shared/bot-types'
-import type { BotProjectGroupScope } from '../../shared/bots/bot-project-group-scope'
+import type {
+  BotProjectGroupRoutingFolder,
+  BotProjectGroupRoutingScope,
+  BotProjectGroupScope
+} from '../../shared/bots/bot-project-group-scope'
 import { withTimeoutResult } from '../../shared/concurrency/promise-timeout-fallback'
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { resolveQualifiedFolderWorkspaceResult } from '../../shared/folder-workspaces/folder-workspace-execution-host'
@@ -85,7 +89,7 @@ async function readFolder(
   folder: FolderWorkspace,
   scope: NonNullable<ReturnType<typeof readGroup>>,
   listChildren: (selector: string) => Promise<WorkspaceChildWorktreeList>
-) {
+): Promise<BotProjectGroupRoutingFolder | null> {
   const { executionHostId } = scope.group
   const source = resolveQualifiedFolderWorkspaceResult(scope.catalog, folder.id, executionHostId)
   if (source.kind !== 'selected' || source.value.workspace !== folder) {
@@ -127,16 +131,7 @@ async function readFolder(
   }
 }
 
-type GroupRoutingScope =
-  | { status: 'ungrouped' }
-  | { status: 'unavailable'; reason: string }
-  | {
-      status: 'complete' | 'partial'
-      group: NonNullable<ReturnType<typeof readGroup>>['group']
-      folders: NonNullable<Awaited<ReturnType<typeof readFolder>>>[]
-    }
-
-function scopeText(data: GroupRoutingScope): string {
+function scopeText(data: BotProjectGroupRoutingScope): string {
   return [
     'Orca’s current Bot Project Group routing scope for this Home Chat turn. Use this scope in place of any earlier Project Group context.',
     JSON.stringify(data),
@@ -144,8 +139,8 @@ function scopeText(data: GroupRoutingScope): string {
   ].join('\n')
 }
 
-function scopeDocument(data: GroupRoutingScope) {
-  return { kind: 'bot-project-group' as const, text: scopeText(data) }
+function scopeDocument(scope: BotProjectGroupRoutingScope) {
+  return { kind: 'bot-project-group' as const, text: scopeText(scope), scope }
 }
 
 const SCOPE_CHANGED = scopeDocument({
@@ -210,7 +205,10 @@ export async function botProjectGroupTurnScope({
       current?.chatSessionId === sessionId && JSON.stringify(current.projectGroupScope) === scopeKey
     )
   }
-  const prepare = (data: GroupRoutingScope, verified = stillAssigned): PreparedHostTurnContext => {
+  const prepare = (
+    data: BotProjectGroupRoutingScope,
+    verified = stillAssigned
+  ): PreparedHostTurnContext => {
     const document = scopeDocument(data)
     return () => (verified() ? document : SCOPE_CHANGED)
   }

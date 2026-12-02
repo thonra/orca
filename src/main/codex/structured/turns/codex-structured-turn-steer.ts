@@ -9,6 +9,8 @@ import { turnInputFor } from './codex-structured-message-options'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import { isCodexAppServerRequestError } from '../../app-server/codex-app-server-request-error'
 import { isCodexAppServerUnsupportedError } from '../../app-server/codex-app-server-session'
+import type { PreparedHostTurnContext } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
+import { codexProjectGroupContextParams } from './codex-project-group-context'
 
 /** Explicit steering avoids pre-0.148 turn/start replies naming nonexistent turns; overrides wait for a start. */
 export async function steerCodexTurn(
@@ -22,7 +24,8 @@ export async function steerCodexTurn(
     isCurrent?: () => boolean
     onReply?: () => void
     admitFreshInput?: StructuredAgentSessionAdmitFreshInput
-  }
+  },
+  hostContext: PreparedHostTurnContext | null
 ): Promise<{ turnId: string; via: 'steer' } | null> {
   try {
     checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
@@ -32,6 +35,7 @@ export async function steerCodexTurn(
         return { kind: 'acquire' as const, reason: 'permission' as const }
       }
       checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
+      const scope = codexProjectGroupContextParams(hostContext)
       host.dispatchEchoes.expect(
         input.clientMessageId,
         host.threadId,
@@ -47,7 +51,8 @@ export async function steerCodexTurn(
             threadId: host.threadId,
             expectedTurnId,
             clientUserMessageId: input.clientMessageId,
-            input: turnInputFor(host, input.body)
+            input: turnInputFor(host, input.body),
+            ...scope
           },
           { timeoutMs: input.timeoutMs, onReply: input.onReply }
         )

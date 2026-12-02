@@ -5,7 +5,11 @@ import { useAppStore } from '@/store'
 import { botRefKey } from '@/lib/bot-hosts'
 import { botHomeProjectGroup, botProjectGroupScope } from '@/lib/bot-project-group-scope'
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { BOTS_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_CODEX_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY,
+  BOTS_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY
+} from '../../../../../shared/bot-runtime-capabilities'
+import { CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION } from '../../../../../shared/agent-launch/startup/codex-cli-installation'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotProjectGroupRef } from '../../../../../shared/bots/bot-project-groups'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
@@ -24,8 +28,14 @@ export function BotProjectGroupSetting({
   const group = useAppStore((s) => s.botProjectGroups.assignments[botRefKey(bot)])
   const assign = useAppStore((s) => s.setBotProjectGroup)
   const catalog = useAppStore((s) => s.projectGroups)
-  const sendsScope = useBotHostHas(bot.hostId, BOTS_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY)
-  const hostScopeAvailable = sendsScope && !controlsOff && bot.agent === 'claude'
+  const codex = bot.agent === 'codex'
+  const sendsScope = useBotHostHas(
+    bot.hostId,
+    codex
+      ? BOTS_CODEX_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY
+      : BOTS_PROJECT_GROUP_SCOPE_RUNTIME_CAPABILITY
+  )
+  const hostScopeAvailable = sendsScope && !controlsOff && (codex || bot.agent === 'claude')
   const homeGroup = hostScopeAvailable
     ? botHomeProjectGroup(bot.hostId, bot.projectGroupScope, catalog)
     : 'unavailable'
@@ -50,6 +60,18 @@ export function BotProjectGroupSetting({
       <SettingsInsetRow
         icon={<FolderTree />}
         title={homeLabel}
+        detail={
+          codex && hostScopeAvailable
+            ? t(
+                'bots.projectGroup.codexRequirement',
+                'Home Chat uses this group with Codex {{version}} or later on the Bot’s computer.',
+                {
+                  version: CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION
+                }
+              )
+            : undefined
+        }
+        wrapDetail
         wrapEnd
         endClassName="min-w-0 max-w-1/2 @max-[300px]/settings-view:max-w-full"
         end={

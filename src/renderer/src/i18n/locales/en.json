@@ -28259,6 +28259,7 @@
       "default": "Default",
       "field": "Project group",
       "homeField": "Home Chat project group",
+      "codexRequirement": "Home Chat uses this group with Codex {{version}} or later on the Bot’s computer.",
       "sidebarField": "Sidebar project group",
       "ungrouped": "Ungrouped",
       "filter": "Filter bots by project group",
