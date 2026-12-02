@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react'
 import { readWorkspaceAgentSettingsForCreate } from '../../new-workspace/creation/read-workspace-agent-settings'
 import type { WorkspaceAgentSettings } from '../../new-workspace/creation/workspace-agent-selection'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
+import { scopeRpcClientToExecutionHost } from '../../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import type { RepoSummary } from '../mobile-tasks-provider-detail-types'
-import { taskRepoClient } from '../repositories/task-repo-host-routing'
+import { taskRepoServer } from '../repositories/task-repo-host-routing'
 
 export function useTaskWorkspaceAgentSettings(
   client: RpcClient | null,
   repo: RepoSummary | null,
   desktopSettings: WorkspaceAgentSettings
 ): WorkspaceAgentSettings {
-  const repoClient = client && repo ? taskRepoClient(client, repo) : null
-  const serverClient = repoClient === client ? null : repoClient
+  const server = taskRepoServer(repo ?? undefined)
+  const serverClient = client && server ? scopeRpcClientToExecutionHost(client, server) : null
   const [policy, setPolicy] = useState<{
     client: RpcClient
     settings: WorkspaceAgentSettings
@@ -34,7 +35,7 @@ export function useTaskWorkspaceAgentSettings(
     }
   }, [serverClient])
 
-  if (!serverClient) {
+  if (!server) {
     return desktopSettings
   }
   return policy?.client === serverClient ? policy.settings : {}
