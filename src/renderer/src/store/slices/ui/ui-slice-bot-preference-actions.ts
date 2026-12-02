@@ -37,8 +37,8 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
       ) {
         return
       }
-      void window.api.ui
-        .setBotProjectGroup(bot, group)
+      void window.api?.ui
+        ?.setBotProjectGroup?.(bot, group)
         .then((preferences) => {
           // Desktop publishes its own UI state. Web acknowledges its local update directly.
           if (preferences) {
