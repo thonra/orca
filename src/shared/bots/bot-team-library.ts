@@ -97,7 +97,5 @@ export type SavedBotTeamPreset = z.infer<typeof SavedBotTeamPresetSchema>
 export function botTeamBuiltInPermissions(
   tools: 'ask' | 'reply-only' = 'ask'
 ): Pick<BotTeamPresetMember, 'agent' | 'permissionMode' | 'tools'> {
-  return tools === 'reply-only'
-    ? { agent: 'claude', permissionMode: 'ask', tools }
-    : { permissionMode: 'ask' }
+  return tools === 'reply-only' ? { agent: 'claude', permissionMode: 'ask', tools } : {}
 }
