@@ -174,7 +174,9 @@ export function createRendererShutdownCheckpointService(
           }
         }
         if (!isWslMoveWindowWriteHeld()) {
-          store.updateUI(capture.ui)
+          // Assignment writes only come from the dedicated placement command or deployment.
+          const { botProjectGroups: _botProjectGroups, ...ui } = capture.ui
+          store.updateUI(ui)
         }
       } catch (stagingError) {
         console.error('[app] Failed to stage renderer state before unload:', stagingError)
