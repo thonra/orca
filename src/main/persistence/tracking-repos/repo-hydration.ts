@@ -33,6 +33,7 @@ export function hydrateRepo(repo: Repo, gitUsernameCache: ReadonlyMap<string, st
     repoIcon: rawRepoIcon,
     upstream: rawUpstream,
     gitRemoteIdentity: rawGitRemoteIdentity,
+    projectRemoteIdentity: rawProjectRemoteIdentity,
     sourceControlAi: rawSourceControlAi,
     workspaceCleanupPolicy: rawWorkspaceCleanupPolicy,
     projectHostSetupMethod: rawProjectHostSetupMethod,
@@ -48,6 +49,7 @@ export function hydrateRepo(repo: Repo, gitUsernameCache: ReadonlyMap<string, st
   const repoIcon = sanitizeRepoIcon(rawRepoIcon)
   const upstream = sanitizeRepoUpstream(rawUpstream)
   const gitRemoteIdentity = sanitizeGitRemoteIdentity(rawGitRemoteIdentity)
+  const projectRemoteIdentity = sanitizeGitRemoteIdentity(rawProjectRemoteIdentity)
   const sourceControlAi = normalizeRepoSourceControlAiOverrides(rawSourceControlAi)
   const workspaceCleanupPolicy = normalizeRepoWorkspaceCleanupPolicy(rawWorkspaceCleanupPolicy)
   const projectHostSetupMethod = sanitizeRepoProjectHostSetupMethod(rawProjectHostSetupMethod)
@@ -75,6 +77,7 @@ export function hydrateRepo(repo: Repo, gitUsernameCache: ReadonlyMap<string, st
     ...(repoIcon !== undefined ? { repoIcon } : {}),
     ...(upstream !== undefined ? { upstream } : {}),
     ...(gitRemoteIdentity !== undefined ? { gitRemoteIdentity } : {}),
+    ...(projectRemoteIdentity ? { projectRemoteIdentity } : {}),
     ...(sourceControlAi !== undefined ? { sourceControlAi } : {}),
     ...(workspaceCleanupPolicy !== undefined ? { workspaceCleanupPolicy } : {}),
     ...(projectHostSetupMethod !== undefined ? { projectHostSetupMethod } : {}),

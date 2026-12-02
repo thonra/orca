@@ -5,6 +5,7 @@ import {
   splitGitRemoteKey
 } from '../../shared/git/remotes/git-remote-identity'
 import { normalizeGitHubRemoteHost } from '../../shared/git/remotes/git-remote-host-alias'
+import { getRegisteredProjectProviderIdentity } from '../../shared/project/host-setup/project-host-setup-projection'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { WorkspaceAttachment } from '../../shared/worktree/types'
 import {
@@ -108,13 +109,15 @@ export function repoMatchesBotTaskProject(
   project: NonNullable<BotTaskReference['project']>
 ): boolean {
   const target = `${project.host}/${project.path}`
-  const upstream = repo.upstream
-  if (
-    upstream &&
-    `${normalizeGitHubRemoteHost(upstream.host ?? 'github.com')}/${upstream.owner}/${upstream.repo}`.toLowerCase() ===
+  const registered = getRegisteredProjectProviderIdentity(repo)
+  const github = registered ?? repo.upstream
+  if (github) {
+    const matches =
+      `${normalizeGitHubRemoteHost(github.host ?? 'github.com')}/${github.owner}/${github.repo}`.toLowerCase() ===
       target
-  ) {
-    return true
+    if (registered || matches) {
+      return matches
+    }
   }
   const remoteUrl = repo.gitRemoteIdentity?.remoteUrl
   if (!remoteUrl) {

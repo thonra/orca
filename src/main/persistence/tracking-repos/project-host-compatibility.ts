@@ -6,6 +6,8 @@ import { projectHostSetupProjectionFromRepos } from '../../../shared/project/hos
 import { carryProjectStateThroughIdentityChange } from '../../../shared/project/catalog/project-identity-succession'
 import { markWorktreeRouteInputsChanged } from '../../workspaces/catalog/local-worktree-scan-generation'
 
+export type ProjectRegistrationMove = { previousProjectId: string; repoId: string }
+
 export function projectHostSetupCompatibilityStateEqual(
   state: Pick<PersistedState, 'projects' | 'projectHostSetups'>,
   nextState: Pick<PersistedState, 'projects' | 'projectHostSetups'>
@@ -49,13 +51,23 @@ function projectHostKey(setup: Pick<ProjectHostSetup, 'projectId' | 'hostId'>): 
 
 export function mergeProjectHostSetupCompatibilityState(
   state: Pick<PersistedState, 'projects' | 'projectHostSetups'>,
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  registrationMove?: ProjectRegistrationMove
 ): Pick<PersistedState, 'projects' | 'projectHostSetups'> {
   const projection = projectHostSetupProjectionFromRepos(repos)
-  const succession = carryProjectStateThroughIdentityChange(
-    projection.projects,
-    state.projects ?? []
-  )
+  const previousProjects = state.projects ?? []
+  // A registration moves one checkout. Its old project can still own independent host setups.
+  const predecessors = registrationMove
+    ? previousProjects.map((project) =>
+        project.id === registrationMove.previousProjectId
+          ? {
+              ...project,
+              sourceRepoIds: project.sourceRepoIds.filter((id) => id !== registrationMove.repoId)
+            }
+          : project
+      )
+    : previousProjects
+  const succession = carryProjectStateThroughIdentityChange(projection.projects, predecessors)
   const currentRepoIds = new Set(repos.map((repo) => repo.id))
   const projectedProjectIds = new Set(projection.projects.map((project) => project.id))
   const projectedSetupIds = new Set(projection.setups.map((setup) => setup.id))
@@ -76,7 +88,7 @@ export function mergeProjectHostSetupCompatibilityState(
     // After remap, drop placeholders shadowed by ready projections for the same project/host.
     .filter((setup) => !projectedHosts.has(projectHostKey(setup)))
   const independentProjectIds = new Set(independentSetups.map((setup) => setup.projectId))
-  const independentProjects = (state.projects ?? [])
+  const independentProjects = predecessors
     .filter(
       (project) => independentProjectIds.has(project.id) && !projectedProjectIds.has(project.id)
     )
@@ -112,9 +124,10 @@ export function makeProjectHostSetupId(
 /** Project membership decides each repo's Git runtime, so applying it changes catalog routes. */
 export function applyProjectHostSetupCompatibilityState(
   state: Pick<PersistedState, 'projects' | 'projectHostSetups'>,
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  registrationMove?: ProjectRegistrationMove
 ): void {
-  const merged = mergeProjectHostSetupCompatibilityState(state, repos)
+  const merged = mergeProjectHostSetupCompatibilityState(state, repos, registrationMove)
   state.projects = merged.projects
   state.projectHostSetups = merged.projectHostSetups
   markWorktreeRouteInputsChanged()

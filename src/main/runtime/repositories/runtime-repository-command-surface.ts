@@ -59,6 +59,7 @@ export type RuntimeRepositoryCommandSurface = {
   setRepoBaseRef: RuntimeRepositorySettingsController['setBaseRef']
   updateRepo: RuntimeRepositorySettingsController['update']
   setRepoHidden: RuntimeRepositorySettingsController['setHidden']
+  setRepoProjectIdentity: RuntimeRepositorySettingsController['setProjectIdentity']
   removeProject: RuntimeRepositorySettingsController['remove']
   reorderRepos: RuntimeRepositorySettingsController['reorder']
   getRepoBaseRefDefault: RuntimeRepositoryRefQueries['getDefault']
@@ -173,6 +174,7 @@ export function installRuntimeRepositoryCommandSurface(
     setRepoBaseRef: settings.setBaseRef.bind(settings),
     updateRepo: settings.update.bind(settings),
     setRepoHidden: settings.setHidden.bind(settings),
+    setRepoProjectIdentity: settings.setProjectIdentity.bind(settings),
     removeProject: settings.remove.bind(settings),
     reorderRepos: settings.reorder.bind(settings),
     getRepoBaseRefDefault: refs.getDefault.bind(refs),

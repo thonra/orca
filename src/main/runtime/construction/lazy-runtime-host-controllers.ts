@@ -184,6 +184,9 @@ export class LazyRuntimeRepositorySettingsController {
   setHidden: RuntimeRepositorySettingsController['setHidden'] = async (...args) =>
     (await this.load()).setHidden(...args)
 
+  setProjectIdentity: RuntimeRepositorySettingsController['setProjectIdentity'] = async (...args) =>
+    (await this.load()).setProjectIdentity(...args)
+
   update: RuntimeRepositorySettingsController['update'] = async (...args) =>
     (await this.load()).update(...args)
 

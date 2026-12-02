@@ -94,6 +94,7 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       'repo hide',
       'repo unhide',
       'repo set-base-ref',
+      'repo set-project-identity',
       'repo search-refs'
     ],
     load: async () => (await import('../projects/repo.js')).REPO_HANDLERS

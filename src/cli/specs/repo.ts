@@ -67,6 +67,22 @@ export const REPO_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'repo', 'ref']
   },
   {
+    path: ['repo', 'set-project-identity'],
+    summary: 'Register an existing Git checkout under its GitHub origin',
+    usage:
+      'orca repo set-project-identity --repo <selector> --project <github:owner/repo|inherit> [--host <host>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'project', 'host'],
+    notes: [
+      'The requested project must match the Git checkout’s origin fetch URL on the Orca host serving it. For a recognized GitHub Enterprise host, use a host-qualified project ID.',
+      'Use inherit to restore automatic project identity. Inspect the active registration with project setups.',
+      'This keeps the existing checkout, workspaces, and Fork Sync upstream.'
+    ],
+    examples: [
+      'orca repo set-project-identity --repo path:/path/to/orca --host local --project github:my-account/orca --json',
+      'orca repo set-project-identity --repo id:<repoId> --host local --project inherit --json'
+    ]
+  },
+  {
     path: ['repo', 'search-refs'],
     summary: 'Search branch/tag refs within a repo',
     usage: 'orca repo search-refs --repo <selector> --query <text> [--limit <n>] [--json]',
