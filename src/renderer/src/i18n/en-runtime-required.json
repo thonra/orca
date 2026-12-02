@@ -1742,6 +1742,7 @@
       "lookInterrupted": "Orca stopped during the last look.",
       "lookTimedOut": "The last look was stopped after {{minutes}} min.",
       "lookUnfinished": "The last look didn't finish.",
+      "profileSaveNeedsRestart": "Orca could not verify a profile save. Restart Orca on the Bot's host before saving changes.",
       "tidyUpAllSkipped": "Orca skipped every change the last tidy-up asked for, so nothing changed. ({{detail}})",
       "tidyUpAsleep": "The last tidy-up was missed because this computer was asleep.",
       "tidyUpBadTopic": "The last tidy-up named a topic file Orca can't write, so nothing changed.",

@@ -10,6 +10,7 @@ import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
 import type { SavedBotTeamPreset } from '../../../../shared/bots/bot-team-library'
 import type { BotTeamDeploymentRef } from '../../../../shared/bots/bot-team-deployment'
+import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 
 type BotRuntime = Pick<
   StoreRuntimeState,
@@ -100,7 +101,7 @@ export class BotPersistence {
 
   assertBotProfileWritable(): void {
     if (this[botPersistenceContext].runtime.fatalMutationError) {
-      throw new Error('Orca could not verify a profile save. Restart Orca before saving changes.')
+      throw new BotFailureError('profileSaveNeedsRestart')
     }
   }
 

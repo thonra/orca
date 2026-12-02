@@ -8108,6 +8108,7 @@
       "tidyUpTooManyFiled": "The last tidy-up filed more than {{max}} lines at once, so nothing changed.",
       "tidyUpChanged": "MEMORY.md changed during the last tidy-up, so nothing changed.",
       "tidyUpNotApplied": "The last tidy-up's changes couldn't be saved, so nothing changed.",
+      "profileSaveNeedsRestart": "Orca could not verify a profile save. Restart Orca on the Bot's host before saving changes.",
       "toolGone": "This bot no longer has that tool.",
       "toolDetailsInvalid": "Tool details are invalid. Check the name, URL or executable and values.",
       "toolDestinationChanged": "The credential destination changed. Re-enter saved values or remove their rows.",

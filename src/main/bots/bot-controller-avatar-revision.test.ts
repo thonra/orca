@@ -117,7 +117,10 @@ describe('BotController', () => {
       ]
     ] as const
     for (const [name, attempt] of attempts) {
-      await expect.soft(attempt(), name).rejects.toThrow(/restart Orca/i)
+      await expect.soft(attempt(), name).rejects.toMatchObject({
+        message: expect.stringMatching(/restart Orca/i),
+        data: { botFailure: { code: 'profileSaveNeedsRestart' } }
+      })
       const after = snapshot()
       expect.soft(after.bots, name).toEqual(before.bots)
       expect.soft(after.workspaces, name).toEqual(before.workspaces)
