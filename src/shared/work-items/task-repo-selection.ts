@@ -16,6 +16,7 @@ export type TaskRepo = Pick<Repo, 'id'> &
       | 'upstream'
       | 'repoIcon'
       | 'gitRemoteIdentity'
+      | 'projectRemoteIdentity'
       | 'connectionId'
       | 'executionHostId'
       | 'addedAt'

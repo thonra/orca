@@ -2,6 +2,7 @@ import type { AgentSessionAccountKind } from '../../../../shared/agent-session/f
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { StructuredAgentSessionAdmitFreshInput } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
+import type { PrepareHostTurnContext } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
 import type { CodexSkillReport } from '../catalog/codex-structured-skill-report'
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
@@ -12,6 +13,7 @@ export type CodexTurnHost = {
   account?: AgentSessionAccountKind
   skillReport?: Pick<CodexSkillReport, 'hasSkillPath'>
   connection: Pick<CodexAppServerConnection, 'request'>
+  supportsApplicationContext?: boolean
   threadId: string
   permissions?: CodexSession['permissions']
   options: Map<string, string>
@@ -35,5 +37,6 @@ export type CodexTurnInput = {
   executionOptions?: AgentSessionExecutionOptions
   signal?: AbortSignal
   isCurrent?: () => boolean
+  prepareHostContext?: PrepareHostTurnContext
   admitFreshInput?: StructuredAgentSessionAdmitFreshInput
 }

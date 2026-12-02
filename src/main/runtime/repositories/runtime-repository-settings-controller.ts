@@ -1,7 +1,10 @@
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
 import type { Repo } from '../../../shared/repository/repo-types'
-import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  getRepoExecutionHostId,
+  isRepoOnCatalogHost
+} from '../../../shared/execution-host/execution-host'
 import type { SetupAgentStartupPolicy } from '../../../shared/workspace-setup/orca-yaml-hook-types'
 import type { RuntimeRepoSelector } from '../workspaces/catalog/runtime-repo-selector'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
@@ -119,6 +122,49 @@ export class RuntimeRepositorySettingsController {
       throw new Error('repo_not_found')
     }
     this.deps.notifyReposChanged()
+    return updated
+  }
+
+  async setProjectIdentity(
+    repoSelector: RuntimeRepoSelector,
+    projectId: string | null
+  ): Promise<Repo> {
+    const store = this.requireStore()
+    const repo = await this.deps.resolveRepo(repoSelector)
+    const hostId = getRepoExecutionHostId(repo)
+    assertWslMoveRepoWritable(store, repo)
+    if (!isRepoOnCatalogHost(repo) || isFolderRepo(repo)) {
+      throw new Error('Set project identity on the Orca host that owns the Git checkout.')
+    }
+    const projectRemoteIdentity =
+      projectId !== null
+        ? await (
+            await import('../../workspaces/catalog/project-origin-identity')
+          ).readProjectOriginIdentity(store, repo, projectId)
+        : null
+    const current =
+      store.getRepoForHost?.(repo.id, hostId) ??
+      store.getRepos().find((row) => row.id === repo.id && getRepoExecutionHostId(row) === hostId)
+    if (
+      this.deps.getStore() !== store ||
+      !current ||
+      current.path !== repo.path ||
+      !isRepoOnCatalogHost(current) ||
+      isFolderRepo(current)
+    ) {
+      throw new Error('The Git checkout changed while setting its project identity. Try again.')
+    }
+    assertWslMoveRepoWritable(store, current)
+    if (current.projectRemoteIdentity?.remoteUrl === projectRemoteIdentity?.remoteUrl) {
+      return current
+    }
+    const updated = store.updateRepo(current, { projectRemoteIdentity })
+    if (!updated) {
+      throw new Error('repo_not_found')
+    }
+    this.deps.invalidateResolvedWorktrees()
+    this.deps.notifyReposChanged()
+    this.deps.notifyWorktreesChanged(repo.id, { invalidateGitScans: false })
     return updated
   }
 

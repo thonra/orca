@@ -29,6 +29,7 @@ import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
 import { OptionalBoolean, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
+import { BotProjectGroupScopeSchema } from '../bots/bot-project-group-scope'
 
 /** Why a bots.* call refused. */
 export const BOT_ERROR_CODES = [
@@ -49,6 +50,7 @@ const HandedWorkspaces = lazyZodSchema(() =>
 export const BotCreate = lazyZodSchema(() =>
   z.object({
     name: NewBotNameSchema,
+    projectGroupScope: BotProjectGroupScopeSchema.optional(),
     agent: z.enum(BOT_AGENTS).optional(),
     /** The model and options picked for `agent`; absent, its chats start on the native chat defaults. */
     launch: BotLaunchSchema.optional(),
@@ -154,6 +156,7 @@ export const BotUpdate = lazyZodSchema(() =>
         avatarOutfit: BotStoredOutfitSchema.nullable().optional(),
         paused: z.boolean().optional(),
         routeWorkersByTaskWorkspace: z.boolean().optional(),
+        projectGroupScope: BotProjectGroupScopeSchema.optional(),
         sidebarOrder: z.number().int().nonnegative().optional(),
         /** null clears the override. */
         permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).nullable().optional(),

@@ -19,6 +19,13 @@ import {
   AGENT_SESSION_MESSAGE_IMAGE_MAX_TOTAL_BYTES
 } from '../../../../shared/agent-session/agent-session-attachments'
 import { agentInlineImageMimeType } from '../../../../shared/native-chat/input/composer/agent-inline-image-types'
+import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import { StructuredAgentSessionInputNotAdmitted } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
+import type {
+  PreparedHostTurnContext,
+  PrepareHostTurnContext
+} from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
+import type { ClaudeDispatchWaiter } from '../claude-structured-dispatch-state'
 import { claudeRecord } from '../journal/claude-structured-item-translation'
 
 export class ClaudeDispatchContentError extends Error {
@@ -202,6 +209,34 @@ const CLAUDE_RENAME_COMMAND = /^\/(?:rename|name)(?:\s|$)/
 
 export function claudeDispatchRenamesSession(content: readonly unknown[]): boolean {
   return CLAUDE_RENAME_COMMAND.test(claudeDispatchPrompt(content) ?? '')
+}
+
+export function claudeHostRoutingScope(
+  prepare: PrepareHostTurnContext,
+  signal: AbortSignal | undefined,
+  isCurrent: (() => boolean) | undefined
+) {
+  let snapshot: PreparedHostTurnContext | null = null
+  return {
+    read: async () => {
+      snapshot = await waitForPromiseWithSignal(prepare(), signal)
+    },
+    prependBeforeWrite: (content: unknown[], waiter: ClaudeDispatchWaiter | undefined): void => {
+      signal?.throwIfAborted()
+      if (isCurrent?.() === false) {
+        throw new StructuredAgentSessionInputNotAdmitted(undefined, 'replaced')
+      }
+      const scope = snapshot?.()
+      if (scope && waiter) {
+        content.unshift({
+          type: 'document',
+          title: 'Orca host routing scope',
+          source: { type: 'text', media_type: 'text/plain', data: scope.text }
+        })
+        waiter.replayContentKey = claudeDispatchContentKey(content)
+      }
+    }
+  }
 }
 
 /** Bound waiter metadata for large images; replay uses this digest only when identity cannot match. */

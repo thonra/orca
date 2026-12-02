@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { codexAppServerInitializeResponse } from '../codex-app-server-handshake'
 import type { ProviderProcessCloseResult } from '../../../provider-process/provider-process-close'
 import type { DescendantTreeVerdict } from '../../../pty/process-retirement/pty-descendant-exit-verification'
 import type {
@@ -136,7 +137,7 @@ export class CodexSharedServerLease implements CodexAppServerConnection {
     }
     // The server was initialized once when it started; Codex refuses a second initialize.
     if (method === 'initialize') {
-      return Promise.resolve({})
+      return Promise.resolve(codexAppServerInitializeResponse(this.host.connection) ?? {})
     }
     return sendCodexLeaseRequest(this, method, params, options)
   }

@@ -25,13 +25,13 @@ import {
   folderWorkspaceKey,
   getActiveSidebarWorkspaceId
 } from '../../../../shared/workspace/identity/workspace-scope'
-import { botGroupMemberBots } from '../../../../shared/bots/bot-sidebar-entries'
 import { getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 import { readBotHostState } from '@/lib/bot-catalog-snapshot'
 import { BotSidebarDragFrame, BotSidebarEntry, type BotSidebarEntryDrag } from './BotSidebarEntry'
 import { BotGroupRow } from './BotGroupRow'
 import { useBotGroupDelete } from './use-bot-group-delete'
-import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
+import { useBotGroupSidebar } from './use-bot-group-sidebar'
+import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import { BotSidebarOptionsMenu } from './BotSidebarOptionsMenu'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
@@ -78,9 +78,11 @@ export function SidebarBotsSection({
       : getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
   )
   const groups = useBotGroups()
+  const { activeHostId, activeGroupKey, botsByRef, openGroups, toggleGroup } = useBotGroupSidebar(
+    bots,
+    groups
+  )
   const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
-  const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
-  const activeGroupId = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group.id : null
   const deleteGroup = useBotGroupDelete()
   const [newBotOpen, setNewBotOpen] = useState(false)
   const [newMenuOpen, setNewMenuOpen] = useState(false)
@@ -355,8 +357,12 @@ export function SidebarBotsSection({
                         <BotGroupRow
                           group={entry.group}
                           home={entry.home}
-                          members={botGroupMemberBots(entry.group, bots)}
-                          isActive={activeGroupId === entry.group.id}
+                          botsByRef={botsByRef}
+                          isActive={activeGroupKey === entry.id}
+                          activeWorkspaceId={activeWorkspaceId}
+                          activeHostId={activeHostId}
+                          open={openGroups.has(entry.id)}
+                          onToggle={() => toggleGroup(entry.id)}
                           onOpen={onOpenBot}
                           onManageMembers={() => setEditingGroup(entry.group)}
                           onDelete={() => void deleteGroup(entry.group)}

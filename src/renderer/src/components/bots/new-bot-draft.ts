@@ -4,16 +4,35 @@
 import type { Translate } from '@/i18n/use-translate'
 import {
   BOT_PURPOSE_MAX_LENGTH,
+  proposalCreateParams,
   proposalIdentity,
-  type BotProposal
+  type BotProposal,
+  type ProposalCreateTarget
 } from '../../../../shared/bots/bot-proposal'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
-import { botTemplateText } from '../../../../shared/bots/bot-template-text'
+import { botTemplateText, botTemplateWord } from '../../../../shared/bots/bot-template-text'
+import type { BotAgent } from '../../../../shared/bot-types'
+import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { finalSentenceStop, joinSentences } from '../../../../shared/text/sentence-joining'
 import type { NewBotProposalDraft } from './NewBotProposalFields'
 
 export type NewBotDraft = NewBotProposalDraft & { purpose: string }
+
+export function newBotProposalParams(
+  proposal: BotProposal,
+  agent: BotAgent,
+  offerHere: boolean,
+  target: ProposalCreateTarget,
+  t: Translate
+): BotCreateParams {
+  const template = botTemplate(proposal.templateId)
+  return proposalCreateParams(offerHere ? proposal : { ...proposal, worktrees: undefined }, agent, {
+    ...target,
+    templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined,
+    fromOffer: offerHere ? target.fromOffer : undefined
+  })
+}
 
 /** A built-in template's words read in the UI language; anything else shows as written. */
 const shownText = (text: string | undefined, t: Translate): string | undefined =>

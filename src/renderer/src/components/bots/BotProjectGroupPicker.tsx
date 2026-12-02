@@ -22,6 +22,8 @@ type GroupOption = { key: string; label: string; detail?: string; value: BotProj
 
 export function BotProjectGroupPicker({
   value,
+  fieldLabel,
+  ungroupedLabel,
   onChange,
   sidebar = false,
   required = false,
@@ -29,7 +31,9 @@ export function BotProjectGroupPicker({
   triggerRef,
   onCreate
 }: {
-  value: BotProjectGroupFilter
+  value: BotProjectGroupFilter | 'unavailable'
+  fieldLabel?: string
+  ungroupedLabel?: string
   onChange: (value: BotProjectGroupFilter) => void
   sidebar?: boolean
   required?: boolean
@@ -47,24 +51,32 @@ export function BotProjectGroupPicker({
     key: 'default',
     label: required
       ? t('bots.teams.chooseProject', 'Choose a project group')
-      : t('bots.projectGroup.default', 'Default'),
+      : (ungroupedLabel ?? t('bots.projectGroup.default', 'Default')),
     value: 'default'
   }
   const fixed = sidebar ? [all, ungrouped] : required ? [] : [ungrouped]
   const current =
-    typeof value === 'string'
-      ? value === 'all'
-        ? all
-        : ungrouped
-      : (options.find(({ key }) => key === botProjectGroupKey(value)) ?? {
-          key: botProjectGroupKey(value),
+    value === 'unavailable'
+      ? {
+          key: 'unavailable',
           label: t('bots.projectGroup.unavailable', 'Project group unavailable'),
-          detail: fallbackHostLabel,
-          value
-        })
-  const label = sidebar
-    ? t('bots.projectGroup.filter', 'Filter bots by project group')
-    : t('bots.projectGroup.field', 'Project group')
+          detail: undefined
+        }
+      : typeof value === 'string'
+        ? value === 'all'
+          ? all
+          : ungrouped
+        : (options.find(({ key }) => key === botProjectGroupKey(value)) ?? {
+            key: botProjectGroupKey(value),
+            label: t('bots.projectGroup.unavailable', 'Project group unavailable'),
+            detail: fallbackHostLabel,
+            value
+          })
+  const label =
+    fieldLabel ??
+    (sidebar
+      ? t('bots.projectGroup.filter', 'Filter bots by project group')
+      : t('bots.projectGroup.field', 'Project group'))
   const searchLabel = t('bots.projectGroup.search', 'Search project groups')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')

@@ -19,12 +19,16 @@ const LazyProjectGroupNameDialog = lazyWithRetry(
 
 export function BotProjectGroupField({
   group,
+  fieldLabel,
+  ungroupedLabel,
   onChange,
   hostId,
   disabled,
   canCreate = true
 }: {
-  group: BotProjectGroupRef | null
+  group: BotProjectGroupRef | 'unavailable' | null
+  fieldLabel?: string
+  ungroupedLabel?: string
   onChange: (group: BotProjectGroupRef | null) => void
   hostId: ExecutionHostId
   disabled?: boolean
@@ -37,6 +41,8 @@ export function BotProjectGroupField({
     <>
       <BotProjectGroupPicker
         value={group ?? 'default'}
+        fieldLabel={fieldLabel}
+        ungroupedLabel={ungroupedLabel}
         onChange={(value) => onChange(typeof value === 'object' ? value : null)}
         disabled={disabled}
         triggerRef={triggerRef}

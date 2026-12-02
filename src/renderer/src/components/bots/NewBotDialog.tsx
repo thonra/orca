@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { createBot, useHostBots } from '@/lib/bot-catalog'
+import { botProjectGroupScope } from '@/lib/bot-project-group-scope'
 import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut'
 import type { Bot } from '../../../../shared/bot-types'
 import type { NewBotDialogProps } from './new-bot-dialog-props'
@@ -30,11 +31,9 @@ import { useBotCreateHost } from './bot-create-hosts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
 import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
-import { proposalCreateParams } from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
-import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
 import { NewBotDraftReview } from './NewBotDraftReview'
 import { NewBotSmartPanel } from './NewBotSmartPanel'
 import { NewBotSmartStatus, NewBotSmartTrigger } from './NewBotSmartStatus'
@@ -46,6 +45,7 @@ import {
   editedProposal,
   hasUnsavedNewBotDraft,
   identityTooLong,
+  newBotProposalParams,
   shownDraft,
   shownTemplateIdentity
 } from './new-bot-draft'
@@ -202,14 +202,16 @@ export function NewBotDialog({
       ? null
       : (smart.proposal ?? editedProposal(proposal, draft, trimmedName, t))
     let bot: Bot | null
+    let selectedGroup = projectGroup
     try {
-      const smartRequest = smart.start(agentSetup.setup, picture)
+      const projectGroupScope = botProjectGroupScope(hostId, projectGroup)
+      const smartRequest = smart.start(agentSetup.setup, picture, projectGroup)
       if (fromShare) {
         const { setup, intent } = agentSetup
-        bot = await follow(
-          createNewBotFromShare(fromShare, hostId, { name: trimmedName, setup, intent }, picture)
-        )
+        const shared = { name: trimmedName, setup, intent, projectGroupScope }
+        bot = await follow(createNewBotFromShare(fromShare, hostId, shared, picture))
       } else if (smartRequest) {
+        selectedGroup = smartRequest.projectGroup
         bot = await follow(
           createBot(smartRequest.hostId, smartRequest.params, smartRequest.options).then(
             picture.saveUpload
@@ -217,21 +219,14 @@ export function NewBotDialog({
         )
       } else {
         const offerHere = hostId === (offerHostId ?? LOCAL_EXECUTION_HOST_ID)
+        const target = { templatePackages, skills: [...kept], fromOffer }
         bot = await follow(
           createBot(hostId, {
             ...(made
-              ? proposalCreateParams(
-                  offerHere ? made : { ...made, worktrees: undefined },
-                  agentSetup.setup.agent,
-                  {
-                    templatePackages,
-                    skills: [...kept],
-                    templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined,
-                    fromOffer: offerHere ? fromOffer : undefined
-                  }
-                )
+              ? newBotProposalParams(made, agentSetup.setup.agent, offerHere, target, t)
               : { name: trimmedName }),
             ...agentSetup.setup,
+            projectGroupScope,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
             avatarOutfit: picture.avatarOutfit,
@@ -256,7 +251,7 @@ export function NewBotDialog({
     if (!bot) {
       return
     }
-    useAppStore.getState().setBotProjectGroup(bot, projectGroup)
+    useAppStore.getState().setBotProjectGroup(bot, selectedGroup)
     // Closes once the bot exists, as a new workspace's composer does; its page opens next and shows
     // its agent starting.
     createdBot.current = true

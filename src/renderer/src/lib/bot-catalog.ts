@@ -218,9 +218,10 @@ export async function createBot(
 /** Shown at once, so a second change made before the first lands builds on it. */
 export async function updateBot(target: BotRef, updates: BotUpdateParams['updates']): Promise<Bot> {
   const { hostId } = target
+  const { projectGroupScope: _hostScope, ...optimistic } = updates
   publish(
     readHostBots(hostId).map((entry) =>
-      entry.id === target.id ? applyBotUpdates(entry, updates) : entry
+      entry.id === target.id ? applyBotUpdates(entry, optimistic) : entry
     ),
     undefined,
     hostId

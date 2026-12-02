@@ -1,11 +1,22 @@
 import type { CodexAppServerConnection } from './codex-app-server-connection-types'
+import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
+import {
+  CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION,
+  parseCodexCliVersion
+} from '../../../shared/agent-launch/startup/codex-cli-installation'
+
+const initializeResponses = new WeakMap<CodexAppServerConnection, unknown>()
+
+export function codexAppServerInitializeResponse(connection: CodexAppServerConnection): unknown {
+  return initializeResponses.get(connection)
+}
 
 /** The caller owns the bound; null leaves cancellation to its startup signal. */
 export async function initializeCodexAppServerConnection(
   connection: CodexAppServerConnection,
   timeoutMs: number | null
-): Promise<void> {
-  await connection.request(
+): Promise<boolean> {
+  const result = await connection.request(
     'initialize',
     {
       clientInfo: { name: 'orca_desktop', title: 'Orca', version: '0.0.0' },
@@ -19,5 +30,22 @@ export async function initializeCodexAppServerConnection(
     },
     { timeoutMs }
   )
+  initializeResponses.set(connection, result)
   connection.notify('initialized')
+  return codexSupportsApplicationContext(result)
+}
+
+export function codexSupportsApplicationContext(initialize: unknown): boolean {
+  if (
+    typeof initialize !== 'object' ||
+    initialize === null ||
+    !('userAgent' in initialize) ||
+    typeof initialize.userAgent !== 'string'
+  ) {
+    return false
+  }
+  const version = parseCodexCliVersion(/^\S+\/([^\s/]+)/.exec(initialize.userAgent)?.[1])
+  return (
+    version !== null && compareAppVersions(version, CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION) >= 0
+  )
 }

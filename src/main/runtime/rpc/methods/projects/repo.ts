@@ -1,6 +1,7 @@
 import { defineMethod } from '../../core'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
+import { getProjectIdentityKey } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import { resolveReplySnapshot } from '../../workspace-client-views/content-snapshot-id'
 import { PROJECT_GROUP_METHODS } from './project-group-rpc-methods'
 import { PROJECT_RUNTIME_METHODS } from './project-runtime-rpc-methods'
@@ -32,6 +33,7 @@ import {
   RepoSearchRefs,
   RepoSetBaseRef,
   RepoSetHidden,
+  RepoSetProjectIdentity,
   RepoSparsePresetRemove,
   RepoSparsePresetSave,
   RepoUpdate
@@ -190,6 +192,21 @@ export const REPO_METHODS = [
         repo: projectRepoVisibilityForClient(repo, context),
         hostId: getRepoExecutionHostId(repo),
         hidden: isRepoHidden(repo)
+      }
+    }
+  }),
+  defineMethod({
+    name: 'repo.setProjectIdentity',
+    permission: 'workspace',
+    params: RepoSetProjectIdentity,
+    handler: async (params, context) => {
+      const repo = await context.runtime.setRepoProjectIdentity(
+        hostQualifiedRepoSelector(params.repo, params.repoHostId),
+        params.projectId
+      )
+      return {
+        repo: projectRepoVisibilityForClient(repo, context),
+        projectId: getProjectIdentityKey(repo)
       }
     }
   }),

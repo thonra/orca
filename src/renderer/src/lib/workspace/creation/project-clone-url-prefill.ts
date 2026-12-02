@@ -1,4 +1,5 @@
 import { stripCredentialsFromMessage } from '../../../../../shared/git/remotes/git-remote-error'
+import { getProjectIdentityKey } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import type { Project } from '../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 
@@ -11,8 +12,17 @@ export function resolveProjectCloneUrlPrefill(
   if (!selectedProjectId) {
     return ''
   }
-  const sourceRepoIds =
-    projects.find((candidate) => candidate.id === selectedProjectId)?.sourceRepoIds ?? []
+  const project = projects.find((candidate) => candidate.id === selectedProjectId)
+  const sourceRepoIds = project?.sourceRepoIds ?? []
+  const registered = repos.find(
+    (repo) =>
+      repo.projectRemoteIdentity &&
+      sourceRepoIds.includes(repo.id) &&
+      getProjectIdentityKey(repo) === selectedProjectId
+  )
+  if (registered?.projectRemoteIdentity) {
+    return stripCredentialsFromMessage(registered.projectRemoteIdentity.remoteUrl)
+  }
   let reposById: Map<string, Repo> | undefined
   for (let index = 0; index < sourceRepoIds.length; index++) {
     if (index > 0 && !reposById) {

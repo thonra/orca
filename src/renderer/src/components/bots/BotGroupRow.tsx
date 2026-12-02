@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
-import { callBotRpc } from '@/lib/bot-hosts'
+import React, { useId, useMemo, useState } from 'react'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { botRefKey, callBotRpc } from '@/lib/bot-hosts'
 import { Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -12,7 +13,11 @@ import { openBotGroup } from '@/lib/bot-group-catalog'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from './BotAvatar'
 import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActivityLine'
@@ -20,6 +25,8 @@ import type { BotRowLine } from './bot-row-activity-line'
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
 import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
 import { BotSidebarRow } from './BotSidebarRow'
+import { BotSidebarFoldToggle } from './BotSidebarFoldToggle'
+import { BotGroupMembersTree, type BotGroupTreeMember } from './BotGroupMembersTree'
 import { botErrorMessage } from './bot-presentation'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotGroupFaces } from './BotGroupFaces'
@@ -33,8 +40,12 @@ const createBotGroupStatusSelector = () =>
 export function BotGroupRow({
   group,
   home,
-  members,
+  botsByRef,
   isActive,
+  activeWorkspaceId,
+  activeHostId,
+  open,
+  onToggle,
   onOpen,
   onManageMembers,
   onDelete,
@@ -42,83 +53,146 @@ export function BotGroupRow({
 }: {
   group: BotGroup
   home: FolderWorkspace
-  /** Its members' bots, as loaded. */
-  members: readonly Bot[]
+  botsByRef: ReadonlyMap<string, Bot>
   isActive: boolean
+  activeWorkspaceId: string | null
+  activeHostId: ExecutionHostId | null
+  open: boolean
+  onToggle: () => void
   onOpen: () => void
   onManageMembers: () => void
   onDelete: () => void
   dragHandle?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const treeId = useId()
   const workspaceId = folderWorkspaceKey(home.id)
   const now = useNow(60_000)
+  const hidePaused = useAppStore((state) => state.botSidebarView.hidePausedBots)
+  const roster = useMemo(() => getGroupTreeMembers(group, botsByRef), [group, botsByRef])
+  const visibleMembers = hidePaused ? roster.filter(({ bot }) => !bot?.paused) : roster
+  const members = roster.flatMap(({ bot }) => bot ?? [])
   // Recompute only when agentStatusEpoch or group changes (turn/state updates and freshness ticks).
   const [selectGroupStatus] = useState(createBotGroupStatusSelector)
   const status = useAppStore((state) => selectGroupStatus(state, group))
   const line: BotRowLine = {
     kind: 'activity',
     place: null,
-    ...botGroupRowLine(group, members, t('bots.groups.you', 'You'))
+    ...botGroupRowLine(
+      group,
+      roster.map(({ bot, remote }) => bot ?? remote),
+      t('bots.groups.you', 'You')
+    )
   }
   return (
-    <BotSidebarRow
-      avatar={
-        <BotGroupFaces
-          faces={botGroupFaces(members, (bot) => bot.id)}
-          className="size-8"
-          slot={32}
-        />
-      }
-      name={group.name}
-      workspaceId={workspaceId}
-      hostId={LOCAL_EXECUTION_HOST_ID}
-      status={status}
-      isUnread={home.isUnread}
-      isActive={isActive}
-      dragHandle={dragHandle}
-      onOpen={() => {
-        void openBotGroup(group)
-          .then(onOpen)
-          .catch((error: unknown) => toast.error(String(error)))
-      }}
-      onRename={async (name) => {
-        try {
-          await callBotRpc(group, 'bots.groups.update', {
-            groupId: group.id,
-            revision: group.revision,
-            name
-          })
-        } catch (error) {
-          throw new Error(botErrorMessage(error))
+    <>
+      <BotSidebarRow
+        avatar={
+          members.length >= 2 ? (
+            <BotGroupFaces faces={botGroupFaces(members, botRefKey)} className="size-8" slot={32} />
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded-full border border-dashed border-input text-muted-foreground">
+              <Users aria-hidden className="size-4" />
+            </span>
+          )
         }
-      }}
-      age={botRowLineAge(line, now)}
-      line={<BotRowLineView line={line} unread={home.isUnread} now={now} />}
-      hoverDetails={() => (
-        <BotGroupHoverDetails
-          group={group}
-          members={members}
-          latest={<BotHoverLatestLine line={line} now={now} />}
-        />
-      )}
-      menuItems={
-        <ContextMenuItem onSelect={onManageMembers}>
-          <Users className="size-3.5" />
-          {t('bots.groups.manageMembersMenu', 'Manage members…')}
-        </ContextMenuItem>
-      }
-      menuFooter={
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2 className="size-3.5" />
-            {t('bots.groups.deleteGroupMenu', 'Delete group…')}
+        name={group.name}
+        workspaceId={workspaceId}
+        hostId={group.hostId}
+        status={status}
+        isUnread={home.isUnread}
+        isActive={isActive}
+        dragHandle={dragHandle}
+        onOpen={(event) => {
+          if (event.detail > 1 || event.repeat) {
+            return
+          }
+          void openBotGroup(group)
+            .then(onOpen)
+            .catch((error: unknown) => toast.error(String(error)))
+        }}
+        onRename={async (name) => {
+          try {
+            await callBotRpc(group, 'bots.groups.update', {
+              groupId: group.id,
+              revision: group.revision,
+              name
+            })
+          } catch (error) {
+            throw new Error(botErrorMessage(error))
+          }
+        }}
+        age={botRowLineAge(line, now)}
+        line={<BotRowLineView line={line} unread={home.isUnread} now={now} />}
+        trailing={
+          visibleMembers.length > 0 ? (
+            <BotSidebarFoldToggle
+              name={group.name}
+              folded={!open}
+              controls={treeId}
+              alwaysShowChevron
+              mark={status === 'working' ? status : null}
+              onToggle={onToggle}
+            />
+          ) : null
+        }
+        hoverDetails={() => (
+          <BotGroupHoverDetails
+            group={group}
+            members={members}
+            latest={<BotHoverLatestLine line={line} now={now} />}
+          />
+        )}
+        menuItems={
+          <ContextMenuItem onSelect={onManageMembers}>
+            <Users className="size-3.5" />
+            {t('bots.groups.manageMembersMenu', 'Manage members…')}
           </ContextMenuItem>
-        </>
-      }
-    />
+        }
+        menuFooter={
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2 className="size-3.5" />
+              {t('bots.groups.deleteGroupMenu', 'Delete group…')}
+            </ContextMenuItem>
+          </>
+        }
+      />
+      {visibleMembers.length > 0 ? (
+        <BotGroupMembersTree
+          id={treeId}
+          open={open}
+          members={visibleMembers}
+          activeWorkspaceId={activeWorkspaceId}
+          activeHostId={activeHostId}
+          onOpen={onOpen}
+        />
+      ) : null}
+    </>
   )
+}
+
+function getGroupTreeMembers(
+  group: BotGroup,
+  botsByRef: ReadonlyMap<string, Bot>
+): BotGroupTreeMember[] {
+  // Remote member IDs route through the room owner's pairings. Here only this host's pairings resolve.
+  const canRouteRemote = group.hostId === LOCAL_EXECUTION_HOST_ID && !isPairedWebClientWindow()
+  return [
+    ...group.members.flatMap(({ botId }) => {
+      const key = botRefKey({ hostId: group.hostId, id: botId })
+      const bot = botsByRef.get(key)
+      return bot ? [{ key, bot }] : []
+    }),
+    ...(group.remoteMembers ?? []).map((remote) => {
+      const key = botRefKey({
+        hostId: toRuntimeExecutionHostId(remote.environmentId),
+        id: remote.botId
+      })
+      return { key, bot: (canRouteRemote && botsByRef.get(key)) || null, remote }
+    })
+  ]
 }
 
 function BotGroupHoverDetails({
@@ -138,7 +212,7 @@ function BotGroupHoverDetails({
       </div>
       <div className="flex flex-col gap-1.5">
         {members.map((bot) => (
-          <div key={bot.id} className="flex items-center gap-2 text-xs text-foreground">
+          <div key={botRefKey(bot)} className="flex items-center gap-2 text-xs text-foreground">
             <BotAvatar bot={bot} className="size-5 rounded text-2xs" />
             <span className="min-w-0 truncate">{bot.name}</span>
           </div>

@@ -251,7 +251,7 @@ export class BotController {
         store.updateFolderWorkspace(bot.folderWorkspaceId, { name: next.name })
       }
       store.saveBot(next)
-      if (updates.smartCreation) {
+      if (updates.smartCreation || updates.projectGroupScope !== undefined) {
         await persistBotStore(store)
       }
       this.deps.notifyBotsWritten(next.name !== bot.name)

@@ -38,9 +38,9 @@ import {
   NO_LINKED_SKILLS,
   type LinkedSkills
 } from '../native-chat/native-chat-skill-roots'
-import type { Repo } from '../../shared/repository/repo-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { botProjectGroupTurnScope, type BotTurnCatalog } from './bot-project-group-turn-scope'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -49,8 +49,10 @@ const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
 export type WiredBot = Bot
 
 export function botStructuredSessionWiring(deps: {
-  /** The host's bots, and its projects, which bots link for skills. */
-  store: () => { getBots?: () => readonly Bot[]; getRepos: () => readonly Repo[] }
+  /** The host’s bot records and project catalog. */
+  store: BotTurnCatalog['store']
+  listProjectGroupChildren: BotTurnCatalog['listProjectGroupChildren']
+  projectGroupCatalogRevision: BotTurnCatalog['projectGroupCatalogRevision']
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */
@@ -261,6 +263,20 @@ export function botStructuredSessionWiring(deps: {
     },
     turnContext: {
       ...turnContext,
+      prepareHostContext: (record, message) => {
+        if (botOfRecord(record)?.chatSessionId !== record.sessionId) {
+          return undefined
+        }
+        return () =>
+          botProjectGroupTurnScope({
+            store: deps.store(),
+            currentBot: () => botOfRecord(record) ?? undefined,
+            sessionId: record.sessionId,
+            message,
+            listChildren: deps.listProjectGroupChildren,
+            catalogRevision: deps.projectGroupCatalogRevision
+          })
+      },
       mentions,
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)

@@ -21,6 +21,9 @@ import { isCodexAppServerUnsupportedError } from '../../app-server/codex-app-ser
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import { codexRunningOrOpeningTurn, codexStopTarget } from './codex-structured-turn-open-wait'
 import { codexDispatchRejection } from './codex-structured-turn-end-settlement'
+import { codexProjectGroupContextParams } from './codex-project-group-context'
+import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import type { PreparedHostTurnContext } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 
 /** false means correlation capacity refused the send before writing; null turnId means an unnamed answer. */
 export async function startCodexTurn(
@@ -38,18 +41,24 @@ export async function startCodexTurn(
   const steerable = (turnId: string | null | undefined): turnId is string =>
     typeof turnId === 'string' && turnId !== '' && !host.abortedTurnIds?.has(turnId)
   let runningTurnId: string | null
+  let hostContext: PreparedHostTurnContext | null = null
   try {
     runningTurnId = await codexRunningOrOpeningTurn(host, input.signal)
+    if (host.supportsApplicationContext && input.prepareHostContext) {
+      hostContext = await waitForPromiseWithSignal(input.prepareHostContext(), input.signal)
+    }
   } catch (error) {
     host.dispatchEchoes.disarm(input.clientMessageId)
     checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
     throw error
   }
-  let steered = steerable(runningTurnId) ? await steerCodexTurn(host, runningTurnId, input) : null
+  let steered = steerable(runningTurnId)
+    ? await steerCodexTurn(host, runningTurnId, input, hostContext)
+    : null
   // Retry steering once if another turn opened during the refused request.
   const runningSince = steered ? undefined : [...(host.activeTurnIds ?? [])].at(-1)
   if (steerable(runningSince) && runningSince !== runningTurnId) {
-    steered = await steerCodexTurn(host, runningSince, input)
+    steered = await steerCodexTurn(host, runningSince, input, hostContext)
   }
   if (steered) {
     return steered
@@ -77,6 +86,7 @@ export async function startCodexTurn(
     ) {
       throw new StructuredAgentSessionInputNotAdmitted(undefined, 'permission')
     }
+    const scope = codexProjectGroupContextParams(hostContext)
     previousApplied = host.appliedTurnOptions
     previousInput = host.appliedTurnInputOptions
     inputChoices = input.executionOptions ?? input.turnOptions ?? Object.fromEntries(host.options)
@@ -151,6 +161,7 @@ export async function startCodexTurn(
             threadId: host.threadId,
             clientUserMessageId: input.clientMessageId,
             input: turnInputFor(host, body),
+            ...scope,
             ...permission,
             ...nativeOptions,
             collaborationMode
