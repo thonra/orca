@@ -137,7 +137,7 @@ describe('a rollback to a build that predates these fields', () => {
   it('keeps a room’s project through an older writer and persists an explicit clear', () => {
     const { db, groups, group } = room()
     groups.store.put({ ...group, projectGroupId: 'project-a' })
-    db.exec(`CREATE TRIGGER bot_groups_keep_projectGroupId AFTER UPDATE OF record ON bot_groups
+    db.exec(`CREATE TRIGGER IF NOT EXISTS bot_groups_keep_projectGroupId AFTER UPDATE OF record ON bot_groups
       WHEN json_type(NEW.record, '$.projectGroupId') IS NULL AND json_type(OLD.record, '$.projectGroupId') IS NOT NULL
       BEGIN
         UPDATE bot_groups SET record = json_set(record, '$.projectGroupId', OLD.record -> '$.projectGroupId') WHERE rowid = NEW.rowid;
