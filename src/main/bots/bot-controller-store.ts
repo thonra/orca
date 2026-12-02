@@ -19,7 +19,10 @@ export type BotStore = Required<
 > &
   Pick<
     RuntimeStore,
-    'discardUncommittedPresetTeamBots' | 'flushPendingOrThrowAsync' | 'runDurableMutation'
+    | 'assertBotProfileWritable'
+    | 'discardUncommittedPresetTeamBots'
+    | 'flushPendingOrThrowAsync'
+    | 'runDurableMutation'
   >
 
 // Its home folder is already made or gone on disk, so the record must not wait out the save debounce: a
@@ -93,9 +96,15 @@ function isBotStore(store: RuntimeStore | null): store is RuntimeStore & BotStor
   )
 }
 
-export function requireBotStore(store: RuntimeStore | null): BotStore {
+export function requireBotStore(
+  store: RuntimeStore | null,
+  access: 'read' | 'write' = 'read'
+): BotStore {
   if (!isBotStore(store)) {
     throw new Error('runtime_unavailable')
+  }
+  if (access === 'write') {
+    store.assertBotProfileWritable?.()
   }
   return store
 }

@@ -13,7 +13,11 @@ import type { BotTeamDeploymentRef } from '../../../../shared/bots/bot-team-depl
 
 type BotRuntime = Pick<
   StoreRuntimeState,
-  'lastDurableWriteGeneration' | 'runDurableMutation' | 'state' | 'writeGeneration'
+  | 'fatalMutationError'
+  | 'lastDurableWriteGeneration'
+  | 'runDurableMutation'
+  | 'state'
+  | 'writeGeneration'
 >
 
 /** The profile domains a bot write changes. */
@@ -92,6 +96,12 @@ export class BotPersistence {
 
   getBotTeamPresets(): readonly SavedBotTeamPreset[] {
     return this[botPersistenceContext].runtime.state.botTeamPresets ?? []
+  }
+
+  assertBotProfileWritable(): void {
+    if (this[botPersistenceContext].runtime.fatalMutationError) {
+      throw new Error('Orca could not verify a profile save. Restart Orca before saving changes.')
+    }
   }
 
   saveBotTeamPresets(presets: SavedBotTeamPreset[]): void {

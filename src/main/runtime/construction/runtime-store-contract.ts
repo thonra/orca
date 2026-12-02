@@ -121,6 +121,7 @@ export type RuntimeStore = {
   getSparsePresets?: Store['getSparsePresets']
   saveSparsePreset?: Store['saveSparsePreset']
   getBots?: Store['getBots']
+  assertBotProfileWritable?: Store['assertBotProfileWritable']
   getDurablePresetTeamBots?: Store['getDurablePresetTeamBots']
   assertPresetTeamRevision?: Store['assertPresetTeamRevision']
   discardUncommittedPresetTeamBots?: Store['discardUncommittedPresetTeamBots']

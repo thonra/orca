@@ -1,8 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
+import {
+  closeTestStores,
+  createStore,
+  readPersistedStateJson,
+  testState
+} from '../persistence/persistence-test-harness'
 import type { Store } from '../persistence/loading-store/store'
 import { BOT_AVATAR_FILE, mascotAvatar } from '../../shared/bot-avatar'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
@@ -69,6 +74,57 @@ describe('BotController', () => {
     await closeTestStores()
     rmSync(testState.dir, { recursive: true, force: true })
     rmSync(osHome.dir, { recursive: true, force: true })
+  })
+
+  it('leaves the Bot catalog and Home unchanged when profile writes have stopped after a fatal mutation', async () => {
+    const bot = await bots.create({ name: 'Reviewer' })
+    const folder = join(botsRoot(), bot.folder)
+    writeFileSync(join(folder, 'MEMORY.md'), 'Synthetic memory\n')
+    const edited = await bots.update(bot.id, { name: 'Scout', projectGroupScope: null })
+    expect(edited).toMatchObject({ name: 'Scout', folderWorkspaceId: bot.folderWorkspaceId })
+    const files = ['AGENTS.md', 'CLAUDE.md', 'bot.json', 'SOUL.md', 'MEMORY.md']
+    const snapshot = () =>
+      structuredClone({
+        bots: bots.list(),
+        workspaces: store.getFolderWorkspaces(),
+        entries: readdirSync(botsRoot(), { recursive: true }).sort(),
+        contents: files.map((file) => readFileSync(join(folder, file), 'utf8')),
+        persisted: readPersistedStateJson()
+      })
+    const before = snapshot()
+
+    await expect(
+      store.runDurableMutation(() => {
+        throw new Error('Synthetic fatal profile mutation')
+      })
+    ).rejects.toThrow('Synthetic fatal profile mutation')
+
+    const attempts = [
+      ['rename', () => bots.update(bot.id, { name: 'Unsaved rename' })],
+      [
+        'Home project update',
+        () => bots.update(bot.id, { name: 'Unsaved scope', projectGroupScope: 'outside-catalog' })
+      ],
+      ['avatar upload', () => bots.setAvatarImage(bot.id, squarePng(512))],
+      ['new Bot', () => bots.create({ name: 'Unsaved Bot' })],
+      [
+        'new Bot from an offer',
+        () =>
+          bots.createFromOffer({
+            name: 'Unsaved offer',
+            fromOffer: { botId: bot.id, offerId: 'synthetic-offer' }
+          })
+      ]
+    ] as const
+    for (const [name, attempt] of attempts) {
+      await expect.soft(attempt(), name).rejects.toThrow(/restart Orca/i)
+      const after = snapshot()
+      expect.soft(after.bots, name).toEqual(before.bots)
+      expect.soft(after.workspaces, name).toEqual(before.workspaces)
+      expect.soft(after.entries, name).toEqual(before.entries)
+      expect.soft(after.contents, name).toEqual(before.contents)
+      expect.soft(after.persisted === before.persisted, name).toBe(true)
+    }
   })
 
   describe('avatar revision', () => {

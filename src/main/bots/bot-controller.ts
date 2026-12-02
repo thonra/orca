@@ -154,7 +154,7 @@ export class BotController {
   create(input: BotCreateParams, origin?: BotOrigin, assertCurrent?: () => void): Promise<Bot> {
     return this.serialize(async () => {
       assertCurrent?.()
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const bot = await saveNewBot(
         store,
         () => prepareNewBot(this.deps, store, input, origin, assertCurrent),
@@ -180,7 +180,7 @@ export class BotController {
 
   /** One bot per offer card, with any `install` (a template's package) in the same step; see bot-offer-creation. */
   readonly createFromOffer = botOfferCreation<BotStore, BotOrigin>({
-    queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore()))),
+    queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore(), 'write'))),
     makeBot: (store, input, origin) => prepareNewBot(this.deps, store, input, origin),
     saved: async (store) => {
       await persistBotStore(store)
@@ -198,7 +198,7 @@ export class BotController {
   /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
   update(botId: string, edit: BotEdit): Promise<Bot> {
     return this.serialize(async () => {
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const home = await readBotHomePicture(this.deps, requireStoredBot(store, botId))
       const updates = typeof edit === 'function' ? edit(home.bot) : edit
       if (updates === null) {
@@ -274,7 +274,7 @@ export class BotController {
     expectedAvatarEpoch?: string
   ): Promise<Bot> {
     return this.serialize(async () => {
-      const store = requireBotStore(this.deps.getStore())
+      const store = requireBotStore(this.deps.getStore(), 'write')
       const bot = requireStoredBot(store, botId)
       const next = await writeBotAvatarImage(
         this.deps,
