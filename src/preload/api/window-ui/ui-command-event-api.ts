@@ -11,6 +11,7 @@ import type {
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
 import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
+import type { BotProjectGroupRef } from '../../../shared/bots/bot-project-groups'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type {
   AgentLaunchTabPublishReply,
@@ -86,6 +87,7 @@ export type UiCommandEventApi = {
   mutateJiraSavedFilters?: (mutation: JiraSavedFilterMutation) => Promise<JiraSavedFilterState>
   get: () => Promise<PersistedUIState>
   set: (args: Partial<PersistedUIState>) => Promise<void>
+  setBotProjectGroup?: (bot: BotProjectGroupRef, group: BotProjectGroupRef | null) => Promise<void>
   /** Unlike web set, rejects transport failures so the diff writer retries unacknowledged patches. */
   setWithAck?: (args: Partial<PersistedUIState>) => Promise<void>
   recordFeatureInteraction: (id: FeatureInteractionId) => Promise<PersistedUIState>

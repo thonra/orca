@@ -251,12 +251,16 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
         hydrated.acknowledgedAgentsByPaneKey = nextWriteBaseline.acknowledgedAgentsByPaneKey
         hydrated.activityClearedAtByPaneKey = nextWriteBaseline.activityClearedAtByPaneKey
         hydrated.manuallyUnreadTurnsByPaneKey = nextWriteBaseline.manuallyUnreadTurnsByPaneKey
+        const botAssignments = hydrated.botProjectGroups?.assignments
         Object.assign(hydrated, pending, localMarks)
         // In-flight fields too: a flip-back to the baseline value diffs empty.
         for (const field of PERSISTED_UI_WRITE_BASELINE_FIELDS) {
           if (s.persistedUIWriteInFlightCounts[field]) {
             Object.assign(hydrated, { [field]: s[field] })
           }
+        }
+        if (hydrated.botProjectGroups && botAssignments) {
+          hydrated.botProjectGroups = { ...hydrated.botProjectGroups, assignments: botAssignments }
         }
         // Identical hydration preserves root identity; advance only baseline keys on baseline movement so acks cannot erase remote edits or spur redundant resends.
         const writeBaselineMoved =

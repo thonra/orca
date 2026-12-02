@@ -29,18 +29,23 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
           ? s
           : { botProjectGroups: { ...s.botProjectGroups, filter } }
       }),
-    setBotProjectGroup: (bot, group) =>
+    setBotProjectGroup: (bot, group) => {
+      const key = botRefKey(bot)
+      if (
+        group &&
+        !get().projectGroups.some((candidate) =>
+          matchesProjectGroup(projectGroupRef(candidate), group)
+        )
+      ) {
+        return
+      }
+      const assign = window.api?.ui?.setBotProjectGroup
+      if (assign) {
+        void assign(bot, group).catch(console.error)
+        return
+      }
       set((s) => {
-        const key = botRefKey(bot)
         if (matchesProjectGroup(s.botProjectGroups.assignments[key], group)) {
-          return s
-        }
-        if (
-          group &&
-          !s.projectGroups.some((candidate) =>
-            matchesProjectGroup(projectGroupRef(candidate), group)
-          )
-        ) {
           return s
         }
         const assignments = { ...s.botProjectGroups.assignments }
@@ -50,7 +55,8 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
           delete assignments[key]
         }
         return { botProjectGroups: { ...s.botProjectGroups, assignments } }
-      }),
+      })
+    },
     setBotSidebarView: (patch) => {
       const botSidebarView = { ...get().botSidebarView, ...patch }
       set({ botSidebarView })

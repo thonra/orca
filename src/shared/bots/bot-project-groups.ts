@@ -33,7 +33,7 @@ export function matchesProjectGroup(
   return left?.hostId === right?.hostId && left?.id === right?.id
 }
 
-function readProjectGroupRef(value: unknown): BotProjectGroupRef | undefined {
+export function readProjectGroupRef(value: unknown): BotProjectGroupRef | undefined {
   if (typeof value !== 'object' || value === null || !('id' in value) || !('hostId' in value)) {
     return undefined
   }

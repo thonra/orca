@@ -2,6 +2,11 @@ import { BrowserWindow, ipcMain, webContents, type WebContents } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
+import {
+  matchesProjectGroup,
+  normalizeBotProjectGroups,
+  readProjectGroupRef
+} from '../../shared/bots/bot-project-groups'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import {
   isTrustedMainRendererSender,
@@ -74,8 +79,41 @@ export function registerUIHandlers(
   ipcMain.handle('ui:set', (_event, args: Partial<PersistedUIState>) => {
     // A window a WSL move rewrote under is stale until main reloads it.
     if (!isWslMoveWindowWriteHeld()) {
-      store.updateUI(args)
+      if (args.botProjectGroups === undefined) {
+        store.updateUI(args)
+        return
+      }
+      store.updateUI({
+        ...args,
+        botProjectGroups: {
+          ...normalizeBotProjectGroups(store.getUI().botProjectGroups),
+          filter: normalizeBotProjectGroups({ filter: args.botProjectGroups?.filter }).filter
+        }
+      })
     }
+  })
+
+  ipcMain.handle('ui:setBotProjectGroup', (event, rawBot: unknown, rawGroup: unknown) => {
+    if (!isTrustedUIRenderer(event.sender) || isWslMoveWindowWriteHeld()) {
+      throw new Error('The current window cannot move Bots between project groups.')
+    }
+    const bot = readProjectGroupRef(rawBot)
+    const group = rawGroup === null ? null : readProjectGroupRef(rawGroup)
+    if (!bot || group === undefined) {
+      throw new Error('Invalid Bot sidebar placement.')
+    }
+    const current = normalizeBotProjectGroups(store.getUI().botProjectGroups)
+    const key = `${bot.hostId}\u0000${bot.id}`
+    if (matchesProjectGroup(current.assignments[key], group)) {
+      return
+    }
+    const assignments = { ...current.assignments }
+    if (group) {
+      assignments[key] = group
+    } else {
+      delete assignments[key]
+    }
+    store.updateUI({ botProjectGroups: { ...current, assignments } })
   })
 
   ipcMain.handle('ui:recordFeatureInteraction', (_event, id: unknown) => {
