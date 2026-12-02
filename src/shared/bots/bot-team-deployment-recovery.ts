@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
 import { BotTeamTargetSchema } from './bot-team-target'
+import type { BotTeamSkillLinkReview } from './bot-team-assets'
 
 export const BotTeamRecoverySelectionSchema = lazyZodSchema(() =>
   z.strictObject({
@@ -23,7 +24,10 @@ export const BotTeamRecoverySelectionSchema = lazyZodSchema(() =>
 )
 
 export const BotTeamRecoveryConfirmationSchema = lazyZodSchema(() =>
-  BotTeamRecoverySelectionSchema.extend({ key: z.string().regex(/^[0-9a-f]{64}$/) })
+  BotTeamRecoverySelectionSchema.extend({
+    key: z.string().regex(/^[0-9a-f]{64}$/),
+    approvedSkillLinks: z.array(z.string().min(1).max(2_048)).max(64).optional()
+  })
 )
 
 export type BotTeamRecoverySelection = z.infer<typeof BotTeamRecoverySelectionSchema>
@@ -48,4 +52,5 @@ export type BotTeamRecoveryReview = {
   key: string
   targetName: string
   progress: BotTeamRecoveryProgress
+  skillLinks?: (Omit<BotTeamSkillLinkReview, 'roleId'> & { memberName: string })[]
 }

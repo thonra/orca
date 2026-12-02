@@ -26,8 +26,14 @@ import {
 import {
   changeBotTeamPreset,
   listBotTeamPresets,
-  snapshotBotGroup
+  snapshotBotGroup,
+  snapshotBotGroupWithSources
 } from '../../../bots/bot-team-library'
+import {
+  BotTeamAssetCaptureSchema,
+  BotTeamAssetSourceSchema
+} from '../../../../shared/bots/bot-team-assets'
+import { captureBotTeamAsset, listBotTeamAssetSource } from '../../../bots/bot-team-asset-source'
 
 function assertTeamOwner(context: RpcContext): void {
   if (
@@ -75,6 +81,36 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
       assertTeamOwner(context)
       context.runtime.bots.assertEnabled()
       return snapshotBotGroup(context.runtime, groupId)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.snapshotWithSources',
+    permission: 'workspace',
+    params: BotTeamGroupSnapshotSchema,
+    handler: ({ groupId }, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return snapshotBotGroupWithSources(context.runtime, groupId)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.assetSources',
+    permission: 'workspace',
+    params: BotTeamAssetSourceSchema,
+    handler: (params, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return listBotTeamAssetSource(context.runtime, params)
+    }
+  }),
+  defineMethod({
+    name: 'bots.teams.presets.captureAsset',
+    permission: 'workspace',
+    params: BotTeamAssetCaptureSchema,
+    handler: (params, context) => {
+      assertTeamOwner(context)
+      context.runtime.bots.assertEnabled()
+      return captureBotTeamAsset(context.runtime, params)
     }
   }),
   defineMethod({

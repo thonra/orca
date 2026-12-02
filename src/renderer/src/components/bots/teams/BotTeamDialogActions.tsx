@@ -13,6 +13,7 @@ export function BotTeamDialogActions({
   mode,
   usableHost,
   canReview,
+  canDeploy,
   canSave,
   onCancel,
   onBack,
@@ -30,6 +31,7 @@ export function BotTeamDialogActions({
   mode?: 'edit' | 'deploy'
   usableHost: boolean
   canReview: boolean
+  canDeploy: boolean
   canSave: boolean
   onCancel: () => void
   onBack: () => void
@@ -64,7 +66,11 @@ export function BotTeamDialogActions({
           {t('bots.teams.saveCopy', 'Save new preset')}
         </Button>
       ) : reviewing || busy === 'deploy' ? (
-        <Button type="button" disabled={busy !== null || !usableHost} onClick={onDeploy}>
+        <Button
+          type="button"
+          disabled={busy !== null || !usableHost || !canDeploy}
+          onClick={onDeploy}
+        >
           {busy === 'deploy'
             ? t('bots.teams.deploying', 'Deploying…')
             : t('bots.teams.deploy', 'Deploy')}

@@ -23,6 +23,7 @@ import {
 } from '../bots/bot-group'
 import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
 import { BotSmartSkillCatalogParams } from '../bots/bot-smart-skills'
+import { BotTeamAssetCaptureSchema, BotTeamAssetSourceSchema } from '../bots/bot-team-assets'
 import {
   BotTeamRecoveryConfirmationSchema,
   BotTeamRecoverySelectionSchema
@@ -1469,10 +1470,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.suggestions.start': BotSuggestionAct,
   'bots.takeOver': BotTakeOverParams,
   'bots.teams.deploy': BotTeamDeploySchema,
+  'bots.teams.presets.assetSources': BotTeamAssetSourceSchema,
+  'bots.teams.presets.captureAsset': BotTeamAssetCaptureSchema,
   'bots.teams.presets.list': null,
   'bots.teams.presets.restore': RestoreBotTeamPresetSchema,
   'bots.teams.presets.save': SaveBotTeamPresetSchema,
   'bots.teams.presets.snapshot': BotTeamGroupSnapshotSchema,
+  'bots.teams.presets.snapshotWithSources': BotTeamGroupSnapshotSchema,
   'bots.teams.recovery.details': BotTeamDeploymentIdSchema,
   'bots.teams.recovery.resume': BotTeamRecoveryConfirmationSchema,
   'bots.teams.recovery.review': BotTeamRecoverySelectionSchema,

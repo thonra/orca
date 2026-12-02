@@ -13,6 +13,7 @@ import type {
   BotTeamRecoverySelection
 } from '../../shared/bots/bot-team-deployment-recovery'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
+import type { BotTeamSkillLinkReview } from '../../shared/bots/bot-team-assets'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
@@ -28,6 +29,12 @@ import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
 import { assertPortableTeamText } from './bot-team-library'
+import {
+  recoveredSkillSources,
+  teamSkillRevisions,
+  type ReviewedTeamSkills,
+  type TeamSkillRevisions
+} from './bot-team-reviewed-skills'
 import {
   assertDurableTeamRevision,
   durableDeploymentBots,
@@ -132,6 +139,9 @@ export async function prepareTeamRecovery(
   target: BotTeamTarget
   progress: BotTeamRecoveryProgress
   retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']>
+  skills: ReviewedTeamSkills
+  skillLinks: BotTeamSkillLinkReview[]
+  skillRevisions?: TeamSkillRevisions
 }> {
   await assertDurableTeamRevision(runtime, id)
   const saved = durableDeploymentBots(runtime)
@@ -176,13 +186,23 @@ export async function prepareTeamRecovery(
         .reduce(applyPlacement, member)
     })
   }
-  await validateBotTeamDraft(runtime, draft)
+  const skills = await validateBotTeamDraft(runtime, draft, { groupSaved })
+  const skillRevisions = teamSkillRevisions(skills)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)
   const key = createHmac('sha256', secret)
-    .update(JSON.stringify([receipt, target, draft, retainedBots, progress]))
+    .update(JSON.stringify([receipt, target, draft, retainedBots, progress, skillRevisions]))
     .digest('hex')
-  return { key, draft, target, retainedBots, progress }
+  return {
+    key,
+    draft,
+    target,
+    retainedBots,
+    progress,
+    skills,
+    skillLinks: recoveredSkillSources(skills, receipt.skillRevisions),
+    skillRevisions
+  }
 }
 
 export async function restoreRecoveredHomes(
@@ -245,7 +265,15 @@ export function reviewTeamRecovery(
     return {
       key: review.key,
       targetName: recoveryName(review.target.name, 'Project Group'),
-      progress: review.progress
+      progress: review.progress,
+      ...(review.skillLinks.length
+        ? {
+            skillLinks: review.skillLinks.map(({ roleId, ...link }) => {
+              const index = review.draft.members.findIndex(({ id }) => id === roleId)
+              return { ...link, memberName: review.progress.members[index]?.name ?? 'Bot' }
+            })
+          }
+        : {})
     }
   })
 }

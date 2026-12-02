@@ -18,6 +18,8 @@ import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { confirmLinkedSkillFiles, type ReviewedTeamSkills } from './bot-team-reviewed-skills'
+import { buildTeamAssetFiles } from './bot-team-assets'
 
 export function durableDeploymentBots(runtime: OrcaRuntimeService): Bot[] {
   const bots = runtime.requireStore().getDurablePresetTeamBots?.()
@@ -65,8 +67,15 @@ export async function createDeploymentMembers(
   draft: BotTeamDraft,
   id: string,
   assertTarget: () => void,
-  permissions?: BotTeamReview['permissions'],
-  retainedBots?: ReadonlyMap<string, string>
+  {
+    permissions,
+    retainedBots,
+    linkedSkills
+  }: {
+    permissions?: BotTeamReview['permissions']
+    retainedBots?: ReadonlyMap<string, string>
+    linkedSkills: ReviewedTeamSkills
+  }
 ): Promise<Bot[]> {
   const custom = isCustomBotTeam(draft.preset)
   const bots: Bot[] = []
@@ -82,6 +91,14 @@ export async function createDeploymentMembers(
       continue
     }
     const groupId = memberProjectId(draft, member, 'home')
+    const links = linkedSkills?.get(member.id)
+    if (
+      links?.length &&
+      runtime.bots.list().some((bot) => presetTeamMemberMatches(bot, id, member.id))
+    ) {
+      await confirmLinkedSkillFiles(links)
+      assertTarget()
+    }
     bots.push(
       await runtime.bots.create(
         {
@@ -98,6 +115,10 @@ export async function createDeploymentMembers(
         {
           presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools ?? 'ask' },
           teamPreferences: member.preferences,
+          teamFiles: member.assets && buildTeamAssetFiles(member.assets),
+          ...(links?.length
+            ? { smartSkills: links.map(({ skill }) => skill), teamSkillLinks: links }
+            : {}),
           soul: teamMemberSoul(member)
         },
         isSingleBotDeployment(draft.preset) || custom ? assertTarget : undefined

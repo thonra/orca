@@ -39,7 +39,16 @@ export function useBotTeamDeployment({
   const pending = useRef(false)
   const [approval, setReview] = useState<Approval | null>(null)
   const [recovery, setRecovery] = useState(() => (allowRecovery ? readBotTeamRecovery() : null))
+  const [approvedOutsideSkills, setApprovedOutsideSkills] = useState<string[]>([])
   const review = approval?.review
+  const canDeploy = !review?.skillLinks?.some(
+    ({ id, outside }) => outside && !approvedOutsideSkills.includes(id)
+  )
+  const approveOutsideSkill = (id: string, approved: boolean): void => {
+    setApprovedOutsideSkills((previous) =>
+      approved ? [...new Set([...previous, id])] : previous.filter((entry) => entry !== id)
+    )
+  }
   const prepare = async (
     draft: BotTeamDraft,
     availableProject: BotProjectGroupOption
@@ -50,6 +59,7 @@ export function useBotTeamDeployment({
     pending.current = true
     setBusy('review')
     setError(null)
+    setApprovedOutsideSkills([])
     try {
       const result = await callBotRpc<BotTeamReview>(
         availableProject.value,
@@ -88,7 +98,7 @@ export function useBotTeamDeployment({
   }
 
   const deploy = async (confirmation?: BotTeamRecoveryConfirmation): Promise<void> => {
-    if (pending.current || (!review && !recovery)) {
+    if (pending.current || !canDeploy || (!review && !recovery)) {
       return
     }
     const entry =
@@ -115,7 +125,8 @@ export function useBotTeamDeployment({
         result = await callBotRpc(entry, 'bots.teams.deploy', {
           id: entry.id,
           reviewKey: review.key,
-          draft: review.draft
+          draft: review.draft,
+          approvedOutsideSkills: approvedOutsideSkills.length ? approvedOutsideSkills : undefined
         })
       } else {
         result = await callBotRpc(entry, 'bots.teams.resume', { id: entry.id })
@@ -141,7 +152,10 @@ export function useBotTeamDeployment({
   }
 
   return {
-    approval,
+    approval: approval && {
+      ...approval,
+      skillConsent: { approvedOutsideSkills, approveOutsideSkill, canDeploy }
+    },
     review,
     recovery,
     prepare,

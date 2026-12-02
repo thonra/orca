@@ -13,6 +13,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { botProjectGroupKey } from '../../../../../shared/bots/bot-project-groups'
+import { skillLinkNeedsApproval } from '../../../../../shared/bots/bot-team-assets'
 import type {
   BotTeamRecoveryConfirmation,
   BotTeamRecoveryDetails,
@@ -23,6 +24,7 @@ import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-targe
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import type { BotTeamRecovery } from './bot-team-recovery'
 import { BotTeamRecoveryMembers } from './BotTeamRecoveryMembers'
+import { BotTeamReviewedSkillLink } from './BotTeamReviewedSkillLink'
 
 type RecoveryBusy = 'review' | 'deploy' | null
 
@@ -80,6 +82,7 @@ export function BotTeamRecoveryNotice({
     request: BotTeamRecoveryConfirmation
     review: BotTeamRecoveryReview
   } | null>(null)
+  const [approvedSkillLinks, setApprovedSkillLinks] = useState<string[]>([])
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
     if (!usableHost) {
@@ -158,6 +161,7 @@ export function BotTeamRecoveryNotice({
         'bots.teams.recovery.review',
         selection
       )
+      setApprovedSkillLinks([])
       setConfirmation({ request: { ...selection, key: review.key }, review })
     })
   }
@@ -170,7 +174,14 @@ export function BotTeamRecoveryNotice({
     const confirmed = confirmation
     setConfirmation(null)
     setDetails(null)
-    await onResume(confirmed?.request)
+    await onResume(
+      confirmed
+        ? {
+            ...confirmed.request,
+            approvedSkillLinks: approvedSkillLinks.length ? approvedSkillLinks : undefined
+          }
+        : undefined
+    )
     setProgressAttempt((attempt) => attempt + 1)
   }
   const disabled = busy || !usableHost
@@ -184,6 +195,10 @@ export function BotTeamRecoveryNotice({
           number: sameName.findIndex(({ key }) => key === option.key) + 1
         })
   }
+  const reviewedSkillLinks = confirmation?.review.skillLinks ?? []
+  const canConfirm = reviewedSkillLinks.every(
+    (link) => !skillLinkNeedsApproval(link) || approvedSkillLinks.includes(link.id)
+  )
   return (
     <>
       <DialogHeader>
@@ -286,6 +301,25 @@ export function BotTeamRecoveryNotice({
                   </div>
                 )
               })}
+              {reviewedSkillLinks.length > 0 ? (
+                <ul className="grid gap-2 text-sm">
+                  {reviewedSkillLinks.map((link) => (
+                    <BotTeamReviewedSkillLink
+                      key={link.id}
+                      link={link}
+                      memberName={link.memberName}
+                      checked={approvedSkillLinks.includes(link.id)}
+                      onChange={(id, approved) =>
+                        setApprovedSkillLinks((previous) =>
+                          approved
+                            ? [...new Set([...previous, id])]
+                            : previous.filter((entry) => entry !== id)
+                        )
+                      }
+                    />
+                  ))}
+                </ul>
+              ) : null}
             </>
           ) : (
             <p className="text-sm">
@@ -321,7 +355,7 @@ export function BotTeamRecoveryNotice({
                   <Button variant="outline" disabled={busy} onClick={() => setConfirmation(null)}>
                     {t('bots.teams.back', 'Back')}
                   </Button>
-                  <Button disabled={disabled} onClick={() => void resume()}>
+                  <Button disabled={disabled || !canConfirm} onClick={() => void resume()}>
                     {t('bots.teams.recoveryConfirm', 'Confirm and resume')}
                   </Button>
                 </>

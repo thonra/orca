@@ -26,6 +26,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
+import { teamAssetText } from './bot-team-assets'
 
 const libraryWrites = new Map<string, Promise<void>>()
 
@@ -99,8 +100,9 @@ export function changeBotTeamPreset(
     }
     const next = previous.filter(({ id }) => id !== input.id)
     if (input.config) {
-      assertPortableTeamText(input.config.name)
-      for (const member of input.config.members) {
+      const config = retainBuiltInRolePolicy(input.id, input.config)
+      assertPortableTeamText(config.name)
+      for (const member of config.members) {
         assertPortableTeamText(
           member.name,
           member.purpose,
@@ -108,6 +110,12 @@ export function changeBotTeamPreset(
           member.preferences?.lookAround?.focus ?? ''
         )
         assertPortableTeamLaunch(member.launch)
+        if (member.assets) {
+          assertPortableTeamText(...teamAssetText(member.assets))
+          if (member.tools === 'reply-only' && member.assets.skills?.length) {
+            throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
+          }
+        }
         if (
           member.launch &&
           JSON.stringify(member.launch) !== JSON.stringify(botLaunchFromChoices(member.launch))
@@ -118,7 +126,7 @@ export function changeBotTeamPreset(
       next.push({
         id: input.id ?? randomUUID(),
         revision: randomUUID(),
-        config: retainBuiltInRolePolicy(input.id, input.config)
+        config
       })
     }
     store.saveBotTeamPresets(next)
@@ -200,10 +208,7 @@ async function snapshotMember(
   }
 }
 
-export async function snapshotBotGroup(
-  runtime: OrcaRuntimeService,
-  groupId: string
-): Promise<BotTeamPresetConfig> {
+export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, groupId: string) {
   const groups = runtimeBotGroups(runtime).store
   const group = groups.get(groupId)
   if (group.remoteMembers?.length) {
@@ -242,5 +247,15 @@ export async function snapshotBotGroup(
   if (groups.get(groupId).revision !== group.revision) {
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
-  return BotTeamPresetConfigSchema.parse({ name: group.name, members })
+  return {
+    config: BotTeamPresetConfigSchema.parse({ name: group.name, members }),
+    revision: group.revision
+  }
+}
+
+export async function snapshotBotGroup(
+  runtime: OrcaRuntimeService,
+  groupId: string
+): Promise<BotTeamPresetConfig> {
+  return (await snapshotBotGroupWithSources(runtime, groupId)).config
 }

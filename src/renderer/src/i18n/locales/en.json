@@ -31718,7 +31718,27 @@
       "recoveryReview": "Review recovery",
       "recoveryReviewTargets": "Review changed targets",
       "recoverySavedHome": "A saved Bot’s Home moves only if it still uses the previous assignment.",
-      "recoveryTitle": "Resume team deployment"
+      "recoveryTitle": "Resume team deployment",
+      "assetsTitle": "Skills and starter documents",
+      "assetsUnsupported": "Skill selection requires a supported Agent with tools.",
+      "assetsBundled": "Included Skill files",
+      "assetsMissing": "Unavailable here. Replace or remove it to skip.",
+      "assetsRemove": "Remove {{name}}",
+      "assetsLinkSkill": "Link installed Skill",
+      "assetsChooseSkill": "Choose an installed Skill",
+      "assetsRefresh": "Refresh installed Skills",
+      "assetsSourceUnavailable": "The source files are unavailable. Reopen the snapshot to try again.",
+      "assetsCopySkill": "Include a source Bot Skill",
+      "assetsChooseSourceSkill": "Choose a source Skill",
+      "assetsCopyStarter": "Include a starter document",
+      "assetsChooseDocument": "Choose a source document",
+      "assetsApproveInstall": "Install the included Skills in this Bot’s home",
+      "assetsReviewInstall": "Install Skill · {{name}}",
+      "assetsReviewLink": "Link Skill · {{name}} · {{source}}",
+      "assetsApproveOutsideLink": "Keep this source outside {{project}}",
+      "assetsApproveUpdatedLink": "Approve this updated Skill link",
+      "assetsApproveUpdatedOutsideLink": "Approve this updated Skill link from outside {{project}}",
+      "assetsReviewStarter": "Copy starter document · {{name}}"
     }
   },
   "plugins": {
