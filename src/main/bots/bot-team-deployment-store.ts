@@ -15,7 +15,11 @@ const ReceiptSchema = lazyZodSchema(() =>
       submission: BotTeamDeploySchema,
       permissions: z.record(z.string(), z.string()).optional(),
       projectCreatedAt: z.number().optional(),
-      target: BotTeamTargetSchema.optional()
+      target: BotTeamTargetSchema.optional(),
+      originalFingerprint: z.string().optional(),
+      retainedBots: z
+        .array(z.object({ roleId: z.string(), botId: z.string(), homeWas: z.string().optional() }))
+        .optional()
     }),
     z.object({
       state: z.literal('complete'),
@@ -23,11 +27,13 @@ const ReceiptSchema = lazyZodSchema(() =>
       single: z.boolean(),
       botIds: z.array(z.string()),
       target: BotTeamTargetSchema.optional()
-    })
+    }),
+    z.object({ state: z.literal('abandoned') })
   ])
 )
 
 export type BotTeamReceipt = z.infer<typeof ReceiptSchema>
+export type PendingBotTeamReceipt = Extract<BotTeamReceipt, { state: 'pending' }>
 
 export async function readBotTeamReceipt(id: string): Promise<BotTeamReceipt | null> {
   const path = join(receiptDirectory(), `${id}.json`)

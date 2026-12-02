@@ -23,6 +23,10 @@ import {
 import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
 import { BotSmartSkillCatalogParams } from '../bots/bot-smart-skills'
 import {
+  BotTeamRecoveryConfirmationSchema,
+  BotTeamRecoverySelectionSchema
+} from '../bots/bot-team-deployment-recovery'
+import {
   BotTeamDeploySchema,
   BotTeamDeploymentIdSchema,
   BotTeamDraftSchema
@@ -1467,6 +1471,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.teams.presets.restore': RestoreBotTeamPresetSchema,
   'bots.teams.presets.save': SaveBotTeamPresetSchema,
   'bots.teams.presets.snapshot': BotTeamGroupSnapshotSchema,
+  'bots.teams.recovery.details': BotTeamDeploymentIdSchema,
+  'bots.teams.recovery.resume': BotTeamRecoveryConfirmationSchema,
+  'bots.teams.recovery.review': BotTeamRecoverySelectionSchema,
+  'bots.teams.recovery.stop': BotTeamDeploymentIdSchema,
   'bots.teams.resume': BotTeamDeploymentIdSchema,
   'bots.teams.review': BotTeamDraftSchema,
   'bots.teams.status': BotTeamDeploymentIdSchema,

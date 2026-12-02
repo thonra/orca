@@ -230,6 +230,24 @@ export class BotController {
     })
   }
 
+  setReviewedHomeProject(
+    botId: string,
+    resolve: (bot: Bot) => Bot['projectGroupScope']
+  ): Promise<void> {
+    return this.serialize(async () => {
+      const store = requireBotStore(this.deps.getStore())
+      const bot = requireStoredBot(store, botId)
+      const scope = resolve(bot)
+      if (scope !== undefined) {
+        store.saveBot({ ...bot, projectGroupScope: scope, updatedAt: Date.now() })
+      }
+      await persistBotStore(store)
+      if (scope !== undefined) {
+        this.deps.notifyBotsWritten(false)
+      }
+    })
+  }
+
   /** A square PNG of at least Slack's 512 px becomes the bot's picture, kept in its home. With
    *  `expectedAvatarRevision`, refused (bot_avatar_changed, nothing written) once any other picture,
    *  color or outfit write has landed since that revision. */

@@ -35,12 +35,22 @@ export async function createDeploymentMembers(
   draft: BotTeamDraft,
   id: string,
   assertTarget: () => void,
-  permissions?: BotTeamReview['permissions']
+  permissions?: BotTeamReview['permissions'],
+  retainedBots?: ReadonlyMap<string, string>
 ): Promise<Bot[]> {
   const custom = isCustomBotTeam(draft.preset)
   const bots: Bot[] = []
   for (const member of draft.members) {
     assertTarget()
+    const retainedId = retainedBots?.get(member.id)
+    if (retainedId) {
+      const bot = runtime.bots.list().find((entry) => entry.id === retainedId)
+      if (!bot || !presetTeamMemberMatches(bot, id, member.id)) {
+        throw new InvalidArgumentError(`The saved role “${member.name}” is no longer available.`)
+      }
+      bots.push(bot)
+      continue
+    }
     const groupId = memberProjectId(draft, member, 'home')
     bots.push(
       await runtime.bots.create(
@@ -72,11 +82,19 @@ export function assertDeploymentMembers(
   draft: BotTeamDraft,
   id: string,
   botIds: readonly string[],
-  permissions?: BotTeamReview['permissions']
+  permissions?: BotTeamReview['permissions'],
+  retainedBots?: ReadonlyMap<string, string>
 ): void {
   const saved = runtime.bots.list()
   for (const [index, member] of draft.members.entries()) {
     const bot = saved.find((entry) => entry.id === botIds[index])
+    if (
+      bot &&
+      retainedBots?.get(member.id) === bot.id &&
+      presetTeamMemberMatches(bot, id, member.id)
+    ) {
+      continue
+    }
     if (
       !bot ||
       !presetTeamMemberMatches(bot, id, member.id) ||
