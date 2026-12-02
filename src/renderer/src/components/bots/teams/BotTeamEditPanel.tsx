@@ -73,6 +73,14 @@ export function BotTeamEditPanel({
             }
           }}
         />
+        {team.preset !== 'single' ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'bots.teams.roomProjectScope',
+              'This group places the room in the Bots sidebar. Set each member’s Home Chat project group in that Bot’s settings.'
+            )}
+          </p>
+        ) : null}
         {project ? (
           <p className="text-xs text-muted-foreground">
             {pairedHost

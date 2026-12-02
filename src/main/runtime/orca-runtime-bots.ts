@@ -89,8 +89,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       this.botWriteListeners.forEach((listener) => listener())
       this.botChangeNotices.changed({ kinds: ['bot'] })
     },
-    createFolderWorkspace: async (input) =>
-      (await this.projectGroups.createFolderWorkspace(input)).folderWorkspace,
+    createFolderWorkspace: async (input, assertCurrent) =>
+      (await this.projectGroups.createFolderWorkspace(input, assertCurrent)).folderWorkspace,
     deleteFolderWorkspace: (id) =>
       this.projectGroups.deleteFolderWorkspace(id, {
         discardUnsavedDrafts: true,

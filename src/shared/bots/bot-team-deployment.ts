@@ -43,7 +43,7 @@ export const BotTeamDeploymentIdSchema = lazyZodSchema(() => z.strictObject({ id
 export type BotTeamDraft = z.infer<typeof BotTeamDraftSchema>
 export type BotTeamMemberDraft = z.infer<typeof BotTeamMemberDraftSchema>
 export type BotTeamDeploy = z.infer<typeof BotTeamDeploySchema>
-export type BotTeamDeployment = { group: BotGroup | null; bots: Bot[] }
+export type BotTeamDeployment = { group: BotGroup | null; bots: Bot[]; createdSingle?: true }
 export type BotTeamReview = {
   key: string
   target: BotTeamTarget

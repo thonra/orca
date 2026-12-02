@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
 import type { Bot } from '../../shared/bot-types'
 import type { BotGroup } from '../../shared/bots/bot-group'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { restoreCommittedTeam, savedDeployment } from './bot-team-committed'
 import {
   presetTeamMemberMatches,
@@ -199,25 +200,37 @@ export function deployBotTeam(
 
     const { submission: reviewed, target } = plan
     const { draft } = reviewed
-    const requireTarget = (): void => {
-      if (!target || target.id !== draft.projectGroupId) {
-        throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
-      }
-      assertBotTeamTarget(runtime, target)
+    if (!target || target.id !== draft.projectGroupId) {
+      throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
     }
+    const requireTarget = (): void => assertBotTeamTarget(runtime, target)
     requireTarget()
     checkNames(runtime, draft, id)
     checkGroupName(runtime, draft)
+    const single = draft.preset === 'single'
+    const projectGroupScope = single
+      ? { groupId: target.id, executionHostId: LOCAL_EXECUTION_HOST_ID }
+      : undefined
+    const createdSingle =
+      single &&
+      !runtime.bots.list().some((bot) => presetTeamMemberMatches(bot, id, draft.members[0].id))
     const bots: Bot[] = []
     for (const member of draft.members) {
       requireTarget()
       bots.push(
         await runtime.bots.create(
-          { name: member.name, agent: member.agent, launch: member.launch, permissionMode: 'ask' },
+          {
+            name: member.name,
+            agent: member.agent,
+            launch: member.launch,
+            permissionMode: 'ask',
+            projectGroupScope
+          },
           {
             presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools },
             soul: teamMemberSoul(member)
-          }
+          },
+          single ? requireTarget : undefined
         )
       )
     }
@@ -251,7 +264,7 @@ export function deployBotTeam(
       botIds: bots.map((bot) => bot.id)
     }
     let group: BotGroup | null = null
-    if (draft.preset === 'single') {
+    if (single) {
       assertCurrent()
     } else {
       group = await createBotGroup(
@@ -269,9 +282,9 @@ export function deployBotTeam(
     await writeBotTeamReceipt(id, {
       state: 'complete',
       ...presetDeployment,
-      single: group === null,
+      single,
       target
     })
-    return { group, bots }
+    return { group, bots, ...(createdSingle ? { createdSingle: true } : {}) }
   })
 }

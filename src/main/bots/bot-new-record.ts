@@ -2,11 +2,19 @@
 import { randomUUID } from 'node:crypto'
 import { randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
-import type { BotImportedFrom } from '../../shared/bots/bot-import'
+import { BOT_IMPORT_REPLY_FILE, type BotImportedFrom } from '../../shared/bots/bot-import'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../shared/rpc-contract/bots-params'
 import { LOOK_AROUND_DEFAULTS } from '../../shared/bots/bot-look-around'
 import { freeBotName } from './bot-free-name'
+import { join } from 'node:path'
+import { proposalSoul } from '../../shared/bots/bot-proposal'
+import { botTemplate } from '../../shared/bots/bot-templates'
+import { templateBotFolderName } from '../../shared/bots/bot-template-view'
+import type { BotControllerDependencies } from './bot-controller'
+import type { BotStore } from './bot-controller-store'
+import { botHomeFolder, writeBotHome } from './bot-home'
+import { makeBotsHome } from './bot-home-workspace'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
@@ -55,4 +63,51 @@ export function newBotRecord(
     createdAt: now,
     updatedAt: now
   }
+}
+
+/** The new bot with its home written, not yet saved; run inside the queue. */
+export async function prepareNewBot(
+  deps: Pick<
+    BotControllerDependencies,
+    'botsRoot' | 'createFolderWorkspace' | 'deleteFolderWorkspace' | 'filesystem'
+  >,
+  store: BotStore,
+  input: BotCreateParams,
+  { soul, ...origin }: BotOrigin = {},
+  assertCurrent?: () => void
+): Promise<Bot> {
+  const { filesystem } = deps
+  const draft = newBotRecord(input, Date.now(), origin, store.getBots())
+  const initialSoul =
+    soul ?? input.smart?.soul ?? (input.seed && proposalSoul(draft.name, input.seed))
+  const bot: Bot = {
+    ...draft,
+    ...(await makeBotsHome(
+      deps,
+      store,
+      templateBotFolderName(draft.name, botTemplate(origin.templateId), input.templateNameShown),
+      draft.name,
+      draft.agent,
+      (path, folder) =>
+        writeBotHome(filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, initialSoul),
+      assertCurrent
+    ))
+  }
+  if (assertCurrent) {
+    try {
+      assertCurrent()
+    } catch (error) {
+      await deps.deleteFolderWorkspace(bot.folderWorkspaceId)
+      await filesystem.removeTree(botHomeFolder(bot, deps.botsRoot()))
+      throw error
+    }
+  }
+  const reply = input.importFrom?.reply?.trim()
+  if (reply) {
+    // The old bot's own words: read as data by the import, never sent as a turn.
+    const home = botHomeFolder(bot, deps.botsRoot())
+    await deps.filesystem.makeDirectory(join(home, 'import'))
+    await deps.filesystem.writeText(join(home, BOT_IMPORT_REPLY_FILE), `${reply}\n`)
+  }
+  return bot
 }

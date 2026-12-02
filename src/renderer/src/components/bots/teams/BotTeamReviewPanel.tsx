@@ -1,5 +1,6 @@
 // @protected-copy scope=file
 import { useTranslate } from '@/i18n/use-translate'
+import { CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION } from '../../../../../shared/agent-launch/startup/codex-cli-installation'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { BotTeamReview } from '../../../../../shared/bots/bot-team-deployment'
 import type { BotTeamDestination } from './bot-team-recovery'
@@ -27,6 +28,18 @@ export function BotTeamReviewPanel({
             {destination.detail}
           </p>
         ) : null}
+        <p className="text-xs text-muted-foreground">
+          {review.draft.preset === 'single'
+            ? t(
+                'bots.teams.singleProjectScope',
+                'This group is saved for the Bot’s sidebar and Home Chat. Home Chat uses it with Claude or Codex {{version}} or later.',
+                { version: CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION }
+              )
+            : t(
+                'bots.teams.roomProjectScope',
+                'This group places the room in the Bots sidebar. Set each member’s Home Chat project group in that Bot’s settings.'
+              )}
+        </p>
       </div>
       <ul className="grid gap-3">
         {review.draft.members.map((member) => (

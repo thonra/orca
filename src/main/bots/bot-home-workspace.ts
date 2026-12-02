@@ -85,19 +85,24 @@ export async function makeBotsHome(
   slug: string,
   name: string,
   agent: Bot['agent'],
-  fill: (path: string, folder: string) => Promise<void> = async () => {}
+  fill: (path: string, folder: string) => Promise<void> = async () => {},
+  assertCurrent?: () => void
 ): Promise<HomeRecord> {
   const botsRoot = deps.botsRoot()
   const folder = await reserveFolder(deps, botsRoot, slug)
   const path = botHomeFolder({ folder }, botsRoot)
   try {
     await fill(path, folder)
-    const workspace = await deps.createFolderWorkspace({
-      projectGroupId: botsGroupId(store, botsRoot),
-      name,
-      folderPath: path,
-      createdWithAgent: agent
-    })
+    assertCurrent?.()
+    const workspace = await deps.createFolderWorkspace(
+      {
+        projectGroupId: botsGroupId(store, botsRoot),
+        name,
+        folderPath: path,
+        createdWithAgent: agent
+      },
+      assertCurrent
+    )
     return { folder, folderWorkspaceId: workspace.id }
   } catch (error) {
     await deps.filesystem.removeTree(path)

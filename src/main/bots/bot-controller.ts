@@ -7,7 +7,6 @@ import {
   saveNewBot
 } from './bot-controller-store'
 // The bots on this computer, each homed in a folder workspace of the hidden Bots project group.
-import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { join } from 'node:path'
 import type { BotPictureRevision } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
@@ -20,9 +19,6 @@ import {
   type BotDeleteParams
 } from '../../shared/rpc-contract/bots-params'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
-import { proposalSoul } from '../../shared/bots/bot-proposal'
-import { botTemplate } from '../../shared/bots/bot-templates'
-import { templateBotFolderName } from '../../shared/bots/bot-template-view'
 import { botOfferCreation } from './bot-offer-creation'
 import { assertBotOwnsHome, type BotHomeFilesystem, botHomeFolder, writeBotHome } from './bot-home'
 import { type BotSlackIcons, botSlackIconsOf } from './bot-slack-icon-store'
@@ -35,8 +31,8 @@ import {
   readBotHomePicture,
   writeBotAvatarImage
 } from './bot-avatar-revision'
-import { createBotGroupHome, makeBotsHome, type HomeRecord } from './bot-home-workspace'
-import { newBotRecord, type BotOrigin } from './bot-new-record'
+import { createBotGroupHome, type HomeRecord } from './bot-home-workspace'
+import { prepareNewBot, type BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
 
@@ -46,13 +42,16 @@ export type BotControllerDependencies = {
    *  or removed with it, which the project catalog also announces. */
   notifyBotsWritten: (catalogChanged: boolean) => void
   /** The project-group controller's own create, so path checks match any folder workspace's. */
-  createFolderWorkspace: (input: {
-    workspaceId?: string
-    projectGroupId: string
-    name: string
-    folderPath: string
-    createdWithAgent: Bot['agent']
-  }) => Promise<FolderWorkspace>
+  createFolderWorkspace: (
+    input: {
+      workspaceId?: string
+      projectGroupId: string
+      name: string
+      folderPath: string
+      createdWithAgent: Bot['agent']
+    },
+    assertCurrent?: () => void
+  ) => Promise<FolderWorkspace>
   /** Ends the work held in the workspace (terminals, agent status) before it is forgotten. */
   deleteFolderWorkspace: (folderWorkspaceId: string) => Promise<unknown>
   /** Removes the automations that run as the bot, as their own delete does. */
@@ -149,12 +148,13 @@ export class BotController {
 
   /** `origin`: made from a link (with its sharer's SOUL.md) or a built-in template; its first turn runs
    *  first-run rules like any new bot's. */
-  create(input: BotCreateParams, origin?: BotOrigin): Promise<Bot> {
+  create(input: BotCreateParams, origin?: BotOrigin, assertCurrent?: () => void): Promise<Bot> {
     return this.serialize(async () => {
+      assertCurrent?.()
       const store = requireBotStore(this.deps.getStore())
       const bot = await saveNewBot(
         store,
-        () => this.makeBot(store, input, origin),
+        () => prepareNewBot(this.deps, store, input, origin, assertCurrent),
         origin?.presetTeam
       )
       this.deps.notifyBotsWritten(true)
@@ -165,44 +165,12 @@ export class BotController {
   /** One bot per offer card, with any `install` (a template's package) in the same step; see bot-offer-creation. */
   readonly createFromOffer = botOfferCreation<BotStore, BotOrigin>({
     queue: (work) => this.serialize(() => work(requireBotStore(this.deps.getStore()))),
-    makeBot: (store, input, origin) => this.makeBot(store, input, origin),
+    makeBot: (store, input, origin) => prepareNewBot(this.deps, store, input, origin),
     saved: async (store) => {
       await persistBotStore(store)
       this.deps.notifyBotsWritten(true)
     }
   })
-
-  /** The new bot with its home written, not yet saved; run inside the queue. */
-  private async makeBot(
-    store: BotStore,
-    input: BotCreateParams,
-    { soul, ...origin }: BotOrigin = {}
-  ): Promise<Bot> {
-    const { filesystem } = this.deps
-    const draft = newBotRecord(input, Date.now(), origin, store.getBots())
-    const initialSoul =
-      soul ?? input.smart?.soul ?? (input.seed && proposalSoul(draft.name, input.seed))
-    const bot: Bot = {
-      ...draft,
-      ...(await makeBotsHome(
-        this.deps,
-        store,
-        templateBotFolderName(draft.name, botTemplate(origin.templateId), input.templateNameShown),
-        draft.name,
-        draft.agent,
-        (path, folder) =>
-          writeBotHome(filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, initialSoul)
-      ))
-    }
-    const reply = input.importFrom?.reply?.trim()
-    if (reply) {
-      // The old bot's own words: read as data by the import, never sent as a turn.
-      const home = botHomeFolder(bot, this.deps.botsRoot())
-      await this.deps.filesystem.makeDirectory(join(home, 'import'))
-      await this.deps.filesystem.writeText(join(home, BOT_IMPORT_REPLY_FILE), `${reply}\n`)
-    }
-    return bot
-  }
 
   /** A hidden home for a bot group, made as a bot's is: `<bots root>/group-<slug>` in Bots. */
   createGroupHome(name: string, agent: Bot['agent'], home?: HomeRecord) {
