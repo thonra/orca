@@ -25,10 +25,14 @@ export async function dispatchSafely(
 ): Promise<AgentSessionDispatchOutcome> {
   const { admitFreshInput } = ctx
   try {
+    const hostContext = ctx.turnContext?.prepareHostContext
+    const record = hostContext ? ctx.record() : undefined
+    const prepareHostContext = record && hostContext?.(record, body)
     const outcome = await ctx.adapter.dispatch({
       sessionId: ctx.sessionId,
       clientMessageId,
       body,
+      ...(prepareHostContext ? { prepareHostContext } : {}),
       ...(executionOptions ? { executionOptions } : {}),
       ...(signal ? { signal } : {}),
       ...(admitFreshInput

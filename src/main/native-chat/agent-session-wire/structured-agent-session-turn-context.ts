@@ -6,6 +6,8 @@ import type {
   AgentJournalPlainStatusItem
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionTurnCompletion } from '../../../shared/agent-session/view/agent-session-turn-completion-wire'
+import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
+import type { BotProjectGroupRoutingScope } from '../../../shared/bots/bot-project-group-scope'
 import type { JournalSqlReads } from '../agent-session-journal/journal-sql-reads'
 import { readJournalTurnOpenerRows } from '../agent-session-journal/journal-turn-opener-rows'
 
@@ -26,7 +28,20 @@ export type StructuredAgentSessionTurnContextPlan = {
  *  or before any); absent when unread. */
 type HeldInstructions = string | null | undefined
 
+/** Recheck the host snapshot synchronously at the adapter's write boundary. */
+export type PreparedHostTurnContext = () => {
+  kind: 'bot-project-group'
+  text: string
+  scope: BotProjectGroupRoutingScope
+} | null
+
+export type PrepareHostTurnContext = () => Promise<PreparedHostTurnContext | null>
+
 export type StructuredAgentSessionTurnContext = {
+  prepareHostContext?: (
+    record: AgentSessionRecord,
+    message: AgentJournalMessageItem
+  ) => PrepareHostTurnContext | undefined
   /** Read at handover of a person's message; null adds nothing. */
   plan: (
     sessionId: string,

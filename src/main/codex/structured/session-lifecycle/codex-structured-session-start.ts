@@ -93,7 +93,7 @@ export async function openCodexStructuredSession(
     assertCodexConnectionOpen(connection, sessionId)
   }
   current()
-  await waitForPromiseWithSignal(
+  const supportsApplicationContext = await waitForPromiseWithSignal(
     initializeCodexAppServerConnection(connection, null),
     openInput.signal
   )
@@ -224,6 +224,7 @@ export async function openCodexStructuredSession(
     account: start.account,
     codexHome: launch.codexHome,
     connection,
+    supportsApplicationContext,
     ...codexSessionLifecycle(input.fence, generation),
     threadId: opened.threadId,
     historyMode: opened.historyMode,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { claudePromptUuidForSubmission } from '../lifecycle/claude-structured-session-id'
 import { isAbortSignalReason } from '../../../../shared/concurrency/abort-signal-reason'
+import type { PrepareHostTurnContext } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import {
   forgetRetiredWaiter,
   forgetWaiter,
@@ -19,7 +20,8 @@ import {
   claudeDispatchInvokesSlashCommand,
   claudeDispatchRenamesSession,
   claudeDispatchMessageContent,
-  claudeDispatchRejection
+  claudeDispatchRejection,
+  claudeHostRoutingScope
 } from './claude-structured-dispatch-content'
 import { dispatchWriteOutcomeUnknownReason } from '../../../native-chat/agent-session-journal/projection/journal-dispatch-doubt-reasons'
 import { DISPATCH_REJECTED_QUEUE_FULL } from '../../../../shared/agent-session/requests/structured-agent-session-dispatch-rejection'
@@ -135,6 +137,8 @@ export async function dispatchClaudeTurn(
     requestedAt?: number
     sentUuid?: string
     signal?: AbortSignal
+    isCurrent?: () => boolean
+    prepareHostContext?: PrepareHostTurnContext
     admitFreshInput?: StructuredAgentSessionAdmitFreshInput
   },
   beforeDispatch?: () => Promise<{ steers: boolean }>
@@ -183,12 +187,19 @@ export async function dispatchClaudeTurn(
     session_id: session.providerSessionId
   }
   const pending = { replay: beforeDispatch ? undefined : arm() }
+  const hostScope =
+    !renamesSession && input.prepareHostContext
+      ? claudeHostRoutingScope(input.prepareHostContext, input.signal, input.isCurrent)
+      : undefined
   const authorize = beforeDispatch
     ? async () => {
         const { steers } = await beforeDispatch()
         // `now` ends the running step at once; its open turn carries on with this message.
         if (steers) {
           message.priority = 'now'
+        }
+        if (hostScope) {
+          await hostScope.read()
         }
         await admitStructuredAgentSessionInput(input.admitFreshInput, () => {
           if (session.dispatchWaiters.length >= MAX_ACTIVE_DISPATCH_WAITERS) {
@@ -201,19 +212,27 @@ export async function dispatchClaudeTurn(
         })
       }
     : undefined
+  const beforeWrite = hostScope
+    ? () => hostScope.prependBeforeWrite(content, pending.replay?.waiter)
+    : undefined
   try {
     await (authorize
-      ? session.connection.send(message, authorize)
+      ? session.connection.send(message, authorize, beforeWrite)
       : session.connection.send(message))
   } catch (error) {
     const replay = pending.replay
+    if (
+      error instanceof StructuredAgentSessionInputNotAdmitted ||
+      isAbortSignalReason(input.signal, error)
+    ) {
+      if (replay) {
+        forgetWaiter(session, replay.waiter)
+        replay.waiter.resolve(null)
+      }
+      throw error
+    }
     if (!replay) {
-      // Preserve pre-dispatch aborts for the host's Stop settlement.
-      if (
-        error instanceof AgentSessionPreDispatchError ||
-        error instanceof StructuredAgentSessionInputNotAdmitted ||
-        isAbortSignalReason(input.signal, error)
-      ) {
+      if (error instanceof AgentSessionPreDispatchError) {
         throw error
       }
       // A choice or message that never reached the kept agent; a CLI control error is reported as is.

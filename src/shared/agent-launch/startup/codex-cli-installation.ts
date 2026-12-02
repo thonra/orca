@@ -1,6 +1,7 @@
 import { isValidAppVersion, parseCliVersion } from '../../app-lifecycle/identity/app-version'
 
 export const CODEX_MINIMUM_SUPPORTED_VERSION = '0.136.0'
+export const CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION = '0.172.0'
 
 /** Codex's binary problem in the shape builds before `agentInstallation` send and save. */
 export type CodexInstallationProblem = {

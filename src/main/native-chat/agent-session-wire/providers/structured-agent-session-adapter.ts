@@ -38,6 +38,7 @@ import type { AgentSessionThreadGoalChange } from '../../../../shared/agent-sess
 import type { SubmissionRejectionFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import type { AgentSessionCloseObserver } from './structured-agent-session-adapter-stop'
 import type { StructuredAgentSessionGoneRun } from '../host/structured-agent-session-conversation-open'
+import type { PrepareHostTurnContext } from '../structured-agent-session-turn-context'
 /** `unknown` (no timely, correlated answer) skips this idle stop and asks again later. */
 export type AgentSessionIdleConfirmation = 'idle' | 'busy' | 'unknown'
 
@@ -187,9 +188,7 @@ export type StructuredAgentSessionSetOptionInput = {
   signal?: AbortSignal
 }
 
-type AdapterControls = StructuredAgentSessionAdapterControls
-
-export type StructuredAgentSessionAdapter = AdapterControls & {
+export type StructuredAgentSessionAdapter = StructuredAgentSessionAdapterControls & {
   readAccountUsage?(record: AgentSessionRecord, signal: AbortSignal): Promise<CodexAccountUsageRead>
   /** The `/mcp` panel's read or action on the chat's MCP servers; never enters the mutation queue. */
   manageMcp?(
@@ -217,6 +216,8 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     sessionId: string
     clientMessageId: string
     body: AgentJournalMessageItem
+    /** Host-owned context for providers with a separate model-visible channel. */
+    prepareHostContext?: PrepareHostTurnContext
     /** Apply immutable submission choices only to this dispatch. */
     executionOptions?: AgentSessionExecutionOptions
     /** Abort only before provider write, preserving the original signal reason so the host knows it was unwritten. */

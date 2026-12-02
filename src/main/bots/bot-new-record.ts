@@ -34,6 +34,9 @@ export function newBotRecord(
     ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),
     paused: false,
+    ...(input.projectGroupScope !== undefined
+      ? { projectGroupScope: input.projectGroupScope }
+      : {}),
     notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
     members: [],
     slack: null,

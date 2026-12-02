@@ -47,6 +47,9 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
+  if (params.updates.projectGroupScope !== undefined) {
+    ownerOnly(context, 'Only the owner can change Project Group scope.')
+  }
   if (params.updates.routeWorkersByTaskWorkspace !== undefined) {
     ownerOnly(context, 'Only the owner can change task workspace routing.')
   }
