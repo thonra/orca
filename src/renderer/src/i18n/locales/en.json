@@ -31685,6 +31685,7 @@
       "newPreset": "New preset",
       "homeScopeProviders": "Home Chat project context is available with Claude or Codex {{version}} or later.",
       "providerPermission": "Agent-managed permissions",
+      "permissionUnavailable": "{{mode}} is unavailable for this agent. Choose another agent or use chat defaults.",
       "reviewHome": "Home Chat · {{group}}",
       "reviewSidebar": "Sidebar · {{group}}",
       "reviewLookAround": "Look around · {{frequency}}",

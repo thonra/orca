@@ -1161,6 +1161,7 @@
     "bots.teams.newPreset",
     "bots.teams.notifications",
     "bots.teams.pairedOwner",
+    "bots.teams.permissionUnavailable",
     "bots.teams.presetSaved",
     "bots.teams.presets.development.description",
     "bots.teams.presets.development.name",

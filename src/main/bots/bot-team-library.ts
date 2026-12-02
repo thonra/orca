@@ -11,7 +11,7 @@ import {
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
 import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
-import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
 import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
@@ -139,7 +139,7 @@ async function snapshotMember(
   const paragraphs = text.replace(/^# [^\n]+\n+/, '').split(/\n\s*\n/)
   const first = paragraphs[0]?.replace(/\s*\n\s*/g, ' ')
   const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
-  const { on, every, weekdaysOnly, focus } = botLookAround(bot)
+  const { every, weekdaysOnly, focus } = botLookAround(bot)
   assertPortableTeamText(bot.name, source, focus)
   const tidyUp = botTidyUp(bot)
   return {
@@ -157,8 +157,8 @@ async function snapshotMember(
       notifications: bot.notifications,
       home: typeof bot.projectGroupScope === 'object' && bot.projectGroupScope ? 'choose' : 'none',
       sidebar: sidebarAssigned ? 'choose' : 'none',
-      lookAround: { on: on && lookAroundSupported(bot.agent), every, weekdaysOnly, focus },
-      tidyUp: { on: tidyUp.on, every: tidyUp.every }
+      lookAround: { on: false, every, weekdaysOnly, focus },
+      tidyUp: { on: false, every: tidyUp.every }
     }
   }
 }

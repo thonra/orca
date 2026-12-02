@@ -4,6 +4,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
+import { agentChatPermissionModes } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../../../../shared/bots/bot-proposal'
 import {
@@ -35,6 +37,13 @@ export function BotTeamRoleFields({
   const id = useId()
   const replyOnly = member.tools === 'reply-only'
   const agent = member.agent ?? newBotAgent(menu.choices, menu.defaultAgent)
+  const unavailableMode =
+    !replyOnly &&
+    agent &&
+    member.permissionMode &&
+    !agentChatPermissionModes(agent)?.modes.includes(member.permissionMode)
+      ? member.permissionMode
+      : undefined
   return (
     <div className="grid gap-3 px-3 pb-3">
       <div className="grid gap-1">
@@ -76,12 +85,16 @@ export function BotTeamRoleFields({
             }
             withPermission={!replyOnly}
             value={{ agent, launch: member.launch, permissionMode: member.permissionMode }}
-            onChange={(setup) =>
+            onChange={(setup, permissionPicked) =>
               onChange({
                 ...member,
                 ...setup,
                 launch: setup.launch,
-                permissionMode: replyOnly ? 'ask' : setup.permissionMode
+                permissionMode: replyOnly
+                  ? 'ask'
+                  : permissionPicked
+                    ? setup.permissionMode
+                    : member.permissionMode
               })
             }
           />
@@ -93,6 +106,15 @@ export function BotTeamRoleFields({
         {replyOnly ? (
           <p className="text-xs text-muted-foreground">
             {t('bots.teams.replyOnly', 'Reply only · no tools')}
+          </p>
+        ) : null}
+        {unavailableMode ? (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'bots.teams.permissionUnavailable',
+              '{{mode}} is unavailable for this agent. Choose another agent or use chat defaults.',
+              { mode: nativeChatPermissionModeLabel(unavailableMode, t) }
+            )}
           </p>
         ) : null}
       </div>
