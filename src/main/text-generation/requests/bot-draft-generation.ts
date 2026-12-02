@@ -11,6 +11,7 @@ import {
   type DraftWorkspaceRun,
   type SmartDraftGenerationSettings
 } from './draft-generation'
+import { generateBotTeamDraft } from './bot-team-draft-generation'
 
 export async function generateBotDraft(
   request: BotSmartDraftRequest,
@@ -19,6 +20,9 @@ export async function generateBotDraft(
   cancellation: AbortSignal,
   runWorkspace?: DraftWorkspaceRun
 ): Promise<BotSmartDraftResult> {
+  if (request.mode === 'team') {
+    return generateBotTeamDraft(request, settings, resolvers, cancellation)
+  }
   const { currentDraft, history, source } = request
   const pool = new Set(
     normalizeSmartSkillPool(settings.smartSkillPool).map(({ ref }) => smartSkillKey(ref))

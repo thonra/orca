@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Bot as BotIcon, Download, LayoutTemplate, Link2, Plus, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
+import { LazyBotTeamDeploymentDialog } from './lazy-bot-dialogs'
 import { openBotShareLink } from './sharing/bot-share-receive-open'
 import { openBotTemplates } from './templates/bot-templates-open'
 
@@ -35,6 +37,8 @@ export function BotSidebarNewMenu({
   onNewGroup: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const filter = useAppStore((state) => state.botProjectGroups.filter)
+  const [teamOpen, setTeamOpen] = useState(false)
   const newBotLabel = t('bots.section.newBot', 'New bot')
   const newLabel = t('bots.section.new', 'New bot or group')
   return (
@@ -112,7 +116,19 @@ export function BotSidebarNewMenu({
             {t('bots.groups.newGroup', 'New group')}
           </span>
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
+          <span className={BOT_MENU_ROW}>
+            <LayoutTemplate className="size-3.5" />
+            {t('bots.teams.menu', 'Deploy preset team…')}
+          </span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
+      {teamOpen ? (
+        <LazyBotTeamDeploymentDialog
+          initialProject={typeof filter === 'object' ? filter : undefined}
+          onClose={() => setTeamOpen(false)}
+        />
+      ) : null}
     </DropdownMenu>
   )
 }

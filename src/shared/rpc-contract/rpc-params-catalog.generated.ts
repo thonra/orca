@@ -23,6 +23,11 @@ import {
 import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
 import { BotSmartSkillCatalogParams } from '../bots/bot-smart-skills'
 import {
+  BotTeamDeploySchema,
+  BotTeamDeploymentIdSchema,
+  BotTeamDraftSchema
+} from '../bots/bot-team-deployment'
+import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
   BrowserClientFileChannelReadParams,
@@ -1452,6 +1457,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.suggestions.dismiss': BotSuggestionAct,
   'bots.suggestions.start': BotSuggestionAct,
   'bots.takeOver': BotTakeOverParams,
+  'bots.teams.deploy': BotTeamDeploySchema,
+  'bots.teams.resume': BotTeamDeploymentIdSchema,
+  'bots.teams.review': BotTeamDraftSchema,
+  'bots.teams.status': BotTeamDeploymentIdSchema,
   'bots.templates.suggest': null,
   'bots.tidyUp.get': BotTidyUpAct,
   'bots.tidyUp.now': BotTidyUpAct,

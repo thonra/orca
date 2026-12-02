@@ -98,15 +98,21 @@ export class ProfileStateSqliteAuthority implements ProfileStateAuthority {
     }
   }
 
-  readInitialState(): ProfileStateAuthorityInitialState<ProfileStateSqliteAuthority> {
+  readInitialState(options?: {
+    forRecovery?: boolean
+  }): ProfileStateAuthorityInitialState<ProfileStateSqliteAuthority> {
     this.assertActive()
     if (!this.writableDatabase && !existsSync(this.databasePath)) {
       return this.createInitialState(0, undefined)
     }
     const opened =
-      this.writableDatabase ?? openProfileStateDatabaseReadOnly(this.databasePath, this.profileId)
+      (options?.forRecovery ? undefined : this.writableDatabase) ??
+      openProfileStateDatabaseReadOnly(this.databasePath, this.profileId)
     try {
-      const snapshot = readProfileStateParsedSnapshot(opened.db)
+      const snapshot = readProfileStateParsedSnapshot(
+        opened.db,
+        options?.forRecovery ? opened.schemaVersion : undefined
+      )
       return this.createInitialState(
         snapshot.revision,
         snapshot.revision === 0 ? undefined : snapshot.state

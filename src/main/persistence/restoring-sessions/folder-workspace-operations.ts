@@ -45,6 +45,7 @@ export class FolderWorkspacePersistenceOperations {
   }
 
   createFolderWorkspace(input: {
+    workspaceId?: string
     projectGroupId: string
     name?: string
     folderPath?: string | null
@@ -68,6 +69,9 @@ export class FolderWorkspacePersistenceOperations {
     if (!group || !folderPath) {
       throw new Error('Folder-backed project group not found.')
     }
+    if (input.workspaceId && this.getFolderWorkspace(input.workspaceId)) {
+      throw new Error('That folder workspace identity is already in use.')
+    }
     const now = Date.now()
     const linkedTask = normalizeWorkspaceLinkedItem(input.linkedTask)
     const sourceContext = normalizeStoredTaskSourceContext(input.linkedTaskSourceContext)
@@ -80,7 +84,7 @@ export class FolderWorkspacePersistenceOperations {
             linkedTaskSourceContext: sourceContext
           })
     const workspace: FolderWorkspace = {
-      id: randomUUID(),
+      id: input.workspaceId ?? randomUUID(),
       projectGroupId: group.id,
       name: normalizeFolderWorkspaceName(input.name, `${group.name} workspace`),
       folderPath,

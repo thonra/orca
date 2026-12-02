@@ -1,4 +1,5 @@
 import type Database from '../../../sqlite/sync-database'
+import { protectExistingReplyOnlyBots } from './profile-state-reply-only-bots-worker'
 import { parentPort, workerData } from 'node:worker_threads'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
 import { writeVersionedProfileStateExport } from '../legacy-json/profile-state-versioned-export'
@@ -257,6 +258,7 @@ try {
   }
   authority = new ProfileStateSqliteAuthority(initialization.databasePath, initialization.profileId)
   authority.initializeFromRevision(initialization.revision)
+  protectExistingReplyOnlyBots(authority.openDatabase)
   reply({ id: 0, ok: true, revision: authority.revision })
   scheduleIdleTrim()
   port.on('message', (value: unknown) => {

@@ -203,7 +203,7 @@ function adoptCurrentDatabase(
   const authority = new ProfileStateSqliteAuthority(result.databaseFile, result.profileId)
   try {
     // Validate first so unreadable authority leaves both copies untouched.
-    authority.readInitialState()
+    authority.readInitialState({ forRecovery: true })
     if (authority.revision === 0) {
       throw new ProfileStateRecoveryCommandError(
         'runtime_error',

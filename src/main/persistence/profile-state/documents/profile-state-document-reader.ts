@@ -1,4 +1,9 @@
 import type Database from '../../../sqlite/sync-database'
+import {
+  assertReplyOnlyBotSchema,
+  hasReplyOnlyBots
+} from '../database/profile-state-reply-only-bots'
+import { PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION } from '../database/profile-state-database-schema'
 import '../automation-runs/profile-state-automation-runs'
 import { readProfileStateAutomationRunsDocument } from '../automation-runs/profile-state-automation-runs-reader'
 import {
@@ -19,6 +24,7 @@ import {
 export type ReadProfileStateDocumentsOptions = {
   /** Reuse the surrounding snapshot's revision. */
   profileRevision?: number
+  schemaVersion?: number
 }
 
 /** Validate hash, shape and JSON before returning authoritative rows. */
@@ -58,9 +64,20 @@ export function readProfileStateDocuments(
     | ProfileStateParsedDocument
     | ProfileStateValidatedDocument
   )[] = []
+  const schemaVersion = options.schemaVersion ?? PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION
   for (const row of rows) {
-    const document = readProfileStateDocumentRow(db, row, options.representation === 'parsed')
+    const checkBotVersion =
+      schemaVersion < PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION &&
+      (row.domain === 'bots' || row.domain === 'botsNewerAgents')
+    const document = readProfileStateDocumentRow(
+      db,
+      row,
+      options.representation === 'parsed' || checkBotVersion
+    )
     assertProfileStateDocumentRevision(document.revision, profileRevision, document.domain)
+    if (checkBotVersion) {
+      assertReplyOnlyBotSchema(schemaVersion, hasReplyOnlyBots(document.domain, document.value))
+    }
     if (
       normalized !== undefined &&
       document.domain === 'automationRuns' &&

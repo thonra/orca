@@ -7,6 +7,7 @@ import { hardenSqliteDatabaseFiles } from '../../../sqlite/harden-database-files
 import {
   createProfileStateTablesSql,
   PROFILE_STATE_DATABASE_SCHEMA_VERSION,
+  PROFILE_STATE_MAX_SCHEMA_VERSION,
   PROFILE_STATE_META_PROFILE_ID
 } from './profile-state-database-schema'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -24,6 +25,7 @@ export type OpenProfileStateDatabase = {
   db: Database.Database
   readOnly: boolean
   profileId: string
+  schemaVersion: number
 }
 
 export function openWritableProfileStateDatabase(
@@ -66,7 +68,7 @@ export function openProfileStateDatabase(
   try {
     const storedVersion = profileStatePragmaNumber(probe, 'user_version')
     verifyProfileStateIntegrity(probe)
-    if (storedVersion > PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion > PROFILE_STATE_MAX_SCHEMA_VERSION) {
       probe.close()
       transferred = true
       try {
@@ -77,7 +79,8 @@ export function openProfileStateDatabase(
             timeout: PROFILE_STATE_BUSY_TIMEOUT_MS
           }),
           readOnly: true,
-          profileId
+          profileId,
+          schemaVersion: storedVersion
         }
       } catch (error) {
         throw new ProfileStateDatabaseOpenError(
@@ -104,7 +107,12 @@ export function openProfileStateDatabase(
     ensureProfileStateDocumentPartsTables(probe)
     hardenSqliteDatabaseFiles(dbPath)
     transferred = true
-    return { db: probe, readOnly: false, profileId }
+    return {
+      db: probe,
+      readOnly: false,
+      profileId,
+      schemaVersion: Math.max(storedVersion, PROFILE_STATE_DATABASE_SCHEMA_VERSION)
+    }
   } catch (error) {
     if (error instanceof ProfileStateDatabaseOpenError) {
       throw error
@@ -154,17 +162,17 @@ export function openProfileStateDatabaseReadOnly(
   try {
     const storedVersion = profileStatePragmaNumber(db, 'user_version')
     verifyProfileStateIntegrity(db)
-    if (storedVersion > PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion > PROFILE_STATE_MAX_SCHEMA_VERSION) {
       throw new ProfileStateDatabaseOpenError(
         'newer-schema',
         `Profile state database schema is newer than this runtime: ${storedVersion}`
       )
     }
-    if (storedVersion !== PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
+    if (storedVersion < PROFILE_STATE_DATABASE_SCHEMA_VERSION) {
       throw new Error(`Unsupported profile state database schema: ${storedVersion}`)
     }
     verifyProfileStateSchema(db, profileId)
-    return { db, readOnly: true, profileId }
+    return { db, readOnly: true, profileId, schemaVersion: storedVersion }
   } catch (error) {
     db.close()
     if (error instanceof ProfileStateDatabaseOpenError) {

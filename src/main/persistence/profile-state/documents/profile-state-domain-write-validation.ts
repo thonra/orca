@@ -1,4 +1,5 @@
 import { PROFILE_STATE_DOCUMENT_VERSION } from '../database/profile-state-database-schema'
+import { hasReplyOnlyBots } from '../database/profile-state-reply-only-bots'
 import { isProfileStateSplitDomain } from '../document-parts/profile-state-document-parts'
 import './profile-state-documents'
 import { hashProfileStatePayload as hashProfileStateJson } from './profile-state-document-validation'
@@ -16,6 +17,7 @@ export type PreparedProfileStateMutation = ProfileStateDomainMutation & {
   /** Parsed payload of a split domain, so storing its parts does not parse it again. */
   splitDomainValue?: unknown
   automationRuns?: AutomationRunsWritePreparation
+  requiresReplyOnlyBotSupport?: boolean
 }
 
 export function validateProfileStateDomainTransaction(
@@ -77,6 +79,7 @@ export function prepareProfileStateDomainMutation(
     now: replacement.now,
     domainVersion: replacement.domainVersion ?? PROFILE_STATE_DOCUMENT_VERSION,
     payloadHash,
+    requiresReplyOnlyBotSupport: hasReplyOnlyBots(replacement.domain, value),
     automationRunsValue: replacement.domain === 'automationRuns' ? value : undefined,
     splitDomainValue: isProfileStateSplitDomain(replacement.domain) ? value : undefined
   }

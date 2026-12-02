@@ -88,18 +88,12 @@ export function writeProfileStateDomain(
   db: Database.Database,
   replacement: ProfileStateDomainReplacement
 ): ProfileStateDomainWriteResult {
-  const result = writeProfileStateDomains(db, {
-    expectedRevision: replacement.expectedRevision,
-    replacements: [
-      {
-        domain: replacement.domain,
-        payload: replacement.payload,
-        domainVersion: replacement.domainVersion,
-        now: replacement.now
-      }
-    ]
+  const { expectedRevision, ...mutation } = replacement
+  const { changed, revision } = writeProfileStateDomains(db, {
+    expectedRevision,
+    replacements: [mutation]
   })
-  return { changed: result.changed, revision: result.revision }
+  return { changed, revision }
 }
 
 /** All changed rows share one revision; any validation/write/commit failure rolls back the whole set. */
@@ -122,10 +116,9 @@ export function writeProfileStateDomains(
     rejectPatch()
   }
 
-  // Patched domains as stored once this commits, for the writer's next patch.
   const committed = new Map<string, CommittedPartsTree>()
   let committedRunsCheckpoints: CommittedAutomationRunsCheckpoints | undefined
-  const result = withProfileStateWriteTransaction(db, () => {
+  const write = (): ProfileStateDomainTransactionResult => {
     committed.clear()
     committedRunsCheckpoints = undefined
     const actualRevision = readProfileStateRevision(db)
@@ -315,7 +308,12 @@ export function writeProfileStateDomains(
       revision: nextRevision,
       changedDomains: [...updates, ...partsUpdates].map(({ domain }) => domain)
     }
-  })
+  }
+  const result = withProfileStateWriteTransaction(
+    db,
+    write,
+    prepared.some(({ requiresReplyOnlyBotSupport }) => requiresReplyOnlyBotSupport)
+  )
   // Whole writes are cached too, so the next patch doesn't re-read what was just written.
   patching?.remember(db, committed, new Set(result.changedDomains))
   if (committedRunsCheckpoints) {

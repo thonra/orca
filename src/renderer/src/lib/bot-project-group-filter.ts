@@ -18,3 +18,15 @@ export function matchesBotProjectGroupFilter(
   const group = assignments[botRefKey(bot)]
   return filter === 'default' ? !group : matchesProjectGroup(group, filter)
 }
+
+export function matchesTeamProjectGroupFilter(
+  { filter }: BotProjectGroupPreferences,
+  group: BotRef & { projectGroupId?: string }
+): boolean {
+  return (
+    filter === 'all' ||
+    (typeof filter === 'object' &&
+      filter.hostId === group.hostId &&
+      filter.id === group.projectGroupId)
+  )
+}

@@ -11,11 +11,11 @@ import {
 } from '../../shared/bots/bot-group'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { requireStructuredHost, startBotSession } from './bot-chat-session'
+import { requireStructuredHost } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
-import { closeMemberChat } from './bot-mail-chat'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
+import { startMembers, closeSessions } from './bot-group-member-sessions'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
 export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]): Bot[] {
@@ -37,19 +37,38 @@ export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]
 
 export async function createBotGroup(
   groups: BotGroupRuntime,
-  input: z.infer<typeof BotGroupCreate>
+  input: z.infer<typeof BotGroupCreate>,
+  deployment?: {
+    id: string
+    projectGroupId: string
+    presetDeployment: NonNullable<BotGroup['presetDeployment']>
+    assertCurrent: () => void
+  }
 ): Promise<BotGroup> {
   const bots = requireGroupBots(groups, input.botIds)
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
-  const id = randomUUID()
-  const members = await startMembers(groups, bots)
+  const id = deployment?.id ?? randomUUID()
+  deployment?.assertCurrent()
+  const members = await startMembers(groups, bots, deployment?.id)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
+  let group: BotGroup
   try {
-    home = await groups.runtime.bots.createGroupHome(input.name, bots[0].agent)
-    const group: BotGroup = {
+    deployment?.assertCurrent()
+    home = await groups.runtime.bots.createGroupHome(
+      input.name,
+      bots[0].agent,
+      deployment ? { folder: `group-team-${id.toLowerCase()}`, folderWorkspaceId: id } : undefined
+    )
+    group = {
       id,
       name: input.name,
       hostId: 'local',
+      ...(deployment
+        ? {
+            projectGroupId: deployment.projectGroupId,
+            presetDeployment: deployment.presetDeployment
+          }
+        : {}),
       revision: 1,
       ...home,
       members,
@@ -57,17 +76,20 @@ export async function createBotGroup(
       replyMode: { kind: 'bot', botId: bots[0].id },
       createdAt: Date.now()
     }
+    deployment?.assertCurrent()
     groups.store.put(group)
-    groups.trackHomeFolderId?.(group.folderWorkspaceId)
-    groups.changed()
-    return group
   } catch (error) {
-    await closeSessions(groups, members)
-    if (home) {
-      await groups.runtime.deleteFolderWorkspace(home.folderWorkspaceId)
+    if (!deployment) {
+      await closeSessions(groups, members)
+      if (home) {
+        await groups.runtime.deleteFolderWorkspace(home.folderWorkspaceId)
+      }
     }
     throw error
   }
+  groups.trackHomeFolderId?.(group.folderWorkspaceId)
+  groups.changed()
+  return group
 }
 
 export async function updateBotGroup(
@@ -289,35 +311,4 @@ function withFormerSessions(previous: BotGroup, next: BotGroup): BotGroup {
       )
     })
   }
-}
-
-/** One background native session per bot; if any fails to start, the others close. */
-async function startMembers(
-  groups: BotGroupRuntime,
-  bots: readonly Bot[]
-): Promise<BotGroupMember[]> {
-  const started = await Promise.allSettled(
-    bots.map(async (bot) => ({
-      botId: bot.id,
-      sessionId: await startBotSession(groups.runtime, bot, {
-        sessionId: `bot-group-member-${randomUUID()}`,
-        background: true
-      })
-    }))
-  )
-  const members = started.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-  const failed = started.find((result) => result.status === 'rejected')
-  if (failed) {
-    await closeSessions(groups, members)
-    throw failed.reason
-  }
-  return members
-}
-
-async function closeSessions(
-  groups: BotGroupRuntime,
-  sessions: readonly BotGroupMember[]
-): Promise<void> {
-  // Settled, so one session that will not close never leaves the others open.
-  await Promise.allSettled(sessions.map((member) => closeMemberChat(groups.runtime, member)))
 }

@@ -175,7 +175,8 @@ export class RuntimeProjectGroupController {
   }
 
   async createFolderWorkspace(
-    input: RuntimeGroupFolderCreateInput
+    input: RuntimeGroupFolderCreateInput,
+    assertCurrent?: () => void
   ): Promise<FolderWorkspaceCreateResult> {
     // Every refusal below comes before the store write, so it proves nothing was created.
     const store = this.deps.getStore()
@@ -190,6 +191,7 @@ export class RuntimeProjectGroupController {
     const workspace = await createFolderWorkspaceWithPluginHooks(
       { ...createInput, folderPath },
       (request) => {
+        assertCurrent?.()
         if (input.expectedProjectGroupHostId) {
           resolveFolderCreateProjectGroup(store, input)
         }

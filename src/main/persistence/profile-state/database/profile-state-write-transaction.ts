@@ -1,5 +1,6 @@
 import type Database from '../../../sqlite/sync-database'
 import { storageCapacityErrorCode } from '../../../../shared/errors/storage-capacity-error'
+import { PROFILE_STATE_MAX_SCHEMA_VERSION } from './profile-state-database-schema'
 
 export class ProfileStateIndeterminateWriteError extends Error {
   readonly code = 'profile-state-write-indeterminate' as const
@@ -14,13 +15,22 @@ export class ProfileStateIndeterminateWriteError extends Error {
 }
 
 /** Joining an existing transaction would weaken this write's revision fence. */
-export function withProfileStateWriteTransaction<T>(db: Database.Database, write: () => T): T {
+export function withProfileStateWriteTransaction<T>(
+  db: Database.Database,
+  write: () => T,
+  requiresReplyOnlyBotSupport = false
+): T {
   if (db.isTransaction) {
     throw new Error('Profile state write requires an idle database connection')
   }
-  db.exec('BEGIN IMMEDIATE')
   let committing = false
   try {
+    // Writable connections admit only supported schemas. Keep the policy and its version atomic.
+    db.exec(
+      requiresReplyOnlyBotSupport
+        ? `BEGIN IMMEDIATE; PRAGMA user_version = ${PROFILE_STATE_MAX_SCHEMA_VERSION}`
+        : 'BEGIN IMMEDIATE'
+    )
     const result = write()
     committing = true
     db.exec('COMMIT')

@@ -115,7 +115,7 @@ function validateRecoverySnapshot(path: string, profileId: string): number {
     if (opened.db.pragma('journal_mode', { simple: true }) !== 'delete') {
       throw new Error('Profile state database backup must use a self-contained journal mode')
     }
-    const revision = validateProfileStateSnapshot(opened.db)
+    const revision = validateProfileStateSnapshot(opened.db, opened.schemaVersion)
     if (revision === 0) {
       throw new Error('Profile state database backup contains no committed profile state')
     }

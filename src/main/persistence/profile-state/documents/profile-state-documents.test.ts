@@ -2,10 +2,17 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { exportProfileStateJson, importProfileStateJson } from './profile-state-documents'
+import {
+  exportProfileStateJson,
+  importProfileStateJson,
+  readProfileStateParsedSnapshot
+} from './profile-state-documents'
 import { readProfileStateDocuments } from './profile-state-document-reader'
 import { readProfileStateRevision } from '../database/profile-state-revision'
-import { openProfileStateDatabase } from '../database/profile-state-database'
+import {
+  openProfileStateDatabase,
+  openProfileStateDatabaseReadOnly
+} from '../database/profile-state-database'
 import { profileStateDatabaseFile } from '../../../../shared/orca-profiles/profile-state-storage-paths'
 
 const temporaryDirectories: string[] = []
@@ -29,6 +36,30 @@ function openTestDatabase(): {
 }
 
 describe('profile state document adapter', () => {
+  it.each(['bots', 'botsNewerAgents'])(
+    'publishes the version and reply-only %s together on import',
+    (domain) => {
+      const { directory, db } = openTestDatabase()
+      const state = { [domain]: [{ presetTeam: { tools: 'reply-only' } }] }
+      try {
+        importProfileStateJson(db, JSON.stringify(state))
+      } finally {
+        db.close()
+      }
+
+      const reopened = openProfileStateDatabaseReadOnly(
+        profileStateDatabaseFile(directory),
+        'profile-a'
+      )
+      try {
+        expect(reopened.db.pragma('user_version', { simple: true })).toBe(4)
+        expect(readProfileStateParsedSnapshot(reopened.db)).toEqual({ revision: 1, state })
+      } finally {
+        reopened.db.close()
+      }
+    }
+  )
+
   it('rejects a stale complete-document replacement before deleting rows', () => {
     const { db } = openTestDatabase()
     try {
@@ -62,12 +93,16 @@ describe('profile state document adapter', () => {
          BEGIN SELECT RAISE(ABORT, 'injected document failure'); END`
       )
 
-      expect(() => importProfileStateJson(db, JSON.stringify({ first: 1, second: 2 }))).toThrow(
-        'injected document failure'
-      )
+      expect(() =>
+        importProfileStateJson(
+          db,
+          JSON.stringify({ bots: [{ presetTeam: { tools: 'reply-only' } }], second: 2 })
+        )
+      ).toThrow('injected document failure')
       db.exec('DROP TRIGGER fail_profile_state_insert')
       expect(exportProfileStateJson(db)).toBe(JSON.stringify({ keep: { value: 1 } }))
       expect(readProfileStateRevision(db)).toBe(1)
+      expect(db.pragma('user_version', { simple: true })).toBe(3)
     } finally {
       db.close()
     }

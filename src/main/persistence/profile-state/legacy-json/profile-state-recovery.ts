@@ -2,6 +2,8 @@ import { profileStateDatabaseFiles } from '../database/profile-state-storage-cla
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { parseProfileStateRoot } from '../documents/profile-state-document-validation'
+import { profileStateHasReplyOnlyBots } from '../database/profile-state-reply-only-bots'
+import { ProfileStateRecoveryCommandError } from '../../../../shared/orca-profiles/profile-state-recovery-command'
 import { durableWriteTempPath, writeFileDurableSync } from '../../../filesystem/durable-file-write'
 import { bestEffortFsyncDirectorySync } from '../../../../shared/secure-storage/secure-file'
 import {
@@ -94,6 +96,11 @@ function readRecoveryExport(exportPath: string): string {
     throw new Error('Profile state recovery export path is invalid')
   }
   const rawJson = readFileSync(exportPath, 'utf8')
-  parseProfileStateRoot(rawJson)
+  if (profileStateHasReplyOnlyBots(parseProfileStateRoot(rawJson))) {
+    throw new ProfileStateRecoveryCommandError(
+      'invalid_argument',
+      'This export contains reply-only bots. To preserve their tool restrictions, restore a protected SQLite backup instead.'
+    )
+  }
   return rawJson
 }

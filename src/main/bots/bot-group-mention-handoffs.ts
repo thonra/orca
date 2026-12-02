@@ -106,12 +106,14 @@ export async function handOffGroupMentions(
       mailed.add(requester.id)
     }
     const bots = groups.runtime.bots.list()
-    const named = active(turn.botId, turn.sessionId)
-      ? botGroupReplyMentions(await blankMarkdownCode(reply.full), room, bots, turn.botId).filter(
-          ({ id }) =>
-            active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
-        )
-      : []
+    const speakerBot = bots.find(({ id }) => id === turn.botId)
+    const named =
+      speakerBot?.presetTeam?.tools !== 'reply-only' && active(turn.botId, turn.sessionId)
+        ? botGroupReplyMentions(await blankMarkdownCode(reply.full), room, bots, turn.botId).filter(
+            ({ id }) =>
+              active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
+          )
+        : []
     const targets = named.map(({ id }) => id)
     if (targets.length === 0) {
       // Saved empty too: a replay after a named member resumes or joins still wakes no one.

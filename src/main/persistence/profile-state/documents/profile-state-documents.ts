@@ -1,4 +1,5 @@
 import { withProfileStateWriteTransaction } from '../database/profile-state-write-transaction'
+import { profileStateHasReplyOnlyBots } from '../database/profile-state-reply-only-bots'
 import { withProfileStateReadSnapshot } from '../database/profile-state-read-snapshot'
 import type Database from '../../../sqlite/sync-database'
 import {
@@ -76,7 +77,7 @@ export function importProfileStateJson(
   if (!Number.isSafeInteger(updatedAt) || updatedAt < 0) {
     throw new ProfileStateDocumentCorruptionError('Profile state update timestamp is invalid')
   }
-  return withProfileStateWriteTransaction(db, () => {
+  const write = (): number => {
     const actualRevision = readProfileStateRevision(db)
     if (options.expectedRevision !== undefined && actualRevision !== options.expectedRevision) {
       throw new ProfileStateRevisionConflictError(options.expectedRevision, actualRevision)
@@ -126,7 +127,8 @@ export function importProfileStateJson(
       )
     }
     return revision
-  })
+  }
+  return withProfileStateWriteTransaction(db, write, profileStateHasReplyOnlyBots(parsed))
 }
 
 export function profileStateJsonMatchesAcceptance(db: Database.Database, rawJson: string): boolean {
@@ -166,12 +168,16 @@ function readAcceptedSnapshot<T extends { revision: number }>(
 }
 
 /** Transfer validated values without another whole-profile serialization. */
-export function readProfileStateParsedSnapshot(db: Database.Database): ProfileStateParsedSnapshot {
+export function readProfileStateParsedSnapshot(
+  db: Database.Database,
+  schemaVersion?: number
+): ProfileStateParsedSnapshot {
   return withProfileStateReadSnapshot(db, () => {
     const revision = readProfileStateRevision(db)
     const documents = readProfileStateDocuments(db, {
       profileRevision: revision,
-      representation: 'parsed'
+      representation: 'parsed',
+      schemaVersion
     })
     return {
       revision,
@@ -201,10 +207,14 @@ export function readProfileStateSnapshot(db: Database.Database): ProfileStateSna
 }
 
 /** Validate without retaining payloads recovery callers discard. */
-export function validateProfileStateSnapshot(db: Database.Database): number {
+export function validateProfileStateSnapshot(db: Database.Database, schemaVersion: number): number {
   return withProfileStateReadSnapshot(db, () => {
     const revision = readProfileStateRevision(db)
-    readProfileStateDocuments(db, { profileRevision: revision, representation: 'validated' })
+    readProfileStateDocuments(db, {
+      profileRevision: revision,
+      representation: 'validated',
+      schemaVersion
+    })
     return revision
   })
 }

@@ -1,6 +1,5 @@
-import { useMemo, useState, type Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { Check, ChevronDown, FolderTree, Plus } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -13,14 +12,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
-import { useAppStore } from '@/store'
 import {
   botProjectGroupKey,
-  projectGroupRef,
   type BotProjectGroupFilter
 } from '../../../../shared/bots/bot-project-groups'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { useBotProjectGroupOptions } from './use-bot-project-group-options'
 
 type GroupOption = { key: string; label: string; detail?: string; value: BotProjectGroupFilter }
 
@@ -30,6 +26,7 @@ export function BotProjectGroupPicker({
   ungroupedLabel,
   onChange,
   sidebar = false,
+  required = false,
   disabled,
   triggerRef,
   onCreate
@@ -39,90 +36,25 @@ export function BotProjectGroupPicker({
   ungroupedLabel?: string
   onChange: (value: BotProjectGroupFilter) => void
   sidebar?: boolean
+  required?: boolean
   disabled?: boolean
   triggerRef?: Ref<HTMLButtonElement>
   onCreate?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const groups = useAppStore((s) => s.projectGroups)
-  const unavailableHost = typeof value === 'object' ? value.hostId : undefined
-  const rows = useMemo(
-    () =>
-      groups
-        .map((group) => ({ group, ref: projectGroupRef(group) }))
-        .sort(
-          (a, b) =>
-            a.group.name.localeCompare(b.group.name) ||
-            a.group.createdAt - b.group.createdAt ||
-            a.group.id.localeCompare(b.group.id)
-        ),
-    [groups]
+  const { options, fallbackHostLabel } = useBotProjectGroupOptions(
+    typeof value === 'object' ? value.hostId : undefined
   )
-  const hostIds = useMemo(
-    () => [...new Set(rows.map(({ ref }) => ref.hostId).concat(unavailableHost ?? []))],
-    [rows, unavailableHost]
-  )
-  const hostNames = useAppStore(
-    useShallow((s) => hostIds.map((host) => selectExecutionHostDisplayLabel(s, host, { t })))
-  )
-  const options = useMemo(() => {
-    const labels = new Map(hostIds.map((host, index) => [host, hostNames[index]]))
-    const counts = new Map<string, number>()
-    const perHostCounts = new Map<string, number>()
-    const siblings = new Map(rows.map(({ ref, group }) => [botProjectGroupKey(ref), group.name]))
-    for (const { group, ref } of rows) {
-      counts.set(group.name, (counts.get(group.name) ?? 0) + 1)
-      const key = botProjectGroupKey({ hostId: ref.hostId, id: group.name })
-      perHostCounts.set(key, (perHostCounts.get(key) ?? 0) + 1)
-    }
-    const grouped = rows.map(({ group, ref }): GroupOption => {
-      const key = botProjectGroupKey(ref)
-      const duplicate = (counts.get(group.name) ?? 0) > 1
-      const sameHost =
-        (perHostCounts.get(botProjectGroupKey({ hostId: ref.hostId, id: group.name })) ?? 0) > 1
-      const parent =
-        group.parentGroupId &&
-        siblings.get(botProjectGroupKey({ hostId: ref.hostId, id: group.parentGroupId }))
-      const host =
-        duplicate || ref.hostId !== LOCAL_EXECUTION_HOST_ID ? labels.get(ref.hostId) : undefined
-      return {
-        key,
-        label: group.name,
-        value: ref,
-        detail:
-          [host, sameHost && (group.parentPath ?? parent)].filter(Boolean).join(' · ') || undefined
-      }
-    })
-    const duplicates = new Map<string, number>()
-    for (const option of grouped) {
-      const key = JSON.stringify([option.label, option.detail])
-      duplicates.set(key, (duplicates.get(key) ?? 0) + 1)
-    }
-    const positions = new Map<string, number>()
-    return grouped.map((option) => {
-      const key = JSON.stringify([option.label, option.detail])
-      if ((duplicates.get(key) ?? 0) < 2) {
-        return option
-      }
-      const number = (positions.get(key) ?? 0) + 1
-      positions.set(key, number)
-      return {
-        ...option,
-        detail: t('bots.projectGroup.duplicate', '{{host}} · Group {{number}}', {
-          host: option.detail,
-          number
-        })
-      }
-    })
-  }, [rows, hostIds, hostNames, t])
 
   const all: GroupOption = { key: 'all', label: t('bots.projectGroup.all', 'All'), value: 'all' }
   const ungrouped: GroupOption = {
     key: 'default',
-    label: ungroupedLabel ?? t('bots.projectGroup.default', 'Default'),
+    label: required
+      ? t('bots.teams.chooseProject', 'Choose a project group')
+      : (ungroupedLabel ?? t('bots.projectGroup.default', 'Default')),
     value: 'default'
   }
-  const fixed = sidebar ? [all, ungrouped] : [ungrouped]
+  const fixed = sidebar ? [all, ungrouped] : required ? [] : [ungrouped]
   const current =
     value === 'unavailable'
       ? {
@@ -137,7 +69,7 @@ export function BotProjectGroupPicker({
         : (options.find(({ key }) => key === botProjectGroupKey(value)) ?? {
             key: botProjectGroupKey(value),
             label: t('bots.projectGroup.unavailable', 'Project group unavailable'),
-            detail: hostNames[hostIds.indexOf(value.hostId)],
+            detail: fallbackHostLabel,
             value
           })
   const label =
@@ -232,7 +164,7 @@ export function BotProjectGroupPicker({
             onValueChange={setQuery}
           />
           <CommandList className="max-h-[min(17rem,var(--radix-popover-content-available-height)-2.5rem)]">
-            {matchesFirst ? null : (
+            {matchesFirst || fixed.length === 0 ? null : (
               <>
                 {fixedRows}
                 <CommandSeparator alwaysRender variant="menu" />
@@ -247,7 +179,7 @@ export function BotProjectGroupPicker({
                   : t('bots.projectGroup.noGroups', 'No project groups yet.')}
               </p>
             )}
-            {matchesFirst ? (
+            {matchesFirst && fixed.length > 0 ? (
               <>
                 <CommandSeparator alwaysRender variant="menu" />
                 {fixedRows}

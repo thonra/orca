@@ -24,6 +24,30 @@ export async function persistBotStore(store: BotStore): Promise<void> {
   await store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
 }
 
+export async function saveNewBot(
+  store: BotStore,
+  make: () => Promise<Bot>,
+  presetTeam?: Bot['presetTeam']
+): Promise<Bot> {
+  if (presetTeam && !store.flushPendingOrThrowAsync) {
+    throw new Error('The bot store cannot confirm that the preset bot was saved.')
+  }
+  const existing =
+    presetTeam &&
+    store
+      .getBots()
+      .find(
+        ({ presetTeam: saved }) =>
+          saved?.deploymentId === presetTeam.deploymentId && saved.roleId === presetTeam.roleId
+      )
+  const bot = existing || (await make())
+  if (!existing) {
+    store.saveBot(bot)
+  }
+  await persistBotStore(store)
+  return bot
+}
+
 function isBotStore(store: RuntimeStore | null): store is RuntimeStore & BotStore {
   return Boolean(
     store?.getBots &&

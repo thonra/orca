@@ -30,6 +30,15 @@ release, including pinned and local builds. Install a JSON-only build manually
 only after converting every profile. Older SQLite-capable builds still require
 a compatible database schema.
 
+A profile that saves a reply-only Bot requires SQLite schema 4. Older builds
+that support through schema 3 refuse to open it. JSON exports containing such
+Bots remain available for inspection and import into a compatible build. JSON
+rollback refuses to make them active and preserves the current SQLite authority.
+Use a protected SQLite backup for recovery on a compatible build. Deleting the
+last reply-only Bot leaves the schema requirement in place. To use an older
+build, use a verified complete profile backup from before any reply-only Bot
+was created.
+
 If an older build has already edited JSON separately, startup refuses to choose
 silently between it and SQLite. `orca profile state rollback --current-json`
 selects those edits and archives both copies; it does not merge divergent

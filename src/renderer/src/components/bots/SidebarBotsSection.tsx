@@ -15,7 +15,10 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
-import { matchesBotProjectGroupFilter } from '@/lib/bot-project-group-filter'
+import {
+  matchesBotProjectGroupFilter,
+  matchesTeamProjectGroupFilter
+} from '@/lib/bot-project-group-filter'
 import { BotProjectGroupPicker } from './BotProjectGroupPicker'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import {
@@ -100,10 +103,9 @@ export function SidebarBotsSection({
       projectFilter === 'all'
         ? savedEntries
         : savedEntries.filter((entry) =>
-            matchesBotProjectGroupFilter(
-              projectGrouping,
-              entry.kind === 'bot' ? entry.bot : undefined
-            )
+            entry.kind === 'bot'
+              ? matchesBotProjectGroupFilter(projectGrouping, entry.bot)
+              : matchesTeamProjectGroupFilter(projectGrouping, entry.group)
           ),
     [savedEntries, projectGrouping, projectFilter]
   )

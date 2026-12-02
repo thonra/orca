@@ -105,6 +105,13 @@ export const BotGroupSchema = lazyZodSchema(() =>
     id: z.string().min(1),
     name: BotNameSchema,
     hostId: z.literal('local'),
+    projectGroupId: z.string().min(1).optional(),
+    presetDeployment: z
+      .object({
+        fingerprint: z.string(),
+        botIds: z.array(z.string()).min(1).max(3)
+      })
+      .optional(),
     revision: z.number().int().positive(),
     /** Its hidden home, `~/.orca/bots/<folder>`, which holds the room tab as a bot's home holds its chat. */
     folder: z.string().min(1),
