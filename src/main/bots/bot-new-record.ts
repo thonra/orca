@@ -23,7 +23,15 @@ import { confirmLinkedSkillFiles, type ReviewedSkillLink } from './bot-team-revi
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
-  Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
+  Pick<
+    Bot,
+    | 'sharedFrom'
+    | 'templateId'
+    | 'smartCreation'
+    | 'smartSkills'
+    | 'presetTeam'
+    | 'presetAutomationDrafts'
+  >
 > & {
   soul?: string
   teamPreferences?: BotTeamPreferences

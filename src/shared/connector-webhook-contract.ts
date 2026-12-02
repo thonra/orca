@@ -80,6 +80,13 @@ export const WEBHOOK_FILTER_LIMITS = {
 export const WEBHOOK_WHERE_OPS = ['=', '!=', 'in', 'contains', 'exists', '!exists'] as const
 export type WebhookWhereOp = (typeof WEBHOOK_WHERE_OPS)[number]
 export type WebhookWhere = { path: string; op: WebhookWhereOp; values?: string[] }
+export const WebhookWhereSchema = lazyZodSchema(() =>
+  z.strictObject({
+    path: z.string().min(1),
+    op: z.enum(WEBHOOK_WHERE_OPS),
+    values: z.array(z.string()).optional()
+  })
+)
 export type WebhookFilters = {
   where?: WebhookWhere[]
   textContains?: string

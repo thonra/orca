@@ -378,7 +378,9 @@ export function BotTeamRecoveryNotice({
                   disabled={disabled}
                   onClick={() => void readDetails(false)}
                 >
-                  {t('bots.teams.recoveryReviewTargets', 'Review changed targets')}
+                  {progress?.requiresAutomationConditionSetup
+                    ? t('bots.teams.recoveryReview', 'Review recovery')
+                    : t('bots.teams.recoveryReviewTargets', 'Review changed targets')}
                 </Button>
                 <Button disabled={disabled} onClick={() => void resume()}>
                   {t('bots.teams.resume', 'Resume deployment')}

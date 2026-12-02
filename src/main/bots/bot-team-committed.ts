@@ -11,6 +11,7 @@ import { writeBotTeamReceipt, type PendingBotTeamReceipt } from './bot-team-depl
 import { assertMemberProjectTargets } from './bot-team-review'
 import { durableDeploymentBots, persistSidebarProjects } from './bot-team-deployment-members'
 import { restoreRecoveredHomes } from './bot-team-deployment-recovery'
+import { createPausedTeamAutomations } from './bot-team-automations'
 
 export function savedDeployment(
   runtime: OrcaRuntimeService,
@@ -97,6 +98,8 @@ export async function finishSavedTeam(
   requireTargets()
   await restoreRecoveredHomes(runtime, receipt, requireTargets)
   const result = await restoreCommittedTeam(runtime, group, fingerprint, saved.botIds, target)
+  requireTargets()
+  await createPausedTeamAutomations(runtime, id, draft, result.bots, requireTargets)
   requireTargets()
   await persistSidebarProjects(runtime, draft, saved.botIds)
   requireTargets()

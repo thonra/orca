@@ -12,6 +12,7 @@ import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/
 import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around-every-label'
 import type { BotTeamDestination } from './bot-team-recovery'
 import { BotTeamReviewedSkillLink } from './BotTeamReviewedSkillLink'
+import { BotTeamAutomationSummary } from './BotTeamAutomationSummary'
 
 export function BotTeamReviewPanel({
   review,
@@ -178,6 +179,21 @@ export function BotTeamReviewPanel({
           )
         })}
       </ul>
+      {review.draft.automations?.length ? (
+        <section className="grid gap-2">
+          <h3 className="text-sm font-semibold">
+            {t('bots.teams.automationRules', 'Automation rules')}
+          </h3>
+          {review.draft.automations.map((rule) => (
+            <div key={rule.id} className="rounded-md border p-3">
+              <BotTeamAutomationSummary
+                rule={rule}
+                memberName={review.draft.members.find(({ id }) => id === rule.roleId)?.name}
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         {custom
           ? t(

@@ -10,11 +10,10 @@ import {
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
-import { botLaunchFromChoices, type BotLaunch } from '../../shared/bots/bot-launch'
+import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
 import { builtInBotTeamPreset, requiresReplyOnlyTeamRole } from '../../shared/bots/bot-team-presets'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
 import { soulDescription } from '../../shared/bot-soul'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
@@ -27,25 +26,11 @@ import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
 import { teamAssetText } from './bot-team-assets'
+import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 
 const libraryWrites = new Map<string, Promise<void>>()
-
-export function assertPortableTeamText(...fields: string[]): void {
-  if (
-    fields.some(
-      (field) =>
-        redactBotText(field).leftOut > 0 || scanBotText(field).some(({ kind }) => kind === 'secret')
-    )
-  ) {
-    throw new InvalidArgumentError('Remove credentials from the team configuration and try again.')
-  }
-}
-
-export function assertPortableTeamLaunch(launch?: BotLaunch): void {
-  if (launch) {
-    assertPortableTeamText(launch.model ?? '', ...Object.entries(launch.options ?? {}).flat())
-  }
-}
 
 function retainBuiltInRolePolicy(
   id: string | undefined,
@@ -73,7 +58,12 @@ function loadLibrary(saved: unknown): SavedBotTeamPreset[] {
   }
   return saved.map((entry) => {
     const row = SavedBotTeamPresetSchema.parse(entry)
-    return { ...row, config: retainBuiltInRolePolicy(row.id, row.config) }
+    const config = retainBuiltInRolePolicy(row.id, row.config)
+    const automations = sanitizeStoredTeamWebhookConditions(config.automations)
+    return {
+      ...row,
+      config: automations === config.automations ? config : { ...config, automations }
+    }
   })
 }
 
@@ -91,7 +81,8 @@ export function changeBotTeamPreset(
     if (!store.getBotTeamPresets || !store.saveBotTeamPresets || !store.flushPendingOrThrowAsync) {
       throw new Error('This profile cannot save team presets.')
     }
-    const previous = loadLibrary(store.getBotTeamPresets())
+    const stored = store.getBotTeamPresets()
+    const previous = loadLibrary(stored)
     const current = previous.find(({ id }) => id === input.id)
     if ((current?.revision ?? null) !== input.revision) {
       throw new InvalidArgumentError(
@@ -102,6 +93,7 @@ export function changeBotTeamPreset(
     if (input.config) {
       const config = retainBuiltInRolePolicy(input.id, input.config)
       assertPortableTeamText(config.name)
+      assertPortableTeamAutomations(config.members, config.automations)
       for (const member of config.members) {
         assertPortableTeamText(
           member.name,
@@ -133,7 +125,7 @@ export function changeBotTeamPreset(
     try {
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
     } catch (error) {
-      store.saveBotTeamPresets(previous)
+      store.saveBotTeamPresets([...stored])
       throw error
     }
     return next
@@ -247,8 +239,24 @@ export async function snapshotBotGroupWithSources(runtime: OrcaRuntimeService, g
   if (groups.get(groupId).revision !== group.revision) {
     throw new InvalidArgumentError('The Bot Group roster changed. Reopen the snapshot.')
   }
+  const roleByBotId = new Map(group.members.map(({ botId }, index) => [botId, members[index].id]))
+  const automations = snapshotTeamAutomations(
+    runtime.requireStore().listAutomationsForScope?.({}).automations ?? [],
+    roleByBotId
+  )
+  for (const [botId, roleId] of roleByBotId) {
+    const drafts = sanitizeStoredTeamWebhookConditions(bots.get(botId)?.presetAutomationDrafts)
+    for (const rule of drafts ?? []) {
+      automations.push({ ...rule, id: randomUUID(), roleId })
+    }
+  }
+  assertPortableTeamAutomations(members, automations)
   return {
-    config: BotTeamPresetConfigSchema.parse({ name: group.name, members }),
+    config: BotTeamPresetConfigSchema.parse({
+      name: group.name,
+      members,
+      ...(automations.length ? { automations } : {})
+    }),
     revision: group.revision
   }
 }

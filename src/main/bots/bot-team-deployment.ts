@@ -29,6 +29,7 @@ import {
   validateBotTeamDraft
 } from './bot-team-review'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
+import { assertPortableTeamAutomations, createPausedTeamAutomations } from './bot-team-automations'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
@@ -175,6 +176,10 @@ export function deployBotTeam(
             receipt.target
           )
     }
+    if (receipt?.state === 'pending') {
+      const { members, automations } = receipt.submission.draft
+      assertPortableTeamAutomations(members, automations)
+    }
     const existingGroup = groups.store.get(id, true)
     if (existingGroup) {
       if (!receipt || !existingFingerprint) {
@@ -281,6 +286,8 @@ export function deployBotTeam(
         }
       )
     }
+    requireTarget()
+    await createPausedTeamAutomations(runtime, id, draft, bots, requireTarget)
     requireTarget()
     await persistSidebarProjects(runtime, draft, presetDeployment.botIds)
     requireTarget()

@@ -26,6 +26,14 @@ export function BotTeamRecoveryMembers({
           </li>
         ))}
       </ul>
+      {progress.requiresAutomationConditionSetup ? (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'bots.teams.webhookConditionsOmitted',
+            'Re-enter the omitted webhook conditions when setting up this automation.'
+          )}
+        </p>
+      ) : null}
       {progress.groupSaved ? (
         <p className="text-xs text-muted-foreground">
           {t('bots.teams.recoverySavedGroup', 'The Bot Group is already saved and will be kept.')}

@@ -28,13 +28,14 @@ import { teamDeploymentHost } from './bot-team-deployment-host'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
-import { assertPortableTeamText } from './bot-team-library'
+import { assertPortableTeamText } from './bot-team-portable-text'
 import {
   recoveredSkillSources,
   teamSkillRevisions,
   type ReviewedTeamSkills,
   type TeamSkillRevisions
 } from './bot-team-reviewed-skills'
+import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 import {
   assertDurableTeamRevision,
   durableDeploymentBots,
@@ -72,7 +73,8 @@ function readRecoveryReceipt(id: string) {
 function describeTeamRecovery(
   runtime: OrcaRuntimeService,
   receipt: PendingBotTeamReceipt,
-  saved = durableDeploymentBots(runtime)
+  saved = durableDeploymentBots(runtime),
+  automations = sanitizeStoredTeamWebhookConditions(receipt.submission.draft.automations)
 ): BotTeamRecoveryDetails {
   const { id, draft } = receipt.submission
   const group = runtimeBotGroups(runtime).store.get(id, true)
@@ -110,6 +112,9 @@ function describeTeamRecovery(
     name: recoveryName(groupSaved && group ? group.name : draft.name, 'Bot team'),
     members,
     groupSaved,
+    ...(automations?.some((rule) => rule.events?.some((event) => event.requiresConditionSetup))
+      ? { requiresAutomationConditionSetup: true as const }
+      : {}),
     targetName: target ? recoveryName(target.name, 'Project Group') : null,
     placements
   }
@@ -145,13 +150,12 @@ export async function prepareTeamRecovery(
 }> {
   await assertDurableTeamRevision(runtime, id)
   const saved = durableDeploymentBots(runtime)
+  const automations = sanitizeStoredTeamWebhookConditions(receipt.submission.draft.automations)
   const {
     placements: changed,
-    name,
-    members,
-    groupSaved
-  } = describeTeamRecovery(runtime, receipt, saved)
-  const progress = { name, members, groupSaved }
+    targetName: _targetName,
+    ...progress
+  } = describeTeamRecovery(runtime, receipt, saved, automations)
   const target = botTeamTarget(runtime, receipt.submission.draft.projectGroupId)
   if (!target) {
     throw new InvalidArgumentError(
@@ -172,6 +176,7 @@ export async function prepareTeamRecovery(
   const retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']> = []
   const draft = {
     ...receipt.submission.draft,
+    ...(automations ? { automations } : {}),
     members: receipt.submission.draft.members.map((member, index) => {
       const bot = savedMember(saved, id, member.id)
       const previous = receipt.retainedBots?.find((entry) => entry.botId === bot?.id)
@@ -186,7 +191,7 @@ export async function prepareTeamRecovery(
         .reduce(applyPlacement, member)
     })
   }
-  const skills = await validateBotTeamDraft(runtime, draft, { groupSaved })
+  const skills = await validateBotTeamDraft(runtime, draft, { groupSaved: progress.groupSaved })
   const skillRevisions = teamSkillRevisions(skills)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)

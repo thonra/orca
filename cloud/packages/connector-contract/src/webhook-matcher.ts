@@ -52,7 +52,7 @@ const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
 const ROOTS = new Set(['body', 'headers'])
 
 // "body.data.items[0].id": dot-separated keys, [n] for an array item. Keys holding a dot can't be named.
-function pathSteps(path: string): Step[] | null {
+export function webhookPathSteps(path: string): Step[] | null {
   if (path.length === 0 || path.length > WEBHOOK_FILTER_LIMITS.maxPathLength) {
     return null
   }
@@ -73,7 +73,7 @@ function pathSteps(path: string): Step[] | null {
 }
 
 function valueAt(call: WebhookCallView, path: string): unknown {
-  const steps = pathSteps(path)
+  const steps = webhookPathSteps(path)
   let value: unknown = steps ? call : undefined
   for (const step of steps ?? []) {
     if (typeof step === 'number') {
@@ -227,7 +227,7 @@ export function webhookFiltersProblem(filters: WebhookFilters): string | null {
     ...pick,
     ...(filters.subjectFrom === undefined ? [] : [filters.subjectFrom])
   ]
-  const badPath = paths.find((path) => !pathSteps(path))
+  const badPath = paths.find((path) => !webhookPathSteps(path))
   if (badPath !== undefined) {
     return `"${badPath}" isn't a path. Start at body or headers, join keys with dots and write array items as [0]; __proto__, prototype and constructor can't be named.`
   }

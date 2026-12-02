@@ -37,6 +37,7 @@ export type BotTeamRecoveryProgress = {
   name: string
   members: { name: string; state: 'saved' | 'pending' }[]
   groupSaved: boolean
+  requiresAutomationConditionSetup?: true
 }
 export type BotTeamRecoveryDetails = BotTeamRecoveryProgress & {
   targetName: string | null

@@ -20,6 +20,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { confirmLinkedSkillFiles, type ReviewedTeamSkills } from './bot-team-reviewed-skills'
 import { buildTeamAssetFiles } from './bot-team-assets'
+import { teamAutomationDraftsForRole } from './bot-team-automations'
 
 export function durableDeploymentBots(runtime: OrcaRuntimeService): Bot[] {
   const bots = runtime.requireStore().getDurablePresetTeamBots?.()
@@ -99,6 +100,7 @@ export async function createDeploymentMembers(
       await confirmLinkedSkillFiles(links)
       assertTarget()
     }
+    const presetAutomationDrafts = teamAutomationDraftsForRole(draft, member.id)
     bots.push(
       await runtime.bots.create(
         {
@@ -119,6 +121,7 @@ export async function createDeploymentMembers(
           ...(links?.length
             ? { smartSkills: links.map(({ skill }) => skill), teamSkillLinks: links }
             : {}),
+          ...(presetAutomationDrafts ? { presetAutomationDrafts } : {}),
           soul: teamMemberSoul(member)
         },
         isSingleBotDeployment(draft.preset) || custom ? assertTarget : undefined

@@ -22,7 +22,8 @@ import { agentChatPermissionModes } from '../../shared/agent-launch/permissions/
 import { newChatPermissionModeForSettings } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { tidyUpSupported } from '../../shared/bot-types'
-import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-library'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { assertPortableTeamAutomations } from './bot-team-automations'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { resolveTeamAssetSkills, teamAssetText } from './bot-team-assets'
 import { runtimeBotGroups } from './bot-group-runtime'
@@ -106,6 +107,7 @@ export async function validateBotTeamDraft(
   const custom = isCustomBotTeam(draft.preset)
   assertPortableTeamText(draft.name)
   if (draft.preset === 'custom' || draft.preset === 'custom-single') {
+    assertPortableTeamAutomations(draft.members, draft.automations)
     if (draft.preset === 'custom-single' && draft.members.length !== 1) {
       throw new InvalidArgumentError('A single Bot setup must have one Bot.')
     }
@@ -117,6 +119,7 @@ export async function validateBotTeamDraft(
         : BOT_TEAM_PRESETS[draft.preset].roles
     if (
       draft.builtInPreset ||
+      draft.automations?.length ||
       expected.length !== draft.members.length ||
       expected.some(
         (role, index) =>
@@ -138,6 +141,23 @@ export async function validateBotTeamDraft(
     }
   }
   const { agents, unavailable } = await hostBotAgentChoices(runtime)
+  for (const rule of draft.automations ?? []) {
+    const setup = rule.agentSetup
+    if (!setup) {
+      continue
+    }
+    const options = botLaunchSeedOptions(setup.launch) ?? {}
+    const supported = supportedStructuredSeedOptions(setup.agent, options)
+    if (
+      !agents.includes(setup.agent) ||
+      unavailable[setup.agent] ||
+      Object.keys(setup.launch?.options ?? {}).some((key) => key === 'model' || !(key in supported))
+    ) {
+      throw new InvalidArgumentError(
+        `Review the Agent and launch options for automation “${rule.title}”.`
+      )
+    }
+  }
   const names = new Set<string>()
   const ids = new Set<string>()
   const linkedSkills = new Map<string, ReviewedSkillLink[]>()

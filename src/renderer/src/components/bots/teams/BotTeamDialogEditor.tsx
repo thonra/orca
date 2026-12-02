@@ -12,6 +12,7 @@ import { BotProjectGroupPicker } from '../BotProjectGroupPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamEditPanel } from './BotTeamEditPanel'
+import { BotTeamAutomationRules } from './BotTeamAutomationRules'
 import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
 
 export function BotTeamDialogEditor({
@@ -95,6 +96,7 @@ export function BotTeamDialogEditor({
         onMemberTargets={onMemberTargets}
         onChange={onChange}
       />
+      <BotTeamAutomationRules config={config} menu={menu} onChange={onChange} />
       {copyName !== null ? (
         <div className="grid gap-1">
           <Label htmlFor="bot-team-copy-name">{t('bots.teams.copyName', 'New preset name')}</Label>
