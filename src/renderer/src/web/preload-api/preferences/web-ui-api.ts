@@ -5,6 +5,7 @@ import { createWebJiraFilterStateApi } from '../jira/web-jira-filter-state-api'
 import { WEB_PENDING_LINK_API } from './web-pending-link-api'
 import { createWebUiNativeWindowApi } from './web-ui-native-window'
 import type { PreloadApi } from '../../../../../preload/api-types'
+import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import {
   readWebClipboardPasteContent,
   readWebClipboardText
@@ -26,12 +27,16 @@ import {
   mergeFeatureInteractionState,
   mergeHostWebUIState,
   mergeOsc52ClipboardNoticePending,
-  mergeWebUIState,
+  patchWebUIState,
   readLocalWebUIState
 } from './web-ui-state'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
-import { UI_STORAGE_KEY, noopUnsubscribe, writeJson } from '../web-storage'
+import { UI_STORAGE_KEY, noopUnsubscribe, readJson, writeJson } from '../web-storage'
+import {
+  normalizeBotProjectGroups,
+  updateBotProjectGroupAssignment
+} from '../../../../../shared/bots/bot-project-groups'
 import { writeWebChatReadMarkEdits, type WebChatReadMarks } from './web-chat-read-mark-storage'
 
 type UIUpdates = Parameters<PreloadApi['ui']['set']>[0]
@@ -68,7 +73,7 @@ export function createWebUiApi(): WebUiApi {
   }
   let zoomLevel = readLocalWebUIState().uiZoomLevel
   const persistLocalUpdates = (updates: UIUpdates): void => {
-    const next = mergeWebUIState(readLocalWebUIState(), updates)
+    const next = patchWebUIState(readLocalWebUIState(), updates)
     writeJson(UI_STORAGE_KEY, next)
     zoomLevel = next.uiZoomLevel
   }
@@ -121,6 +126,16 @@ export function createWebUiApi(): WebUiApi {
         // Why: unpaired/offline web clients still need local UI persistence.
       }
     },
+    setBotProjectGroup: async (bot, group) => {
+      const current = readJson<Partial<PersistedUIState>>(UI_STORAGE_KEY, {})
+      const preferences = updateBotProjectGroupAssignment(
+        normalizeBotProjectGroups(current.botProjectGroups),
+        bot,
+        group
+      )
+      writeJson(UI_STORAGE_KEY, { ...current, botProjectGroups: preferences })
+      return preferences
+    },
     /** Rejects failed or stripped host updates so the diff writer cannot acknowledge preferences the host never received. */
     setWithAck: async (updates) => {
       persistLocalUpdates(updates)
@@ -131,7 +146,7 @@ export function createWebUiApi(): WebUiApi {
       const persisted = readLocalWebUIState((project) =>
         writeWebChatReadMarkEdits(marks, baseline, {
           mergeUI: (stored) => {
-            const next = mergeWebUIState(project(stored), updates)
+            const next = patchWebUIState(project(stored), updates)
             nextZoomLevel = next.uiZoomLevel
             return next
           }
@@ -144,7 +159,7 @@ export function createWebUiApi(): WebUiApi {
       const current = readLocalWebUIState()
       const featureInteractions = normalizeFeatureInteractions(current.featureInteractions)
       const existing = featureInteractions[id]
-      const optimistic = mergeWebUIState(current, {
+      const optimistic = patchWebUIState(current, {
         featureInteractions: {
           ...featureInteractions,
           [id]: {

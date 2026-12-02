@@ -1,5 +1,6 @@
 import { isAgentChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
+  botRefKey,
   normalizeBotProjectGroups,
   type BotProjectGroupRef
 } from '../../shared/bots/bot-project-groups'
@@ -137,7 +138,7 @@ export async function persistSidebarProjects(
   const placements = draft.members.flatMap<{ key: string; group: BotProjectGroupRef }>(
     (member, index) => {
       const id = memberProjectId(draft, member, 'sidebar')
-      const key = `${LOCAL_EXECUTION_HOST_ID}\u0000${botIds[index]}`
+      const key = botRefKey({ hostId: LOCAL_EXECUTION_HOST_ID, id: botIds[index] })
       return id ? [{ key, group: { id, hostId: LOCAL_EXECUTION_HOST_ID } }] : []
     }
   )
@@ -149,7 +150,9 @@ export async function persistSidebarProjects(
     throw new Error('This profile cannot save Bot sidebar placement.')
   }
   const current = normalizeBotProjectGroups(store.getUI().botProjectGroups)
-  const additions = placements.filter(({ key }) => !current.assignments[key])
+  const additions = placements.filter(
+    ({ key }) => !current.assignments[key] && !current.explicitDefaultAssignments?.includes(key)
+  )
   if (additions.length) {
     store.updateUI({
       botProjectGroups: {
@@ -173,7 +176,7 @@ export function sidebarAssignmentsForDeployment(
     return result
   }
   const entries = result.bots.flatMap((bot) => {
-    const placement = assignments[`${bot.hostId}\u0000${bot.id}`]
+    const placement = assignments[botRefKey(bot)]
     return placement ? [[bot.id, placement] as const] : []
   })
   return entries.length ? { ...result, sidebarAssignments: Object.fromEntries(entries) } : result
