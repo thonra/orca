@@ -27,6 +27,27 @@ export function durableDeploymentBots(runtime: OrcaRuntimeService): Bot[] {
   return bots.filter((bot) => bot.hostId === LOCAL_EXECUTION_HOST_ID)
 }
 
+export function unverifiedTeamPersistence(): InvalidArgumentError {
+  return new InvalidArgumentError(
+    'Orca could not confirm which Bots were saved. Restart Orca and try this deployment again.'
+  )
+}
+
+export async function assertDurableTeamRevision(
+  runtime: OrcaRuntimeService,
+  deploymentId: string
+): Promise<void> {
+  const store = runtime.requireStore()
+  if (!store.assertPresetTeamRevision) {
+    throw unverifiedTeamPersistence()
+  }
+  await store
+    .assertPresetTeamRevision({ hostId: LOCAL_EXECUTION_HOST_ID, deploymentId })
+    .catch(() => {
+      throw unverifiedTeamPersistence()
+    })
+}
+
 function memberPermission(
   draft: BotTeamDraft,
   member: BotTeamMemberDraft,

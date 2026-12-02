@@ -69,6 +69,7 @@ export async function saveNewBot(
     store.saveBot(bot)
     return {
       value: null,
+      rollbackIfRevisionUnchanged: true,
       rollback: () => {
         store.removeBot(bot)
       }

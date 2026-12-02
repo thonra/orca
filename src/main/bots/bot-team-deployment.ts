@@ -32,6 +32,7 @@ import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
+  assertDurableTeamRevision,
   durableDeploymentBots,
   persistSidebarProjects,
   sidebarAssignmentsForDeployment
@@ -143,6 +144,9 @@ export function deployBotTeam(
       botTeamSubmissionFingerprint(submission) !== existingFingerprint
     ) {
       throw new InvalidArgumentError('Retry this deployment with its original review.')
+    }
+    if (receipt?.state === 'pending' && !recovery) {
+      await assertDurableTeamRevision(runtime, id)
     }
     if (recovery && receipt?.state !== 'complete') {
       if (!receipt || !existingFingerprint) {

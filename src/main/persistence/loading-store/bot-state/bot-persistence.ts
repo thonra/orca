@@ -147,29 +147,42 @@ export class BotPersistence {
     return this.getBots().filter((bot) => bot.presetTeam && !pendingPresetBots.has(bot.id))
   }
 
-  async discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<boolean> {
+  private pendingTeamMembers(deployment: BotTeamDeploymentRef): Bot[] {
     const context = this[botPersistenceContext]
-    const pendingMembers = (): Bot[] => {
-      const pending = pendingPresetBirths(context)
-      return pending.size
-        ? this.getBots().filter(
-            (bot) =>
-              bot.hostId === deployment.hostId &&
-              bot.presetTeam?.deploymentId === deployment.deploymentId &&
-              pending.has(bot.id)
-          )
-        : []
+    const pending = pendingPresetBirths(context)
+    return pending.size
+      ? this.getBots().filter(
+          (bot) =>
+            bot.hostId === deployment.hostId &&
+            bot.presetTeam?.deploymentId === deployment.deploymentId &&
+            pending.has(bot.id)
+        )
+      : []
+  }
+
+  async assertPresetTeamRevision(deployment: BotTeamDeploymentRef): Promise<void> {
+    if (this.pendingTeamMembers(deployment).length > 0) {
+      await this[botPersistenceContext].runtime.runDurableMutation(
+        () => ({ value: undefined, persist: false }),
+        { verifyRevision: true }
+      )
     }
-    if (pendingMembers().length === 0) {
+  }
+
+  async discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<boolean> {
+    if (this.pendingTeamMembers(deployment).length === 0) {
       return false
     }
-    return context.runtime.runDurableMutation(() => {
-      const members = pendingMembers()
-      for (const bot of members) {
-        this.removeBot(bot)
-      }
-      return { value: members.length > 0, persist: false }
-    })
+    return this[botPersistenceContext].runtime.runDurableMutation(
+      () => {
+        const members = this.pendingTeamMembers(deployment)
+        for (const bot of members) {
+          this.removeBot(bot)
+        }
+        return { value: members.length > 0, persist: false }
+      },
+      { verifyRevision: true }
+    )
   }
 
   private setBots(bots: Bot[]): void {

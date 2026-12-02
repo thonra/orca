@@ -28,7 +28,11 @@ import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
 import { assertPortableTeamText } from './bot-team-library'
-import { durableDeploymentBots } from './bot-team-deployment-members'
+import {
+  assertDurableTeamRevision,
+  durableDeploymentBots,
+  unverifiedTeamPersistence
+} from './bot-team-deployment-members'
 
 function savedMember(bots: Bot[], id: string, roleId: string): Bot | undefined {
   return bots.find((bot) => presetTeamMemberMatches(bot, id, roleId))
@@ -129,6 +133,7 @@ export async function prepareTeamRecovery(
   progress: BotTeamRecoveryProgress
   retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']>
 }> {
+  await assertDurableTeamRevision(runtime, id)
   const saved = durableDeploymentBots(runtime)
   const {
     placements: changed,
@@ -217,7 +222,11 @@ export async function restoreRecoveredHomes(
 export function teamRecoveryDetails(runtime: OrcaRuntimeService, id: string) {
   return runKeyedSerializedOperation(teamDeploymentHost(runtime).queue, 'deploy', async () => {
     const receipt = await readRecoveryReceipt(id)
-    return receipt?.state === 'pending' ? describeTeamRecovery(runtime, receipt) : null
+    if (receipt?.state !== 'pending') {
+      return null
+    }
+    await assertDurableTeamRevision(runtime, id)
+    return describeTeamRecovery(runtime, receipt)
   })
 }
 
@@ -245,10 +254,14 @@ export function stopTeamDeployment(runtime: OrcaRuntimeService, id: string) {
   return runKeyedSerializedOperation(teamDeploymentHost(runtime).queue, 'deploy', async () => {
     const receipt = await readRecoveryReceipt(id)
     if (receipt?.state === 'pending') {
-      await runtime.bots.discardUncommittedPresetTeamBots({
-        hostId: LOCAL_EXECUTION_HOST_ID,
-        deploymentId: receipt.submission.id
-      })
+      await runtime.bots
+        .discardUncommittedPresetTeamBots({
+          hostId: LOCAL_EXECUTION_HOST_ID,
+          deploymentId: receipt.submission.id
+        })
+        .catch(() => {
+          throw unverifiedTeamPersistence()
+        })
       await writeBotTeamReceipt(id, { state: 'abandoned' })
     } else if (receipt?.state !== 'abandoned') {
       throw new InvalidArgumentError('This deployment is no longer pending.')

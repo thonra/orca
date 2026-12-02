@@ -169,7 +169,10 @@ export class BotController {
   discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<void> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
-      if (await store.discardUncommittedPresetTeamBots?.(deployment)) {
+      if (!store.discardUncommittedPresetTeamBots) {
+        throw new Error('The bot store cannot confirm which preset bots were saved.')
+      }
+      if (await store.discardUncommittedPresetTeamBots(deployment)) {
         this.deps.notifyBotsWritten(false)
       }
     })
