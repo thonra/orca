@@ -22,7 +22,7 @@ import {
   validateBotTeamDraft
 } from './bot-team-review'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
-import { createPausedTeamAutomations } from './bot-team-automations'
+import { assertPortableTeamAutomations, createPausedTeamAutomations } from './bot-team-automations'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
@@ -152,6 +152,10 @@ export function deployBotTeam(
             receipt.botIds,
             receipt.target
           )
+    }
+    if (receipt?.state === 'pending') {
+      const { members, automations } = receipt.submission.draft
+      assertPortableTeamAutomations(members, automations)
     }
     const existingGroup = groups.store.get(id, true)
     if (existingGroup) {

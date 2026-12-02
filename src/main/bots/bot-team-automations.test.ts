@@ -3,6 +3,10 @@ import { matchesWebhookCall } from '../../../cloud/packages/connector-contract/s
 import type { Automation } from '../../shared/automations/automation-definition'
 import { EVENT_ONLY_SCHEDULE } from '../../shared/automation-event-triggers'
 import { snapshotTeamAutomations } from './bot-team-automations'
+import {
+  portableWebhookConditions,
+  sanitizeStoredTeamWebhookConditions
+} from './bot-team-webhook-conditions'
 
 it('keeps portable automation intent without copying bound destinations or once-only work', () => {
   const source: Automation = {
@@ -113,4 +117,58 @@ it('keeps portable automation intent without copying bound destinations or once-
   expect(exported).not.toContain('source-')
   expect(exported).not.toContain('orcawh_')
   expect(exported).not.toMatch(/enabled|nextRunAt|missedRunGrace/)
+})
+
+it('removes private path segments from saved conditions without losing ordinary predicates', () => {
+  const allowed = [
+    { path: 'body.severity', op: '=', values: ['notify,urgent'] },
+    { path: 'headers.X-GitHub-Event', op: '=', values: ['push'] },
+    { path: 'body.records[0].category', op: 'exists' },
+    { path: 'body.records[1].detail', op: '!exists' }
+  ] satisfies NonNullable<Parameters<typeof portableWebhookConditions>[0]['where']>
+  const privatePaths = [
+    'body.metadata.CLIENT_Secret',
+    'body.metadata.connectionId',
+    'body.metadata.Session-ID[0].label',
+    'body.credentials.hint'
+  ]
+  const rejected = privatePaths.map((path) => ({
+    path,
+    op: '=' as const,
+    values: ['synthetic-placeholder']
+  }))
+  expect(portableWebhookConditions({ where: allowed })).toBe(true)
+  for (const condition of rejected) {
+    expect(portableWebhookConditions({ where: [condition] })).toBe(false)
+  }
+  const [rule] = sanitizeStoredTeamWebhookConditions([
+    {
+      id: 'fixture-rule',
+      roleId: 'reviewer',
+      title: 'Review',
+      prompt: 'Check the event.',
+      runsIn: 'chat',
+      results: 'chat',
+      wake: false,
+      events: [
+        {
+          id: 'fixture-event',
+          source: 'webhook',
+          event: 'call',
+          where: [...allowed, ...rejected],
+          subjectFrom: 'body.metadata.session_id',
+          subject: 'synthetic-placeholder'
+        }
+      ]
+    }
+  ])!
+  expect(rule.events).toEqual([
+    {
+      id: 'fixture-event',
+      source: 'webhook',
+      event: 'call',
+      where: allowed,
+      requiresConditionSetup: true
+    }
+  ])
 })

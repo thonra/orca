@@ -27,6 +27,7 @@ import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
 import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 
 const libraryWrites = new Map<string, Promise<void>>()
 
@@ -56,7 +57,12 @@ function loadLibrary(saved: unknown): SavedBotTeamPreset[] {
   }
   return saved.map((entry) => {
     const row = SavedBotTeamPresetSchema.parse(entry)
-    return { ...row, config: retainBuiltInRolePolicy(row.id, row.config) }
+    const config = retainBuiltInRolePolicy(row.id, row.config)
+    const automations = sanitizeStoredTeamWebhookConditions(config.automations)
+    return {
+      ...row,
+      config: automations === config.automations ? config : { ...config, automations }
+    }
   })
 }
 
@@ -74,7 +80,8 @@ export function changeBotTeamPreset(
     if (!store.getBotTeamPresets || !store.saveBotTeamPresets || !store.flushPendingOrThrowAsync) {
       throw new Error('This profile cannot save team presets.')
     }
-    const previous = loadLibrary(store.getBotTeamPresets())
+    const stored = store.getBotTeamPresets()
+    const previous = loadLibrary(stored)
     const current = previous.find(({ id }) => id === input.id)
     if ((current?.revision ?? null) !== input.revision) {
       throw new InvalidArgumentError(
@@ -111,7 +118,7 @@ export function changeBotTeamPreset(
     try {
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
     } catch (error) {
-      store.saveBotTeamPresets(previous)
+      store.saveBotTeamPresets([...stored])
       throw error
     }
     return next
@@ -234,7 +241,8 @@ export async function snapshotBotGroup(
     roleByBotId
   )
   for (const [botId, roleId] of roleByBotId) {
-    for (const rule of bots.get(botId)?.presetAutomationDrafts ?? []) {
+    const drafts = sanitizeStoredTeamWebhookConditions(bots.get(botId)?.presetAutomationDrafts)
+    for (const rule of drafts ?? []) {
       automations.push({ ...rule, id: randomUUID(), roleId })
     }
   }

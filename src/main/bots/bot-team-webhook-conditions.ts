@@ -1,16 +1,19 @@
 import {
   webhookFiltersProblem,
+  webhookPathSteps,
   webhookRuleBytes
 } from '../../../cloud/packages/connector-contract/src/webhook-matcher'
 import { redactWebhookKeys } from '../../../cloud/packages/connector-contract/src/webhook-names'
-import type { AutomationWebhookTrigger } from '../../shared/automation-event-triggers'
 import {
   WEBHOOK_FILTER_LIMITS,
   WebhookWhereSchema,
   type WebhookFilters,
   type WebhookWhere
 } from '../../shared/connector-webhook-contract'
-import type { BotTeamAutomationEvent } from '../../shared/bots/bot-team-automation-rules'
+import type {
+  BotTeamAutomationEvent,
+  BotTeamAutomationRule
+} from '../../shared/bots/bot-team-automation-rules'
 import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
 
 type PortableWebhookFields = Pick<
@@ -20,30 +23,35 @@ type PortableWebhookFields = Pick<
 
 const explicitRoot = /^(body|headers)(?:$|\.|\[)/
 const eventHeaders = new Set([
-  'headers.ce-type',
-  'headers.x-event-key',
-  'headers.x-github-event',
-  'headers.x-gitlab-event',
-  'headers.x-sentry-hook-resource'
+  'ce-type',
+  'x-event-key',
+  'x-github-event',
+  'x-gitlab-event',
+  'x-sentry-hook-resource'
 ])
-const privateField =
-  /^(?:id|authorization|cookies?|session|credentials?|api(?:key|token)|auth(?:key|token)|access(?:key|token)|refresh(?:key|token)|privatekey|token|secret|signature|password|passwd|passphrase|project(?:id|ref|key|uuid)|webhook(?:id|url|key)|(?:account|actor|bot|call|channel|connector|executionhost|host|installation|org|organization|owner|repo|repository|team|tenant|user|workspace)(?:id|ref|key|name|slug|uuid)?)(?:s)?$/
+const credentialField =
+  /(?:authorization|cookies?|credentials?|secrets?|secretkeys?|passwords?|passwd|passphrases?|privatekeys?|signatures?|(?:api|auth|access|refresh|oauth|bearer)(?:key(?:id)?|token)s?)$|^tokens?$/
+const bindingField =
+  /^(?:id|project(?:id|ref|key|uuid)|webhook(?:id|url|key)|(?:account|actor|bot|call|channel|client|connection|connector|executionhost|host|installation|org|organization|owner|repo|repository|session|team|tenant|thread|user|workspace)(?:id|ref|key|name|slug|uuid)?)(?:s)?$/
 const boundValue =
   /\b(?:wh_[A-Za-z0-9]{16}|call_[A-Za-z0-9]{20}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:slack|linear|github|workspace|webhook):[^\s]+/i
 
 function portablePath(path: string): boolean {
-  if (!portableText(path)) {
+  const steps = webhookPathSteps(path)
+  if (!steps || !portableText(path)) {
     return false
   }
-  if (path.startsWith('headers')) {
-    return eventHeaders.has(path.toLowerCase())
+  const [root, ...parts] = steps
+  if (root === 'headers') {
+    return parts.length === 1 && typeof parts[0] === 'string' && eventHeaders.has(parts[0])
   }
-  return (
-    /^body(?:$|\.|\[)/.test(path) &&
-    !(path.match(/[^.[\]]+/g) ?? []).some((part) =>
-      privateField.test(part.toLowerCase().replace(/[^a-z0-9]/g, ''))
-    )
-  )
+  return parts.every((part) => {
+    if (typeof part === 'number') {
+      return true
+    }
+    const name = part.toLowerCase().replace(/[^a-z0-9]/g, '')
+    return !credentialField.test(name) && !bindingField.test(name)
+  })
 }
 
 function portableText(text: string | undefined): boolean {
@@ -82,7 +90,7 @@ function boundPath(path: string): string {
   return explicitRoot.test(path) ? path : `body.${path}`
 }
 
-export function snapshotWebhookConditions(rule: AutomationWebhookTrigger): PortableWebhookFields {
+export function snapshotWebhookConditions(rule: WebhookFilters): PortableWebhookFields {
   const where: WebhookWhere[] = []
   const source = Array.isArray(rule.where) ? rule.where : []
   let partial =
@@ -116,4 +124,29 @@ export function snapshotWebhookConditions(rule: AutomationWebhookTrigger): Porta
     }
   }
   return partial ? { ...fields, requiresConditionSetup: true } : fields
+}
+
+export function sanitizeStoredTeamWebhookConditions(
+  rules: BotTeamAutomationRule[] | undefined
+): BotTeamAutomationRule[] | undefined {
+  let changed = false
+  const sanitized = rules?.map((rule) => {
+    let eventsChanged = false
+    const events = rule.events?.map((event) => {
+      if (event.source !== 'webhook' || portableWebhookConditions(event)) {
+        return event
+      }
+      eventsChanged = true
+      return {
+        id: event.id,
+        source: event.source,
+        event: event.event,
+        ...snapshotWebhookConditions(event),
+        requiresConditionSetup: true as const
+      }
+    })
+    changed ||= eventsChanged
+    return eventsChanged ? { ...rule, events } : rule
+  })
+  return changed ? sanitized : rules
 }
