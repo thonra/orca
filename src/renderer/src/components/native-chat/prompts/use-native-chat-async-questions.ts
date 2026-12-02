@@ -55,7 +55,8 @@ export function useNativeChatAsyncQuestions({
   messages,
   settled,
   queuedTexts,
-  skip
+  skip,
+  targeted = false
 }: {
   paneKey: string
   sourceKey: string
@@ -67,6 +68,7 @@ export function useNativeChatAsyncQuestions({
   queuedTexts?: readonly string[]
   /** The host's saved Skip, on a host that keeps one for every device. */
   skip?: StructuredAgentSessionAsyncQuestionSkip
+  targeted?: boolean
 }) {
   const viewTab = useContext(NativeChatViewTabContext)
   const scopeKey = viewTab
@@ -96,7 +98,10 @@ export function useNativeChatAsyncQuestions({
   const hidden = useSyncExternalStore(dismissals.subscribe, () => dismissals.readAsync(scopeKey))
   // Asks are tool calls and answers are sends, so a streamed reply's text revision keeps the scan.
   const structure = projectionBesideStreamedText(messages)
-  const scan = useMemo(() => (settled ? scanPendingAsks(structure) : null), [structure, settled])
+  const scan = useMemo(
+    () => (settled && !targeted ? scanPendingAsks(structure) : null),
+    [structure, settled, targeted]
+  )
   const skippedThrough = skip?.skippedThrough
   const awaiting = skip?.awaiting
   const contributors = useMemo(
@@ -107,29 +112,34 @@ export function useNativeChatAsyncQuestions({
         {
           awaiting,
           skippedThrough
-        }
+        },
+        targeted
       ),
-    [scan, awaiting, settled, structure, skippedThrough]
+    [scan, awaiting, settled, structure, skippedThrough, targeted]
   )
   const prompt = useMemo(
     () => aggregateAsyncQuestions(contributors, sourceScope, hidden, queuedTexts),
     [contributors, sourceScope, hidden, queuedTexts]
   )
   const save = skip?.save
+  const itemId = newestShownAsyncQuestionRow(contributors, sourceScope, prompt)
   const dismiss = useCallback(() => {
     if (active.current !== owner) {
       return
     }
     const ids = prompt?.occurrenceIds ?? []
-    dismissals.hideAsync(scopeKey, ids)
-    const newest = newestShownAsyncQuestionRow(contributors, sourceScope, prompt)
-    // A Skip the host did not save shows its card again, as the status still waits on it.
-    if (save && newest) {
-      void save(newest).catch(() => dismissals.forgetAsync(scopeKey, ids))
+    // A room Skip that lost to Answer may become available again after a proven refusal.
+    if (!targeted) {
+      dismissals.hideAsync(scopeKey, ids)
     }
-  }, [owner, scopeKey, prompt, contributors, sourceScope, save])
+    // A Skip the host did not save shows its card again, as the status still waits on it.
+    if (save && itemId) {
+      void save(itemId).catch(() => dismissals.forgetAsync(scopeKey, ids))
+    }
+  }, [owner, scopeKey, prompt, itemId, save, targeted])
   return {
     prompt,
+    itemId,
     answerPending: scan?.answerPending === true,
     blocking: scan?.blocking ?? null,
     dismiss,

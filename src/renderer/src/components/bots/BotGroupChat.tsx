@@ -356,7 +356,9 @@ export function BotGroupChat({
             </BotGroupTranscriptOwner>
           </NativeChatTranscriptViewport>
         </NativeChatMentionNamesContext.Provider>
-        {group ? <BotGroupApprovalDock group={group} sessions={sessions} /> : null}
+        {group ? (
+          <BotGroupApprovalDock group={group} sessions={sessions} threadId={threadId} />
+        ) : null}
         <NativeChatComposer
           ref={composerRef}
           terminalTabId={tabId}

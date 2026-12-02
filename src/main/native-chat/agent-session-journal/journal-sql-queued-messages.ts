@@ -57,6 +57,7 @@ export type JournalSqlQueueWrite =
         holdReason?: string
         options?: AgentSessionExecutionOptions
         deliveryMode?: 'queue' | 'steer'
+        asyncQuestionItemId?: string
         unattended?: boolean
       }
     }

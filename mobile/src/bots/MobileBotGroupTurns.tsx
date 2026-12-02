@@ -150,6 +150,18 @@ export function MobileBotGroupTurn({
     : botGroupLatestTurnForOperation(session?.journal.latestTurn, turn.operationId)
   const clock = latest?.turn ?? (lifecycle?.kind === 'turn' ? lifecycle : null)
   const queued = session?.queued.holds(turn.operationId)
+  const answerSubmission = turn.asyncQuestionItemId
+    ? session?.submissions.findLast((submission) => submission.queuedMessageId === turn.operationId)
+    : undefined
+  const noAnswerEvidence = Boolean(
+    turn.asyncQuestionItemId && session?.session.status === 'ready' && !queued && !answerSubmission
+  )
+  const failed = turn.error || answerSubmission?.dispatchState === 'rejected'
+  const awaiting =
+    !clock &&
+    !noAnswerEvidence &&
+    answerSubmission?.dispatchState !== 'accepted' &&
+    answerSubmission?.dispatchState !== 'unknown'
   const working = clock?.state === 'running' && !turn.revoked
   const source = useMemo(() => ({ client, sessionId: turn.sessionId }), [client, turn.sessionId])
   const rawMessages = useMemo(
@@ -233,10 +245,10 @@ export function MobileBotGroupTurn({
                 pendingLabel={
                   turn.revoked && clock?.state !== 'completed'
                     ? t('bots.groups.memberRemoved', 'Member removed')
-                    : !clock
+                    : !clock && (awaiting || failed)
                       ? queued
                         ? t('chat.queuedMessages.queuedState', 'Queued')
-                        : turn.error
+                        : failed
                           ? t('bots.groups.notStarted', 'Not started')
                           : t('bots.groups.starting', 'Starting…')
                       : undefined
@@ -251,7 +263,7 @@ export function MobileBotGroupTurn({
                     : undefined
                 }
                 trailing={
-                  !turn.revoked && !turn.error && (working || !clock) ? (
+                  !turn.revoked && !failed && (working || awaiting) ? (
                     // The chat's Stop glyph, in the time line's 24pt box.
                     <Pressable
                       accessibilityRole="button"

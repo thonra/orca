@@ -22,6 +22,7 @@ export const groupStylesSheet = themedStyleSheet((colors) => ({
   },
   suggestion: { paddingTop: spacing.sm },
   notice: { color: colors.textSecondary, fontSize: typography.metaSize, padding: spacing.md },
+  asyncQuestions: { flexGrow: 0, maxHeight: '50%' },
   turn: { paddingVertical: spacing.md },
   // A chat row's time line, its Reply in the copy button's 24pt box.
   turnMeta: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
