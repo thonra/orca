@@ -14,7 +14,7 @@ import type {
   BotGroupMessage,
   BotGroupTurn
 } from '../../shared/bots/bot-group'
-import { createBotGroupTables, withoutClearedRoster } from './bot-group-store-tables'
+import * as groupTables from './bot-group-store-tables'
 
 // The row's sequence is the message order; the record keeps everything else.
 const MessageRecordSchema = BotGroupMessageSchema.omit({ sequence: true })
@@ -24,14 +24,14 @@ export class BotGroupStore {
   readonly remoteAsksIndexed: boolean
 
   constructor(readonly db: Database) {
-    this.remoteAsksIndexed = createBotGroupTables(db)
+    this.remoteAsksIndexed = groupTables.createBotGroupTables(db)
   }
 
   /** Groups saved with a home; one still to migrate is listed once it has one. */
   list(): BotGroup[] {
     return this.records().flatMap((record) => {
       const group = BotGroupSchema.safeParse(record).data
-      return group ? [withoutClearedRoster(group)] : []
+      return group ? [groupTables.withoutClearedRoster(group)] : []
     })
   }
 
@@ -120,7 +120,7 @@ export class BotGroupStore {
     if (!row && !allowMissing) {
       throw new Error('Group not found.')
     }
-    return row ? withoutClearedRoster(BotGroupSchema.parse(JSON.parse(String(row.record)))) : null
+    return row ? groupTables.parseBotGroupRecord(String(row.record)) : null
   }
 
   /** The group room whose current member owns this native session, as `botGroupRoom` sees it. */
@@ -148,8 +148,7 @@ export class BotGroupStore {
       .prepare(
         'INSERT INTO bot_groups(id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record'
       )
-      // Always the key, so a roster cleared here is not kept as an older build's dropped one.
-      .run(group.id, JSON.stringify({ ...group, remoteMembers: group.remoteMembers ?? [] }))
+      .run(group.id, groupTables.serializeBotGroupRecord(group))
   }
 
   /** The group and everything kept for it: messages, pending sends, operation and worker links. */

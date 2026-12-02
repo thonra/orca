@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 
 /** Rooms are run by their human owner, on the desktop or a paired device. */
 export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
@@ -20,6 +21,12 @@ export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
   throw new Error(
     'Use the group chat as its human owner. Bots use the explicit question or handoff action.'
   )
+}
+
+function assertProjectPlacementCaller(context: RpcContext): void {
+  if (context.plugin || isAgentRpcCaller(context.caller)) {
+    throw new Error('Choose a project group as the room’s human owner.')
+  }
 }
 
 /** Bots on other computers join or leave only from this computer's own window. */
@@ -50,6 +57,9 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       assertRemoteRosterCaller(context, params.remoteBots)
+      if (params.projectGroup) {
+        assertProjectPlacementCaller(context)
+      }
       return { group: await runtimeBotGroups(context.runtime).create(params) }
     }
   }),
@@ -60,6 +70,9 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       assertRemoteRosterCaller(context, params.remoteBots)
+      if (params.projectGroup) {
+        assertProjectPlacementCaller(context)
+      }
       return { group: await runtimeBotGroups(context.runtime).update(params) }
     }
   }),

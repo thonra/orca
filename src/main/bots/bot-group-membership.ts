@@ -3,19 +3,21 @@ import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import {
   botGroupRoomMembers,
-  indexBotGroupJournal,
   type BotGroup,
   type BotGroupCreate,
   type BotGroupMember,
   type BotGroupUpdate
 } from '../../shared/bots/bot-group'
 import type { Bot } from '../../shared/bot-types'
+import type { BotGroupProjectPlacement } from '../../shared/bots/bot-group-command-schemas'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { requireStructuredHost } from './bot-chat-session'
+import { InvalidArgumentError } from '../runtime/rpc/core'
+import { assertBotTeamTarget } from './bot-team-target'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 import { startMembers, closeSessions } from './bot-group-member-sessions'
+import { retireMembers } from './bot-group-member-retirement'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
 export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]): Bot[] {
@@ -35,6 +37,27 @@ export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]
   })
 }
 
+function assertProjectPlacement(
+  groups: BotGroupRuntime,
+  placement?: BotGroupProjectPlacement
+): void {
+  if (!placement) {
+    return
+  }
+  if (groups.runtime.getRuntimeId() !== placement.runtimeId) {
+    throw new InvalidArgumentError(
+      'The group’s computer changed. Reopen the editor to choose a project group.'
+    )
+  }
+  if (placement.target) {
+    assertBotTeamTarget(
+      groups.runtime,
+      placement.target,
+      'The selected project group changed or is unavailable. Choose a project group again.'
+    )
+  }
+}
+
 export async function createBotGroup(
   groups: BotGroupRuntime,
   input: z.infer<typeof BotGroupCreate>,
@@ -46,6 +69,7 @@ export async function createBotGroup(
   }
 ): Promise<BotGroup> {
   const bots = requireGroupBots(groups, input.botIds)
+  assertProjectPlacement(groups, input.projectGroup)
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = deployment?.id ?? randomUUID()
   deployment?.assertCurrent()
@@ -54,6 +78,7 @@ export async function createBotGroup(
   let group: BotGroup
   try {
     deployment?.assertCurrent()
+    assertProjectPlacement(groups, input.projectGroup)
     home = await groups.runtime.bots.createGroupHome(
       input.name,
       bots[0].agent,
@@ -63,12 +88,8 @@ export async function createBotGroup(
       id,
       name: input.name,
       hostId: 'local',
-      ...(deployment
-        ? {
-            projectGroupId: deployment.projectGroupId,
-            presetDeployment: deployment.presetDeployment
-          }
-        : {}),
+      projectGroupId: deployment?.projectGroupId ?? input.projectGroup?.target?.id,
+      ...(deployment && { presetDeployment: deployment.presetDeployment }),
       revision: 1,
       ...home,
       members,
@@ -77,6 +98,7 @@ export async function createBotGroup(
       createdAt: Date.now()
     }
     deployment?.assertCurrent()
+    assertProjectPlacement(groups, input.projectGroup)
     groups.store.put(group)
   } catch (error) {
     if (!deployment) {
@@ -101,6 +123,24 @@ export async function updateBotGroup(
     const previous = groups.store.get(input.groupId)
     if (previous.revision !== input.revision) {
       throw new BotFailureError('groupChanged')
+    }
+    const assertPlacement = () => assertProjectPlacement(groups, input.projectGroup)
+    assertPlacement()
+    const changes = {
+      name: input.name ?? previous.name,
+      projectGroupId: input.projectGroup ? input.projectGroup.target?.id : previous.projectGroupId
+    }
+    if (
+      input.projectGroup &&
+      input.botIds === undefined &&
+      input.remoteBots === undefined &&
+      input.replyMode === undefined
+    ) {
+      groups.runtime.bots.assertEnabled()
+      const group = { ...previous, ...changes, revision: previous.revision + 1 }
+      groups.store.put(group)
+      groups.changed()
+      return group
     }
     const botIds = input.botIds ?? previous.members.map(({ botId }) => botId)
     const bots = requireGroupBots(groups, botIds)
@@ -132,19 +172,23 @@ export async function updateBotGroup(
         // A remote member answers when mentioned or in "all"; the default stays on this computer.
         throw new BotFailureError('groupReplierGone')
       }
-      return await retireMembers(groups, {
-        ...previous,
-        name: input.name ?? previous.name,
-        members: roster(previous.members, joining[0] ?? []),
-        remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
-        ...(previous.threads && {
-          threads: previous.threads.map((thread, index) => ({
-            ...thread,
-            members: roster(thread.members, joining[index + 1] ?? [])
-          }))
-        }),
-        replyMode
-      })
+      return await retireMembers(
+        groups,
+        {
+          ...previous,
+          ...changes,
+          members: roster(previous.members, joining[0] ?? []),
+          remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
+          ...(previous.threads && {
+            threads: previous.threads.map((thread, index) => ({
+              ...thread,
+              members: roster(thread.members, joining[index + 1] ?? [])
+            }))
+          }),
+          replyMode
+        },
+        assertPlacement
+      )
     } catch (error) {
       await closeSessions(groups, joining.flat())
       throw error
@@ -218,97 +262,4 @@ export function deleteBotGroup(groups: BotGroupRuntime, groupId: string): Promis
     await closeSessions(groups, botGroupRoomMembers(group).flat())
     await groups.runtime.deleteFolderWorkspace(group.folderWorkspaceId)
   })
-}
-
-/** Saves `next` as the following revision; members it dropped keep their turns frozen as
- *  they stood, and their sessions close. A default that left falls back to mentions only. */
-async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<BotGroup> {
-  const previous = groups.store.get(next.id)
-  const { replyMode } = next
-  const group: BotGroup = {
-    ...withFormerSessions(previous, next),
-    revision: previous.revision + 1,
-    replyMode:
-      replyMode.kind === 'bot' && !next.members.some((member) => member.botId === replyMode.botId)
-        ? { kind: 'mentions' }
-        : replyMode
-  }
-  const kept = new Set(
-    botGroupRoomMembers(group)
-      .flat()
-      .map((member) => member.sessionId)
-  )
-  const leaving = botGroupRoomMembers(previous)
-    .flat()
-    .filter((old) => !kept.has(old.sessionId))
-  if (leaving.length === 0) {
-    groups.store.put(group)
-    groups.changed()
-    return group
-  }
-  const host = await requireStructuredHost(groups.runtime)
-  const frozen = new Map<string, ReturnType<typeof indexBotGroupJournal>>()
-  const messages = groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)
-  for (const { sessionId } of leaving) {
-    // Only the turns the member ran in this room, and the rows that place them.
-    const operationIds = messages.flatMap((message) =>
-      message.turns.flatMap((turn) => (turn.sessionId === sessionId ? [turn.operationId] : []))
-    )
-    const { snapshot } = await (
-      await host.journalReads(sessionId)
-    ).operationWindow({ operationIds })
-    frozen.set(sessionId, indexBotGroupJournal(snapshot))
-  }
-  groups.store.transaction(() => {
-    groups.store.put(group)
-    for (const message of groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)) {
-      const retired = message.turns.filter((turn) => frozen.has(turn.sessionId))
-      if (retired.length === 0) {
-        continue
-      }
-      // A retired turn is owed nothing more, so its pending send goes with it.
-      groups.store.delivered(retired.map((turn) => turn.operationId))
-      groups.store.update({
-        ...message,
-        turns: message.turns.map((turn) => {
-          const read = frozen.get(turn.sessionId)
-          return read
-            ? {
-                ...turn,
-                revoked: true,
-                frozenItems: read(turn.operationId, turn.workerDispatchIds)
-              }
-            : turn
-        })
-      })
-    }
-  })
-  publishMembershipRevocation(leaving)
-  await closeSessions(groups, leaving)
-  groups.changed()
-  return group
-}
-
-/** Each room remembers the sessions that left it, so its Session History rows still open it. */
-function withFormerSessions(previous: BotGroup, next: BotGroup): BotGroup {
-  type Room = Pick<BotGroup, 'members' | 'formerSessionIds'>
-  const remember = <T extends Room>(room: T, before: Room | undefined): T => {
-    const left = (before?.members ?? [])
-      .map((member) => member.sessionId)
-      .filter((sessionId) => !room.members.some((member) => member.sessionId === sessionId))
-    return left.length === 0
-      ? room
-      : { ...room, formerSessionIds: [...(room.formerSessionIds ?? []), ...left] }
-  }
-  return {
-    ...remember(next, previous),
-    ...(next.threads && {
-      threads: next.threads.map((thread) =>
-        remember(
-          thread,
-          previous.threads?.find((entry) => entry.id === thread.id)
-        )
-      )
-    })
-  }
 }
