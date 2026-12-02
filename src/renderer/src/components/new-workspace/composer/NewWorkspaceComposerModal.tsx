@@ -2,12 +2,6 @@ import { FolderSmartComposerControl } from '../folder-smart/FolderSmartComposerC
 import { useComposerScreenSubmit } from './use-composer-screen-submit'
 import { hasComposerModalUnsavedDraft, type ComposerModalData } from './composer-modal-data'
 import { offerComposerModalRecovery } from './composer-modal-recovery'
-import type {
-  AgentPickerDraft,
-  AgentPickerEntry
-} from '../../../../../shared/agent-launch/picker/agent-launch-picker'
-import { agentChoicePending } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import React, { Suspense, useCallback, useRef, useState } from 'react'
 import {
   useManageHostsSettingsAction,
@@ -31,21 +25,11 @@ import { restoreAgentSettingsInvoker } from '@/components/agent/restore-agent-se
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useComposerHostedAddProject } from '../project-selection/use-composer-hosted-add-project'
 import { useComposerState } from '@/hooks/useComposerState'
-import {
-  composerLaunchWorkspace,
-  quickWorkspacePickerInputs
-} from '@/lib/workspace/creation/quick-workspace-agent-selection'
-import {
-  pickQuickWorkspaceAgent,
-  resolveQuickWorkspaceAgentSelection
-} from '../../../../../shared/agent-launch/catalog/quick-workspace-agent-selection'
-import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { useTranslate } from '@/i18n/use-translate'
 import { getWorkspaceComposerInitialFocusTarget } from '@/lib/workspace/creation/workspace-composer-initial-focus'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
-import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
+import { useWorkspaceComposerAgent } from './use-workspace-composer-agent'
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
   const visible = useAppStore((s) => s.activeModal === 'new-workspace-composer')
@@ -120,7 +104,6 @@ function QuickTabBody({
   isSubmissionCancelled: () => boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
   const composer = useComposerState({
     initialName: modalData.prefilledName ?? '',
     initialNote: modalData.recovery?.note,
@@ -158,118 +141,61 @@ function QuickTabBody({
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false)
   const agentSettingsMounted = useLatchedOpen(agentSettingsOpen)
   const agentSettingsInvoker = useRef<HTMLButtonElement | null>(null)
-  // User picks outrank newly detected preferences. Derive from an override so detection stays current without an effect-driven extra commit.
-  const [quickAgentOverride, setQuickAgentOverride] = useState<TuiAgent | null | undefined>(
-    modalData.recovery?.agent
-  )
-  // The picker rows' workspace when known, so the offered list and the rows read one host.
-  const launchWorkspace =
-    cardProps.agentRows?.target.workspace ?? composerLaunchWorkspace(cardProps)
-  const offeredAgentIds = useAgentsOfferedForLaunch(launchWorkspace, cardProps.detectedAgentIds)
-  const detected = cardProps.detectedAgentIds ? [...cardProps.detectedAgentIds] : null
-  const choicePending = (agent: TuiAgent): boolean =>
-    agentChoicePending(useAppStore.getState(), agent, launchWorkspace, detected)
-  const observation = useAgentMenuObservation(
-    cardProps.agentRows?.target ?? null,
-    Boolean(cardProps.agentRows),
-    cardProps.agentRows?.detectionTarget,
-    { wakeOnOpen: true }
-  )
-  // The rows' host preferences govern Agent availability once the host responds.
-  const disabledTuiAgents = observation.preferences.disabledTuiAgents
-  const preferredQuickAgent = pickQuickWorkspaceAgent(
-    settings?.defaultTuiAgent,
-    cardProps.detectedAgentIds,
-    observation.preferencesInherited ? settings?.disabledTuiAgents : disabledTuiAgents,
-    offeredAgentIds,
-    choicePending
-  )
-  const { quickAgent, quickAgentOverride: validOverride } = resolveQuickWorkspaceAgentSelection({
-    quickAgentOverride,
-    preferredQuickAgent,
-    detectedAgentIds: cardProps.detectedAgentIds,
-    offeredAgentIds,
-    selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
-    disabledTuiAgents
-  })
-  if (validOverride !== quickAgentOverride) {
-    setQuickAgentOverride(validOverride)
-  }
-  const chipAgentIds =
-    offeredAgentIds &&
-    new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
-  // Why keyed by agent: a pick repaired to another agent must not carry the old one's surface.
-  const [quickAgentPick, setQuickAgentPick] = useState<
-    Omit<NonNullable<ComposerModalData['recovery']>, 'note'>
-  >(modalData.recovery ?? { agent: null })
-  const pickerDraft =
-    quickAgentPick.agent === quickAgent && quickAgentPick.contextKey === observation.contextKey
-      ? quickAgentPick.draft
-      : undefined
-  const quickAgentSurface = quickAgentPick.agent === quickAgent ? quickAgentPick.surface : undefined
-  const launchSelection = observation.selectionFor(quickAgent, quickAgentSurface)
+  const agent = useWorkspaceComposerAgent(cardProps, modalData.recovery, agentSettingsOpen)
   const folderWorkspaceEntry = Boolean(modalData.initialProjectGroupId)
   const isFolderWorkspaceTarget = cardProps.projectOptions.some(
     (option) => option.kind === 'project-group' && option.id === cardProps.selectedProjectId
   )
+  const [readingAgentSettings, setReadingAgentSettings] = useState(false)
+  const checkingAgentSettings = useRef(false)
   const createDisabled = folderChildren?.parent
     ? cardProps.creating || folderChildren.running
-    : formDisabled || !launchSelection.ready || (folderWorkspaceEntry && !isFolderWorkspaceTarget)
+    : formDisabled ||
+      readingAgentSettings ||
+      !agent.selection.ready ||
+      (folderWorkspaceEntry && !isFolderWorkspaceTarget)
 
-  const handleQuickAgentChange = useCallback(
-    (
-      agent: TuiAgent | null,
-      surface?: AgentLaunchSurface,
-      draft?: AgentPickerDraft,
-      entry?: AgentPickerEntry
-    ) => {
-      setQuickAgentOverride(agent)
-      setQuickAgentPick({ agent, surface, draft, entry, contextKey: observation.contextKey })
-    },
-    [observation.contextKey]
-  )
-
-  const setupOnly =
-    (quickAgentOverride === null && quickAgentPick.agent === null) ||
-    settings?.defaultTuiAgent === 'blank'
   const handleCreate = useCallback(async (): Promise<void> => {
-    if (createDisabled) {
+    if (createDisabled || checkingAgentSettings.current) {
       return
     }
     if (folderChildren?.parent) {
       onClose()
       return
     }
-    await submitQuick(quickAgent, {
-      setupOnly,
-      launchChoice: launchSelection.choice,
-      onLegacyPreparationFailure: (error) => {
-        offerComposerModalRecovery(
-          error,
-          modalData,
-          cardProps,
-          quickAgentPick,
-          quickAgent,
-          isSubmissionCancelled
-        )
-      },
-      ...quickWorkspacePickerInputs(
-        pickerDraft,
-        quickAgentPick.entry,
-        launchSelection.choice?.executionHostId
-      )
-    })
+    checkingAgentSettings.current = true
+    setReadingAgentSettings(agent.override === undefined)
+    await agent
+      .readSubmissionSelection()
+      .then(({ agent: requestedAgent, ...options }) => {
+        if (isSubmissionCancelled()) {
+          return
+        }
+        return submitQuick(requestedAgent, {
+          ...options,
+          onLegacyPreparationFailure: (error) => {
+            offerComposerModalRecovery(
+              error,
+              modalData,
+              cardProps,
+              agent.pick,
+              agent.override,
+              isSubmissionCancelled
+            )
+          }
+        })
+      })
+      .finally(() => {
+        checkingAgentSettings.current = false
+        setReadingAgentSettings(false)
+      })
   }, [
     createDisabled,
     folderChildren?.parent,
     onClose,
-    quickAgent,
-    setupOnly,
-    launchSelection.choice,
-    submitQuick,
-    pickerDraft,
-    quickAgentPick,
+    agent,
     isSubmissionCancelled,
+    submitQuick,
     modalData,
     cardProps
   ])
@@ -309,9 +235,9 @@ function QuickTabBody({
   const hasUnsavedDraft =
     folderSmartDraftDirty ||
     Boolean(folderChildren?.rows.length) ||
-    quickAgentOverride !== modalData.recovery?.agent ||
-    quickAgentSurface !== modalData.recovery?.surface ||
-    hasComposerModalUnsavedDraft(cardProps, modalData, pickerDraft)
+    agent.override !== modalData.recovery?.agent ||
+    agent.surface !== modalData.recovery?.surface ||
+    hasComposerModalUnsavedDraft(cardProps, modalData, agent.draft)
   const handleManageProjects = useManageProjectsSettingsAction(hasUnsavedDraft)
   const handleManageHosts = useManageHostsSettingsAction(hasUnsavedDraft)
 
@@ -347,13 +273,13 @@ function QuickTabBody({
         composerRef={composerRef}
         onComposerNodeChange={onComposerNodeChange}
         nameInputRef={nameInputRef}
-        quickAgent={quickAgent}
-        agentPickerDraft={pickerDraft}
+        quickAgent={agent.agent}
+        quickAgentIsUnselected={agent.unselected}
+        agentPickerDraft={agent.draft}
         agentSetupDisabled={
-          observation.model.state !== 'settled' ||
-          observation.model.pickerContext?.executionHostId !== 'local'
+          agent.model.state !== 'settled' || agent.model.pickerContext?.executionHostId !== 'local'
         }
-        onQuickAgentChange={handleQuickAgentChange}
+        onQuickAgentChange={agent.onPick}
         {...cardProps}
         folderWorkspaceEntry={folderWorkspaceEntry}
         folderChildren={folderChildren}
@@ -362,16 +288,16 @@ function QuickTabBody({
         onProjectHostSetupChange={preserveTargetOnChange(cardProps.onProjectHostSetupChange)}
         onEphemeralVmRecipeChange={preserveTargetOnChange(cardProps.onEphemeralVmRecipeChange)}
         // Chips list offered agents, keeping a pick whose chat is still being learned.
-        detectedAgentIds={chipAgentIds}
+        detectedAgentIds={agent.chipAgentIds}
         createDisabled={createDisabled}
         agentSurfaceRows={
           cardProps.agentRows
             ? {
-                model: observation.model,
-                selection: launchSelection,
-                surface: quickAgentSurface,
-                contextKey: observation.contextKey,
-                onPick: handleQuickAgentChange
+                model: agent.model,
+                selection: agent.selection,
+                surface: agent.surface,
+                contextKey: agent.contextKey,
+                onPick: agent.onPick
               }
             : undefined
         }
@@ -391,6 +317,7 @@ function QuickTabBody({
         <Suspense fallback={null}>
           <AgentSettingsDialog
             open={agentSettingsOpen}
+            hostTarget={agent.settingsTarget()}
             onOpenChange={setAgentSettingsOpen}
             onCloseAutoFocus={(event) => {
               const invoker = agentSettingsInvoker.current

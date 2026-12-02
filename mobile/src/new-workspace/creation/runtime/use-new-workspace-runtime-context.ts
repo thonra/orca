@@ -21,6 +21,7 @@ import { jiraConnectionStatusProbe } from '../../../tasks/providers/jira/mobile-
 import { useMobileJiraConnectionState } from '../../../tasks/providers/jira/use-mobile-jira-connection-state'
 import type { NewWorktreeRuntimeSettings } from './new-worktree-agent-selection'
 import { newWorkspaceUiStateRead } from './new-workspace-operations'
+import { readWorkspaceAgentSettingsForCreate } from '../read-workspace-agent-settings'
 
 function readProbeMember(payload: unknown, key: string): unknown {
   return payload == null ? undefined : Object(payload)[key]
@@ -109,6 +110,9 @@ export function useNewWorkspaceRuntimeContext(
         taskLinearStatusRead.request(client)
       ])
       const jiraProbe = Promise.allSettled([jiraConnectionStatusProbe.request(client)])
+      const serverAgentSettings = client.requestRoute?.(undefined).intermediary
+        ? readWorkspaceAgentSettingsForCreate<NewWorktreeRuntimeSettings>(client, {})
+        : null
       const [settingsRes, uiRes] = await Promise.allSettled([
         optionalSettingsRead.request(client),
         newWorkspaceUiStateRead.request(client)
@@ -125,7 +129,13 @@ export function useNewWorkspaceRuntimeContext(
         ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
           (settingsResult.value as NewWorktreeRuntimeSettings & { visibleTaskProviders?: unknown })
         : null
-      if (settingsValue) {
+      if (serverAgentSettings) {
+        void serverAgentSettings.then((settings) => {
+          if (!stale) {
+            setRuntimeSettings(settings)
+          }
+        })
+      } else if (settingsValue) {
         setRuntimeSettings(settingsValue)
       }
       if (uiRes.status === 'fulfilled') {

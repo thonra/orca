@@ -3,13 +3,11 @@ import { MOBILE_AGENT_CATALOG } from '../../../agents/mobile-agent-catalog'
 import {
   normalizeWorkspaceAgent,
   pickWorkspaceAgent,
-  resolveWorkspaceAgentSelection
+  resolveWorkspaceAgentSelection,
+  type WorkspaceAgentSettings
 } from '../workspace-agent-selection'
 
-export type NewWorktreeRuntimeSettings = {
-  defaultTuiAgent?: TuiAgent | 'blank' | null
-  disabledTuiAgents?: TuiAgent[]
-}
+export type NewWorktreeRuntimeSettings = WorkspaceAgentSettings & { disabledTuiAgents?: TuiAgent[] }
 
 export type NewWorktreeAgentOption = {
   id: TuiAgent | '__blank__'
@@ -33,15 +31,7 @@ export function pickPreferredNewWorktreeAgent(
   settings: NewWorktreeRuntimeSettings | null,
   detectedAgentIds: Set<string> | null
 ): NewWorktreeAgentOption {
-  return newWorktreeAgentOptionFor(
-    pickWorkspaceAgent(
-      {
-        defaultTuiAgent: settings?.defaultTuiAgent,
-        disabledTuiAgents: settings?.disabledTuiAgents
-      },
-      detectedAgentIds
-    )
-  )
+  return newWorktreeAgentOptionFor(pickWorkspaceAgent(settings ?? {}, detectedAgentIds))
 }
 
 export function resolveNewWorktreeAgentSelection({
@@ -60,10 +50,7 @@ export function resolveNewWorktreeAgentSelection({
   const agent = normalizeWorkspaceAgent(selectedAgent.id)
   const resolved = resolveWorkspaceAgentSelection({
     selectionActive: visible,
-    settings: {
-      defaultTuiAgent: runtimeSettings?.defaultTuiAgent,
-      disabledTuiAgents: runtimeSettings?.disabledTuiAgents
-    },
+    settings: runtimeSettings ?? {},
     detectedAgentIds,
     agent,
     overridden: agentOverridden

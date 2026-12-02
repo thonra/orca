@@ -1,4 +1,4 @@
-import { settingsRead } from '../../../settings/mobile-settings-read-operations'
+import { readWorkspaceAgentSettingsForCreate } from '../read-workspace-agent-settings'
 import { createdWorkspaceWarning } from '../../../host-new-worktree-session-route'
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { PersistedTrustedOrcaHooks } from '../../../../../src/shared/workspace-setup/orca-yaml-hook-types'
@@ -56,6 +56,7 @@ export function useNewWorkspaceCreateSubmit(args: {
   repos: readonly MobileWorkspaceRepo[]
   selectedRepo: MobileWorkspaceRepo | null
   selectedAgent: NewWorktreeAgentOption
+  agentOverridden: boolean
   setSelectedAgent: (agent: NewWorktreeAgentOption) => void
   setAgentOverridden: (overridden: boolean) => void
   runtimeSettings: NewWorktreeRuntimeSettings | null
@@ -132,30 +133,6 @@ export function useNewWorkspaceCreateSubmit(args: {
         args.setError(`Connect ${selectedRepo.displayName} before creating a workspace.`)
         return
       }
-      let latestRuntimeSettings = args.runtimeSettings
-      try {
-        const settingsReply = await settingsRead.request(client)
-        const settings = settingsRead.interpret(settingsReply)
-        if (settings.accepted) {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
-          latestRuntimeSettings = settings.value as NewWorktreeRuntimeSettings
-          args.setRuntimeSettings(latestRuntimeSettings)
-        }
-      } catch {
-        // The runtime validates the same setting before spawning.
-      }
-      if (
-        args.selectedAgent.id !== '__blank__' &&
-        !isMobileTuiAgentEnabled(args.selectedAgent.id, latestRuntimeSettings?.disabledTuiAgents)
-      ) {
-        args.setSelectedAgent(
-          pickPreferredNewWorktreeAgent(latestRuntimeSettings, args.detectedAgentIds)
-        )
-        args.setAgentOverridden(false)
-        args.setError('Selected agent is disabled. Choose an enabled agent before creating.')
-        return
-      }
-
       const trimmedName = args.composer.name.trim()
       const baseName =
         trimmedName ||
@@ -214,11 +191,30 @@ export function useNewWorkspaceCreateSubmit(args: {
         }
         setupApproval = resolved.approved
       }
+      const latestRuntimeSettings =
+        await readWorkspaceAgentSettingsForCreate<NewWorktreeRuntimeSettings>(
+          client,
+          args.runtimeSettings ?? {}
+        )
+      args.setRuntimeSettings(latestRuntimeSettings)
+      const preferredAgent = pickPreferredNewWorktreeAgent(
+        latestRuntimeSettings,
+        args.detectedAgentIds
+      )
+      const { id: agentId } = args.agentOverridden ? args.selectedAgent : preferredAgent
+      if (
+        agentId !== '__blank__' &&
+        !isMobileTuiAgentEnabled(agentId, latestRuntimeSettings.disabledTuiAgents)
+      ) {
+        args.setSelectedAgent(preferredAgent)
+        args.setAgentOverridden(false)
+        args.setError('Selected agent is disabled. Choose an enabled agent before creating.')
+        return
+      }
       if (!(await saveStartupPolicy(client, setupRepo, args.setupWait, args.setError))) {
         return
       }
-      const createdWithAgentId =
-        args.selectedAgent.id !== '__blank__' ? args.selectedAgent.id : undefined
+      const createdWithAgentId = agentId !== '__blank__' ? agentId : undefined
       const trimmedNote = args.note.trim() || undefined
       const result = selection
         ? await createWorkspaceFromComposerSource({
@@ -227,7 +223,7 @@ export function useNewWorkspaceCreateSubmit(args: {
             targetRepoId: selectedRepo.id,
             setupDecision,
             approvedSetupHash: setupApproval?.approvedSetupHash,
-            agent: { choice: normalizeWorkspaceAgent(args.selectedAgent.id) ?? 'blank' },
+            agent: { choice: normalizeWorkspaceAgent(agentId) ?? 'blank' },
             workspaceName: trimmedName || undefined,
             note: trimmedNote,
             nameIsAutoManaged: args.composer.isNameAutoManaged,

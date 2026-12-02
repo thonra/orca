@@ -1333,6 +1333,8 @@
       "agentActions": "Aktionen für {{agent}}",
       "showAgentDetails": "Details zu {{agent}} anzeigen",
       "hideAgentDetails": "Details zu {{agent}} ausblenden",
+      "workspaceAutoLaunch": "Standardagent in neuen Arbeitsbereichen starten",
+      "workspaceAutoLaunchDescription": "Startet den gespeicherten Standardagenten, wenn er auf diesem Host verfügbar ist. Standardmäßig aus. Für einen einzelnen Arbeitsbereich kannst du jederzeit einen Agenten wählen.",
       "newAgentsTitle": "Neue Agenten",
       "defaultSurfaceServerDescription": "Der Standard für Agenten, die {{host}} selbst startet, etwa über seine CLI oder Orchestrierungs-Worker. Agenten, die du von diesem Computer aus öffnest, folgen der Auswahl für „Dieser Computer“."
     },
@@ -24307,6 +24309,7 @@
       "startInTerminal": "{{value0}} in einem Terminal starten"
     },
     "newWorkspace": {
+      "noAgent": "Kein Agent",
       "agentOptional": "Agent [optional]",
       "createDescription": "Projekt und Namen des Arbeitsbereichs auswählen. Optional einen Agenten zum Starten auswählen.",
       "setupCheckFailed": "Die Einrichtungskonfiguration konnte nicht geprüft werden. Versuche es erneut.",

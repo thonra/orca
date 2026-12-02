@@ -51,6 +51,7 @@ export type TaskResumeState = {
 
 export type RuntimeTaskSettings = {
   defaultTuiAgent?: TuiAgent | 'blank' | null
+  autoLaunchAgentOnWorkspaceCreate?: boolean
   disabledTuiAgents?: TuiAgent[]
   agentCmdOverrides?: Record<string, string>
   defaultTaskSource?: TaskProvider

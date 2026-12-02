@@ -357,6 +357,7 @@ export default function NewWorkspaceComposerCard(
         ) : null}
         <fieldset disabled={props.folderChildren?.parentLocked} className="min-w-0 space-y-4">
           <NewWorkspaceComposerAgentSection
+            quickAgentIsUnselected={props.quickAgentIsUnselected}
             {...props}
             createDisabled={props.createDisabled || sparseEditing}
             advancedLocked={sparseEditing}

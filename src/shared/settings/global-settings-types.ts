@@ -331,6 +331,7 @@ export type GlobalSettings = GlobalSettingsBase & {
   terminalModelQueryAuthority?: boolean
   /** Saved agent preference. Manual workspace creation leaves the agent unset for null or blank. */
   defaultTuiAgent: TuiAgent | 'blank' | null
+  autoLaunchAgentOnWorkspaceCreate: boolean
   /** @deprecated Retained for older peers; setup-only is now a per-create choice. */
   newWorkspaceSetupOnly?: boolean
   /** Agents hidden from picker/auto-launch; detection stays a raw PATH snapshot. */

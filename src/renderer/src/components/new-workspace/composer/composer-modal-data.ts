@@ -16,7 +16,7 @@ import type { WorkspaceCreationTargetHint } from '@/lib/workspace/creation/proje
 export type ComposerModalData = {
   recovery?: {
     note: string
-    agent: TuiAgent | null
+    agent?: TuiAgent | null
     surface?: AgentLaunchSurface
     draft?: AgentPickerDraft
     entry?: AgentPickerEntry

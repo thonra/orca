@@ -2229,6 +2229,8 @@
       "agentActions": "Ações de {{agent}}",
       "showAgentDetails": "Mostrar detalhes de {{agent}}",
       "hideAgentDetails": "Ocultar detalhes de {{agent}}",
+      "workspaceAutoLaunch": "Iniciar o agente padrão em novos espaços de trabalho",
+      "workspaceAutoLaunchDescription": "Inicia o agente padrão salvo quando ele está disponível neste host. Desativado por padrão. Você sempre pode escolher um agente para um único espaço de trabalho.",
       "newAgentsTitle": "Novos agentes",
       "defaultSurfaceServerDescription": "O padrão para os agentes que o próprio {{host}} inicia, como pela CLI ou por workers de orquestração. Os agentes que você abre neste computador seguem a escolha de Este computador.",
       "permissionMixed": "Misto",
@@ -25463,6 +25465,7 @@
       "startInTerminal": "Iniciar {{value0}} em um terminal"
     },
     "newWorkspace": {
+      "noAgent": "Sem agente",
       "agentOptional": "Agente [Opcional]",
       "createDescription": "Escolha o projeto e o nome do espaço de trabalho. Selecione um agente se quiser iniciar um.",
       "directSetup": {

@@ -80,6 +80,7 @@ export const AgentLaunchPicker = memo(
     cli,
     choices,
     onSelectBlankTerminal,
+    blankTerminalSelected,
     onTriggerEnter,
     onOpenChange,
     onCatalogOpen,
@@ -118,6 +119,7 @@ export const AgentLaunchPicker = memo(
      *  listed by search. */
     choices?: readonly AgentPickerChoice[]
     onSelectBlankTerminal?: () => void
+    blankTerminalSelected?: boolean
     onTriggerEnter?: () => void
     onOpenChange?: (open: boolean) => void
     /** Supplied entries own their catalogs; this says which agent's menu the user is viewing. */
@@ -265,6 +267,7 @@ export const AgentLaunchPicker = memo(
           icon: <Terminal className="size-4" />,
           matches: agentPickerBlankTerminalMatches,
           isDefault: defaultAgent === 'blank',
+          checked: blankTerminalSelected ?? agent === null,
           onSetDefault: onSetDefault ? () => onSetDefault('blank') : undefined,
           onSelect: onSelectBlankTerminal
         }

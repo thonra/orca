@@ -168,15 +168,16 @@ function AgentPickerRailTab({
   )
 }
 
-/** The form holds Blank Terminal: its one checked row, which closes as a current model row does. */
 export function AgentPickerBlankTerminalPane({
   label,
   disabled,
-  onClose
+  checked,
+  onSelect
 }: {
   label: string
   disabled?: boolean
-  onClose: () => void
+  checked?: boolean
+  onSelect: () => void
 }) {
   return (
     <Command
@@ -194,12 +195,12 @@ export function AgentPickerBlankTerminalPane({
             value="blank"
             selection="palette"
             disabled={disabled}
-            data-current
-            onSelect={onClose}
+            data-current={checked || undefined}
+            onSelect={onSelect}
           >
             <span className="min-w-0 flex-1 truncate">{label}</span>
             <span className="flex size-3.5 shrink-0 items-center justify-center">
-              <Check className="size-3.5 text-muted-foreground" />
+              {checked ? <Check className="size-3.5 text-muted-foreground" /> : null}
             </span>
           </CommandItem>
         </CommandGroup>
