@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path'
-import type { BotAgent } from '../../shared/bot-types'
+import type { BotTeamMemberDraft } from '../../shared/bots/bot-team-deployment'
 import {
   BOT_TEAM_ASSET_DOCUMENT_MAX_BYTES,
   BOT_TEAM_MEMBER_ASSET_MAX_BYTES,
@@ -16,6 +16,11 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import type { BotHomeFilesystem } from './bot-home'
 import { resolveSmartBotSkills } from './bot-smart-skill-catalog'
+import {
+  linkedSkillReview,
+  linkedSkillRevision,
+  type ReviewedSkillLink
+} from './bot-team-reviewed-skills'
 import { isSkillDocument, skillMdFor, withoutHiddenCharacters } from './sharing/bot-package-content'
 
 export function isTeamAssetDocument(path: string): boolean {
@@ -112,10 +117,9 @@ export function teamAssetText(assets: BotTeamAssets): string[] {
 
 export async function resolveTeamAssetSkills(
   runtime: OrcaRuntimeService,
-  assets: BotTeamAssets | undefined,
-  agent: BotAgent,
-  botName: string
-) {
+  { id, name: botName, agent, assets, homeTarget }: BotTeamMemberDraft,
+  teamTarget: { id: string; name: string }
+): Promise<ReviewedSkillLink[]> {
   const selected = assets?.skills ?? []
   if (selected.length > 0 && agent !== 'codex' && agent !== 'claude') {
     throw new InvalidArgumentError(
@@ -123,23 +127,29 @@ export async function resolveTeamAssetSkills(
     )
   }
   const catalog = selected.filter((skill) => skill.kind === 'catalog')
-  const { resolved, rejected } = await resolveSmartBotSkills(
+  const { resolved, rejected, sourceProjects } = await resolveSmartBotSkills(
     runtime,
     catalog.map(({ ref }) => ref),
     agent
   )
-  if (
-    rejected.length > 0 ||
-    resolved.some(
-      (skill, index) =>
-        skill.name !== catalog[index].name || skill.sourceLabel !== catalog[index].source
-    )
-  ) {
+  if (rejected.length > 0 || resolved.some((skill, index) => skill.name !== catalog[index].name)) {
     throw new InvalidArgumentError(
       `One or more Skills for “${botName}” are unavailable on this computer. Replace or skip them and review again.`
     )
   }
-  return resolved
+  try {
+    return await Promise.all(
+      resolved.map(async (skill) => ({
+        skill,
+        revision: await linkedSkillRevision(skill.skillFile),
+        review: linkedSkillReview(id, skill, sourceProjects, homeTarget ?? teamTarget)
+      }))
+    )
+  } catch {
+    throw new InvalidArgumentError(
+      `The linked Skills for “${botName}” could not be reviewed. Replace or skip them.`
+    )
+  }
 }
 
 export async function writeTeamAssetFiles(

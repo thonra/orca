@@ -1,8 +1,12 @@
+import { createHmac } from 'node:crypto'
 import {
   canUseTeamPermission,
   isCustomBotTeam,
-  type BotTeamDraft
+  isSingleBotDeployment,
+  type BotTeamDraft,
+  type BotTeamReview
 } from '../../shared/bots/bot-team-deployment'
+import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
@@ -19,9 +23,44 @@ import { newChatPermissionModeForSettings } from '../../shared/agent-launch/perm
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { tidyUpSupported } from '../../shared/bot-types'
 import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-library'
-import { assertBotTeamTarget } from './bot-team-target'
+import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { resolveTeamAssetSkills, teamAssetText } from './bot-team-assets'
-import type { PersistedSmartBotSkill } from '../../shared/bots/bot-smart-skills'
+import { runtimeBotGroups } from './bot-group-runtime'
+import type {
+  ReviewedSkillLink,
+  ReviewedTeamSkills,
+  TeamSkillRevisions
+} from './bot-team-reviewed-skills'
+
+export function botTeamReviewKey(
+  secret: Buffer,
+  target: BotTeamTarget,
+  draft: BotTeamDraft,
+  permissions?: BotTeamReview['permissions'],
+  skillRevisions?: TeamSkillRevisions
+): string {
+  const review = permissions ? [target, draft, permissions] : [target, draft]
+  return createHmac('sha256', secret)
+    .update(JSON.stringify(skillRevisions ? [...review, skillRevisions] : review))
+    .digest('hex')
+}
+
+export function checkBotTeamGroupName(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
+  if (
+    !isSingleBotDeployment(draft.preset) &&
+    runtimeBotGroups(runtime)
+      .store.list()
+      .some(
+        (group) =>
+          group.projectGroupId === draft.projectGroupId &&
+          group.name.toLowerCase() === draft.name.toLowerCase()
+      )
+  ) {
+    throw new InvalidArgumentError(
+      `This project group already has a bot group named “${draft.name}”.`
+    )
+  }
+}
 
 export function assertMemberProjectTargets(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
   for (const member of draft.members) {
@@ -62,7 +101,7 @@ export function botTeamPermissions(
 export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft
-): Promise<ReadonlyMap<string, PersistedSmartBotSkill[]>> {
+): Promise<ReviewedTeamSkills> {
   const custom = isCustomBotTeam(draft.preset)
   assertPortableTeamText(draft.name)
   if (draft.preset === 'custom' || draft.preset === 'custom-single') {
@@ -100,7 +139,8 @@ export async function validateBotTeamDraft(
   const { agents, unavailable } = await hostBotAgentChoices(runtime)
   const names = new Set<string>()
   const ids = new Set<string>()
-  const linkedSkills = new Map<string, PersistedSmartBotSkill[]>()
+  const linkedSkills = new Map<string, ReviewedSkillLink[]>()
+  const target = botTeamTarget(runtime, draft.projectGroupId)
   for (const member of draft.members) {
     const name = member.name.toLowerCase()
     if (names.has(name) || ids.has(member.id)) {
@@ -150,10 +190,12 @@ export async function validateBotTeamDraft(
             `Confirm the Skill installation for “${member.name}” before reviewing.`
           )
         }
-        linkedSkills.set(
-          member.id,
-          await resolveTeamAssetSkills(runtime, assets, member.agent, member.name)
-        )
+        if (assets.skills?.length) {
+          if (!target) {
+            throw new InvalidArgumentError('Choose an available project group on this computer.')
+          }
+          linkedSkills.set(member.id, await resolveTeamAssetSkills(runtime, member, target))
+        }
       }
       if (
         member.tools === 'ask' ||

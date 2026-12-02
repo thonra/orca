@@ -31709,6 +31709,7 @@
       "assetsApproveInstall": "Install the included Skills in this Bot’s home",
       "assetsReviewInstall": "Install Skill · {{name}}",
       "assetsReviewLink": "Link Skill · {{name}} · {{source}}",
+      "assetsApproveOutsideLink": "Keep this source outside {{project}}",
       "assetsReviewStarter": "Copy starter document · {{name}}"
     }
   },

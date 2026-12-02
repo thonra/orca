@@ -1,5 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto'
-import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
+import { createHash, randomBytes } from 'node:crypto'
 import type { BotGroup } from '../../shared/bots/bot-group'
 import { restoreCommittedTeam, savedDeployment } from './bot-team-committed'
 import {
@@ -19,6 +18,8 @@ import { readBotTeamReceipt, writeBotTeamReceipt } from './bot-team-deployment-s
 import {
   assertMemberProjectTargets,
   botTeamPermissions,
+  botTeamReviewKey,
+  checkBotTeamGroupName,
   validateBotTeamDraft
 } from './bot-team-review'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
@@ -28,6 +29,13 @@ import {
   persistSidebarProjects,
   sidebarAssignmentsForDeployment
 } from './bot-team-deployment-members'
+import {
+  assertApprovedOutsideSkillSources,
+  assertReviewedSkillLinks,
+  confirmLinkedSkillFiles,
+  reviewedSkillSources,
+  teamSkillRevisions
+} from './bot-team-reviewed-skills'
 
 type TeamHost = { secret: Buffer; queue: Map<string, Promise<void>> }
 const hosts = new WeakMap<OrcaRuntimeService, TeamHost>()
@@ -39,17 +47,6 @@ function teamHost(runtime: OrcaRuntimeService): TeamHost {
     hosts.set(runtime, host)
   }
   return host
-}
-
-function reviewKey(
-  host: TeamHost,
-  target: BotTeamTarget,
-  draft: BotTeamDraft,
-  permissions?: BotTeamReview['permissions']
-): string {
-  return createHmac('sha256', host.secret)
-    .update(JSON.stringify(permissions ? [target, draft, permissions] : [target, draft]))
-    .digest('hex')
 }
 
 function fingerprint(submission: BotTeamDeploy): string {
@@ -68,23 +65,6 @@ function checkNames(runtime: OrcaRuntimeService, draft: BotTeamDraft, deployment
   }
 }
 
-function checkGroupName(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
-  if (
-    !isSingleBotDeployment(draft.preset) &&
-    runtimeBotGroups(runtime)
-      .store.list()
-      .some(
-        (group) =>
-          group.projectGroupId === draft.projectGroupId &&
-          group.name.toLowerCase() === draft.name.toLowerCase()
-      )
-  ) {
-    throw new InvalidArgumentError(
-      `This project group already has a bot group named “${draft.name}”.`
-    )
-  }
-}
-
 export async function reviewBotTeam(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft
@@ -94,17 +74,24 @@ export async function reviewBotTeam(
   if (!target) {
     throw new InvalidArgumentError('Choose an available project group on this computer.')
   }
-  await validateBotTeamDraft(runtime, draft)
+  const linkedSkills = await validateBotTeamDraft(runtime, draft)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)
   checkNames(runtime, draft)
-  checkGroupName(runtime, draft)
+  checkBotTeamGroupName(runtime, draft)
   const permissions = botTeamPermissions(runtime, draft)
   return {
-    key: reviewKey(teamHost(runtime), target, draft, permissions),
+    key: botTeamReviewKey(
+      teamHost(runtime).secret,
+      target,
+      draft,
+      permissions,
+      teamSkillRevisions(linkedSkills)
+    ),
     target,
     draft,
-    permissions
+    permissions,
+    skillLinks: reviewedSkillSources(linkedSkills)
   }
 }
 
@@ -208,17 +195,25 @@ export function deployBotTeam(
         )
       }
       linkedSkills = await validateBotTeamDraft(runtime, draft)
+      const skillRevisions = teamSkillRevisions(linkedSkills)
       assertBotTeamTarget(runtime, target)
       assertMemberProjectTargets(runtime, draft)
       const permissions = botTeamPermissions(runtime, draft)
-      if (submission.reviewKey !== reviewKey(host, target, draft, permissions)) {
+      if (
+        submission.reviewKey !==
+        botTeamReviewKey(host.secret, target, draft, permissions, skillRevisions)
+      ) {
         throw new InvalidArgumentError(
           'The review is out of date on this computer. Review the team again.'
         )
       }
+      assertApprovedOutsideSkillSources(linkedSkills, submission.approvedOutsideSkills)
       checkNames(runtime, draft)
-      checkGroupName(runtime, draft)
-      plan = { state: 'pending', submission, target, permissions }
+      checkBotTeamGroupName(runtime, draft)
+      await confirmLinkedSkillFiles([...linkedSkills.values()].flat())
+      assertBotTeamTarget(runtime, target)
+      assertMemberProjectTargets(runtime, draft)
+      plan = { state: 'pending', submission, target, permissions, skillRevisions }
       await writeBotTeamReceipt(id, plan)
     } else {
       if (!plan.target) {
@@ -226,6 +221,7 @@ export function deployBotTeam(
       }
       assertBotTeamTarget(runtime, plan.target)
       linkedSkills = await validateBotTeamDraft(runtime, plan.submission.draft)
+      assertReviewedSkillLinks(linkedSkills, plan.skillRevisions)
     }
 
     const { submission: reviewed, target } = plan
@@ -239,7 +235,7 @@ export function deployBotTeam(
     }
     requireTarget()
     checkNames(runtime, draft, id)
-    checkGroupName(runtime, draft)
+    checkBotTeamGroupName(runtime, draft)
     const single = isSingleBotDeployment(draft.preset)
     const createdSingle =
       draft.preset === 'single' &&
@@ -260,7 +256,7 @@ export function deployBotTeam(
       if (groups.store.get(id, true)) {
         throw new InvalidArgumentError('That group identity is already in use.')
       }
-      checkGroupName(runtime, draft)
+      checkBotTeamGroupName(runtime, draft)
     }
     const presetDeployment = {
       fingerprint: fingerprint(reviewed),

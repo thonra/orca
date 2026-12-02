@@ -300,7 +300,7 @@ export default function BotTeamDeploymentDialog({
         {recovering ? (
           <BotTeamRecoveryNotice recovery={recovery} options={options} hostLabel={hostLabel} />
         ) : approval ? (
-          <BotTeamReviewPanel review={approval.review} destination={approval.destination} />
+          <BotTeamReviewPanel {...approval} />
         ) : team ? (
           <BotTeamDialogEditor
             config={team.config}
@@ -371,6 +371,7 @@ export default function BotTeamDeploymentDialog({
           mode={team?.mode}
           usableHost={usableHost}
           canReview={canReview}
+          canDeploy={approval?.skillConsent.canDeploy !== false}
           canSave={Boolean(team?.config.name.trim() && team.config.members.length)}
           onCancel={onClose}
           onBack={() => {

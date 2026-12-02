@@ -14,6 +14,9 @@ const ReceiptSchema = lazyZodSchema(() =>
       state: z.literal('pending'),
       submission: BotTeamDeploySchema,
       permissions: z.record(z.string(), z.string()).optional(),
+      skillRevisions: z
+        .record(z.string(), z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(64))
+        .optional(),
       projectCreatedAt: z.number().optional(),
       target: BotTeamTargetSchema.optional()
     }),

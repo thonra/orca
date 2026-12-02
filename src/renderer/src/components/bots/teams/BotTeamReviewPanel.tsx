@@ -11,13 +11,19 @@ import { isAgentChatPermissionMode } from '../../../../../shared/agent-launch/pe
 import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
 import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around-every-label'
 import type { BotTeamDestination } from './bot-team-recovery'
+import { BotTeamReviewedSkillLink } from './BotTeamReviewedSkillLink'
 
 export function BotTeamReviewPanel({
   review,
-  destination
+  destination,
+  skillConsent
 }: {
   review: BotTeamReview
   destination: BotTeamDestination
+  skillConsent: {
+    approvedOutsideSkills: readonly string[]
+    approveOutsideSkill: (id: string, approved: boolean) => void
+  }
 }): React.JSX.Element {
   const t = useTranslate()
   const custom = isCustomBotTeam(review.draft.preset)
@@ -104,18 +110,23 @@ export function BotTeamReviewPanel({
                       group: placement('sidebar')
                     })}
                   </li>
-                  {member.assets?.skills?.map((skill) => (
-                    <li key={skill.name} className="break-words">
-                      {skill.kind === 'bundled'
-                        ? t('bots.teams.assetsReviewInstall', 'Install Skill · {{name}}', {
-                            name: skill.name
-                          })
-                        : t('bots.teams.assetsReviewLink', 'Link Skill · {{name}} · {{source}}', {
-                            name: skill.name,
-                            source: skill.source
-                          })}
-                    </li>
-                  ))}
+                  {member.assets?.skills
+                    ?.filter(({ kind }) => kind === 'bundled')
+                    .map(({ name }) => (
+                      <li key={name} className="break-words">
+                        {t('bots.teams.assetsReviewInstall', 'Install Skill · {{name}}', { name })}
+                      </li>
+                    ))}
+                  {review.skillLinks
+                    ?.filter(({ roleId }) => roleId === member.id)
+                    .map((link) => (
+                      <BotTeamReviewedSkillLink
+                        key={link.id}
+                        link={link}
+                        checked={skillConsent.approvedOutsideSkills.includes(link.id)}
+                        onChange={skillConsent.approveOutsideSkill}
+                      />
+                    ))}
                   {member.assets?.starter?.map(({ path }) => (
                     <li key={path} className="break-words">
                       {t('bots.teams.assetsReviewStarter', 'Copy starter document · {{name}}', {

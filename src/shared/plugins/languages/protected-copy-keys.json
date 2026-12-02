@@ -1118,6 +1118,7 @@
     "bots.teams.agentNeeded",
     "bots.teams.ask",
     "bots.teams.assetsApproveInstall",
+    "bots.teams.assetsApproveOutsideLink",
     "bots.teams.assetsBundled",
     "bots.teams.assetsChooseDocument",
     "bots.teams.assetsChooseSkill",

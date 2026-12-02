@@ -19,11 +19,17 @@ import type { BotTeamPreferences } from '../../shared/bots/bot-team-library'
 import type { BotTeamAssetDocument } from '../../shared/bots/bot-team-assets'
 import { writeTeamAssetFiles } from './bot-team-assets'
 import { linkBotOwnSkills } from './bot-own-skills'
+import { confirmLinkedSkillFiles, type ReviewedSkillLink } from './bot-team-reviewed-skills'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
   Pick<Bot, 'sharedFrom' | 'templateId' | 'smartCreation' | 'smartSkills' | 'presetTeam'>
-> & { soul?: string; teamPreferences?: BotTeamPreferences; teamFiles?: BotTeamAssetDocument[] }
+> & {
+  soul?: string
+  teamPreferences?: BotTeamPreferences
+  teamFiles?: BotTeamAssetDocument[]
+  teamSkillLinks?: readonly ReviewedSkillLink[]
+}
 
 /** What a new bot keeps of the import it was made by; the reply itself goes in its home. */
 function importedFrom({
@@ -36,7 +42,10 @@ function importedFrom({
 export function newBotRecord(
   input: BotCreateParams,
   now: number,
-  { teamPreferences: preferences, ...origin }: Omit<BotOrigin, 'soul' | 'teamFiles'>,
+  {
+    teamPreferences: preferences,
+    ...origin
+  }: Omit<BotOrigin, 'soul' | 'teamFiles' | 'teamSkillLinks'>,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -96,7 +105,7 @@ export async function prepareNewBot(
   >,
   store: BotStore,
   input: BotCreateParams,
-  { soul, teamFiles, ...origin }: BotOrigin = {},
+  { soul, teamFiles, teamSkillLinks, ...origin }: BotOrigin = {},
   assertCurrent?: () => void
 ): Promise<Bot> {
   const { filesystem } = deps
@@ -126,9 +135,12 @@ export async function prepareNewBot(
       assertCurrent
     ))
   }
-  if (assertCurrent) {
+  if (assertCurrent || teamSkillLinks?.length) {
     try {
-      assertCurrent()
+      if (teamSkillLinks?.length) {
+        await confirmLinkedSkillFiles(teamSkillLinks)
+      }
+      assertCurrent?.()
     } catch (error) {
       await deps.deleteFolderWorkspace(bot.folderWorkspaceId)
       await filesystem.removeTree(botHomeFolder(bot, deps.botsRoot()))

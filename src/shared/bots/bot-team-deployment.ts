@@ -9,6 +9,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotTeamTargetSchema, type BotTeamTarget } from './bot-team-target'
 import { BotTeamPresetMemberSchema } from './bot-team-library'
 import { BOT_GROUP_MAX_MEMBERS } from './bot-group-record-schema'
+import type { BotTeamSkillLinkReview } from './bot-team-assets'
 
 export const BotTeamPresetChoice = lazyZodSchema(() => z.enum([...BOT_TEAM_PRESET_IDS, 'single']))
 
@@ -36,7 +37,12 @@ export const BotTeamDraftSchema = lazyZodSchema(() =>
 const reviewKey = () => z.string().regex(/^[0-9a-f]{64}$/)
 
 export const BotTeamDeploySchema = lazyZodSchema(() =>
-  z.strictObject({ id: z.uuid(), reviewKey: reviewKey(), draft: BotTeamDraftSchema })
+  z.strictObject({
+    id: z.uuid(),
+    reviewKey: reviewKey(),
+    draft: BotTeamDraftSchema,
+    approvedOutsideSkills: z.array(z.string().min(1).max(2_048)).max(64).optional()
+  })
 )
 export const BotTeamDeploymentIdSchema = lazyZodSchema(() => z.strictObject({ id: z.uuid() }))
 
@@ -54,6 +60,7 @@ export type BotTeamReview = {
   target: BotTeamTarget
   draft: BotTeamDraft
   permissions?: Record<string, string>
+  skillLinks?: BotTeamSkillLinkReview[]
 }
 
 export function isSingleBotDeployment(preset: BotTeamDraft['preset']): boolean {

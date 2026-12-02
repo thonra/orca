@@ -27705,6 +27705,7 @@
       "assetsApproveInstall": "在此 Bot 的主目录安装所选 Skill",
       "assetsReviewInstall": "安装 Skill · {{name}}",
       "assetsReviewLink": "关联 Skill · {{name}} · {{source}}",
+      "assetsApproveOutsideLink": "保留此位于{{project}}之外的来源",
       "assetsReviewStarter": "复制起始资料 · {{name}}",
       "deployed": "已部署 {{name}}",
       "botCreated": "已创建 {{name}}",

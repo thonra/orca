@@ -66,3 +66,11 @@ export type BotTeamAssetSourceCatalog = {
   skills: { name: string; description: string }[]
   starter: string[]
 }
+
+export type BotTeamSkillLinkReview = {
+  id: string
+  roleId: string
+  name: string
+  source: string
+  outside?: string
+}

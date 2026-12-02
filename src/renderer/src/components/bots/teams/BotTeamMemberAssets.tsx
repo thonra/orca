@@ -162,14 +162,14 @@ export function BotTeamMemberAssets({
         {skills.length || starter.length ? (
           <ul className="grid gap-1">
             {skills.map((skill) => {
-              const available =
-                skill.kind === 'bundled' ||
-                catalogChoices.some(
-                  (entry) =>
-                    smartSkillKey(entry.ref) === smartSkillKey(skill.ref) &&
-                    entry.name === skill.name &&
-                    entry.sourceLabel === skill.source
-                )
+              const installed =
+                skill.kind === 'catalog'
+                  ? catalogChoices.find(
+                      (entry) =>
+                        smartSkillKey(entry.ref) === smartSkillKey(skill.ref) &&
+                        entry.name === skill.name
+                    )
+                  : undefined
               return (
                 <li key={skill.name} className="flex items-start justify-between gap-2">
                   <div className="min-w-0 break-words text-sm">
@@ -177,8 +177,8 @@ export function BotTeamMemberAssets({
                     <p className="text-xs text-muted-foreground">
                       {skill.kind === 'bundled'
                         ? t('bots.teams.assetsBundled', 'Included Skill files')
-                        : skill.source}
-                      {skill.kind === 'catalog' && (catalog || !supported) && !available
+                        : (installed?.sourceLabel ?? skill.source)}
+                      {skill.kind === 'catalog' && (catalog || !supported) && !installed
                         ? ` · ${t('bots.teams.assetsMissing', 'Unavailable here. Replace or remove it to skip.')}`
                         : ''}
                     </p>
