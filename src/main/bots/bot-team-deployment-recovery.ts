@@ -28,6 +28,7 @@ import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
 import { assertPortableTeamText } from './bot-team-library'
+import { durableDeploymentBots } from './bot-team-deployment-members'
 
 function savedMember(bots: Bot[], id: string, roleId: string): Bot | undefined {
   return bots.find((bot) => presetTeamMemberMatches(bot, id, roleId))
@@ -59,10 +60,10 @@ function readRecoveryReceipt(id: string) {
 
 function describeTeamRecovery(
   runtime: OrcaRuntimeService,
-  receipt: PendingBotTeamReceipt
+  receipt: PendingBotTeamReceipt,
+  saved = durableDeploymentBots(runtime)
 ): BotTeamRecoveryDetails {
   const { id, draft } = receipt.submission
-  const saved = runtime.requireStore().getDurablePresetTeamBots?.() ?? runtime.bots.list()
   const group = runtimeBotGroups(runtime).store.get(id, true)
   const deployed = group?.presetDeployment
   const fingerprint =
@@ -128,7 +129,13 @@ export async function prepareTeamRecovery(
   progress: BotTeamRecoveryProgress
   retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']>
 }> {
-  const { placements: changed, name, members, groupSaved } = describeTeamRecovery(runtime, receipt)
+  const saved = durableDeploymentBots(runtime)
+  const {
+    placements: changed,
+    name,
+    members,
+    groupSaved
+  } = describeTeamRecovery(runtime, receipt, saved)
   const progress = { name, members, groupSaved }
   const target = botTeamTarget(runtime, receipt.submission.draft.projectGroupId)
   if (!target) {
@@ -147,7 +154,6 @@ export async function prepareTeamRecovery(
   ) {
     throw new InvalidArgumentError('The affected project groups changed. List the targets again.')
   }
-  const saved = runtime.bots.list()
   const retainedBots: NonNullable<PendingBotTeamReceipt['retainedBots']> = []
   const draft = {
     ...receipt.submission.draft,
@@ -191,7 +197,11 @@ export async function restoreRecoveredHomes(
     }
     await runtime.bots.setReviewedHomeProject(saved.botId, (bot) => {
       requireTargets()
-      if (!presetTeamMemberMatches(bot, id, saved.roleId)) {
+      if (
+        !durableDeploymentBots(runtime).some(
+          (entry) => entry.id === bot.id && presetTeamMemberMatches(entry, id, saved.roleId)
+        )
+      ) {
         throw new InvalidArgumentError(
           'The saved team members changed. Review the deployment again.'
         )
@@ -235,6 +245,10 @@ export function stopTeamDeployment(runtime: OrcaRuntimeService, id: string) {
   return runKeyedSerializedOperation(teamDeploymentHost(runtime).queue, 'deploy', async () => {
     const receipt = await readRecoveryReceipt(id)
     if (receipt?.state === 'pending') {
+      await runtime.bots.discardUncommittedPresetTeamBots({
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        deploymentId: receipt.submission.id
+      })
       await writeBotTeamReceipt(id, { state: 'abandoned' })
     } else if (receipt?.state !== 'abandoned') {
       throw new InvalidArgumentError('This deployment is no longer pending.')

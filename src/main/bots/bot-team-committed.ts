@@ -9,7 +9,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { writeBotTeamReceipt, type PendingBotTeamReceipt } from './bot-team-deployment-store'
 import { assertMemberProjectTargets } from './bot-team-review'
-import { persistSidebarProjects } from './bot-team-deployment-members'
+import { durableDeploymentBots, persistSidebarProjects } from './bot-team-deployment-members'
 import { restoreRecoveredHomes } from './bot-team-deployment-recovery'
 
 export function savedDeployment(
@@ -17,7 +17,7 @@ export function savedDeployment(
   group: BotGroup | null,
   botIds: readonly string[]
 ): BotTeamDeployment {
-  const bots = runtime.bots.list()
+  const bots = durableDeploymentBots(runtime)
   return {
     group,
     bots: botIds.map((id) => {

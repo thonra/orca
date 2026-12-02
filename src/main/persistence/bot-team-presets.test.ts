@@ -12,6 +12,8 @@ import { BotGroupStore } from '../bots/bot-group-store'
 import Database from '../sqlite/sync-database'
 import { profileStateDatabaseFile } from '../../shared/orca-profiles/profile-state-storage-paths'
 import { newBotRecord } from '../bots/bot-new-record'
+import { saveNewBot } from '../bots/bot-controller-store'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 
 const config = {
   name: 'Development with QA',
@@ -32,30 +34,37 @@ const config = {
   ]
 } satisfies BotTeamPresetConfig
 
+function presetMember(name: string, roleId: string, deploymentId = 'team') {
+  return {
+    ...newBotRecord(
+      { name, agent: 'codex' },
+      1,
+      { presetTeam: { deploymentId, roleId, tools: 'ask' } },
+      []
+    ),
+    folder: roleId,
+    folderWorkspaceId: `workspace-${roleId}`
+  }
+}
+
+function rejectReviewerWrite(db: Database): void {
+  db.exec(`CREATE TRIGGER fail_fixture_member BEFORE INSERT ON profile_state_documents
+    WHEN NEW.domain = 'bots' AND EXISTS (
+      SELECT 1 FROM json_each(NEW.payload) WHERE json_extract(value, '$.name') = 'Reviewer'
+    ) BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END;`)
+}
+
 describe('Bot team preset persistence', () => {
   it('counts only committed preset Bots as saved across a failed write and retry', async () => {
     testState.dir = mkdtempSync(join(tmpdir(), 'orca-team-progress-'))
     const store = createStore()
     const db = new Database(profileStateDatabaseFile(testState.dir))
     try {
-      const member = (name: string, roleId: string) => ({
-        ...newBotRecord(
-          { name, agent: 'codex' },
-          1,
-          { presetTeam: { deploymentId: 'team', roleId, tools: 'ask' } },
-          []
-        ),
-        folder: roleId,
-        folderWorkspaceId: `workspace-${roleId}`
-      })
-      const planner = member('Planner', 'planner')
-      const reviewer = member('Reviewer', 'reviewer')
+      const planner = presetMember('Planner', 'planner')
+      const reviewer = presetMember('Reviewer', 'reviewer')
       store.saveBot(planner)
       await store.flushPendingOrThrowAsync()
-      db.exec(`CREATE TRIGGER fail_fixture_member BEFORE INSERT ON profile_state_documents
-        WHEN NEW.domain = 'bots' AND EXISTS (
-          SELECT 1 FROM json_each(NEW.payload) WHERE json_extract(value, '$.name') = 'Reviewer'
-        ) BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END;`)
+      rejectReviewerWrite(db)
       store.saveBot(reviewer)
       await expect(store.flushPendingOrThrowAsync()).rejects.toThrow()
       expect(store.getBots().map(({ id }) => id)).toEqual([planner.id, reviewer.id])
@@ -65,6 +74,44 @@ describe('Bot team preset persistence', () => {
       expect(store.getDurablePresetTeamBots().map(({ id }) => id)).toEqual([
         planner.id,
         reviewer.id
+      ])
+    } finally {
+      db.close()
+      await closeTestStores()
+      rmSync(testState.dir, { recursive: true, force: true })
+    }
+  })
+
+  it('rolls back a rejected preset member and discards only stopped pending members', async () => {
+    testState.dir = mkdtempSync(join(tmpdir(), 'orca-team-discard-'))
+    const store = createStore()
+    const db = new Database(profileStateDatabaseFile(testState.dir))
+    try {
+      const planner = presetMember('Planner', 'planner')
+      const reviewer = presetMember('Reviewer', 'reviewer')
+      const separate = presetMember('Separate pending member', 'other', 'another-team')
+      store.saveBot(planner)
+      await store.flushPendingOrThrowAsync()
+      rejectReviewerWrite(db)
+      await expect(saveNewBot(store, async () => reviewer, reviewer.presetTeam)).rejects.toThrow()
+      expect(store.getBots().map(({ id }) => id)).toEqual([planner.id])
+
+      store.saveBot(reviewer)
+      store.saveBot(separate)
+      await expect(store.flushPendingOrThrowAsync()).rejects.toThrow()
+      expect(
+        await store.discardUncommittedPresetTeamBots({
+          hostId: LOCAL_EXECUTION_HOST_ID,
+          deploymentId: 'team'
+        })
+      ).toBe(true)
+      expect(store.getBots().map(({ id }) => id)).toEqual([planner.id, separate.id])
+      db.exec('DROP TRIGGER fail_fixture_member')
+      store.saveBot({ ...planner, name: 'Renamed planner' })
+      await store.flushPendingOrThrowAsync()
+      expect(store.getDurablePresetTeamBots().map(({ id, name }) => ({ id, name }))).toEqual([
+        { id: planner.id, name: 'Renamed planner' },
+        { id: separate.id, name: separate.name }
       ])
     } finally {
       db.close()

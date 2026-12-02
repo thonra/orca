@@ -19,6 +19,14 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-h
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 
+export function durableDeploymentBots(runtime: OrcaRuntimeService): Bot[] {
+  const bots = runtime.requireStore().getDurablePresetTeamBots?.()
+  if (!bots) {
+    throw new InvalidArgumentError('This computer could not confirm the saved team members.')
+  }
+  return bots.filter((bot) => bot.hostId === LOCAL_EXECUTION_HOST_ID)
+}
+
 function memberPermission(
   draft: BotTeamDraft,
   member: BotTeamMemberDraft,
@@ -45,7 +53,7 @@ export async function createDeploymentMembers(
     assertTarget()
     const retainedId = retainedBots?.get(member.id)
     if (retainedId) {
-      const bot = runtime.bots.list().find((entry) => entry.id === retainedId)
+      const bot = durableDeploymentBots(runtime).find((entry) => entry.id === retainedId)
       if (!bot || !presetTeamMemberMatches(bot, id, member.id)) {
         throw new InvalidArgumentError(`The saved role “${member.name}” is no longer available.`)
       }
@@ -86,7 +94,7 @@ export function assertDeploymentMembers(
   permissions?: BotTeamReview['permissions'],
   retainedBots?: ReadonlyMap<string, string>
 ): void {
-  const saved = runtime.bots.list()
+  const saved = durableDeploymentBots(runtime)
   for (const [index, member] of draft.members.entries()) {
     const bot = saved.find((entry) => entry.id === botIds[index])
     if (

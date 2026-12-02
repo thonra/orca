@@ -34,7 +34,10 @@ import {
 import { createBotGroupHome, type HomeRecord } from './bot-home-workspace'
 import { prepareNewBot, type BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
-import { assertBotReplyOnlyAgent } from '../../shared/bots/bot-team-deployment'
+import {
+  assertBotReplyOnlyAgent,
+  type BotTeamDeploymentRef
+} from '../../shared/bots/bot-team-deployment'
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
@@ -155,10 +158,20 @@ export class BotController {
       const bot = await saveNewBot(
         store,
         () => prepareNewBot(this.deps, store, input, origin, assertCurrent),
-        origin?.presetTeam
+        origin?.presetTeam,
+        assertCurrent
       )
       this.deps.notifyBotsWritten(true)
       return bot
+    })
+  }
+
+  discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<void> {
+    return this.serialize(async () => {
+      const store = requireBotStore(this.deps.getStore())
+      if (await store.discardUncommittedPresetTeamBots?.(deployment)) {
+        this.deps.notifyBotsWritten(false)
+      }
     })
   }
 

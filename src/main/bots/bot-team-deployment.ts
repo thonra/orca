@@ -32,6 +32,7 @@ import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
+  durableDeploymentBots,
   persistSidebarProjects,
   sidebarAssignmentsForDeployment
 } from './bot-team-deployment-members'
@@ -238,7 +239,9 @@ export function deployBotTeam(
     const single = isSingleBotDeployment(draft.preset)
     const createdSingle =
       draft.preset === 'single' &&
-      !runtime.bots.list().some((bot) => presetTeamMemberMatches(bot, id, draft.members[0].id))
+      !durableDeploymentBots(runtime).some((bot) =>
+        presetTeamMemberMatches(bot, id, draft.members[0].id)
+      )
     const bots = await createDeploymentMembers(
       runtime,
       draft,

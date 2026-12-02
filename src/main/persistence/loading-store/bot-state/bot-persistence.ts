@@ -9,10 +9,11 @@ import type { WriteSchedulingOperations } from '../profile-writing/write-schedul
 import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
 import type { SavedBotTeamPreset } from '../../../../shared/bots/bot-team-library'
+import type { BotTeamDeploymentRef } from '../../../../shared/bots/bot-team-deployment'
 
 type BotRuntime = Pick<
   StoreRuntimeState,
-  'lastDurableWriteGeneration' | 'state' | 'writeGeneration'
+  'lastDurableWriteGeneration' | 'runDurableMutation' | 'state' | 'writeGeneration'
 >
 
 /** The profile domains a bot write changes. */
@@ -144,6 +145,31 @@ export class BotPersistence {
   getDurablePresetTeamBots(): Bot[] {
     const pendingPresetBots = pendingPresetBirths(this[botPersistenceContext])
     return this.getBots().filter((bot) => bot.presetTeam && !pendingPresetBots.has(bot.id))
+  }
+
+  async discardUncommittedPresetTeamBots(deployment: BotTeamDeploymentRef): Promise<boolean> {
+    const context = this[botPersistenceContext]
+    const pendingMembers = (): Bot[] => {
+      const pending = pendingPresetBirths(context)
+      return pending.size
+        ? this.getBots().filter(
+            (bot) =>
+              bot.hostId === deployment.hostId &&
+              bot.presetTeam?.deploymentId === deployment.deploymentId &&
+              pending.has(bot.id)
+          )
+        : []
+    }
+    if (pendingMembers().length === 0) {
+      return false
+    }
+    return context.runtime.runDurableMutation(() => {
+      const members = pendingMembers()
+      for (const bot of members) {
+        this.removeBot(bot)
+      }
+      return { value: members.length > 0, persist: false }
+    })
   }
 
   private setBots(bots: Bot[]): void {

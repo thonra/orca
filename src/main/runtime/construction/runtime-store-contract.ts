@@ -122,6 +122,7 @@ export type RuntimeStore = {
   saveSparsePreset?: Store['saveSparsePreset']
   getBots?: Store['getBots']
   getDurablePresetTeamBots?: Store['getDurablePresetTeamBots']
+  discardUncommittedPresetTeamBots?: Store['discardUncommittedPresetTeamBots']
   getBotTeamPresets?: Store['getBotTeamPresets']
   saveBotTeamPresets?: Store['saveBotTeamPresets']
   saveBot?: Store['saveBot']
