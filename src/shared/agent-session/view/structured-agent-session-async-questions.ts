@@ -50,24 +50,37 @@ export function newestOpenStructuredAgentSessionAsyncQuestion(
 export function shownStructuredAgentSessionAsyncQuestions(
   contributors: readonly AsyncQuestionContributor[],
   messages: readonly NativeChatMessage[] | null,
-  host: { awaiting?: AgentSessionAwaitedQuestion; skippedThrough?: string }
+  host: { awaiting?: AgentSessionAwaitedQuestion; skippedThrough?: string },
+  targeted = false
 ): readonly AsyncQuestionContributor[] {
   const { awaiting } = host
-  const older =
-    awaiting?.text &&
-    messages &&
-    !messages.some(
-      (message) => message.id === awaiting.itemId || isDeliveredNativeChatUserMessage(message)
-    )
+  const fallback: AsyncQuestionContributor[] =
+    messages && awaiting?.text
       ? [
           {
             sourceRowId: awaiting.itemId,
             callSlot: 0,
             timestamp: null,
             questions: [{ question: awaiting.text, multiSelect: false, options: [] }],
-            responseMode: 'message' as const
+            responseMode: 'message'
           }
         ]
+      : []
+  if (targeted) {
+    if (!messages || !awaiting || awaiting.itemId === host.skippedThrough) {
+      return []
+    }
+    const exact = messages.find((message) => message.id === awaiting.itemId)
+    const saved = exact ? scanPendingAsks([exact]).contributors : []
+    return saved.length > 0 ? saved : fallback
+  }
+  const older =
+    fallback.length > 0 &&
+    messages &&
+    !messages.some(
+      (message) => message.id === awaiting?.itemId || isDeliveredNativeChatUserMessage(message)
+    )
+      ? fallback
       : []
   return asyncQuestionsAfterSkip([...older, ...contributors], host.skippedThrough)
 }

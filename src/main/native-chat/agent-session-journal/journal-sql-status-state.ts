@@ -22,6 +22,8 @@ import {
   readJournalSqlTurnFailure
 } from './journal-sql-status-requests'
 import { readJournalSqlOpenAsyncQuestion } from './journal-sql-status-async-questions'
+import { journalDomainInputRecord } from './journal-domain-input-eligibility'
+import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { structuredAgentSessionAwaitedPrompt } from '../../../shared/agent-session/view/structured-agent-session-awaited-prompt'
 
 export type { JournalStatusState } from './journal-status-state'
@@ -112,7 +114,10 @@ export function readJournalSqlStatusState(
   )
   const turnFailure =
     turnOutcome === 'failure' ? readJournalSqlTurnFailure(state, floor, request) : undefined
-  const openAsyncQuestion = readJournalSqlOpenAsyncQuestion(state, floor)
+  const skippedThrough = isBotGroupMemberSession(state.scope.sessionId)
+    ? journalDomainInputRecord(state.scope, state)?.asyncQuestionsSkippedThrough
+    : undefined
+  const openAsyncQuestion = readJournalSqlOpenAsyncQuestion(state, floor, skippedThrough)
   const awaited = status === 'attention' ? structuredAgentSessionAwaitedPrompt(actionable) : {}
   return {
     latestRequest: requests.latestRequest,

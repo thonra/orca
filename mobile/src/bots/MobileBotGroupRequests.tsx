@@ -107,7 +107,8 @@ function MobileBotGroupAsyncQuestion({
     messages,
     transcriptLoading: status !== 'ready',
     asyncSourceScope: session.asyncQuestionSourceScope,
-    hiddenAsyncIds: NO_HIDDEN_QUESTIONS
+    hiddenAsyncIds: NO_HIDDEN_QUESTIONS,
+    targeted: true
   })
   if (!ask || !newestAsyncQuestionRow) {
     return null

@@ -12,7 +12,7 @@ import { journalSqlFailure } from './journal-sql-failure'
 import { finishJournalSqlCommand, journalSqlInputCoordinates } from './journal-sql-command-result'
 import type { JournalWriterCommand } from './journal-writer-command'
 import { JournalSqlStatusContext } from './journal-sql-status-context'
-import { journalSqlAsyncQuestionIsOpen } from './journal-sql-status-async-questions'
+import { journalSqlQueuedAsyncQuestionIsCurrent } from './journal-sql-status-async-questions'
 import { journalDomainInputRecord } from './journal-domain-input-eligibility'
 
 /** SQL owns the selected card, its sparse intent and its conversion failure policy. */
@@ -70,7 +70,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
   if (card?.asyncQuestionItemId) {
     const context = new JournalSqlStatusContext(scope, 'input')
     if (
-      !journalSqlAsyncQuestionIsOpen(
+      !journalSqlQueuedAsyncQuestionIsCurrent(
         context,
         card.asyncQuestionItemId,
         journalDomainInputRecord(scope, context)?.asyncQuestionsSkippedThrough

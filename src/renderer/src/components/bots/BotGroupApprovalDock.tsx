@@ -78,7 +78,6 @@ export function BotGroupApprovalDock({
               sourceScope={asyncQuestionSourceScope(source)}
               session={{ messages: chat.messages, readPhase: 'ready' }}
               submissions={chat.submissions}
-              queuedCards={chat.queuedMessages.cards}
               label={
                 <div className="mx-auto w-full max-w-3xl shrink-0 px-4 text-xs text-chat-foreground-faint">
                   {bot.name} {t('bots.groups.needsYou', '· Needs you')}

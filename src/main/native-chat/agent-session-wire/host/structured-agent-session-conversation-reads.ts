@@ -161,14 +161,8 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
         }
         const { reads } = journal
         if (openOnly) {
-          const [status, queued] = await Promise.all([
-            reads.statusState(),
-            journal.queuedMessages.list()
-          ])
-          if (
-            status.summary.openAsyncQuestion?.itemId !== itemId ||
-            queued.some((card) => card.asyncQuestionItemId === itemId)
-          ) {
+          const status = await reads.statusState()
+          if (status.summary.openAsyncQuestion?.itemId !== itemId) {
             return
           }
         }

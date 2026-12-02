@@ -10,6 +10,8 @@ export const JOURNAL_ASYNC_QUESTION_ROWS = `root=1 AND (message_role='assistant'
  *  a write or a read. */
 export const JOURNAL_PERSON_PROMPT_ROWS = `prompt=1 AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.body.from') END) IS NULL`
 
+export const JOURNAL_ASYNC_ANSWER_ID = `(CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.asyncQuestionItemId') END)`
+
 /** Added without a user_version change, so an older build still opens the journal and SQLite keeps
  *  them current for its writes too. The first build scans the table once, in the journal worker. */
 export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS journal_items_async_question_rows
@@ -17,4 +19,7 @@ export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS journa
   WHERE hidden=0 AND ${JOURNAL_ASYNC_QUESTION_ROWS};
 CREATE INDEX IF NOT EXISTS journal_items_person_prompt
   ON journal_items(session_id,epoch,sequence,sequence_index,ordinal)
-  WHERE hidden=0 AND ${JOURNAL_PERSON_PROMPT_ROWS};`
+  WHERE hidden=0 AND ${JOURNAL_PERSON_PROMPT_ROWS};
+CREATE INDEX IF NOT EXISTS journal_queue_async_answers
+  ON journal_queue_cards(session_id,epoch,${JOURNAL_ASYNC_ANSWER_ID})
+  WHERE ${JOURNAL_ASYNC_ANSWER_ID} IS NOT NULL;`

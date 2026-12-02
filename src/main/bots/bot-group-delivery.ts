@@ -62,7 +62,7 @@ export async function sendBotGroupMessage(
       ) {
         throw new BotFailureError('groupMessageIdReused')
       }
-      return existing
+      return asyncQuestion ? deliverAsyncAnswer(groups, existing) : existing
     }
     const group = groups.store.room(input.groupId, input.threadId)
     if (!asyncQuestion && group.revision !== input.revision) {
@@ -132,21 +132,11 @@ export async function sendBotGroupMessage(
       },
       contexts
     )
-    groups.store.setLatest(
-      group.id,
-      { authorName: null, text: botGroupMessageSummary(stored), at: stored.createdAt },
-      { post: stored.sequence }
-    )
-    if (input.threadId) {
-      titleThread(groups, input.threadId, stored)
-    }
-    remoteBodies = remote?.bodies ?? null
     if (asyncQuestion) {
-      for (const turn of stored.turns) {
-        await deliverTurn(groups, stored, turn)
-      }
-      return groups.store.message(stored.id) ?? stored
+      return deliverAsyncAnswer(groups, stored)
     }
+    publishGroupPost(groups, stored)
+    remoteBodies = remote?.bodies ?? null
     return stored
   })
   if (!message || asyncQuestion) {
@@ -167,16 +157,40 @@ async function groupAsyncQuestionIsOpen(
 ): Promise<boolean> {
   const host = await requireStructuredHost(groups.runtime)
   const { journal } = await host.conversation(sessionId)
-  const [status, queued] = await Promise.all([
-    journal.reads.statusState(),
-    journal.queuedMessages.list()
-  ])
-  return (
-    status.summary.openAsyncQuestion?.itemId === itemId &&
-    status.pendingPromptIds.length === 0 &&
-    host.deps.store.getRecord(sessionId)?.asyncQuestionsSkippedThrough !== itemId &&
-    !queued.some((card) => card.asyncQuestionItemId === itemId)
+  const status = await journal.reads.statusState()
+  return status.summary.openAsyncQuestion?.itemId === itemId && status.pendingPromptIds.length === 0
+}
+
+async function deliverAsyncAnswer(
+  groups: BotGroupRuntime,
+  message: BotGroupMessage
+): Promise<BotGroupMessage | null> {
+  const turn = message.turns[0]
+  if (turn && groups.store.pendingContext(turn.operationId) !== null) {
+    await deliverTurn(groups, message, turn)
+    const admitted = groups.store.message(message.id)
+    if (!admitted) {
+      return null
+    }
+    groups.store.transaction(() => {
+      groups.store.delivered([turn.operationId])
+      publishGroupPost(groups, admitted)
+    })
+    groups.changed(message.groupId)
+    return admitted
+  }
+  return message
+}
+
+function publishGroupPost(groups: BotGroupRuntime, message: BotGroupMessage): void {
+  groups.store.setLatest(
+    message.groupId,
+    { authorName: null, text: botGroupMessageSummary(message), at: message.createdAt },
+    { post: message.sequence }
   )
+  if (message.threadId) {
+    titleThread(groups, message.threadId, message)
+  }
 }
 
 /** A thread is named by its first post, cut to one line, unless its owner named it first. */
@@ -203,7 +217,16 @@ export function resumePendingGroupDeliveries(groups: BotGroupRuntime): void {
     return
   }
   for (const { message, turn } of groups.store.pending()) {
-    void deliverTurn(groups, message, turn)
+    if (turn.asyncQuestionItemId) {
+      void runKeyedSerializedOperation(groups.queues, message.groupId, async () => {
+        const current = groups.store.message(message.id)
+        if (current) {
+          await deliverAsyncAnswer(groups, current)
+        }
+      }).catch((error: unknown) => console.warn('[bot-groups] could not resume answer', error))
+    } else {
+      void deliverTurn(groups, message, turn)
+    }
   }
 }
 

@@ -13,10 +13,17 @@ import {
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { sendBotGroupMessage } from '../../../bots/bot-group-delivery'
 import { defineMethod, type RpcContext } from '../core'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 
 /** Rooms are run by their human owner, on the desktop or a paired device. */
-export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
-  if (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') {
+export function assertBotGroupOwner(
+  context: Pick<RpcContext, 'caller'>,
+  options?: { humanOnly: true }
+): void {
+  if (
+    (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') &&
+    (!options?.humanOnly || !isAgentRpcCaller(context.caller))
+  ) {
     return
   }
   throw new Error(
@@ -111,7 +118,7 @@ export const BOT_GROUP_METHODS = [
     permission: 'workspace',
     params: BotGroupAnswerAsyncQuestion,
     handler: async ({ sessionId, itemId, ...params }, context) => {
-      assertBotGroupOwner(context)
+      assertBotGroupOwner(context, { humanOnly: true })
       context.runtime.bots.assertEnabled()
       return {
         message: await sendBotGroupMessage(runtimeBotGroups(context.runtime), params, {

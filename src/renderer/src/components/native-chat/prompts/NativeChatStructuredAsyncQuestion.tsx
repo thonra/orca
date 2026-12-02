@@ -79,7 +79,8 @@ export function NativeChatStructuredAsyncQuestion({
     messages: session.messages,
     settled: session.readPhase === 'ready' && !blocked,
     queuedTexts,
-    skip
+    skip,
+    targeted: sendAnswer !== undefined
   })
   // A send's evidence is its own row or submission, never a streamed reply's text.
   const structure = projectionBesideStreamedText(session.messages)

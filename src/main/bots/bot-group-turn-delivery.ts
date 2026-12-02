@@ -5,6 +5,7 @@ import {
 } from '../../shared/bots/bot-group'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { agentSessionRefusalOperationState } from '../../shared/agent-session/failures/agent-session-refusal-retry'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { requireStructuredHost } from './bot-chat-session'
 import {
@@ -99,10 +100,18 @@ export async function deliverTurn(
     return undefined
   }
   groups.deliveries.add(turn.operationId)
+  const asyncQuestionItemId = turn.asyncQuestionItemId
   try {
     const host = await requireStructuredHost(groups.runtime)
-    if (await (await host.journalReads(turn.sessionId)).operationSent(turn.operationId)) {
+    const reads = await host.journalReads(turn.sessionId)
+    if (await reads.operationSent(turn.operationId)) {
       return undefined
+    }
+    if (asyncQuestionItemId) {
+      const { journal } = await host.conversation(turn.sessionId)
+      if (await journal.queuedMessages.get(turn.operationId)) {
+        return undefined
+      }
     }
     const beforeRun = () => assertTurnActive(groups, message, turn, run)
     beforeRun()
@@ -110,7 +119,6 @@ export async function deliverTurn(
     const original =
       (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
       message
-    const asyncQuestionItemId = turn.asyncQuestionItemId
     const body = asyncQuestionItemId
       ? botMessageBody(message.text)
       : botGroupTurnBody({
@@ -142,15 +150,30 @@ export async function deliverTurn(
       }
     })
     if (outcome.kind === 'refused') {
+      if (
+        asyncQuestionItemId &&
+        agentSessionRefusalOperationState(outcome.refusal.code) === 'settled-rejected'
+      ) {
+        groups.store.discardPendingAnswer(message.id)
+        return undefined
+      }
       throw new Error(outcome.refusal.message)
     }
     return agentSessionSendBodyFingerprint(turn.sessionId, body)
   } catch (error) {
+    if (asyncQuestionItemId) {
+      if (error instanceof BotFailureError) {
+        groups.store.discardPendingAnswer(message.id)
+      }
+      throw error
+    }
     recordTurnError(groups, message.id, turn.operationId, error)
     return undefined
   } finally {
-    groups.store.delivered([turn.operationId])
     groups.deliveries.delete(turn.operationId)
-    groups.changed(message.groupId)
+    if (!asyncQuestionItemId) {
+      groups.store.delivered([turn.operationId])
+      groups.changed(message.groupId)
+    }
   }
 }
