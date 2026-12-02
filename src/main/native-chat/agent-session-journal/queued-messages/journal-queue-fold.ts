@@ -9,6 +9,7 @@ import { readAgentSessionExecutionOptions } from '../../../../shared/agent-sessi
 import { structuredAgentSessionCommandTurnIdentity } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { readStoredRejectionFact } from '../projection/journal-dispatch-reducer'
+import { readAgentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import {
   queuedHandOffInDoubt,
   queuedHandOffOutcome
@@ -43,12 +44,24 @@ export function createJournalQueueState(
   }
 }
 
+export function asyncAnswerRejectedBeforeDelivery(submission: AgentJournalSubmission): boolean {
+  return (
+    submission.dispatchState === 'rejected' &&
+    !submission.answeredInTurn &&
+    readAgentSessionFailureFact(submission.rejection)?.neverReachedAgent === true
+  )
+}
+
 /** Proven non-delivery waits again; uncertainty stays spent; reported command refusals need no returned card. */
 export function rejectedCardTransition(
   card: QueuedMessageRow,
   rejected: AgentJournalSubmission,
   commandTurnReported: boolean
 ): QueuedMessageRow {
+  // Room answers retry from the original question, with a new operation for each attempt.
+  if (card.asyncQuestionItemId && asyncAnswerRejectedBeforeDelivery(rejected)) {
+    return { ...card, state: 'withdrawn' }
+  }
   const outcome = queuedHandOffOutcome(rejected)
   if (outcome === 'waiting') {
     return { ...card, state: 'waiting', holdReason: null, consumedAs: null }

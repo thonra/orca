@@ -1,7 +1,8 @@
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import {
   JOURNAL_ASYNC_QUESTION_ROWS,
-  JOURNAL_PERSON_PROMPT_ROWS
+  JOURNAL_PERSON_PROMPT_ROWS,
+  JOURNAL_ROOM_QUOTED_REPLY_ROWS
 } from './database/journal-async-question-index'
 import { AGENT_SESSION_ITEM_WIRE_VERSION } from '../agent-session-wire/publication/history/agent-session-item-presentation-contract'
 import {
@@ -56,6 +57,9 @@ export function* sqlJournalStatusItems(
         selection.kind === 'users' && selection.fromPerson ? JOURNAL_PERSON_PROMPT_ROWS : 'prompt=1'
       )
       if (selection.kind === 'users') {
+        if (selection.roomQuote) {
+          predicates.push(JOURNAL_ROOM_QUOTED_REPLY_ROWS)
+        }
         if (selection.unknown) {
           predicates.push("turn_scope_kind='unknown'")
         }
@@ -68,7 +72,7 @@ export function* sqlJournalStatusItems(
           )
           ascending = true
           // The walk usually stops at the first row, so its pages start small.
-          limit = 1
+          limit = selection.roomQuote ? PAGE : 1
         }
         if (selection.before) {
           predicates.push('(sequence,sequence_index,ordinal)<(?,?,?)')

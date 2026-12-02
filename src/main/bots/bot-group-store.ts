@@ -154,50 +154,50 @@ export class BotGroupStore {
 
   /** The group and everything kept for it: messages, pending sends, operation and worker links. */
   deleteGroup(groupId: string): void {
-    const ofGroup = 'SELECT id FROM bot_group_messages WHERE group_id = ?'
-    const operations = `SELECT operation_id FROM bot_group_operations WHERE message_id IN (${ofGroup})`
+    this.deletePosts('group_id', groupId)
+  }
+
+  private deletePosts(key: 'id' | 'group_id', value: string): void {
+    const posts = `SELECT id FROM bot_group_messages WHERE ${key} = ?`
+    const operations = `SELECT operation_id FROM bot_group_operations WHERE message_id IN (${posts})`
+    const pending = key === 'group_id' ? 'group_id = ?' : `operation_id IN (${operations})`
     this.transaction(() => {
       for (const statement of [
+        `DELETE FROM bot_group_pending WHERE ${pending}`,
         `DELETE FROM bot_group_worker_operations WHERE operation_id IN (${operations})`,
-        `DELETE FROM bot_group_operations WHERE message_id IN (${ofGroup})`,
-        `DELETE FROM bot_group_remote_asks WHERE message_id IN (${ofGroup})`,
-        'DELETE FROM bot_group_pending WHERE group_id = ?',
-        'DELETE FROM bot_group_messages WHERE group_id = ?',
-        'DELETE FROM bot_group_sidebar WHERE group_id = ?',
-        'DELETE FROM bot_groups WHERE id = ?'
+        `DELETE FROM bot_group_operations WHERE message_id IN (${posts})`,
+        `DELETE FROM bot_group_remote_asks WHERE message_id IN (${posts})`,
+        `DELETE FROM bot_group_messages WHERE ${key} = ?`,
+        ...(key === 'group_id'
+          ? [
+              'DELETE FROM bot_group_sidebar WHERE group_id = ?',
+              'DELETE FROM bot_groups WHERE id = ?'
+            ]
+          : [])
       ]) {
-        this.db.prepare(statement).run(groupId)
+        this.db.prepare(statement).run(value)
       }
     })
   }
 
-  messages(
-    groupId: string,
-    limit = 40,
-    beforeSequence = Number.MAX_SAFE_INTEGER
-  ): BotGroupMessage[] {
-    return this.db
-      .prepare(
-        'SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?'
-      )
-      .all(groupId, beforeSequence, limit)
-      .toReversed()
-      .map((row) => this.messageRow(row))
+  messages(groupId: string, limit = 40): BotGroupMessage[] {
+    return this.roomMessages(groupId, null, limit)
   }
 
-  /** One room's messages: a thread's, or the original room's when `threadId` is absent. */
+  /** A thread's messages, the original room for undefined, or the whole group for null. */
   roomMessages(
     groupId: string,
-    threadId: string | undefined,
+    threadId: string | null | undefined,
     limit = 40,
     beforeSequence = Number.MAX_SAFE_INTEGER
   ): BotGroupMessage[] {
     return this.db
-      .prepare(
-        `SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND sequence < ?
-           AND coalesce(json_extract(record, '$.threadId'), '') = ? ORDER BY sequence DESC LIMIT ?`
-      )
-      .all(groupId, beforeSequence, threadId ?? '', limit)
+      .prepare(`SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND sequence < ?
+        ${threadId === null ? '' : "AND coalesce(json_extract(record, '$.threadId'), '') = ?"}
+        AND (json_extract(record, '$.turns[0].asyncQuestionItemId') IS NULL OR NOT EXISTS (
+          SELECT 1 FROM bot_group_pending WHERE operation_id=json_extract(record, '$.turns[0].operationId')
+        )) ORDER BY sequence DESC LIMIT ?`)
+      .all(groupId, beforeSequence, ...(threadId === null ? [] : [threadId ?? '']), limit)
       .toReversed()
       .map((row) => this.messageRow(row))
   }
@@ -318,6 +318,8 @@ export class BotGroupStore {
       remove.run(operationId)
     }
   }
+
+  readonly discardPendingAnswer = (messageId: string): void => this.deletePosts('id', messageId)
 
   transaction(work: () => void): void {
     this.db.exec('SAVEPOINT bot_group_write')

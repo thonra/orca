@@ -48,6 +48,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.googleSetup.answer',
   'bots.googleSetup.read',
   'bots.googleSetup.start',
+  'bots.groups.answerAsyncQuestion',
   'bots.groups.create',
   'bots.groups.delete',
   'bots.groups.list',

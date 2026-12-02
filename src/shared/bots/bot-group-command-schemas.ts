@@ -61,6 +61,15 @@ export const BotGroupStop = lazyZodSchema(() =>
   Room.extend({ botId: z.string().min(1).optional() })
 )
 
+export const BotGroupAnswerAsyncQuestion = lazyZodSchema(() =>
+  Room.extend({
+    sessionId: z.string().min(1).max(512),
+    itemId: z.string().min(1).max(4096),
+    messageId: z.string().uuid(),
+    text: z.string().trim().min(1).max(100_000)
+  })
+)
+
 export const BotGroupNewThread = lazyZodSchema(() => GroupId.extend({}))
 
 /** A thread named by hand. */
