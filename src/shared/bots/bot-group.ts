@@ -1,4 +1,5 @@
 import { agentJournalSubmissionKey } from '../agent-session/journal/agent-session-journal-item-key'
+import type { AgentSessionLatestTurn } from '../agent-session/agent-session-wire'
 import type {
   AgentJournalRenderItem,
   AgentJournalSnapshot
@@ -115,6 +116,7 @@ export const botGroupRemoteKey = remoteMemberKey
 type GroupJournal = {
   items: readonly AgentJournalRenderItem[]
   submissions: AgentJournalSnapshot['submissions']
+  latestTurn?: AgentSessionLatestTurn | null
 }
 
 /** The submission a group operation (its queued or client message id) handed to the session. */
@@ -124,6 +126,20 @@ function submissionOf(snapshot: GroupJournal, operationId: string) {
     (submission) =>
       submission.clientMessageId === operationId || submission.queuedMessageId === operationId
   )
+}
+
+export function botGroupLatestTurnForOperation(
+  latest: AgentSessionLatestTurn | null | undefined,
+  operationId: string
+): AgentSessionLatestTurn | undefined {
+  if (!latest) {
+    return undefined
+  }
+  const matches =
+    latest.openerOperationId === undefined
+      ? latest.turn.userItemId === agentJournalSubmissionKey(operationId)
+      : latest.openerOperationId === operationId
+  return matches ? latest : undefined
 }
 
 /** Native chat's own turn attribution, read per group operation: the operation's turn rows plus
@@ -168,7 +184,8 @@ export function indexBotGroupJournal(snapshot: GroupJournal) {
       prompt?.turnScope?.kind === 'turn'
         ? prompt.turnScope.turnItemId
         : (keys.map((key) => openedBy.get(key)).find((turn) => turn !== undefined) ??
-          submission?.answeredInTurn?.turnItemId)
+          submission?.answeredInTurn?.turnItemId ??
+          botGroupLatestTurnForOperation(snapshot.latestTurn, operationId)?.itemId)
     return turnId
       ? [...(byTurn.get(turnId) ?? []), ...workerDispatchIds.flatMap((id) => workers.get(id) ?? [])]
       : []

@@ -7,6 +7,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
   BOT_TEAM_PRESETS,
+  requiresReplyOnlyTeamRole,
   SINGLE_BOT_ROLE_ID,
   type BotTeamRole
 } from '../../shared/bots/bot-team-presets'
@@ -17,7 +18,7 @@ import { agentChatPermissionModes } from '../../shared/agent-launch/permissions/
 import { newChatPermissionModeForSettings } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { tidyUpSupported } from '../../shared/bot-types'
-import { assertPortableTeamText } from './bot-team-library'
+import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-library'
 import { assertBotTeamTarget } from './bot-team-target'
 
 export function assertMemberProjectTargets(runtime: OrcaRuntimeService, draft: BotTeamDraft): void {
@@ -61,8 +62,8 @@ export async function validateBotTeamDraft(
   draft: BotTeamDraft
 ): Promise<void> {
   const custom = isCustomBotTeam(draft.preset)
+  assertPortableTeamText(draft.name)
   if (draft.preset === 'custom' || draft.preset === 'custom-single') {
-    assertPortableTeamText(draft.name)
     if (draft.preset === 'custom-single' && draft.members.length !== 1) {
       throw new InvalidArgumentError('A single Bot setup must have one Bot.')
     }
@@ -73,6 +74,7 @@ export async function validateBotTeamDraft(
         ? [{ id: SINGLE_BOT_ROLE_ID, tools: 'ask' }]
         : BOT_TEAM_PRESETS[draft.preset].roles
     if (
+      draft.builtInPreset ||
       expected.length !== draft.members.length ||
       expected.some(
         (role, index) =>
@@ -103,6 +105,19 @@ export async function validateBotTeamDraft(
     }
     names.add(name)
     ids.add(member.id)
+    assertPortableTeamText(
+      member.name,
+      member.purpose,
+      member.soul,
+      member.preferences?.lookAround?.focus ?? ''
+    )
+    assertPortableTeamLaunch(member.launch)
+    if (
+      requiresReplyOnlyTeamRole(draft.builtInPreset, member.id) &&
+      member.tools !== 'reply-only'
+    ) {
+      throw new InvalidArgumentError(`The built-in role “${member.name}” must stay reply-only.`)
+    }
     if (
       !agents.includes(member.agent) ||
       unavailable[member.agent] ||
@@ -116,12 +131,6 @@ export async function validateBotTeamDraft(
       )
     }
     if (custom) {
-      assertPortableTeamText(
-        member.name,
-        member.purpose,
-        member.soul,
-        member.preferences?.lookAround?.focus ?? ''
-      )
       if (
         member.tools === 'ask' ||
         (member.tools === 'reply-only' &&

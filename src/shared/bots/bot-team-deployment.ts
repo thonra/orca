@@ -26,6 +26,7 @@ export const BotTeamDraftSchema = lazyZodSchema(() =>
   z.strictObject({
     projectGroupId: z.string().min(1).max(128),
     preset: z.union([BotTeamPresetChoice, z.enum(['custom', 'custom-single'])]),
+    builtInPreset: z.enum(BOT_TEAM_PRESET_IDS).optional(),
     name: BotNameSchema,
     members: z.array(BotTeamMemberDraftSchema).min(1).max(BOT_GROUP_MAX_MEMBERS)
   })
