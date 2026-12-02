@@ -47,9 +47,11 @@ export function botTeamPermissions(
   return Object.fromEntries(
     draft.members.map((member) => [
       member.id,
-      member.permissionMode ??
-        newChatPermissionModeForSettings(member.agent, settings) ??
-        'provider'
+      member.tools === 'reply-only'
+        ? 'ask'
+        : (member.permissionMode ??
+          newChatPermissionModeForSettings(member.agent, settings) ??
+          'provider')
     ])
   )
 }
@@ -104,7 +106,8 @@ export async function validateBotTeamDraft(
     if (
       !agents.includes(member.agent) ||
       unavailable[member.agent] ||
-      (!custom && !canUseTeamPermission(member.agent, member.tools))
+      ((!custom || member.tools === 'reply-only') &&
+        !canUseTeamPermission(member.agent, member.tools))
     ) {
       throw new InvalidArgumentError(
         member.tools === 'reply-only'
@@ -120,11 +123,22 @@ export async function validateBotTeamDraft(
         member.preferences?.lookAround?.focus ?? ''
       )
       if (
-        member.tools ||
+        member.tools === 'ask' ||
+        (member.tools === 'reply-only' &&
+          member.permissionMode &&
+          member.permissionMode !== 'ask') ||
         (member.permissionMode &&
           !agentChatPermissionModes(member.agent)?.modes.includes(member.permissionMode))
       ) {
         throw new InvalidArgumentError(`Choose a supported permission mode for “${member.name}”.`)
+      }
+      if (
+        member.tools === 'reply-only' &&
+        (member.preferences?.lookAround?.on || member.preferences?.tidyUp?.on)
+      ) {
+        throw new InvalidArgumentError(
+          `Turn off Look around and Memory upkeep for reply-only Bot “${member.name}”.`
+        )
       }
       if (member.preferences?.lookAround?.on && !lookAroundSupported(member.agent)) {
         throw new InvalidArgumentError(

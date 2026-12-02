@@ -25,7 +25,8 @@ import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import {
   createDeploymentMembers,
   assertDeploymentMembers,
-  persistSidebarProjects
+  persistSidebarProjects,
+  sidebarAssignmentsForDeployment
 } from './bot-team-deployment-members'
 
 type TeamHost = { secret: Buffer; queue: Map<string, Promise<void>> }
@@ -121,7 +122,7 @@ export function deployBotTeam(
 ): Promise<BotTeamDeployment> {
   const host = teamHost(runtime)
   // All deployments on one host share the bot name namespace.
-  return runKeyedSerializedOperation(host.queue, 'deploy', async () => {
+  return runKeyedSerializedOperation<BotTeamDeployment>(host.queue, 'deploy', async () => {
     runtime.bots.assertEnabled()
     const { id } = submission
     const groups = runtimeBotGroups(runtime)
@@ -286,5 +287,5 @@ export function deployBotTeam(
       bots,
       ...(createdSingle ? { createdSingle: true } : {})
     }
-  })
+  }).then((result) => sidebarAssignmentsForDeployment(runtime, result))
 }

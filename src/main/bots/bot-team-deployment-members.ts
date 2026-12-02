@@ -8,6 +8,7 @@ import {
   isSingleBotDeployment,
   presetTeamMemberMatches,
   teamMemberSoul,
+  type BotTeamDeployment,
   type BotTeamDraft,
   type BotTeamMemberDraft,
   type BotTeamReview
@@ -143,6 +144,21 @@ export async function persistSidebarProjects(
     })
   }
   await store.flushPendingOrThrowAsync({ drainToStableGeneration: false })
+}
+
+export function sidebarAssignmentsForDeployment(
+  runtime: OrcaRuntimeService,
+  result: BotTeamDeployment
+): BotTeamDeployment {
+  const assignments = runtime.requireStore().getUI?.().botProjectGroups?.assignments
+  if (!assignments) {
+    return result
+  }
+  const entries = result.bots.flatMap((bot) => {
+    const placement = assignments[`${bot.hostId}\u0000${bot.id}`]
+    return placement ? [[bot.id, placement] as const] : []
+  })
+  return entries.length ? { ...result, sidebarAssignments: Object.fromEntries(entries) } : result
 }
 
 function matchesMemberPreferences(

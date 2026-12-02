@@ -9,9 +9,10 @@ import {
   type BotTeamPresetId
 } from '../../../../../shared/bots/bot-team-presets'
 import { DRAFT_SOURCE_LIMIT } from '../../../../../shared/text-generation/draft-generation'
-import type {
-  BotTeamPresetConfig,
-  SavedBotTeamPreset
+import {
+  botTeamBuiltInPermissions,
+  type BotTeamPresetConfig,
+  type SavedBotTeamPreset
 } from '../../../../../shared/bots/bot-team-library'
 
 type PresetSelection = { id: string; revision: string | null; config: BotTeamPresetConfig }
@@ -73,11 +74,12 @@ export function BotTeamPresetPicker({
         revision: null,
         config: {
           name: presets[id].name,
-          members: BOT_TEAM_PRESETS[id].roles.map(({ id, name, purpose, soul }) => ({
+          members: BOT_TEAM_PRESETS[id].roles.map(({ id, name, purpose, soul, tools }) => ({
             id,
             name,
             purpose,
-            soul
+            soul,
+            ...botTeamBuiltInPermissions(tools)
           }))
         }
       },

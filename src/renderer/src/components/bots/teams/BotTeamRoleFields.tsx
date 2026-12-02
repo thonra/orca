@@ -33,6 +33,7 @@ export function BotTeamRoleFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
+  const replyOnly = member.tools === 'reply-only'
   const agent = member.agent ?? newBotAgent(menu.choices, menu.defaultAgent)
   return (
     <div className="grid gap-3 px-3 pb-3">
@@ -70,14 +71,17 @@ export function BotTeamRoleFields({
         {agent ? (
           <BotAgentLaunchPicker
             model={menu.model}
-            choices={menu.choices}
+            choices={
+              replyOnly ? menu.choices.filter((choice) => choice === 'claude') : menu.choices
+            }
+            withPermission={!replyOnly}
             value={{ agent, launch: member.launch, permissionMode: member.permissionMode }}
             onChange={(setup) =>
               onChange({
                 ...member,
                 ...setup,
                 launch: setup.launch,
-                permissionMode: setup.permissionMode
+                permissionMode: replyOnly ? 'ask' : setup.permissionMode
               })
             }
           />
@@ -86,9 +90,15 @@ export function BotTeamRoleFields({
             {t('bots.teams.hostAgentDefault', 'Use an agent available at deployment.')}
           </p>
         )}
+        {replyOnly ? (
+          <p className="text-xs text-muted-foreground">
+            {t('bots.teams.replyOnly', 'Reply only · no tools')}
+          </p>
+        ) : null}
       </div>
       <BotTeamMemberPreferences
         agent={agent}
+        replyOnly={replyOnly}
         preferences={member.preferences}
         destinations={destinations}
         targets={targets}

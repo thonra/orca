@@ -33,23 +33,26 @@ const defaultTargets = {}
 function PreferenceSwitch({
   label,
   checked,
+  disabled,
   onChange
 }: {
   label: ReactNode
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }): React.JSX.Element {
   const id = useId()
   return (
     <div className="flex items-center justify-between gap-3">
       <Label htmlFor={id}>{label}</Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
   )
 }
 
 export function BotTeamMemberPreferences({
   agent,
+  replyOnly,
   preferences = defaultPreferences,
   destinations,
   targets = defaultTargets,
@@ -57,6 +60,7 @@ export function BotTeamMemberPreferences({
   onChange
 }: {
   agent?: BotAgent
+  replyOnly: boolean
   preferences?: BotTeamPreferences
   destinations?: readonly BotProjectGroupOption[]
   targets?: BotTeamMemberTargets
@@ -192,6 +196,7 @@ export function BotTeamMemberPreferences({
           <PreferenceSwitch
             label={t('bots.teams.enableLookAround', 'Enable Look around on deployment')}
             checked={look.on}
+            disabled={replyOnly && !look.on}
             onChange={(on) =>
               set({
                 lookAround: {
@@ -255,6 +260,7 @@ export function BotTeamMemberPreferences({
           <PreferenceSwitch
             label={t('bots.teams.enableMemoryUpkeep', 'Enable Memory upkeep on deployment')}
             checked={tidy.on}
+            disabled={replyOnly && !tidy.on}
             onChange={(on) => set({ tidyUp: { ...tidy, on } })}
           />
           <Select

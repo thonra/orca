@@ -11,10 +11,12 @@ import { BotTeamDraftSchema } from '../../../../../shared/bots/bot-team-deployme
 import { newBotAgent } from '../../../../../shared/bots/bot-agent-choices'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import {
+  botTeamBuiltInPermissions,
   BotTeamPresetConfigSchema,
   type BotTeamPresetConfig,
   type SavedBotTeamPreset
 } from '../../../../../shared/bots/bot-team-library'
+import { BOT_TEAM_PRESETS } from '../../../../../shared/bots/bot-team-presets'
 import { botTeamTargetSnapshot } from '../../../../../shared/bots/bot-team-target'
 import {
   matchesProjectGroup,
@@ -182,6 +184,11 @@ export default function BotTeamDeploymentDialog({
         name: suggestion.name,
         members: suggestion.members.map((member) => ({
           ...member,
+          ...botTeamBuiltInPermissions(
+            suggestion.preset === 'single'
+              ? 'ask'
+              : BOT_TEAM_PRESETS[suggestion.preset].roles.find(({ id }) => id === member.id)?.tools
+          ),
           ...(suggestion.preset === 'single'
             ? { preferences: { home: 'target', sidebar: 'target' } }
             : {})

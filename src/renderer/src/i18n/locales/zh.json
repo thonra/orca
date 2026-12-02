@@ -27677,6 +27677,8 @@
       "reviewSidebar": "侧边栏 · {{group}}",
       "modelDefault": "默认模型",
       "providerPermission": "由智能体管理权限",
+      "replyOnly": "仅回复 · 不使用工具",
+      "replyOnlyCompatibility": "创建仅回复的 Bot 后，此配置需要由支持该工具限制的 Orca 版本打开。",
       "reviewLookAround": "巡视 · {{frequency}}",
       "reviewMemory": "记忆维护 · {{frequency}}",
       "customSafety": "部署会创建 Bot。连接和自动化需单独设置。",

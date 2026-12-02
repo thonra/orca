@@ -150,6 +150,7 @@ async function snapshotMember(
     agent: bot.agent,
     launch: bot.launch && botLaunchFromChoices(bot.launch),
     permissionMode: bot.permissionMode,
+    ...(bot.presetTeam?.tools === 'reply-only' ? { tools: 'reply-only' } : {}),
     preferences: {
       routeWorkersByTaskWorkspace: bot.routeWorkersByTaskWorkspace,
       itemsStale: bot.itemsStale,

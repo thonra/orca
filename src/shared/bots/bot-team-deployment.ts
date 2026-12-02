@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { BotNameSchema, BOT_AGENTS, type Bot } from '../bot-types'
 import { agentChatPermissionModes } from '../agent-launch/permissions/agent-chat-permission-support'
 import type { BotGroup } from './bot-group'
+import type { BotProjectGroupRef } from './bot-project-groups'
 import { BotLaunchSchema } from './bot-launch'
 import { BOT_TEAM_PRESET_IDS } from './bot-team-presets'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -43,6 +44,7 @@ export type BotTeamDeploy = z.infer<typeof BotTeamDeploySchema>
 export type BotTeamDeployment = {
   group: BotGroup | null
   bots: Bot[]
+  sidebarAssignments?: Readonly<Record<string, BotProjectGroupRef>>
   createdSingle?: true
 }
 export type BotTeamReview = {

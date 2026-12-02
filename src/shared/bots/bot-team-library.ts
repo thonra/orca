@@ -46,6 +46,7 @@ export const BotTeamPresetMemberSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS).optional(),
     launch: BotLaunchSchema.optional(),
     permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
+    tools: z.literal('reply-only').optional(),
     preferences: BotTeamPreferencesSchema.optional()
   })
 )
@@ -92,3 +93,11 @@ export type BotTeamPreferences = z.infer<typeof BotTeamPreferencesSchema>
 export type BotTeamPresetMember = z.infer<typeof BotTeamPresetMemberSchema>
 export type BotTeamPresetConfig = z.infer<typeof BotTeamPresetConfigSchema>
 export type SavedBotTeamPreset = z.infer<typeof SavedBotTeamPresetSchema>
+
+export function botTeamBuiltInPermissions(
+  tools: 'ask' | 'reply-only' = 'ask'
+): Pick<BotTeamPresetMember, 'agent' | 'permissionMode' | 'tools'> {
+  return tools === 'reply-only'
+    ? { agent: 'claude', permissionMode: 'ask', tools }
+    : { permissionMode: 'ask' }
+}

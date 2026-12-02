@@ -83,12 +83,12 @@ export function BotTeamReviewPanel({
                 {[
                   tuiAgentDisplayName(member.agent),
                   member.launch?.model ?? t('bots.teams.modelDefault', 'Default model'),
-                  custom
-                    ? isAgentChatPermissionMode(permission)
-                      ? nativeChatPermissionModeLabel(permission, t)
-                      : t('bots.teams.providerPermission', 'Agent-managed permissions')
-                    : member.tools === 'reply-only'
-                      ? t('bots.teams.replyOnly', 'Reply only · no tools')
+                  member.tools === 'reply-only'
+                    ? t('bots.teams.replyOnly', 'Reply only · no tools')
+                    : custom
+                      ? isAgentChatPermissionMode(permission)
+                        ? nativeChatPermissionModeLabel(permission, t)
+                        : t('bots.teams.providerPermission', 'Agent-managed permissions')
                       : t('bots.teams.ask', 'Ask')
                 ].join(' · ')}
               </p>
