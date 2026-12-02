@@ -58,6 +58,7 @@ export async function createDeploymentMembers(
         {
           presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools ?? 'ask' },
           teamPreferences: member.preferences,
+          ...(member.connections ? { presetConnections: member.connections } : {}),
           soul: teamMemberSoul(member)
         },
         isSingleBotDeployment(draft.preset) || custom ? assertTarget : undefined

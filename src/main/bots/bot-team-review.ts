@@ -86,6 +86,7 @@ export async function validateBotTeamDraft(
           !member.tools ||
           member.permissionMode ||
           member.preferences ||
+          member.connections ||
           member.homeTarget ||
           member.sidebarTarget
       )
@@ -109,7 +110,8 @@ export async function validateBotTeamDraft(
       member.name,
       member.purpose,
       member.soul,
-      member.preferences?.lookAround?.focus ?? ''
+      member.preferences?.lookAround?.focus ?? '',
+      ...(member.connections?.tools ?? [])
     )
     assertPortableTeamLaunch(member.launch)
     if (
@@ -117,6 +119,9 @@ export async function validateBotTeamDraft(
       member.tools !== 'reply-only'
     ) {
       throw new InvalidArgumentError(`The built-in role “${member.name}” must stay reply-only.`)
+    }
+    if (member.tools === 'reply-only' && member.connections) {
+      throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)
     }
     if (
       !agents.includes(member.agent) ||

@@ -17,6 +17,7 @@ import { BotAgentLaunchPicker } from '../BotAgentLaunchPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
 import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamMemberPreferences, type BotTeamMemberTargets } from './BotTeamMemberPreferences'
+import { BotTeamConnectionFields } from './BotTeamConnectionFields'
 
 export function BotTeamRoleFields({
   member,
@@ -127,6 +128,12 @@ export function BotTeamRoleFields({
         onTargets={onTargets}
         onChange={(preferences) => onChange({ ...member, preferences })}
       />
+      {!replyOnly ? (
+        <BotTeamConnectionFields
+          value={member.connections}
+          onChange={(connections) => onChange({ ...member, connections })}
+        />
+      ) : null}
     </div>
   )
 }

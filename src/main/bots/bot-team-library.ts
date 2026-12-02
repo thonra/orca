@@ -26,6 +26,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
+import { snapshotTeamConnections } from './bot-team-connection-source'
 
 const libraryWrites = new Map<string, Promise<void>>()
 
@@ -100,13 +101,18 @@ export function changeBotTeamPreset(
     const next = previous.filter(({ id }) => id !== input.id)
     if (input.config) {
       assertPortableTeamText(input.config.name)
-      for (const member of input.config.members) {
+      const config = retainBuiltInRolePolicy(input.id, input.config)
+      for (const member of config.members) {
         assertPortableTeamText(
           member.name,
           member.purpose,
           member.soul,
-          member.preferences?.lookAround?.focus ?? ''
+          member.preferences?.lookAround?.focus ?? '',
+          ...(member.connections?.tools ?? [])
         )
+        if (member.tools === 'reply-only' && member.connections) {
+          throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)
+        }
         assertPortableTeamLaunch(member.launch)
         if (
           member.launch &&
@@ -118,7 +124,7 @@ export function changeBotTeamPreset(
       next.push({
         id: input.id ?? randomUUID(),
         revision: randomUUID(),
-        config: retainBuiltInRolePolicy(input.id, input.config)
+        config
       })
     }
     store.saveBotTeamPresets(next)
@@ -168,14 +174,17 @@ async function snapshotMember(
   root: string,
   sidebarAssigned: boolean
 ): Promise<BotTeamPresetMember> {
-  const source = await readSnapshotSoul(bot, root)
+  const [source, connections] = await Promise.all([
+    readSnapshotSoul(bot, root),
+    bot.presetTeam?.tools === 'reply-only' ? undefined : snapshotTeamConnections(bot, root)
+  ])
   const text = source.replace(/\r\n/g, '\n').trim()
   const purpose = soulDescription(text) ?? ''
   const paragraphs = text.replace(/^# [^\n]+\n+/, '').split(/\n\s*\n/)
   const first = paragraphs[0]?.replace(/\s*\n\s*/g, ' ')
   const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
   const { every, weekdaysOnly, focus } = botLookAround(bot)
-  assertPortableTeamText(bot.name, source, focus)
+  assertPortableTeamText(bot.name, source, focus, ...(connections?.tools ?? []))
   const launch = bot.launch && botLaunchFromChoices(bot.launch)
   assertPortableTeamLaunch(launch)
   const tidyUp = botTidyUp(bot)
@@ -187,6 +196,7 @@ async function snapshotMember(
     agent: bot.agent,
     launch,
     permissionMode: bot.permissionMode,
+    connections,
     ...(bot.presetTeam?.tools === 'reply-only' ? { tools: 'reply-only' } : {}),
     preferences: {
       routeWorkersByTaskWorkspace: bot.routeWorkersByTaskWorkspace,

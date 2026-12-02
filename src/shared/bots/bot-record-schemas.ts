@@ -16,6 +16,7 @@ import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotProjectGroupScopeSchema } from './bot-project-group-scope'
+import { BotTeamConnectionRequirementsSchema } from './bot-team-connection-requirements'
 
 /** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */
 export const BOT_HELD_BACK_AGENTS = [] as const
@@ -178,6 +179,7 @@ export const BotSchema = lazyZodSchema(() =>
         tools: z.enum(['ask', 'reply-only'])
       })
       .optional(),
+    presetConnections: BotTeamConnectionRequirementsSchema.optional().catch(undefined),
     /** The owner's model and options for `agent`; absent on older bots and dropped by older hosts. */
     // A malformed value reads as unset rather than losing the whole bot.
     launch: BotLaunchSchema.optional().catch(undefined),

@@ -23,6 +23,7 @@ import {
 } from './bot-automation-card'
 import type { BotNeedsYouAsks } from './BotNeedsYouSection'
 import { BotUpcomingSection } from './BotUpcomingSection'
+import { BotTeamConnectionSetup } from './teams/BotTeamConnectionSetup'
 import { useBotForWorkspace, useBotGroupForWorkspace } from './bot-workspace'
 import { BotGroupItemsPanel } from './BotGroupItemsPanel'
 import { setBotSettingsPlace, useBotSettingsPlace } from './settings-view/bot-settings-place'
@@ -241,6 +242,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           focusFallback={scroll}
           scroller={scroll}
         />
+        <BotTeamConnectionSetup bot={bot} />
         <BotUpcomingSection
           bot={bot}
           rows={automationRows}
