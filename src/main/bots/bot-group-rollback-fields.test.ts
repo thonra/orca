@@ -133,6 +133,25 @@ describe('a rollback to a build that predates these fields', () => {
     groups.store.put({ ...group, remoteMembers: undefined })
     expect(groups.store.get(group.id).remoteMembers).toBeUndefined()
   })
+
+  it('keeps a room’s project through an older writer and persists an explicit clear', () => {
+    const { db, groups, group } = room()
+    groups.store.put({ ...group, projectGroupId: 'project-a' })
+    db.exec(`CREATE TRIGGER IF NOT EXISTS bot_groups_keep_projectGroupId AFTER UPDATE OF record ON bot_groups
+      WHEN json_type(NEW.record, '$.projectGroupId') IS NULL AND json_type(OLD.record, '$.projectGroupId') IS NOT NULL
+      BEGIN
+        UPDATE bot_groups SET record = json_set(record, '$.projectGroupId', OLD.record -> '$.projectGroupId') WHERE rowid = NEW.rowid;
+      END;`)
+    const upgraded = new BotGroupStore(db)
+    db.prepare(
+      "UPDATE bot_groups SET record = json_remove(record, '$.projectGroupId') WHERE id = ?"
+    ).run(group.id)
+    const assigned = upgraded.get(group.id)
+    expect(assigned.projectGroupId).toBe('project-a')
+
+    upgraded.put({ ...assigned, projectGroupId: undefined })
+    expect(new BotGroupStore(db).get(group.id)).toEqual(group)
+  })
 })
 
 describe('a remote answer arriving', () => {
