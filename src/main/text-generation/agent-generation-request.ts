@@ -57,6 +57,7 @@ export async function runGenerationRequest(input: {
       input.operation === 'project-group-draft' ||
       input.operation === 'bot-draft' ||
       input.operation === 'folder-workspace-draft' ||
+      input.operation === 'tab-naming' ||
       (input.operation === 'dictation-cleanup' && input.params.agentId === 'claude')
   }
   const prompt =
@@ -120,7 +121,7 @@ export async function runGenerationRequest(input: {
           })
   let result = await runClaudeGenerationAttempts({
     agentId: input.params.agentId,
-    canOmitEffort: Boolean(params.thinkingLevel),
+    canOmitEffort: input.operation !== 'tab-naming' && Boolean(params.thinkingLevel),
     run: (attempt): Promise<InternalTextGenerationResult> => {
       if (attempt.strictMcp && !attempt.legacyToolPolicy && !attempt.omitEffort) {
         return execute(plan)

@@ -154,7 +154,7 @@ function projectTree(
           executionHostId: owner.hostId,
           worktreeInstanceId: owner.instanceId,
           workspaceName: owner.displayName,
-          title: page.title || page.url,
+          title: page.customTitle || page.title || page.url,
           url: page.url,
           faviconUrl: page.faviconUrl,
           sessionProfileId: tab.sessionProfileId,

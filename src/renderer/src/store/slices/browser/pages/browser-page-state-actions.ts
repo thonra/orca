@@ -76,7 +76,8 @@ export function createBrowserPageStateActions(
               )
             : -1
         const unifiedLabelNeedsRepair =
-          unifiedIndex !== -1 && unifiedTabs[unifiedIndex]?.label !== nextPage.title
+          unifiedIndex !== -1 &&
+          unifiedTabs[unifiedIndex]?.label !== (nextPage.customTitle || nextPage.title)
         const pageStateUnchanged = browserPageEqual(nextPage, page)
         if (updates.loading === undefined) {
           preserveBrowserPageLoadingOwner(page, pageStateUnchanged ? page : nextPage)
@@ -111,7 +112,9 @@ export function createBrowserPageStateActions(
               [
                 workspace.worktreeId,
                 unifiedTabs.map((entry, index) =>
-                  index === unifiedIndex ? { ...entry, label: nextPage.title } : entry
+                  index === unifiedIndex
+                    ? { ...entry, label: nextPage.customTitle || nextPage.title }
+                    : entry
                 )
               ]
             ])
