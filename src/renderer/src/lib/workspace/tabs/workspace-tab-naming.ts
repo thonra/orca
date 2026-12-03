@@ -53,12 +53,15 @@ async function evidenceFor(candidate: TabNamingCandidate, signal: AbortSignal): 
   ) {
     return { context: null, changed: true }
   }
-  return {
-    context: snapshot.text
-      ? tabNamingContext(snapshot.text)
-      : fallbackWebNamingContext(candidate.page.title, snapshot.committedUrl),
-    snapshot
-  }
+  // A title or URL can echo the value omitted from an inspected document.
+  const canUseMetadata =
+    snapshot.documentRevision === null || snapshot.textCompleteness === 'complete'
+  const context = snapshot.text
+    ? tabNamingContext(snapshot.text)
+    : canUseMetadata
+      ? fallbackWebNamingContext(candidate.page.title, snapshot.committedUrl)
+      : null
+  return { context, snapshot }
 }
 
 export async function generateWorkspaceTabNames(

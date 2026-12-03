@@ -14,6 +14,7 @@ export const browserTabActionDocumentSchema = lazyZodSchema(() =>
     committedUrl: z.string(),
     documentRevision: z.string(),
     text: z.string().max(BROWSER_TAB_ACTION_TEXT_LIMIT).nullable(),
+    // Omitted controls, opaque regions, and secret redactions make completeness unknown.
     textCompleteness: z.enum(['complete', 'truncated', 'unknown']),
     inputState: z.enum(['clear', 'present', 'unknown']),
     partitionId: z.string().nullable()

@@ -34,12 +34,77 @@ const result = lazyZodSchema(() =>
   })
 )
 
+const ARIA_WIDGET_ROLES = [
+  'button',
+  'checkbox',
+  'combobox',
+  'grid',
+  'gridcell',
+  'link',
+  'listbox',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'progressbar',
+  'radio',
+  'radiogroup',
+  'scrollbar',
+  'searchbox',
+  'slider',
+  'spinbutton',
+  'switch',
+  'tab',
+  'tablist',
+  'textbox',
+  'tree',
+  'treegrid',
+  'treeitem'
+]
+
 // An isolated world keeps page scripts from replacing the native DOM getters used here.
-// Custom controls, frames and editable regions vary in how they hold state, so preserve them.
 const DOCUMENT_SCRIPT = `(() => {
-  const blocked = 'script, style, noscript, template, form, input, textarea, select, [contenteditable], [role="textbox"]';
-  const uncertain = document.querySelector('iframe, frame, object, embed, canvas, [contenteditable], [role="textbox"]');
-  let inputState = uncertain ? 'unknown' : 'clear';
+  if (!document.body || !['http:', 'https:'].includes(location.protocol) || document.designMode === 'on') {
+    return { text: null, textCompleteness: 'unknown', inputState: 'unknown' };
+  }
+  const widgets = ${JSON.stringify(
+    [
+      ...ARIA_WIDGET_ROLES.map((role) => `[role~="${role}" i]`),
+      '[contenteditable]',
+      '[aria-valuetext]',
+      '[aria-valuenow]',
+      '[aria-selected]',
+      '[aria-checked]',
+      '[aria-haspopup]:not([aria-haspopup="false" i])',
+      '[aria-expanded]',
+      '[aria-pressed]',
+      '[aria-autocomplete]',
+      '[tabindex]:not([tabindex="-1"])',
+      '[onclick]',
+      '[oninput]',
+      '[onchange]'
+    ].join(', ')
+  )};
+  const controls = 'button, datalist, fieldset, form, input, label, meter, output, progress, select, summary, textarea';
+  const opaque = 'iframe, frame, object, embed, canvas';
+  const omitted = new Set();
+  let inputState = 'clear';
+  for (const el of document.querySelectorAll('*')) {
+    const opaqueRoot = el.shadowRoot || el.localName.includes('-') || el.hasAttribute('is') || el.matches(opaque);
+    const widget = el.matches(widgets);
+    if (opaqueRoot || widget) inputState = 'unknown';
+    if (!opaqueRoot && !widget && !el.matches(controls)) continue;
+    omitted.add(el);
+    // A widget can render its value or options outside of its own subtree.
+    for (const attr of ['aria-owns', 'aria-controls', 'aria-activedescendant', 'aria-labelledby', 'aria-describedby', 'aria-details']) {
+      for (const id of (el.getAttribute(attr) || '').split(/\\s+/)) {
+        const related = id && document.getElementById(id);
+        if (related) omitted.add(related);
+      }
+    }
+  }
   for (const input of document.querySelectorAll('input, textarea, select')) {
     if (input.type === 'hidden' || input.type === 'submit' || input.type === 'button' || input.type === 'reset') continue;
     const edited = input instanceof HTMLSelectElement
@@ -51,9 +116,6 @@ const DOCUMENT_SCRIPT = `(() => {
           : input.value !== input.defaultValue;
     if (edited) inputState = 'present';
   }
-  if (!document.body || !['http:', 'https:'].includes(location.protocol)) {
-    return { text: null, textCompleteness: 'unknown', inputState: 'unknown' };
-  }
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let text = '';
   let clipped = false;
@@ -61,19 +123,19 @@ const DOCUMENT_SCRIPT = `(() => {
   let node;
   while ((node = walk.nextNode()) && text.length <= ${BROWSER_TAB_ACTION_TEXT_LIMIT} && visited++ < 8_000) {
     const parent = node.parentElement;
-    if (!parent || parent.closest(blocked) || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+    if (!parent || parent.closest('script, style, noscript, template') || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+    let ancestor = parent;
+    while (ancestor && !omitted.has(ancestor)) ancestor = ancestor.parentElement;
+    if (ancestor) continue;
     const source = node.textContent;
     if (source.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT}) clipped = true;
     const chunk = source.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT} + 1).replace(/\\s+/g, ' ').trim();
     if (chunk) text += (text ? ' ' : '') + chunk;
   }
   const truncated = clipped || !!node || text.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT};
-  if (inputState === 'clear' && Array.from(document.querySelectorAll('*')).some(el => el.shadowRoot || el.localName.includes('-'))) {
-    inputState = 'unknown';
-  }
   return {
     text: text.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT}).trim() || null,
-    textCompleteness: truncated ? 'truncated' : uncertain ? 'unknown' : 'complete',
+    textCompleteness: omitted.size ? 'unknown' : truncated ? 'truncated' : 'complete',
     inputState
   };
 })()`
