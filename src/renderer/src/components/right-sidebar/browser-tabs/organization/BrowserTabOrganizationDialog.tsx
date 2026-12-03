@@ -148,13 +148,12 @@ export function BrowserTabOrganizationDialog({
           setPlan(null)
         }
       }
-    } finally {
-      if (work.current === controller) {
-        work.current = null
-      }
-      if (!controller.signal.aborted) {
-        setPending(null)
-      }
+    }
+    if (work.current === controller) {
+      work.current = null
+    }
+    if (!controller.signal.aborted) {
+      setPending(null)
     }
   }
 
