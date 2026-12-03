@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { normalizeAgentSessionConversationName } from '../../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { resolveTabNamingPreferences } from '../../../shared/text-generation/tab-naming-settings'
@@ -11,7 +12,7 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit
 import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from '../execution/source-control-generation-limits'
 import { runReplyOnlyGeneration } from './reply-only-generation'
 
-const suggestion = z.array(z.string().max(128).nullable()).max(8)
+const suggestion = lazyZodSchema(() => z.array(z.string().max(128).nullable()).max(8))
 
 function parseNames(output: string, count: number): TabNamingResult {
   try {
