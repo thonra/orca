@@ -1,4 +1,5 @@
 import { installBrowserGuestMetadata } from '../../navigation/browser-guest-metadata'
+import { observeBrowserGuestOrganizationNavigation } from '../../navigation/browser-guest-organization'
 import { BROWSING_GUEST_POLICY } from './browser-guest-policy-profile'
 import { webContents } from 'electron'
 import type { BrowserGuestPolicy } from './browser-guest-policy-profile'
@@ -104,6 +105,9 @@ export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestClean
               state
             )
         })
+    const disposeOrganizationNavigation = this.offscreenGuestIds.has(guest.id)
+      ? () => {}
+      : observeBrowserGuestOrganizationNavigation(guest)
     const forwardAudioState = (
       event: Electron.Event<Electron.WebContentsAudioStateChangedEventParams>
     ): void => {
@@ -138,6 +142,7 @@ export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestClean
         disposeDiscardProtection,
         disposeStallWatchdog,
         disposeMetadata,
+        disposeOrganizationNavigation,
         () => guest.off('did-stop-loading', invalidate),
         () => guest.off('did-navigate', invalidate),
         () => guest.off('did-navigate-in-page', inPageNavigation),

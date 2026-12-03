@@ -2,6 +2,12 @@ import { ipcRenderer } from 'electron'
 import type { PreloadApi } from '../../api-types'
 
 export const browserGuestDiscardApi = {
+  getGuestOrganizationEvidence: (args: {
+    browserPageId: string
+    worktreeId: string
+    webContentsId: number
+  }) => ipcRenderer.invoke('browser:getGuestOrganizationEvidence', args),
+
   reportGuestVisibility: (report) => ipcRenderer.send('browser:reportGuestVisibility', report),
   refuseGuestIdleDiscard: (request) => ipcRenderer.send('browser:refuseGuestIdleDiscard', request),
   onGuestIdleDiscardDue: (callback): (() => void) => {
