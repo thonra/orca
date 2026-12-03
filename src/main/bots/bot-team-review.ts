@@ -3,6 +3,7 @@ import {
   canUseTeamPermission,
   isCustomBotTeam,
   isSingleBotDeployment,
+  presetTeamMemberMatches,
   type BotTeamDraft,
   type BotTeamReview
 } from '../../shared/bots/bot-team-deployment'
@@ -32,6 +33,7 @@ import type {
   ReviewedTeamSkills,
   TeamSkillRevisions
 } from './bot-team-reviewed-skills'
+import { normalizeTeamPresentation } from './bot-team-presentation'
 
 export function botTeamReviewKey(
   secret: Buffer,
@@ -60,6 +62,26 @@ export function checkBotTeamGroupName(runtime: OrcaRuntimeService, draft: BotTea
     throw new InvalidArgumentError(
       `This project group already has a bot group named “${draft.name}”.`
     )
+  }
+}
+
+export function checkBotTeamMemberNames(
+  runtime: OrcaRuntimeService,
+  draft: BotTeamDraft,
+  deploymentId?: string,
+  retainedBots?: ReadonlyMap<string, string>
+): void {
+  const bots = runtime.bots.list()
+  for (const member of draft.members) {
+    if (retainedBots?.has(member.id)) {
+      continue
+    }
+    const match = bots.find((bot) => bot.name.toLowerCase() === member.name.toLowerCase())
+    if (match && (!deploymentId || !presetTeamMemberMatches(match, deploymentId, member.id))) {
+      throw new InvalidArgumentError(
+        `A bot named “${member.name}” already exists on this computer.`
+      )
+    }
   }
 }
 
@@ -132,6 +154,7 @@ export async function validateBotTeamDraft(
           member.permissionMode ||
           member.preferences ||
           member.assets ||
+          member.presentation ||
           member.installBundledSkills ||
           member.connections ||
           member.homeTarget ||
@@ -177,6 +200,7 @@ export async function validateBotTeamDraft(
       member.purpose,
       member.soul,
       member.preferences?.lookAround?.focus ?? '',
+      normalizeTeamPresentation(member.presentation)?.intro ?? '',
       ...(member.connections?.tools ?? [])
     )
     assertPortableTeamLaunch(member.launch)

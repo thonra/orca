@@ -1,6 +1,6 @@
 // A new bot's record before its home exists: its id, defaults, and what an import made it from.
 import { randomUUID } from 'node:crypto'
-import { randomMascotAvatar } from '../../shared/bot-avatar'
+import { BOT_AVATAR_FILE, randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import { BOT_IMPORT_REPLY_FILE, type BotImportedFrom } from '../../shared/bots/bot-import'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
@@ -20,6 +20,7 @@ import type { BotTeamAssetDocument } from '../../shared/bots/bot-team-assets'
 import { writeTeamAssetFiles } from './bot-team-assets'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { confirmLinkedSkillFiles, type ReviewedSkillLink } from './bot-team-reviewed-skills'
+import { BOT_TEAM_INTRO_FILE } from './bot-team-presentation'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
@@ -30,12 +31,14 @@ export type BotOrigin = Partial<
     | 'smartCreation'
     | 'smartSkills'
     | 'presetTeam'
-    | 'presetAutomationDrafts'
     | 'presetConnections'
+    | 'presetAutomationDrafts'
   >
 > & {
   soul?: string
   teamPreferences?: BotTeamPreferences
+  initialAvatarPng?: Buffer
+  teamIntroduction?: string
   teamFiles?: BotTeamAssetDocument[]
   teamSkillLinks?: readonly ReviewedSkillLink[]
 }
@@ -54,7 +57,10 @@ export function newBotRecord(
   {
     teamPreferences: preferences,
     ...origin
-  }: Omit<BotOrigin, 'soul' | 'teamFiles' | 'teamSkillLinks'>,
+  }: Omit<
+    BotOrigin,
+    'soul' | 'initialAvatarPng' | 'teamIntroduction' | 'teamFiles' | 'teamSkillLinks'
+  >,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -115,7 +121,14 @@ export async function prepareNewBot(
   >,
   store: BotStore,
   input: BotCreateParams,
-  { soul, teamFiles, teamSkillLinks, ...origin }: BotOrigin = {},
+  {
+    soul,
+    initialAvatarPng,
+    teamIntroduction,
+    teamFiles,
+    teamSkillLinks,
+    ...origin
+  }: BotOrigin = {},
   assertCurrent?: () => void
 ): Promise<Bot> {
   const { filesystem } = deps
@@ -137,6 +150,12 @@ export async function prepareNewBot(
           { ...draft, folder, folderWorkspaceId: '' },
           initialSoul
         )
+        if (initialAvatarPng) {
+          await filesystem.writeBytes(join(path, BOT_AVATAR_FILE), initialAvatarPng)
+        }
+        if (teamIntroduction) {
+          await filesystem.writeText(join(path, BOT_TEAM_INTRO_FILE), teamIntroduction)
+        }
         if (teamFiles?.length) {
           await writeTeamAssetFiles(filesystem, path, teamFiles)
           await linkBotOwnSkills(path)

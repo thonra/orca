@@ -26,6 +26,7 @@ import {
   botTeamPermissions,
   botTeamReviewKey,
   checkBotTeamGroupName,
+  checkBotTeamMemberNames,
   validateBotTeamDraft
 } from './bot-team-review'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
@@ -45,32 +46,20 @@ import {
   reviewedSkillSources,
   teamSkillRevisions
 } from './bot-team-reviewed-skills'
-
-function checkNames(
-  runtime: OrcaRuntimeService,
-  draft: BotTeamDraft,
-  deploymentId?: string,
-  retainedBots?: ReadonlyMap<string, string>
-): void {
-  const bots = runtime.bots.list()
-  for (const member of draft.members) {
-    if (retainedBots?.has(member.id)) {
-      continue
-    }
-    const match = bots.find((bot) => bot.name.toLowerCase() === member.name.toLowerCase())
-    if (match && (!deploymentId || !presetTeamMemberMatches(match, deploymentId, member.id))) {
-      throw new InvalidArgumentError(
-        `A bot named “${member.name}” already exists on this computer.`
-      )
-    }
-  }
-}
+import { normalizeTeamPresentation } from './bot-team-presentation'
 
 export async function reviewBotTeam(
   runtime: OrcaRuntimeService,
-  draft: BotTeamDraft
+  requestedDraft: BotTeamDraft
 ): Promise<BotTeamReview> {
   runtime.bots.assertEnabled()
+  const draft = {
+    ...requestedDraft,
+    members: requestedDraft.members.map((member) => ({
+      ...member,
+      presentation: normalizeTeamPresentation(member.presentation)
+    }))
+  }
   const target = botTeamTarget(runtime, draft.projectGroupId)
   if (!target) {
     throw new InvalidArgumentError('Choose an available project group on this computer.')
@@ -78,7 +67,7 @@ export async function reviewBotTeam(
   const linkedSkills = await validateBotTeamDraft(runtime, draft)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)
-  checkNames(runtime, draft)
+  checkBotTeamMemberNames(runtime, draft)
   checkBotTeamGroupName(runtime, draft)
   const permissions = botTeamPermissions(runtime, draft)
   return {
@@ -148,7 +137,7 @@ export function deployBotTeam(
       assertBotTeamTarget(runtime, review.target)
       assertMemberProjectTargets(runtime, review.draft)
       const retained = new Map(review.retainedBots.map(({ roleId, botId }) => [roleId, botId]))
-      checkNames(runtime, review.draft, id, retained)
+      checkBotTeamMemberNames(runtime, review.draft, id, retained)
       if (!groups.store.get(id, true)) {
         checkBotTeamGroupName(runtime, review.draft)
       }
@@ -216,7 +205,7 @@ export function deployBotTeam(
         )
       }
       assertApprovedSkillLinks(reviewedSkillSources(linkedSkills), submission.approvedOutsideSkills)
-      checkNames(runtime, draft)
+      checkBotTeamMemberNames(runtime, draft)
       checkBotTeamGroupName(runtime, draft)
       await confirmLinkedSkillFiles([...linkedSkills.values()].flat())
       assertBotTeamTarget(runtime, target)
@@ -243,7 +232,7 @@ export function deployBotTeam(
     }
     requireTarget()
     const retained = new Map(plan.retainedBots?.map(({ roleId, botId }) => [roleId, botId]))
-    checkNames(runtime, draft, id, retained)
+    checkBotTeamMemberNames(runtime, draft, id, retained)
     checkBotTeamGroupName(runtime, draft)
     await restoreRecoveredHomes(runtime, plan, requireTarget)
     const single = isSingleBotDeployment(draft.preset)

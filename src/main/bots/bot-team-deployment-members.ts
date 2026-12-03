@@ -51,6 +51,8 @@ export async function assertDurableTeamRevision(
     })
 }
 
+import { teamPictureFields } from './bot-team-presentation'
+
 function memberPermission(
   draft: BotTeamDraft,
   member: BotTeamMemberDraft,
@@ -92,6 +94,7 @@ export async function createDeploymentMembers(
       continue
     }
     const groupId = memberProjectId(draft, member, 'home')
+    const { png, ...picture } = teamPictureFields(member.presentation?.picture)
     const links = linkedSkills?.get(member.id)
     if (
       links?.length &&
@@ -108,6 +111,7 @@ export async function createDeploymentMembers(
           agent: member.agent,
           launch: member.launch,
           permissionMode: memberPermission(draft, member, permissions),
+          ...picture,
           projectGroupScope: groupId
             ? { groupId, executionHostId: LOCAL_EXECUTION_HOST_ID }
             : custom
@@ -117,6 +121,8 @@ export async function createDeploymentMembers(
         {
           presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools ?? 'ask' },
           teamPreferences: member.preferences,
+          initialAvatarPng: png,
+          teamIntroduction: member.presentation?.intro,
           teamFiles: member.assets && buildTeamAssetFiles(member.assets),
           ...(links?.length
             ? { smartSkills: links.map(({ skill }) => skill), teamSkillLinks: links }

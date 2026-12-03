@@ -14,6 +14,7 @@ import {
 import type { BotActivity } from './bot-activity-model'
 import type { BotAutomationTrigger } from './bot-automation-rows'
 import { SUGGESTION_SOURCES } from './bot-look-around'
+import { BotTeamIntroSchema } from './bot-team-presentation'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const DOT_STATES = hostUnionArms<AgentDotState>({
@@ -166,13 +167,14 @@ export const BotActivityViewSchema = lazyZodSchema(() =>
     automations: salvagingArray(automationRowSchema),
     waits: salvagingArray(automationRowSchema),
     readAt: salvagedOptional('readAt', z.number()),
-    upNext: salvagedOptional('upNext', upNextSchema)
+    upNext: salvagedOptional('upNext', upNextSchema),
+    introduction: salvagedOptional('introduction', BotTeamIntroSchema)
   })
 )
 
 export type BotActivityView = z.output<typeof BotActivityViewSchema>
 /** Activity as its host read it; `readAt` is taken before its automations are, absent from older hosts. */
-export type BotActivityRead = BotActivity & { readAt?: number }
+export type BotActivityRead = BotActivity & { readAt?: number; introduction?: string }
 export type BotActivityViewRow = z.output<typeof activityRowSchema>
 export type BotActivityViewOrigin = z.output<typeof originSchema>
 export type BotAutomationView = z.output<typeof BotAutomationViewSchema>

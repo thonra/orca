@@ -1472,6 +1472,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.teams.deploy': BotTeamDeploySchema,
   'bots.teams.presets.assetSources': BotTeamAssetSourceSchema,
   'bots.teams.presets.captureAsset': BotTeamAssetCaptureSchema,
+  'bots.teams.presets.capturePresentation': BotTeamAssetSourceSchema,
   'bots.teams.presets.list': null,
   'bots.teams.presets.restore': RestoreBotTeamPresetSchema,
   'bots.teams.presets.save': SaveBotTeamPresetSchema,

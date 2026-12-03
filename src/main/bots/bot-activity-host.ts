@@ -27,6 +27,7 @@ import { botLookAround } from '../../shared/bots/bot-look-around'
 import { createSharedBotBuilds } from './shared-bot-builds'
 import type { BotActivityRead } from '../../shared/bots/bot-activity-schema'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
+import { readTeamIntroduction } from './bot-team-presentation'
 
 /** The chats and panes whose Dispatches are the bot's workers. */
 export type BotWorkerCreators = { orcaSessionIds: string[]; paneKeys: string[] }
@@ -54,6 +55,7 @@ export type BotActivityHost = {
   agentNamer?: () => (row: AgentStatusIpcPayload) => string | null
   /** The agents in workspaces handed to the bot on paired computers, as those computers report them. */
   pairedHandedAgents?: (bot: Bot) => Promise<readonly BotHandedAgentObservation[]>
+  teamIntroduction?: (bot: Bot) => Promise<string | undefined>
   /** The bot's Up next; undefined while Look around is off. */
   upNext?: (bot: Bot) => BotUpNext | undefined
 }
@@ -199,7 +201,10 @@ export async function readBotActivity(
         ]
       : []
   )
-  const handedAgents = await readBotHandedAgents(host, bot, rowByPaneKey)
+  const [handedAgents, introduction] = await Promise.all([
+    readBotHandedAgents(host, bot, rowByPaneKey),
+    host.teamIntroduction?.(bot)
+  ])
 
   const chatSessionIds = [
     ...sessions.map((session) => session.sessionId),
@@ -233,7 +238,12 @@ export async function readBotActivity(
     sessionStatus: (sessionId) => activityStatus(rowByPaneKey.get(chatPaneKey(sessionId)))
   })
   const upNext = host.upNext?.(bot)
-  return { ...activity, readAt, ...(upNext ? { upNext } : {}) }
+  return {
+    ...activity,
+    readAt,
+    ...(upNext ? { upNext } : {}),
+    ...(introduction ? { introduction } : {})
+  }
 }
 
 export function runtimeBotActivityHost(runtime: OrcaRuntimeService): BotActivityHost {
@@ -246,6 +256,7 @@ export function runtimeBotActivityHost(runtime: OrcaRuntimeService): BotActivity
     statusRows: () => runtime.getAgentStatusSnapshotFn?.() ?? [],
     orchestrationByPaneKey: () => runtime.agentOrchestrationByPaneKey(),
     pairedHandedAgents: (bot) => readPairedHandedAgents(runtime, bot),
+    teamIntroduction: (bot) => readTeamIntroduction(bot).catch(() => undefined),
     agentNamer: () => {
       const name = runtime.orchestrationSenderNames.agentRowNamer()
       return (row) =>

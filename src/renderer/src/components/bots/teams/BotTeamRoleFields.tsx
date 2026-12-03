@@ -20,6 +20,7 @@ import type { BotProjectGroupOption } from '../use-bot-project-group-options'
 import { BotTeamMemberPreferences, type BotTeamMemberTargets } from './BotTeamMemberPreferences'
 import { BotTeamMemberAssets } from './BotTeamMemberAssets'
 import { BotTeamConnectionFields } from './BotTeamConnectionFields'
+import { BotTeamPresentationFields } from './BotTeamPresentationFields'
 
 export function BotTeamRoleFields({
   member,
@@ -135,6 +136,11 @@ export function BotTeamRoleFields({
         targets={targets}
         onTargets={onTargets}
         onChange={(preferences) => onChange({ ...member, preferences })}
+      />
+      <BotTeamPresentationFields
+        presentation={member.presentation}
+        source={assetSource}
+        onChange={(presentation) => onChange({ ...member, presentation })}
       />
       <BotTeamMemberAssets
         agent={agent}
