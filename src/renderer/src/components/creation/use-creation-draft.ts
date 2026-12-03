@@ -7,7 +7,7 @@ import {
   type DraftAgent,
   type DraftGenerationRequest,
   type DraftGenerationFailure,
-  type DraftWorkspace
+  type DraftGenerationSelection
 } from '../../../../shared/text-generation/draft-generation'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
@@ -68,11 +68,9 @@ export function useCreationDraft<Input extends object, Draft>(
     revision.current++
   }, [])
   const generate = async (
-    agent: DraftAgent,
-    model: string | undefined,
+    selection: DraftGenerationSelection,
     input: Input | (() => Promise<Input>),
-    apply: (draft: Draft) => void,
-    workspace?: DraftWorkspace
+    apply: (draft: Draft) => void
   ) => {
     if (!api || !source.trim() || active.current) {
       return
@@ -92,12 +90,10 @@ export function useCreationDraft<Input extends object, Draft>(
             return
           }
           const result = await api.generate({
-            requestId,
-            agent,
-            model,
-            source,
-            workspace,
             ...prepared,
+            ...selection,
+            requestId,
+            source,
             history: draftConversationHistory(messages)
           })
           if (active.current !== requestId) {
