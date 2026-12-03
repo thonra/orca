@@ -84,7 +84,7 @@ export class RuntimeBrowserCapture {
     params: BrowserCommandTargetParams
   ): Promise<BrowserTabActionDocument | null> {
     const target = await this.targets.resolveBrowserCommandTarget(params, { passive: true })
-    if (!target.browserPageId || !target.worktreeId) {
+    if (!target.browserPageId) {
       return null
     }
     const { webContents } = this.targets.resolveBrowserPageWebContents(

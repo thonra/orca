@@ -11,6 +11,11 @@ import type { BrowserPage } from '../../../../../shared/browser/workspaces/brows
 import { closeWorkspaceBrowserTab } from '../workspace/workspace-browser-tab-close'
 import { sameBrowserTabTreeOwner, type BrowserTabTreePage } from './browser-tab-tree-model'
 import { workspacePinTarget } from './browser-tab-tree-projection'
+import {
+  findAmbiguousWorktreeIds,
+  getPaletteOwnershipWorktreeIds,
+  isUnifiedTabOwnedByWorktree
+} from '@/lib/workspace/ownership/unified-tab-host-ownership'
 
 export function readBrowserTabTreePage(
   state: AppState,
@@ -18,6 +23,18 @@ export function readBrowserTabTreePage(
 ): BrowserPage | undefined {
   const workspace = state.getKnownWorktreeById(node.worktreeId, node.executionHostId)
   if (!workspace || !sameBrowserTabTreeOwner(workspacePinTarget(workspace), node)) {
+    return undefined
+  }
+  const tab = state.unifiedTabsByWorktree[node.worktreeId]?.find(
+    (item) => item.contentType === 'browser' && item.entityId === node.workspaceId
+  )
+  if (
+    !isUnifiedTabOwnedByWorktree(
+      tab,
+      workspace,
+      findAmbiguousWorktreeIds(getPaletteOwnershipWorktreeIds(state))
+    )
+  ) {
     return undefined
   }
   return state.browserPagesByWorkspace[node.workspaceId]?.find(

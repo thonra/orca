@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,16 +28,21 @@ export function WorkspaceTabActionsButton({
 }): React.JSX.Element {
   const t = useTranslate()
   const actionSelected = useRef(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [tooltipOpen, setTooltipOpen] = useState(false)
   const label = t('browser.tabActions.title', 'Workspace tab actions')
   return (
     <DropdownMenu
+      open={menuOpen}
       onOpenChange={(open) => {
+        setMenuOpen(open)
         if (open) {
           actionSelected.current = false
+          setTooltipOpen(false)
         }
       }}
     >
-      <Tooltip>
+      <Tooltip open={!menuOpen && tooltipOpen} onOpenChange={setTooltipOpen}>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button

@@ -3,7 +3,7 @@ import type { AppState } from '@/store/types'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
-import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getBrowserPageRuntimeEnvironmentId } from '../../../../../shared/browser/browser-page-runtime-owner'
 import {
   browserTabActionDocumentSchema,
@@ -89,12 +89,15 @@ export async function readBrowserTabTreeActionSnapshot(
     return null
   }
   const handle = state.remoteBrowserPageHandlesByPageId[page.id]
+  const owner = runtimeEnvironmentIdForWorkspaceOwner(state, {
+    workspaceId: candidate.worktreeId,
+    hostId: candidate.executionHostId
+  })
+  if (owner.kind === 'ambiguous') {
+    return null
+  }
   const environmentId =
-    handle?.environmentId ||
-    getBrowserPageRuntimeEnvironmentId(
-      page,
-      runtimeEnvironmentIdOrLocalUnlessTwin(state, page.worktreeId)
-    )
+    handle?.environmentId || getBrowserPageRuntimeEnvironmentId(page, owner.environmentId)
   let document: BrowserTabActionDocument | null = null
   try {
     const localPage = page.remoteBrowserPageClientHosted === true
