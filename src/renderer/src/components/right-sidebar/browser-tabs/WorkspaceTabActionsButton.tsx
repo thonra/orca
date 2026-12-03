@@ -33,6 +33,7 @@ export function WorkspaceTabActionsButton({
   const label = t('browser.tabActions.title', 'Workspace tab actions')
   return (
     <DropdownMenu
+      modal={false}
       open={menuOpen}
       onOpenChange={(open) => {
         setMenuOpen(open)
