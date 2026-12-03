@@ -1,4 +1,6 @@
+import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { readBrowserGuestMetadata } from '../../browser/guest-lifecycle/navigation/browser-guest-metadata'
+import { readBrowserGuestOrganizationEvidence } from '../../browser/guest-lifecycle/navigation/browser-guest-organization'
 import { ipcMain, webContents } from 'electron'
 import {
   browserCertificateTrustController,
@@ -31,10 +33,7 @@ import { announceRegisteredBrowserExtensionTab } from '../../browser/extensions/
 import { isBrowserClientPageGuest } from '../../browser/client-pages/lifecycle/browser-client-page-memory-registry'
 import { registerLazyBrowserExtensionIpcHandlers } from './lazy-browser-extension-ipc'
 import { registerBrowserPromptHandlers } from './browser-prompt-ipc'
-import {
-  registerBrowserPasswordsHandlers,
-  type BrowserPasswordsSettingsSource
-} from './browser-passwords-ipc'
+import { registerBrowserPasswordsHandlers } from './browser-passwords-ipc'
 
 let agentBrowserBridgeRef: AgentBrowserBridge | null = null
 
@@ -51,12 +50,16 @@ export function setAgentBrowserBridgeRef(bridge: AgentBrowserBridge | null): voi
 }
 
 export function registerBrowserHandlers(
-  store: BrowserPasswordsSettingsSource & BrowserMemorySaverSettingsSource
+  store: { getSettings: () => GlobalSettings } & Pick<
+    BrowserMemorySaverSettingsSource,
+    'onSettingsChanged'
+  >
 ): void {
   resetLazyGrabModeState()
   ipcMain.removeHandler('browser:registerGuest')
   ipcMain.removeHandler('browser:isGuestRegistered')
   ipcMain.removeHandler('browser:getGuestMetadata')
+  ipcMain.removeHandler('browser:getGuestOrganizationEvidence')
   ipcMain.removeHandler('browser:repairGuestRegistration')
   ipcMain.removeHandler('browser:unregisterGuest')
   ipcMain.removeHandler('browser:activeTabChanged')
@@ -133,6 +136,34 @@ export function registerBrowserHandlers(
         return undefined
       }
       return readBrowserGuestMetadata(guest)
+    }
+  )
+
+  ipcMain.handle(
+    'browser:getGuestOrganizationEvidence',
+    (event, args: { browserPageId: string; worktreeId: string; webContentsId: number }) => {
+      if (
+        !isTrustedBrowserRenderer(event.sender) ||
+        store.getSettings().agentBrowserUseEnabled !== true ||
+        typeof args?.webContentsId !== 'number' ||
+        typeof args.browserPageId !== 'string' ||
+        typeof args.worktreeId !== 'string'
+      ) {
+        return undefined
+      }
+      const guest = webContents.fromId(args.webContentsId)
+      const context = browserManager.getManagedBrowserGuestContext(args.webContentsId)
+      if (
+        !guest ||
+        guest.isDestroyed() ||
+        guest.hostWebContents?.id !== event.sender.id ||
+        context?.owner !== 'desktop-webview' ||
+        context.browserPageId !== args.browserPageId ||
+        context.worktreeId !== args.worktreeId
+      ) {
+        return undefined
+      }
+      return readBrowserGuestOrganizationEvidence(guest)
     }
   )
 

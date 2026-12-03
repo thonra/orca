@@ -1,3 +1,4 @@
+import type { BrowserGuestOrganizationEvidence } from '../../../shared/browser/guest-lifecycle/browser-guest-organization'
 import type { CopyBrowserServerDownload } from '../../../shared/browser/downloads/browser-server-download-copy'
 import type { BrowserGuestMetadata } from '../../../shared/browser/guest-lifecycle/browser-guest-metadata'
 import type { BrowserSessionCookieApi } from './browser-session-cookie-api'
@@ -80,6 +81,11 @@ export type BrowserApi = {
       request: BrowserClientPageRendererRequest
     ) => BrowserClientPageRendererOutcome | Promise<BrowserClientPageRendererOutcome>
   ) => () => void
+  getGuestOrganizationEvidence?: (args: {
+    browserPageId: string
+    worktreeId: string
+    webContentsId: number
+  }) => Promise<BrowserGuestOrganizationEvidence | undefined>
   getGuestMetadata: (args: {
     browserPageId: string
     webContentsId: number

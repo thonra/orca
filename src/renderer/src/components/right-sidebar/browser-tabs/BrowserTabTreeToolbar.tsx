@@ -17,6 +17,7 @@ import {
 import { NewBrowserTabTreeGroupButton } from './browser-tab-tree-group-controls'
 import { WorkspaceTabActionsButton } from './WorkspaceTabActionsButton'
 import { RenameWorkspaceTabsDialog } from './RenameWorkspaceTabsDialog'
+import { BrowserTabOrganizationDialog } from './organization/BrowserTabOrganizationDialog'
 
 export function BrowserTabTreeToolbar({
   nodes
@@ -43,7 +44,7 @@ function WorkspaceTabTreeToolbar({
   nodes: readonly BrowserTabTreeNode[]
 }): React.JSX.Element {
   const t = useTranslate()
-  const [renaming, setRenaming] = useState(false)
+  const [dialog, setDialog] = useState<'rename' | 'organize' | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <>
@@ -56,17 +57,31 @@ function WorkspaceTabTreeToolbar({
           actions={[
             {
               label: t('browser.tabActions.rename', 'Rename tabs'),
-              select: () => setRenaming(true)
+              select: () => setDialog('rename')
+            },
+            {
+              label: t('browser.organize.title', 'Organize web tabs'),
+              select: () => setDialog('organize')
             }
           ]}
         />
       </div>
-      {owner && renaming ? (
+      {owner && dialog === 'rename' ? (
         <WorkspaceTabRename
           owner={owner}
           nodes={nodes}
-          onClose={() => setRenaming(false)}
+          onClose={() => setDialog(null)}
           triggerRef={triggerRef}
+        />
+      ) : null}
+      {owner && dialog === 'organize' ? (
+        <BrowserTabOrganizationDialog
+          owner={owner}
+          showTreeScope={discoverBrowserTabTreeActionPages(nodes, owner, 'tree').some(
+            (page) => !sameBrowserTabTreeOwner(page, owner)
+          )}
+          onClose={() => setDialog(null)}
+          returnFocus={() => triggerRef.current?.focus()}
         />
       ) : null}
     </>
