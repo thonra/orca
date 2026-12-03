@@ -1,5 +1,5 @@
 name: Lambda Release
-run-name: Lambda release ${{ inputs.version }} (${{ inputs.create_draft && format('draft, {0}', inputs.macos_signing) || 'validate' }})
+run-name: Lambda release ${{ inputs.version }} (${{ inputs.prepare_local_macos && format('local macOS, {0}', inputs.macos_signing) || inputs.create_draft && format('draft, {0}', inputs.macos_signing) || 'validate' }})
 
 on:
   workflow_dispatch:
@@ -12,8 +12,12 @@ on:
         description: Build the Apple Silicon installer and upload the verified release assets to a draft
         type: boolean
         default: false
+      prepare_local_macos:
+        description: Prepare the source archive and template for the private macOS runner
+        type: boolean
+        default: false
       macos_signing:
-        description: macOS draft signing (Developer ID requires Apple credentials in fork-release)
+        description: macOS signing (Developer ID requires Apple credentials in fork-release)
         type: choice
         options:
           - ad-hoc
@@ -43,6 +47,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           CREATE_DRAFT: ${{ inputs.create_draft }}
+          PREPARE_LOCAL_MACOS: ${{ inputs.prepare_local_macos }}
           MACOS_SIGNING: ${{ inputs.macos_signing }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -51,11 +56,15 @@ jobs:
             echo '::error::Use a Lambda version in the form X.Y.Z, for example 0.1.0.'
             exit 1
           fi
+          if [[ "$CREATE_DRAFT" == true && "$PREPARE_LOCAL_MACOS" == true ]]; then
+            echo '::error::Choose either the hosted release draft or preparation for the private Mac runner.'
+            exit 1
+          fi
           case "$MACOS_SIGNING" in
             ad-hoc) ;;
             developer-id)
-              if [[ "$CREATE_DRAFT" != true ]]; then
-                echo '::error::Developer ID signing requires create_draft=true.'
+              if [[ "$CREATE_DRAFT" != true && "$PREPARE_LOCAL_MACOS" != true ]]; then
+                echo '::error::Developer ID signing requires create_draft=true or prepare_local_macos=true.'
                 exit 1
               fi
               ;;
@@ -106,7 +115,8 @@ jobs:
   signing_preflight:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
-      github.ref == 'refs/heads/main' && inputs.create_draft && inputs.macos_signing == 'developer-id'
+      github.ref == 'refs/heads/main' && (inputs.create_draft || inputs.prepare_local_macos) &&
+      inputs.macos_signing == 'developer-id'
     needs: archive
     name: Check Developer ID configuration
     runs-on: ubuntu-24.04
@@ -130,7 +140,7 @@ jobs:
 
   orcad_template:
     if: >-
-      !cancelled() && inputs.create_draft && needs.archive.result == 'success' &&
+      !cancelled() && (inputs.create_draft || inputs.prepare_local_macos) && needs.archive.result == 'success' &&
       (inputs.macos_signing == 'ad-hoc' || needs.signing_preflight.result == 'success')
     needs: [archive, signing_preflight]
     permissions:
@@ -143,7 +153,7 @@ jobs:
   macos_arm64:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
-      github.ref == 'refs/heads/main' && inputs.create_draft
+      github.ref == 'refs/heads/main' && inputs.create_draft && !inputs.prepare_local_macos
     needs: [archive, orcad_template]
     name: Build and verify Apple Silicon installer
     runs-on: macos-15
@@ -301,7 +311,7 @@ jobs:
   draft:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'thonra/orca' &&
-      github.ref == 'refs/heads/main' && inputs.create_draft &&
+      github.ref == 'refs/heads/main' && inputs.create_draft && !inputs.prepare_local_macos &&
       needs.macos_arm64.outputs.verified_signing == inputs.macos_signing
     needs: [archive, macos_arm64]
     name: Prepare GitHub Release draft
