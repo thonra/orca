@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  browserTabDuplicateReason,
   planBrowserTabOrganization,
   type BrowserTabOrganizationCandidate
 } from './browser-tab-organization-plan'
@@ -66,4 +67,34 @@ describe('browser tab organization close admission', () => {
       ['verified-expired', undefined, 'expired-interstitial']
     ])
   })
+})
+
+describe('browser tab organization content safety', () => {
+  const prefix = Array.from(
+    { length: 36 },
+    (_, index) => `Record ${index} describes one stable event.`
+  ).join(' ')
+  const approved = `${prefix} Release approved.`
+  const blocked = `${prefix} Release blocked.`
+
+  it.each([
+    ['/document', approved, true, blocked, true],
+    ['/mirror', approved, true, blocked, true],
+    ['/document', approved, false, approved, false],
+    ['/document', approved, true, approved, false],
+    ['/document', 'Payment is $100.', true, 'Payment is €100.', true]
+  ] as const)(
+    'keeps pages with different or incomplete readable text at %s',
+    (path, keepText, keepComplete, incomingText, incomingComplete) => {
+      const keep = candidate('keep', '/document', { text: keepText, textComplete: keepComplete })
+      const incoming = candidate('incoming', path, {
+        text: incomingText,
+        textComplete: incomingComplete
+      })
+      expect({
+        confirmation: browserTabDuplicateReason(incoming, keep),
+        preview: planBrowserTabOrganization([keep, incoming], new Set(['duplicates'])).closes
+      }).toEqual({ confirmation: null, preview: [] })
+    }
+  )
 })

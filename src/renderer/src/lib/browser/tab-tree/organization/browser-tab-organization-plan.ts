@@ -35,22 +35,10 @@ type ComparablePage = {
   candidate: BrowserTabOrganizationCandidate
   url: URL | undefined
   profile: string
-  body: string
-  numericContent: string
-  shingles: Set<string>
+  substantialText: boolean
 }
 
 const MIN_READABLE_WORDS = 24
-const SHINGLE_WORDS = 5
-
-function words(text: string): string[] {
-  return (
-    text
-      .normalize('NFKC')
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu) ?? []
-  )
-}
 
 function comparable(candidate: BrowserTabOrganizationCandidate): ComparablePage {
   let url: URL | undefined
@@ -66,13 +54,6 @@ function comparable(candidate: BrowserTabOrganizationCandidate): ComparablePage 
   } catch {
     // Non-web pages never participate in duplicate detection.
   }
-  const bodyWords = words(candidate.text ?? '')
-  const shingles = new Set<string>()
-  if (candidate.textComplete && bodyWords.length >= MIN_READABLE_WORDS) {
-    for (let i = 0; i <= bodyWords.length - SHINGLE_WORDS; i += 1) {
-      shingles.add(bodyWords.slice(i, i + SHINGLE_WORDS).join(' '))
-    }
-  }
   const { page } = candidate
   return {
     candidate,
@@ -84,30 +65,10 @@ function comparable(candidate: BrowserTabOrganizationCandidate): ComparablePage 
       page.sessionProfileId ?? null,
       page.sessionPartition ?? null
     ]),
-    body: bodyWords.join(' '),
-    numericContent: (candidate.text?.normalize('NFKC').match(/\d+(?:[.,:/-]\d+)*/gu) ?? []).join(
-      ' '
-    ),
-    shingles
+    substantialText:
+      (candidate.text?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >=
+      MIN_READABLE_WORDS
   }
-}
-
-function sameBody(a: ComparablePage, b: ComparablePage): boolean {
-  if (a.shingles.size === 0 || b.shingles.size === 0 || a.numericContent !== b.numericContent) {
-    return false
-  }
-  if (a.body === b.body) {
-    return true
-  }
-  const maxSize = Math.max(a.shingles.size, b.shingles.size)
-  if (Math.min(a.shingles.size, b.shingles.size) < maxSize * 0.94) {
-    return false
-  }
-  let shared = 0
-  for (const shingle of a.shingles) {
-    shared += Number(b.shingles.has(shingle))
-  }
-  return shared >= maxSize * 0.94
 }
 
 export function browserTabDuplicateReason(
@@ -121,13 +82,18 @@ function duplicateReason(a: ComparablePage, b: ComparablePage): 'same-url' | 'sa
   if (!a.url || !b.url || a.profile !== b.profile || a.url.origin !== b.url.origin) {
     return null
   }
+  // A URL or matching excerpt cannot identify a complete document.
+  const text = a.candidate.text
+  if (
+    !a.candidate.textComplete ||
+    !b.candidate.textComplete ||
+    !text?.trim() ||
+    text !== b.candidate.text
+  ) {
+    return null
+  }
   if (a.url.href === b.url.href) {
-    // A shared URL can still render different documents, including different signed-in views.
-    return a.body &&
-      b.body &&
-      ((a.body === b.body && a.numericContent === b.numericContent) || sameBody(a, b))
-      ? 'same-url'
-      : null
+    return 'same-url'
   }
   if (
     a.url.search ||
@@ -138,7 +104,7 @@ function duplicateReason(a: ComparablePage, b: ComparablePage): 'same-url' | 'sa
   ) {
     return null
   }
-  return sameBody(a, b) ? 'same-content' : null
+  return a.substantialText ? 'same-content' : null
 }
 
 const TOPIC_STOP_WORDS = new Set(
