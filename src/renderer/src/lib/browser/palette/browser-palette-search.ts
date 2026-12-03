@@ -122,7 +122,7 @@ export function buildSearchableBrowserPageDocument(args: {
 }): PaletteDocument {
   return buildPaletteTabDocument({
     id: args.page.id,
-    title: args.page.title || formatBrowserPaletteUrl(args.page.url),
+    title: args.page.customTitle || args.page.title || formatBrowserPaletteUrl(args.page.url),
     secondaryTexts: browserPaletteSecondaryTexts(args.page),
     worktreeName: resolveWorktreeDisplayName(args.worktree),
     branch: resolveWorktreeBranchLabel(args.worktree),
@@ -179,7 +179,7 @@ function baseResult(
     pageId: entry.page.id,
     workspaceId: entry.workspace.id,
     worktreeId: entry.worktree.id,
-    title: entry.page.title || formattedUrl,
+    title: entry.page.customTitle || entry.page.title || formattedUrl,
     faviconUrl: entry.page.faviconUrl,
     url: entry.page.url,
     secondaryText: formattedUrl,

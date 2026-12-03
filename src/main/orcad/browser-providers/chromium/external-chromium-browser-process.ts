@@ -25,6 +25,7 @@ import { runExternalChromiumPageInput, type PageInputSession } from './external-
 import { agentBrowserSnapshotArgs } from '../../../browser/agent-browser/protocol/agent-browser-snapshot-arguments'
 import { Snapshot } from '../../../../shared/rpc-contract/browser/browser-observation-params'
 import { ExpectedPageUrlGuard } from '../../../browser/cdp/input/browser-expected-page-url'
+import { readCdpBrowserTabActionDocument } from '../../../browser/cdp/commands/browser-tab-action-document-cdp'
 
 const AgentBrowserCurrentUrl = lazyZodSchema(() => z.object({ url: z.string() }))
 
@@ -200,6 +201,25 @@ export class ExternalChromiumBrowserProcess {
   ): Promise<unknown> {
     if (method === 'browserSnapshot') {
       return this.snapshot(page, params)
+    }
+    if (method === 'browserTabActionSnapshot') {
+      return withExternalChromiumPageCdp(
+        session,
+        this.session,
+        page.agentPageId,
+        async (send, tab) => {
+          const { targetInfo } = z
+            .object({
+              targetInfo: z.object({ browserContextId: z.string().optional() })
+            })
+            .parse(await send('Target.getTargetInfo', { targetId: tab.targetId }))
+          return readCdpBrowserTabActionDocument(
+            send,
+            page.publicPageId,
+            targetInfo.browserContextId ?? null
+          )
+        }
+      )
     }
     if (method === 'browserScreenshot') {
       return this.session.screenshot(params, false)

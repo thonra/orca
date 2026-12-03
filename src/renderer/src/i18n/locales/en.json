@@ -736,6 +736,34 @@
       "hoverReadFailed": "Could not read the hovered element",
       "noHover": "No element hovered",
       "copyFailed": "Couldn't copy"
+    },
+    "tabActions": {
+      "webScope": "Web scope",
+      "currentWorkspace": "Current workspace",
+      "displayedTree": "Displayed browser tree",
+      "rename": "Rename tabs",
+      "agent": "Agent",
+      "terminal": "Terminal",
+      "web": "Web",
+      "changed": "Tab changed or closed",
+      "noContext": "Too little context",
+      "noSuggestion": "No clear name",
+      "sameName": "Already has this name",
+      "modelFailed": "Naming model unavailable or failed",
+      "renameSubmitted": "Submitted names for {{count}} tabs",
+      "skippedChanged": "Skipped {{count}} tabs that changed or closed",
+      "tabTypes": "Tab types",
+      "noSelectedTabs": "No tabs match the selected types and scope.",
+      "couldNotSuggest": "Could not suggest tab names.",
+      "generating": "Suggesting names · {{done}} of {{total}} tabs",
+      "applying": "Applying names…",
+      "review": "Review the suggested names before applying them.",
+      "noNamesSelected": "No suggested names selected.",
+      "includeName": "Rename {{title}} to {{name}}",
+      "cancel": "Cancel",
+      "applyNames": "Apply names",
+      "suggestNames": "Suggest names",
+      "title": "Workspace tab actions"
     }
   },
   "editor": {
@@ -1374,7 +1402,12 @@
       "workspaceAutoLaunchDescription": "Starts the saved default agent if it is available on this host. Off by default. You can always pick an agent for a single workspace.",
       "defaultAgentAuto": "Auto",
       "newAgentsTitle": "New agents",
-      "defaultSurfaceServerDescription": "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice."
+      "defaultSurfaceServerDescription": "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice.",
+      "tabNamingModel": "Tab naming model",
+      "tabNamingDescription": "Suggests names for Agent, Terminal, and Web tabs in Workspace tab actions.",
+      "tabNamingUnavailable": "No naming model available",
+      "tabNamingEffort": "Effort",
+      "tabNamingDefaultEffort": "Model default"
     },
     "followSymlinkedDirectoriesKeywords": {
       "symlink": "symlink",

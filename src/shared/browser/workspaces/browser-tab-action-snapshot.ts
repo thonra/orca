@@ -1,0 +1,24 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+
+export const BROWSER_TAB_ACTION_TEXT_LIMIT = 2_400
+export const browserTabActionSnapshotParams = lazyZodSchema(() =>
+  z.object({
+    worktree: z.string().min(1).optional(),
+    page: z.string().min(1)
+  })
+)
+
+export const browserTabActionDocumentSchema = lazyZodSchema(() =>
+  z.object({
+    committedUrl: z.string(),
+    documentRevision: z.string(),
+    text: z.string().max(BROWSER_TAB_ACTION_TEXT_LIMIT).nullable(),
+    // Omitted controls, opaque regions, and secret redactions make completeness unknown.
+    textCompleteness: z.enum(['complete', 'truncated', 'unknown']),
+    inputState: z.enum(['clear', 'present', 'unknown']),
+    partitionId: z.string().nullable()
+  })
+)
+
+export type BrowserTabActionDocument = z.infer<typeof browserTabActionDocumentSchema>

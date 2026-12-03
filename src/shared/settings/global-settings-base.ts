@@ -1,4 +1,5 @@
 import type { SmartDraftGlobalSettings } from '../text-generation/draft-generation'
+import type { TabNamingPreferences } from '../text-generation/tab-naming-settings'
 import type { WorkspaceChatHistorySettings } from './workspace-chat-history-settings'
 import type { AntigravityChatAuthSettings } from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { EmulatorOpeningSettings } from '../emulator/emulator-opening-preferences'
@@ -51,7 +52,9 @@ type DesktopWindowSettings = {
 }
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
-export type GlobalSettingsBase = AntigravityChatAuthSettings &
+export type GlobalSettingsBase = {
+  tabNaming?: TabNamingPreferences
+} & AntigravityChatAuthSettings &
   UpdateGlobalSettings &
   WorkspaceChatHistorySettings &
   EmulatorOpeningSettings &
