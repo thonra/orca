@@ -117,3 +117,15 @@ export function requiresReplyOnlyTeamRole(
     )
   )
 }
+
+export function requiresAskTeamRole(
+  preset: BotTeamPresetId | undefined,
+  memberId: string
+): boolean {
+  return (
+    preset !== undefined &&
+    BOT_TEAM_PRESETS[preset].roles.some(
+      ({ id, tools, toolsLocked }) => id === memberId && tools === 'ask' && toolsLocked
+    )
+  )
+}

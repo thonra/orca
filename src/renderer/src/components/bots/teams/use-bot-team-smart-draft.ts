@@ -1,47 +1,29 @@
-import { useEffect, useRef } from 'react'
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import type { BotSmartDraftResult } from '../../../../../shared/bots/bot-smart-draft'
-import { useSmartDraftAgent } from '../../creation/use-smart-draft-agent'
+import { useMemo } from 'react'
+import { useCreationDraft } from '@/components/creation/use-creation-draft'
+import type {
+  BotSmartDraftApi,
+  BotSmartDraftRequest
+} from '../../../../../shared/bots/bot-smart-draft'
+import type { BotSmartTeamDraft } from '../../../../../shared/bots/bot-smart-team-draft'
 
-export function useBotTeamSmartDraft(): {
-  available: boolean
-  suggest: (source: string) => Promise<BotSmartDraftResult | null>
-} {
-  const active = useRef<string | null>(null)
-  const { agent, ensureAgents } = useSmartDraftAgent()
-  useEffect(() => {
-    void ensureAgents()
-    return () => {
-      if (active.current) {
-        void window.api.botDraft?.cancel(active.current).catch(() => {})
-      }
-      active.current = null
+function teamDraftTransport(api: BotSmartDraftApi | undefined) {
+  return (
+    api && {
+      generate: async (request: BotSmartDraftRequest) => {
+        const result = await api.generate(request)
+        return result.status === 'ready' ? { ...result, draft: result.team ?? null } : result
+      },
+      cancel: api.cancel
     }
-  }, [ensureAgents])
+  )
+}
 
-  return {
-    available: Boolean(agent && window.api.botDraft),
-    suggest: async (source) => {
-      if (!agent || !window.api.botDraft || active.current) {
-        return null
-      }
-      const requestId = createNonSecureContextUuid()
-      active.current = requestId
-      const result = await window.api.botDraft
-        .generate({
-          requestId,
-          agent,
-          mode: 'team',
-          source,
-          history: [],
-          currentDraft: { name: '', purpose: '' }
-        })
-        .catch(() => null)
-      if (active.current !== requestId) {
-        return null
-      }
-      active.current = null
-      return result
-    }
-  }
+export function useBotTeamSmartDraft() {
+  const api = window.api.botDraft
+  const transport = useMemo(() => teamDraftTransport(api), [api])
+  return useCreationDraft<
+    Required<Pick<BotSmartDraftRequest, 'mode'>> &
+      Pick<BotSmartDraftRequest, 'currentDraft' | 'currentTeam'>,
+    BotSmartTeamDraft
+  >(transport)
 }

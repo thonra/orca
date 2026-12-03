@@ -217,7 +217,7 @@ export function deployBotTeam(
         throw new InvalidArgumentError('The saved deployment needs a new review on this computer.')
       }
       assertBotTeamTarget(runtime, plan.target)
-      linkedSkills = await validateBotTeamDraft(runtime, plan.submission.draft)
+      linkedSkills = await validateBotTeamDraft(runtime, plan.submission.draft, { accepted: true })
       assertReviewedSkillLinks(linkedSkills, plan.skillRevisions)
     }
 

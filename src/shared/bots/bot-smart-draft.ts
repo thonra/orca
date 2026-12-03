@@ -11,7 +11,7 @@ import {
   type DraftGenerationFailure
 } from '../text-generation/draft-generation'
 import { BotProposalSeedSchema, BOT_PURPOSE_MAX_LENGTH } from './bot-proposal'
-import { BotTeamPresetChoice } from './bot-team-deployment'
+import { botSmartCurrentTeamSchema, type BotSmartTeamDraft } from './bot-smart-team-draft'
 
 export const BOT_SOUL_DRAFT_LIMIT = 6000
 export const BOT_WATCHES_LIMIT = 300
@@ -30,6 +30,7 @@ export const botSmartProposalSchema = lazyZodSchema(() =>
 export const botSmartDraftRequestSchema = lazyZodSchema(() =>
   draftGenerationRequestSchema.extend({
     mode: z.literal('team').optional(),
+    currentTeam: botSmartCurrentTeamSchema.optional(),
     currentDraft: z
       .object({
         name: z.string().max(BOT_NAME_MAX_LENGTH),
@@ -54,27 +55,6 @@ export const botSmartDraftRequestSchema = lazyZodSchema(() =>
   })
 )
 
-export const botSmartTeamSchema = lazyZodSchema(() =>
-  z.strictObject({
-    preset: BotTeamPresetChoice,
-    name: BotNameSchema,
-    reason: z.string().trim().min(1).max(600),
-    members: z
-      .array(
-        z.strictObject({
-          id: z.string().max(32),
-          name: BotNameSchema,
-          purpose: z.string().trim().min(1).max(BOT_PURPOSE_MAX_LENGTH),
-          soul: z.string().trim().min(1).max(BOT_SOUL_DRAFT_LIMIT)
-        })
-      )
-      .min(1)
-      .max(3)
-  })
-)
-
-export type BotSmartTeam = z.infer<typeof botSmartTeamSchema>
-
 export const botSmartRefinementSchema = lazyZodSchema(() =>
   z.strictObject({
     reply: z.string().trim().min(1).max(1000),
@@ -85,7 +65,7 @@ export const botSmartRefinementSchema = lazyZodSchema(() =>
 export type BotSmartProposal = z.infer<typeof botSmartProposalSchema>
 export type BotSmartDraftRequest = z.infer<typeof botSmartDraftRequestSchema>
 export type BotSmartDraftResult =
-  | ({ status: 'ready'; team?: BotSmartTeam } & z.infer<typeof botSmartRefinementSchema>)
+  | ({ status: 'ready'; team?: BotSmartTeamDraft } & z.infer<typeof botSmartRefinementSchema>)
   | DraftGenerationFailure
 
 export type BotSmartDraftApi = {

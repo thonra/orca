@@ -191,7 +191,10 @@ export async function prepareTeamRecovery(
         .reduce(applyPlacement, member)
     })
   }
-  const skills = await validateBotTeamDraft(runtime, draft, { groupSaved: progress.groupSaved })
+  const skills = await validateBotTeamDraft(runtime, draft, {
+    groupSaved: progress.groupSaved,
+    accepted: true
+  })
   const skillRevisions = teamSkillRevisions(skills)
   assertBotTeamTarget(runtime, target)
   assertMemberProjectTargets(runtime, draft)

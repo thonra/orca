@@ -22,7 +22,7 @@ export function BotTeamDialogActions({
   onDeploy,
   onReview
 }: {
-  busy: 'smart' | 'save' | 'review' | 'deploy' | null
+  busy: 'save' | 'review' | 'deploy' | null
   reviewing: boolean
   showBack: boolean
   saveCopy: boolean
@@ -43,12 +43,7 @@ export function BotTeamDialogActions({
   const t = useTranslate()
   return (
     <DialogFooter>
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={busy !== null && busy !== 'smart'}
-        onClick={onCancel}
-      >
+      <Button type="button" variant="ghost" disabled={busy !== null} onClick={onCancel}>
         {t('bots.teams.cancel', 'Cancel')}
       </Button>
       {showBack ? (

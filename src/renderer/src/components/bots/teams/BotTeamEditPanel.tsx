@@ -6,6 +6,10 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { BOT_GROUP_MAX_MEMBERS } from '../../../../../shared/bots/bot-group-record-schema'
+import {
+  requiresAskTeamRole,
+  type BotTeamPresetId
+} from '../../../../../shared/bots/bot-team-presets'
 import type {
   BotTeamPresetConfig,
   BotTeamPresetMember
@@ -19,7 +23,8 @@ import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
 export function BotTeamEditPanel({
   config,
   single,
-  reason,
+  flexible,
+  preset,
   menu,
   destinations,
   memberTargets,
@@ -30,7 +35,8 @@ export function BotTeamEditPanel({
 }: {
   config: BotTeamPresetConfig
   single?: boolean
-  reason?: string
+  flexible?: boolean
+  preset?: BotTeamPresetId
   menu: BotAgentMenu
   destinations?: readonly BotProjectGroupOption[]
   memberTargets: Readonly<Record<string, BotTeamMemberTargets>>
@@ -48,7 +54,6 @@ export function BotTeamEditPanel({
   }
   return (
     <div className="grid gap-4">
-      {reason ? <p className="text-sm text-muted-foreground">{reason}</p> : null}
       {!single ? (
         <div className="grid gap-1">
           <Label htmlFor="bot-team-name">{t('bots.teams.presetName', 'Team name')}</Label>
@@ -79,13 +84,14 @@ export function BotTeamEditPanel({
               targets={memberTargets[member.id]}
               assetSource={snapshotSources?.[member.id]?.assets}
               mcpChoices={snapshotSources?.[member.id]?.mcpChoices}
+              askLocked={requiresAskTeamRole(preset, member.id)}
               onMcpReviewed={() => onMcpReviewed(member.id)}
               onTargets={(targets) => onMemberTargets(member.id, targets)}
               onChange={(next) =>
                 updateMembers(config.members.map((row) => (row.id === next.id ? next : row)))
               }
             />
-            {!single ? (
+            {!single || flexible ? (
               <div className="flex flex-wrap gap-1 px-3 pb-3">
                 <Button
                   variant="ghost"
@@ -120,7 +126,7 @@ export function BotTeamEditPanel({
           </details>
         ))}
       </div>
-      {!single ? (
+      {!single || flexible ? (
         <Button
           className="justify-self-start"
           variant="outline"

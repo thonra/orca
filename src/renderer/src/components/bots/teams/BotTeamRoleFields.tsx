@@ -29,6 +29,7 @@ export function BotTeamRoleFields({
   targets,
   assetSource,
   mcpChoices,
+  askLocked,
   onMcpReviewed,
   onTargets,
   onChange
@@ -39,6 +40,7 @@ export function BotTeamRoleFields({
   targets?: BotTeamMemberTargets
   assetSource?: BotTeamAssetSource
   mcpChoices?: readonly string[]
+  askLocked?: boolean
   onMcpReviewed: () => void
   onTargets: (targets: BotTeamMemberTargets) => void
   onChange: (member: BotTeamPresetMember) => void
@@ -93,18 +95,19 @@ export function BotTeamRoleFields({
             choices={
               replyOnly ? menu.choices.filter((choice) => choice === 'claude') : menu.choices
             }
-            withPermission={!replyOnly}
+            withPermission={!replyOnly && !askLocked}
             value={{ agent, launch: member.launch, permissionMode: member.permissionMode }}
             onChange={(setup, permissionPicked) =>
               onChange({
                 ...member,
                 ...setup,
                 launch: setup.launch,
-                permissionMode: replyOnly
-                  ? 'ask'
-                  : permissionPicked
-                    ? setup.permissionMode
-                    : member.permissionMode
+                permissionMode:
+                  replyOnly || askLocked
+                    ? 'ask'
+                    : permissionPicked
+                      ? setup.permissionMode
+                      : member.permissionMode
               })
             }
           />
@@ -116,6 +119,11 @@ export function BotTeamRoleFields({
         {replyOnly ? (
           <p className="text-xs text-muted-foreground">
             {t('bots.teams.replyOnly', 'Reply only · no tools')}
+          </p>
+        ) : null}
+        {askLocked && !replyOnly ? (
+          <p className="text-xs text-muted-foreground">
+            {t('bots.teams.askLocked', 'Ask · required by this preset')}
           </p>
         ) : null}
         {unavailableMode ? (
