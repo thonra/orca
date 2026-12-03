@@ -26,6 +26,7 @@ import type { ClosedOrganizationPage } from './browser-tab-organization-recovery
 
 export type BrowserTabOrganizationPreview = BrowserTabOrganizationPlan & {
   selection: BrowserTabOrganizationScope
+  unloaded: number
   unavailable: number
   protectedPages: number
   observed: ReadonlyMap<string, BrowserTabOrganizationObservation>
@@ -42,14 +43,19 @@ export async function previewBrowserTabOrganization(
   }
   const pages = discoverBrowserTabTreeActionPages(tree, selection.owner, selection.scope)
   const candidates: BrowserTabOrganizationObservation[] = []
+  let unloaded = 0
   // Sampling in small batches avoids attaching a debugger to every browser guest at once.
   for (let i = 0; i < pages.length && !signal.aborted; i += 4) {
     const batch = await Promise.all(
       pages.slice(i, i + 4).map((page) => observePage(selection, page, signal))
     )
-    candidates.push(
-      ...batch.filter((entry): entry is BrowserTabOrganizationObservation => entry !== null)
-    )
+    for (const entry of batch) {
+      if (entry === 'unloaded') {
+        unloaded += 1
+      } else if (entry) {
+        candidates.push(entry)
+      }
+    }
   }
   if (signal.aborted || !currentTree(selection)) {
     return null
@@ -58,7 +64,8 @@ export async function previewBrowserTabOrganization(
   return {
     ...plan,
     selection,
-    unavailable: pages.length - candidates.length,
+    unloaded,
+    unavailable: pages.length - candidates.length - unloaded,
     protectedPages: candidates.filter((candidate) => !candidate.canClose && !candidate.canGroup)
       .length,
     observed: new Map(
@@ -120,7 +127,7 @@ export async function applyBrowserTabOrganization(
   ): Promise<BrowserTabOrganizationObservation | null> {
     const before = plan.observed.get(browserTabTreeActionPageKey(candidate.page))
     const after = await observePage(plan.selection, candidate.page, signal).catch(() => null)
-    return before && after && sameObservation(before, after) ? after : null
+    return before && after && after !== 'unloaded' && sameObservation(before, after) ? after : null
   }
   for (const action of plan.closes) {
     if (signal.aborted) {

@@ -22,3 +22,9 @@ export const browserTabActionDocumentSchema = lazyZodSchema(() =>
 )
 
 export type BrowserTabActionDocument = z.infer<typeof browserTabActionDocumentSchema>
+
+export const browserTabActionSnapshotResultSchema = lazyZodSchema(() =>
+  z.union([browserTabActionDocumentSchema, z.object({ status: z.literal('unloaded') })]).nullable()
+)
+
+export type BrowserTabActionSnapshotResult = z.infer<typeof browserTabActionSnapshotResultSchema>

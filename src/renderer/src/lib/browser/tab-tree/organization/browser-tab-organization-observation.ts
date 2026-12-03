@@ -121,7 +121,7 @@ export async function observePage(
   selection: BrowserTabOrganizationScope,
   page: BrowserTabTreePage,
   signal: AbortSignal
-): Promise<BrowserTabOrganizationObservation | null> {
+): Promise<BrowserTabOrganizationObservation | 'unloaded' | null> {
   const before = useAppStore.getState()
   const model = readBrowserTabTreePage(before, page)
   if (!model || model.loading || model.loadError || signal.aborted) {
@@ -129,6 +129,9 @@ export async function observePage(
   }
   const { positions, pinnedByWorkspace } = useBrowserTabTreeStore.getState()
   const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
+  if (snapshot?.unloaded) {
+    return 'unloaded'
+  }
   if (!snapshot?.documentRevision || !snapshot.partitionId || signal.aborted) {
     return null
   }

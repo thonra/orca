@@ -803,7 +803,8 @@
       "plannedGroups": "Pages to group",
       "plannedGroupCount": "Group · {{count}}",
       "topicGroup": "{{title}} · {{count}}",
-      "protectedCount": "Protected or unavailable · {{count}}"
+      "protectedCount": "Protected or unavailable · {{count}}",
+      "unloadedCount": "Unloaded · {{count}}"
     }
   },
   "editor": {

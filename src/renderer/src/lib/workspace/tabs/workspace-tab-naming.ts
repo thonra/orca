@@ -49,7 +49,8 @@ async function evidenceFor(candidate: TabNamingCandidate, signal: AbortSignal): 
     !page ||
     snapshot.committedUrl !== candidate.page.url ||
     page.createdAt !== candidate.page.createdAt ||
-    page.customTitle !== candidate.page.customTitle
+    page.customTitle !== candidate.page.customTitle ||
+    (snapshot.documentRevision === null && page.title !== candidate.page.title)
   ) {
     return { context: null, changed: true }
   }
@@ -177,6 +178,7 @@ export async function applyWorkspaceTabName(
     snapshot.committedUrl !== previous.committedUrl ||
     snapshot.documentRevision !== previous.documentRevision ||
     snapshot.partitionId !== previous.partitionId ||
+    snapshot.unloaded !== previous.unloaded ||
     !readTabNamingCandidates(owner, new Set(['web']), scope).some(
       (item) => item.key === candidate.key
     )
