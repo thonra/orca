@@ -25,12 +25,60 @@ import { showWorkspaceTabs } from '../navigation/http-link-browser-placement'
 import type { AppState } from '@/store/types'
 import type { TabSplitTarget } from '@/store/slices/tabs/tabs-slice-contract'
 import type { OpenWorkspaceBrowserTabRequest } from './workspace-browser-tab-open'
+import { assertBotGroupRoute, resolveBotGroupBrowserRoute } from './bot-group-browser-owner'
+import { clientCreateFailure } from './workspace-browser-tab-presentation'
+import { resolveNewBrowserTabProfile } from '@/store/slices/browser/profiles/browser-new-tab-profile'
+
+export async function createClientBrowserTab(
+  state: AppState,
+  request: OpenWorkspaceBrowserTabRequest,
+  hostId: ExecutionHostId,
+  presentation: { error: string; title: string },
+  // Desktop-rendered pages in runtime workspaces keep runtime ownership or palette/activation disowns their tabs.
+  ownerHostId: ExecutionHostId = hostId
+): Promise<string | null> {
+  if (request.linkContext) {
+    const destination = workspaceBrowserLinkDestination(request, ownerHostId, null, hostId)
+    const outcome = await openClientWorkspaceBrowserLink(request, destination, presentation.title)
+    request.onLinkOutcome?.(outcome)
+    return outcome.status === 'opened' ? outcome.result.browserPageId : null
+  }
+  try {
+    const created = state.createBrowserTab(request.workspaceId, request.url, {
+      activate: request.focusOnCreate !== false,
+      browserRuntimeEnvironmentId: null,
+      focusAddressBar: request.intent.kind === 'new-tab',
+      executionHostId: ownerHostId,
+      ...(request.botGroupOwner
+        ? { validateLinkPlacement: (current: AppState) => assertBotGroupRoute(current, request) }
+        : {}),
+      ...resolveNewBrowserTabProfile(state, request.workspaceId, hostId),
+      targetGroupId: request.targetGroupId,
+      ...(request.split ? { split: request.split } : {}),
+      ...(request.afterTabId ? { afterTabId: request.afterTabId } : {}),
+      title: presentation.title
+    })
+    if (created.activePageId) {
+      request.onMaterialized?.(created.activePageId)
+    }
+    return created.activePageId ?? null
+  } catch (error) {
+    throw clientCreateFailure(presentation.error, error)
+  }
+}
 
 function ownsBrowserRoute(
   state: AppState,
   request: OpenWorkspaceBrowserTabRequest,
   destination: BrowserLinkDestination
 ): boolean {
+  if (request.botGroupOwner) {
+    const route = resolveBotGroupBrowserRoute(state, request.workspaceId, request.botGroupOwner)
+    return (
+      route?.executionHostId === destination.executionHostId &&
+      route.runtimeEnvironmentId === destination.browserRuntimeEnvironmentId
+    )
+  }
   const route =
     getFloatingWorkspaceOperationRoute(request.workspaceId) ??
     resolveWorktreeOperationRoute(state, request.workspaceId)

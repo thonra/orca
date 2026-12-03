@@ -25,6 +25,11 @@ import { openBrowserTabThroughLayoutOwner } from './browser-tab-open-through-lay
 import { browserTabOpenView } from './browser-tab-open-view'
 import { resolveWebRuntimeBrowserClientTargetGroup } from '@/runtime/browser/creation/web-runtime-browser-client-target-group'
 import type { BrowserSlice, BrowserSliceGet, BrowserSliceSet } from '../browser-slice-contract'
+import {
+  botGroupBrowserUnavailableMessage,
+  findBotGroupBrowserHome,
+  getBotGroupBrowserHome
+} from '@/lib/browser/workspace/bot-group-browser-owner'
 
 export function createBrowserTabActions(
   set: BrowserSliceSet,
@@ -189,14 +194,40 @@ export function createBrowserTabActions(
       if (!worktreeId) {
         return
       }
+      const defaultUrl = state.browserDefaultUrl ?? 'about:blank'
+      const split = splitDirection ? { sourceGroupId: groupId, splitDirection } : undefined
+      const botGroup = findBotGroupBrowserHome(
+        worktreeId,
+        state.activeWorktreeId === worktreeId ? state.activeWorkspaceExecutionHostId : null
+      )
+      if (botGroup) {
+        const home = getBotGroupBrowserHome(state, botGroup)
+        if (!home) {
+          throw new Error(botGroupBrowserUnavailableMessage())
+        }
+        const { openWorkspaceBrowserTab } =
+          await import('@/lib/browser/workspace/workspace-browser-tab-open')
+        await openWorkspaceBrowserTab({
+          workspaceId: worktreeId,
+          botGroupOwner: {
+            groupId: botGroup.id,
+            hostId: botGroup.hostId,
+            instanceId: home.instanceId
+          },
+          url: defaultUrl,
+          intent: { kind: 'new-tab' },
+          selectWorktree: false,
+          ...(split ? { split } : { targetGroupId: groupId })
+        })
+        get().recordFeatureInteraction('browser-tab-created')
+        return
+      }
       const browserAvailability = getClientCreationActionPolicy(state, worktreeId)[
         'managed-browser'
       ]
       if (browserAvailability.state !== 'enabled') {
         throw new Error(browserAvailability.reason)
       }
-      const defaultUrl = state.browserDefaultUrl ?? 'about:blank'
-      const split = splitDirection ? { sourceGroupId: groupId, splitDirection } : undefined
       const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
       if (browserAvailability.provider === 'paired-runtime') {
         if (!runtimeEnvironmentId) {

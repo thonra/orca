@@ -95,6 +95,7 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
     if (placementPreference === 'client' && placement.kind !== 'client') {
       throw new Error('browser_client_host_unavailable')
     }
+    args.validateOwner?.()
     restageWebRuntimeBrowserCreation(context, placement.kind === 'client')
     context.createAttempted = true
     const navigateAfterCreate =

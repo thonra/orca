@@ -124,6 +124,8 @@ const RoomOverlaySlot = memo(function RoomOverlaySlot({
         <BotGroupChat
           roomId={tab.entityId}
           tabId={tab.id}
+          worktreeId={tab.worktreeId}
+          executionHostId={tab.executionHostId}
           isVisible={isActive}
           isFocusedGroup={isFocusedGroup}
         />

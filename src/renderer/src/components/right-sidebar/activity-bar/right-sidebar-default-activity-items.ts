@@ -51,7 +51,7 @@ export function getDefaultRightSidebarActivityItems({
       title: t('browser.tabTree.title', 'Browser Tabs'),
       shortcut: '',
       onBotPage: true,
-      labeledTab: isBot
+      labeledTab: showsHomeTab
     },
     {
       id: 'bot-activity',

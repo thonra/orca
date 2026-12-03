@@ -19,12 +19,50 @@ import { canOpenRemoteLinkInWorkspaceBrowser } from '@/lib/browser/workspace/wor
 import { openNativeChatWebLink } from './native-chat-web-link-actions'
 import { showFileLinkOpenFailureToast } from '@/lib/files/open/file-link-open-failure-toast'
 import type { Translate } from '@/i18n/use-translate'
+import {
+  findBotGroupBrowserHome,
+  getBotGroupBrowserHome,
+  resolveBotGroupBrowserRoute
+} from '@/lib/browser/workspace/bot-group-browser-owner'
+import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
 export function resolveNativeChatHttpLinkRouting(
   state: AppState,
   worktreeId: string,
-  url: string
+  url: string,
+  sourceTabId?: string
 ): { sourceOwner: HttpLinkSourceOwner; destinations: HttpLinkActionDestinations } {
+  const tab = sourceTabId
+    ? state.unifiedTabsByWorktree[worktreeId]?.find((item) => item.id === sourceTabId)
+    : undefined
+  const group =
+    tab?.contentType === 'room'
+      ? findBotGroupBrowserHome(
+          worktreeId,
+          tab.executionHostId ?? state.getKnownWorktreeById(worktreeId)?.hostId
+        )
+      : undefined
+  const host = group ? parseExecutionHostId(group.hostId) : null
+  if (group && (host?.kind === 'local' || host?.kind === 'runtime')) {
+    const home = getBotGroupBrowserHome(state, group)
+    const target =
+      home &&
+      resolveBotGroupBrowserRoute(state, worktreeId, {
+        groupId: group.id,
+        hostId: group.hostId,
+        instanceId: home.instanceId
+      })
+    const sourceOwner: HttpLinkSourceOwner =
+      host.kind === 'runtime'
+        ? { kind: 'runtime', runtimeEnvironmentId: host.environmentId }
+        : { kind: 'local' }
+    return {
+      sourceOwner,
+      destinations: target
+        ? httpLinkActionDestinationsFor(state.settings, sourceOwner, true, url, worktreeId)
+        : { primary: 'system' }
+    }
+  }
   const sourceOwner = resolveNativeChatHttpLinkSourceOwner(state, worktreeId)
   return {
     sourceOwner,
@@ -88,7 +126,8 @@ export function nativeChatLinkActions(
   const routing = resolveNativeChatHttpLinkRouting(
     useAppStore.getState(),
     context.worktreeId,
-    route.url
+    route.url,
+    context.sourceTabId
   )
   return {
     destination: route.url,

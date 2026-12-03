@@ -36,20 +36,26 @@ import {
   type PinnedBrowserTabBranch
 } from './browser-tab-tree-model'
 import { useBrowserTabTreeStore } from './browser-tab-tree-preferences'
+import { findBotGroupBrowserHome } from '../workspace/bot-group-browser-owner'
+import { selectBotsEnabled } from '@/lib/bots-enabled'
 
 export type { BrowserTabTreeNode } from './browser-tab-tree-model'
 
 const EMPTY_TREE: readonly BrowserTabTreeNode[] = []
 
 function selectTreeInputs(state: AppState, statuses: RuntimeStatuses, includeSelection = true) {
+  const active =
+    includeSelection && state.activeWorktreeId
+      ? state.getKnownWorktreeById(
+          state.activeWorktreeId,
+          state.activeWorkspaceExecutionHostId ?? undefined
+        )
+      : undefined
   return {
-    active:
-      includeSelection && state.activeWorktreeId
-        ? state.getKnownWorktreeById(
-            state.activeWorktreeId,
-            state.activeWorkspaceExecutionHostId ?? undefined
-          )
-        : undefined,
+    active,
+    groupHome: Boolean(
+      active && selectBotsEnabled(state) && findBotGroupBrowserHome(active.id, active.hostId)
+    ),
     children: selectSidebarChildrenByParentIdentity(state, statuses),
     worktreesByRepo: selectWorktreesByRepo(state),
     folderWorkspaces: selectFolderWorkspaces(state),
@@ -182,14 +188,54 @@ function projectTree(
 }
 
 function getActiveWorkspaceFamily(inputs: ReturnType<typeof selectTreeInputs>): Worktree[] {
-  return inputs.active ? getWorkspaceFamily(inputs.active, inputs.children, inputs.getWorktree) : []
+  if (!inputs.active) {
+    return []
+  }
+  return inputs.groupHome
+    ? [inputs.active]
+    : getWorkspaceFamily(inputs.active, inputs.children, inputs.getWorktree)
 }
 
-export function useActiveBrowserTabTree(): readonly BrowserTabTreeNode[] {
+function readTreeOwner(
+  inputs: ReturnType<typeof selectTreeInputs>,
+  owner: BrowserTabTreePinTarget | null | undefined
+): Worktree | undefined {
+  if (owner === undefined) {
+    return inputs.active
+  }
+  const home = owner && inputs.getWorktree(owner.worktreeId, owner.executionHostId)
+  return home && !home.isArchived && sameBrowserTabTreeOwner(workspacePinTarget(home), owner)
+    ? home
+    : undefined
+}
+
+type BrowserTabTreeContext = {
+  nodes: readonly BrowserTabTreeNode[]
+  family: readonly Worktree[]
+  owner: Worktree | undefined
+}
+
+function projectTreeContext(
+  inputs: ReturnType<typeof selectTreeInputs>,
+  positions: BrowserTabTreePositions,
+  groupsById: Readonly<Record<string, BrowserTabTreeGroup>>,
+  scope?: BrowserTabTreePinTarget | null
+): BrowserTabTreeContext {
+  const owner = readTreeOwner(inputs, scope)
+  const family = scope === undefined ? getActiveWorkspaceFamily(inputs) : owner ? [owner] : []
+  return { nodes: projectTree(inputs, positions, groupsById, family), family, owner }
+}
+
+export function useBrowserTabTreeContext(
+  scope?: BrowserTabTreePinTarget | null
+): BrowserTabTreeContext {
   const inputs = useAppStoreWithHostStatuses(selectTreeInputs, shallow)
   const positions = useBrowserTabTreeStore((state) => state.positions)
   const groupsById = useBrowserTabTreeStore((state) => state.groupsById)
-  return useMemo(() => projectTree(inputs, positions, groupsById), [inputs, positions, groupsById])
+  return useMemo(
+    () => projectTreeContext(inputs, positions, groupsById, scope),
+    [inputs, positions, groupsById, scope]
+  )
 }
 
 export function workspacePinTarget(workspace: Worktree): BrowserTabTreePinTarget {
@@ -248,10 +294,6 @@ export function readPinnedBrowserTabOwner(
   )
 }
 
-export function readActiveBrowserTabTree(): readonly BrowserTabTreeNode[] {
-  return readActiveBrowserTabTreeContext().nodes
-}
-
 export function readBrowserTabTreeWorkspaceRoot(workspace: Worktree): Worktree {
   const state = useAppStore.getState()
   return (
@@ -263,12 +305,10 @@ export function readBrowserTabTreeWorkspaceRoot(workspace: Worktree): Worktree {
   )
 }
 
-export function readActiveBrowserTabTreeContext(): {
-  nodes: readonly BrowserTabTreeNode[]
-  family: readonly Worktree[]
-} {
+export function readActiveBrowserTabTreeContext(
+  scope?: BrowserTabTreePinTarget | null
+): BrowserTabTreeContext {
   const { positions, groupsById } = useBrowserTabTreeStore.getState()
   const inputs = selectTreeInputs(useAppStore.getState(), readRuntimeStatuses())
-  const family = getActiveWorkspaceFamily(inputs)
-  return { nodes: projectTree(inputs, positions, groupsById, family), family }
+  return projectTreeContext(inputs, positions, groupsById, scope)
 }
