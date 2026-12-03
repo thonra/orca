@@ -17,6 +17,7 @@ export function DraftConversationToolbar({
   workspaceUnavailable,
   workspace,
   onPermissionChange,
+  allowWorkspace,
   canSend,
   onSend,
   onStop,
@@ -30,6 +31,7 @@ export function DraftConversationToolbar({
   workspaceUnavailable?: string
   workspace?: DraftWorkspace
   onPermissionChange: (next: 'draft-only' | 'ask') => void
+  allowWorkspace: boolean
   canSend: boolean
   onSend: () => void
   onStop: () => void
@@ -49,7 +51,7 @@ export function DraftConversationToolbar({
             workspace={permission === 'ask' ? workspace : undefined}
           />
         )}
-        {agent ? (
+        {agent && allowWorkspace ? (
           <NativeChatPermissionModePicker
             current={permission === 'ask' ? 'ask' : undefined}
             modes={workspaceUnavailable ? [] : ['ask']}

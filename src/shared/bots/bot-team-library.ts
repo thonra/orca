@@ -109,7 +109,11 @@ export type BotTeamGroupSnapshot = {
 }
 
 export function botTeamBuiltInPermissions(
-  tools: 'ask' | 'reply-only' = 'ask'
+  tools: 'ask' | 'reply-only' = 'ask',
+  toolsLocked = false
 ): Pick<BotTeamPresetMember, 'agent' | 'permissionMode' | 'tools'> {
-  return tools === 'reply-only' ? { agent: 'claude', permissionMode: 'ask', tools } : {}
+  if (tools === 'reply-only') {
+    return { agent: 'claude', permissionMode: 'ask', tools }
+  }
+  return toolsLocked ? { permissionMode: 'ask' } : {}
 }

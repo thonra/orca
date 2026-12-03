@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import type { BotTeamPresetConfig } from '../../../../../shared/bots/bot-team-library'
+import type { BotTeamPresetId } from '../../../../../shared/bots/bot-team-presets'
 import type { BotProjectGroupRef } from '../../../../../shared/bots/bot-project-groups'
 import { BotProjectGroupPicker } from '../BotProjectGroupPicker'
 import type { BotAgentMenu } from '../use-bot-agent-choices'
@@ -18,7 +19,8 @@ import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
 export function BotTeamDialogEditor({
   config,
   deploying,
-  reason,
+  flexible,
+  preset,
   single,
   busy,
   menu,
@@ -38,7 +40,8 @@ export function BotTeamDialogEditor({
 }: {
   config: BotTeamPresetConfig
   deploying: boolean
-  reason?: string
+  flexible?: boolean
+  preset?: BotTeamPresetId
   single?: boolean
   busy: boolean
   menu: BotAgentMenu
@@ -89,7 +92,8 @@ export function BotTeamDialogEditor({
       ) : null}
       <BotTeamEditPanel
         config={config}
-        reason={reason}
+        flexible={flexible}
+        preset={preset}
         single={single}
         menu={menu}
         destinations={deploying ? destinations : undefined}

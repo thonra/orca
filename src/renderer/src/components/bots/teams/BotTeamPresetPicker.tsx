@@ -1,14 +1,10 @@
-import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   BOT_TEAM_PRESET_IDS,
   BOT_TEAM_PRESETS,
   type BotTeamPresetId
 } from '../../../../../shared/bots/bot-team-presets'
-import { DRAFT_SOURCE_LIMIT } from '../../../../../shared/text-generation/draft-generation'
 import {
   botTeamBuiltInPermissions,
   type BotTeamPresetConfig,
@@ -19,23 +15,18 @@ type PresetSelection = { id: string; revision: string | null; config: BotTeamPre
 
 export function BotTeamPresetPicker({
   busy,
-  smartAvailable,
   library,
   onNew,
   onPick,
-  onRestore,
-  onSuggest
+  onRestore
 }: {
   busy: boolean
-  smartAvailable: boolean
   library: readonly SavedBotTeamPreset[]
   onNew: () => void
   onPick: (preset: PresetSelection, mode: 'edit' | 'deploy') => void
   onRestore: (preset: SavedBotTeamPreset) => void
-  onSuggest: (goal: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [goal, setGoal] = useState('')
   const presets: Record<BotTeamPresetId, { name: string; description: string }> = {
     development: {
       name: t('bots.teams.presets.development.name', 'Development team'),
@@ -74,13 +65,15 @@ export function BotTeamPresetPicker({
         revision: null,
         config: {
           name: presets[id].name,
-          members: BOT_TEAM_PRESETS[id].roles.map(({ id, name, purpose, soul, tools }) => ({
-            id,
-            name,
-            purpose,
-            soul,
-            ...botTeamBuiltInPermissions(tools)
-          }))
+          members: BOT_TEAM_PRESETS[id].roles.map(
+            ({ id, name, purpose, soul, tools, toolsLocked }) => ({
+              id,
+              name,
+              purpose,
+              soul,
+              ...botTeamBuiltInPermissions(tools, toolsLocked)
+            })
+          )
         }
       },
       description: presets[id].description,
@@ -151,34 +144,6 @@ export function BotTeamPresetPicker({
           <ul className="grid gap-2">{personal.map((selection) => row(selection))}</ul>
         ) : null}
       </section>
-      <div className="grid gap-2 border-t pt-4">
-        <Label htmlFor="bot-team-goal">{t('bots.teams.smartGoal', 'Describe your goal')}</Label>
-        <Textarea
-          id="bot-team-goal"
-          rows={3}
-          maxLength={DRAFT_SOURCE_LIMIT}
-          value={goal}
-          disabled={busy || !smartAvailable}
-          onChange={(event) => setGoal(event.target.value)}
-        />
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy || !smartAvailable || !goal.trim()}
-            onClick={() => onSuggest(goal.trim())}
-          >
-            {busy
-              ? t('bots.teams.drafting', 'Drafting…')
-              : t('bots.teams.suggest', 'Suggest with Smart')}
-          </Button>
-          {!smartAvailable ? (
-            <p className="text-xs text-muted-foreground">
-              {t('bots.teams.smartUnavailable', 'Smart needs a local Codex or Claude agent.')}
-            </p>
-          ) : null}
-        </div>
-      </div>
     </div>
   )
 }

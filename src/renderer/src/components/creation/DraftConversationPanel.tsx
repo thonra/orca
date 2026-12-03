@@ -30,7 +30,8 @@ export function DraftConversationPanel({
   failureMessage,
   feedback,
   targetHost,
-  targetKey = targetHost
+  targetKey = targetHost,
+  allowWorkspace = true
 }: {
   smart: Pick<
     ReturnType<typeof useCreationDraft>,
@@ -56,6 +57,7 @@ export function DraftConversationPanel({
   feedback?: ReactNode
   targetHost: ExecutionHostId
   targetKey?: string
+  allowWorkspace?: boolean
 }) {
   const t = useTranslate()
   const { stop } = smart
@@ -76,7 +78,7 @@ export function DraftConversationPanel({
       : agent !== 'codex'
         ? t('smartDraft.workspaceCodexOnly', 'Choose Codex to use workspace approvals.')
         : undefined
-  const permission = workspaceUnavailable ? 'draft-only' : choice
+  const permission = !allowWorkspace || workspaceUnavailable ? 'draft-only' : choice
 
   useLayoutEffect(() => {
     if (previousScope.current !== scope) {
@@ -192,6 +194,7 @@ export function DraftConversationPanel({
         workspaceUnavailable={workspaceUnavailable}
         workspace={workspace}
         onPermissionChange={setChoice}
+        allowWorkspace={allowWorkspace}
         onStop={smart.stop}
         onSend={send}
         retrying={Boolean(smart.failure)}

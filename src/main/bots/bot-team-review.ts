@@ -12,6 +12,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
   BOT_TEAM_PRESETS,
+  requiresAskTeamRole,
   requiresReplyOnlyTeamRole,
   SINGLE_BOT_ROLE_ID,
   type BotTeamRole
@@ -124,7 +125,7 @@ export function botTeamPermissions(
 export async function validateBotTeamDraft(
   runtime: OrcaRuntimeService,
   draft: BotTeamDraft,
-  { groupSaved = false }: { groupSaved?: boolean } = {}
+  { groupSaved = false, accepted = false }: { groupSaved?: boolean; accepted?: boolean } = {}
 ): Promise<ReviewedTeamSkills> {
   const custom = isCustomBotTeam(draft.preset)
   assertPortableTeamText(draft.name)
@@ -209,6 +210,13 @@ export async function validateBotTeamDraft(
       member.tools !== 'reply-only'
     ) {
       throw new InvalidArgumentError(`The built-in role “${member.name}” must stay reply-only.`)
+    }
+    if (
+      !accepted &&
+      requiresAskTeamRole(draft.builtInPreset, member.id) &&
+      member.permissionMode !== 'ask'
+    ) {
+      throw new InvalidArgumentError(`The built-in role “${member.name}” must stay on Ask.`)
     }
     if (member.tools === 'reply-only' && member.connections) {
       throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)

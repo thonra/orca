@@ -12,7 +12,11 @@ import {
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
 import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
-import { builtInBotTeamPreset, requiresReplyOnlyTeamRole } from '../../shared/bots/bot-team-presets'
+import {
+  builtInBotTeamPreset,
+  requiresAskTeamRole,
+  requiresReplyOnlyTeamRole
+} from '../../shared/bots/bot-team-presets'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
 import { BOT_PURPOSE_MAX_LENGTH } from '../../shared/bots/bot-proposal'
@@ -53,7 +57,9 @@ function retainBuiltInRolePolicy(
             permissionMode: member.permissionMode ?? 'ask',
             tools: 'reply-only'
           }
-        : member
+        : requiresAskTeamRole(preset, member.id)
+          ? { ...member, permissionMode: 'ask' }
+          : member
     )
   }
 }
