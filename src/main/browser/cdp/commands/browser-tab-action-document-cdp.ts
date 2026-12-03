@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
   BROWSER_TAB_ACTION_TEXT_LIMIT,
   browserTabActionDocumentSchema,
@@ -8,26 +9,30 @@ import { redactBrowserMetadata } from '../../../../shared/browser/browser-metada
 import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
 import type { CdpCommandSender } from '../debugger/cdp-command-sender'
 
-const frameTree = z.object({
-  frameTree: z.object({
-    frame: z.object({
-      id: z.string(),
-      loaderId: z.string(),
-      url: z.string(),
-      urlFragment: z.string().optional()
+const frameTree = lazyZodSchema(() =>
+  z.object({
+    frameTree: z.object({
+      frame: z.object({
+        id: z.string(),
+        loaderId: z.string(),
+        url: z.string(),
+        urlFragment: z.string().optional()
+      })
     })
   })
-})
-const world = z.object({ executionContextId: z.number() })
-const result = z.object({
-  result: z.object({
-    value: browserTabActionDocumentSchema.pick({
-      text: true,
-      textCompleteness: true,
-      inputState: true
+)
+const world = lazyZodSchema(() => z.object({ executionContextId: z.number() }))
+const result = lazyZodSchema(() =>
+  z.object({
+    result: z.object({
+      value: browserTabActionDocumentSchema.pick({
+        text: true,
+        textCompleteness: true,
+        inputState: true
+      })
     })
   })
-})
+)
 
 // An isolated world keeps page scripts from replacing the native DOM getters used here.
 // Custom controls, frames and editable regions vary in how they hold state, so preserve them.
