@@ -135,7 +135,7 @@ export function BotTeamMemberPreferences({
           <div key={field} className="grid gap-1">
             <Label htmlFor={`${id}-${field}`}>{label}</Label>
             <Select
-              value={preferences[field] ?? 'none'}
+              value={preferences[field] ?? (field === 'sidebar' ? 'target' : 'none')}
               onValueChange={(value) => {
                 const intent = BOT_TEAM_PROJECT_INTENTS.find((entry) => entry === value)
                 set({ [field]: intent })

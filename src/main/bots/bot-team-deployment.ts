@@ -2,6 +2,8 @@ import type { BotGroup } from '../../shared/bots/bot-group'
 import type { BotTeamRecoveryConfirmation } from '../../shared/bots/bot-team-deployment-recovery'
 import { finishSavedTeam, restoreCommittedTeam, savedDeployment } from './bot-team-committed'
 import {
+  BotTeamDraftSchema,
+  isCustomBotTeam,
   presetTeamMemberMatches,
   isSingleBotDeployment,
   type BotTeamDeploy,
@@ -53,13 +55,19 @@ export async function reviewBotTeam(
   requestedDraft: BotTeamDraft
 ): Promise<BotTeamReview> {
   runtime.bots.assertEnabled()
-  const draft = {
+  const custom = isCustomBotTeam(requestedDraft.preset)
+  // Sign the same field order the deploy RPC uses after parsing.
+  const draft = BotTeamDraftSchema.parse({
     ...requestedDraft,
     members: requestedDraft.members.map((member) => ({
       ...member,
+      preferences:
+        custom && member.preferences?.sidebar === undefined
+          ? { ...member.preferences, sidebar: 'target' }
+          : member.preferences,
       presentation: normalizeTeamPresentation(member.presentation)
     }))
-  }
+  })
   const target = botTeamTarget(runtime, draft.projectGroupId)
   if (!target) {
     throw new InvalidArgumentError('Choose an available project group on this computer.')
