@@ -69,8 +69,8 @@ export function WorkspaceTabActionsButton({
           }
         }}
       >
-        <DropdownMenuLabel className="max-w-56 truncate" title={owner?.workspaceName}>
-          {owner?.workspaceName}
+        <DropdownMenuLabel variant="title" title={owner?.workspaceName}>
+          <span className="block max-w-56 truncate">{owner?.workspaceName}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {actions.map(({ label: actionLabel, select }) => (

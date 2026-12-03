@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { BrowserBookmarksButton } from '@/components/bookmarks/BrowserBookmarksButton'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -83,17 +84,21 @@ function WorkspaceTabRename({
   onClose: () => void
   triggerRef: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element {
-  const tabs = discoverWorkspaceNamingCandidates(useAppStore.getState(), owner)
+  const tabCounts = useAppStore(
+    useShallow((state) => {
+      const tabs = discoverWorkspaceNamingCandidates(state, owner)
+      return {
+        agent: tabs.filter((tab) => tab.kind === 'agent').length,
+        terminal: tabs.filter((tab) => tab.kind === 'terminal').length
+      }
+    })
+  )
   const treePages = discoverBrowserTabTreeActionPages(nodes, owner, 'tree')
   const workspacePageCount = treePages.filter((page) => sameBrowserTabTreeOwner(page, owner)).length
   return (
     <RenameWorkspaceTabsDialog
       owner={owner}
-      counts={{
-        agent: tabs.filter(({ kind }) => kind === 'agent').length,
-        terminal: tabs.filter(({ kind }) => kind === 'terminal').length,
-        web: workspacePageCount
-      }}
+      counts={{ ...tabCounts, web: workspacePageCount }}
       treePageCount={treePages.length}
       showTreeScope={treePages.length > workspacePageCount}
       onClose={onClose}
