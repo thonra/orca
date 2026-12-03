@@ -1,4 +1,4 @@
-// Desktop deployment template ships JS/addons for every target, with no Node runtime (D2); SSH/managed deployments materialize its slots.
+// The desktop deployment template ships JS/addons for its supported targets, with no Node runtime (D2).
 // Reseal SignPath-modified binaries: node config/scripts/packaged-orcad-template.cjs --reseal-signed <appDir> <signedListFile>.
 const { createHash } = require('node:crypto')
 const {
@@ -15,6 +15,9 @@ const {
   ORCAD_TEMPLATE_MANIFEST_FILENAME,
   ORCAD_TEMPLATE_TARGETS_DIR
 } = require('../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts')
+const {
+  ORCAD_TEMPLATE_TARGETS
+} = require('../../../../src/shared/node-runtime/node-runtime-pin.ts')
 const { verifyPackagedOrcadTemplate } = require('./verify-packaged-orcad-template.cjs')
 const {
   compactPackagedOrcadRipgrep,
@@ -40,9 +43,27 @@ const orcadTemplateMacSignIgnore = ['/orcad-template/']
 // Mach-O thin (both byte orders, 32/64-bit) and fat headers.
 const MACH_O_MAGICS = new Set(['feedface', 'feedfacf', 'cefaedfe', 'cffaedfe', 'cafebabe'])
 
+function packagedOrcadTemplateTargets({ platform, arch, env = process.env }) {
+  const profile = env.ORCA_FORK_MAC_TEMPLATE_PROFILE
+  if (profile === undefined) {
+    return ORCAD_TEMPLATE_TARGETS
+  }
+  if (profile !== 'apple-silicon') {
+    throw new Error('Unknown ORCA_FORK_MAC_TEMPLATE_PROFILE')
+  }
+  if (env.ORCA_FORK_MAC_RELEASE !== '1' || platform !== 'darwin' || arch !== 'arm64') {
+    throw new Error('The Apple Silicon template profile requires a fork Mac arm64 release')
+  }
+  return ['darwin-arm64']
+}
+
+function verifyPackagedOrcadTemplateForTarget(resourcesDir, options) {
+  verifyPackagedOrcadTemplate(resourcesDir, packagedOrcadTemplateTargets(options))
+}
+
 /** Release packaging sets it; dev and local builds may ship without the template. */
 function isOrcadTemplateRequired(env = process.env) {
-  return env.ORCA_REQUIRE_ORCAD_TEMPLATE === '1'
+  return env.ORCA_REQUIRE_ORCAD_TEMPLATE === '1' || env.ORCA_FORK_MAC_TEMPLATE_PROFILE !== undefined
 }
 
 // Why: electron-builder only warns on a missing extraResources source.
@@ -57,7 +78,7 @@ function assertOrcadTemplateBuilt(
   )
   if (isOrcadTemplateRequired(env) && !existsSync(manifest)) {
     throw new Error(
-      `ORCA_REQUIRE_ORCAD_TEMPLATE=1 but ${manifest} is missing; download the merged template ` +
+      `Packaging requires the orcad template but ${manifest} is missing; download the template ` +
         'from the release template job, or build it with `pnpm build:orcad-template`.'
     )
   }
@@ -118,6 +139,7 @@ function resealOrcadTemplateManifest(templateDir, signedPaths) {
 // Notarization requires Developer ID on nested Mach-O: afterPack signs, reseals and verifies exact shipped bytes.
 async function finalizePackagedOrcadTemplate(resourcesDir, options) {
   const { platform, env = process.env, signMacBinary } = options
+  const targets = packagedOrcadTemplateTargets(options)
   const templateDir = join(resourcesDir, ORCAD_TEMPLATE_RESOURCE_DIR)
   if (!existsSync(templateDir)) {
     if (isOrcadTemplateRequired(env)) {
@@ -127,7 +149,7 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
     return { signedDarwinRipgrep: false }
   }
   // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
-  compactPackagedOrcadRipgrep(resourcesDir)
+  compactPackagedOrcadRipgrep(resourcesDir, targets)
   let signedDarwinRipgrep = false
   if (platform === 'darwin') {
     for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
@@ -144,8 +166,8 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
     }
     resealOrcadTemplateManifest(templateDir, machO)
   }
-  referencePackagedOrcadBrowser(resourcesDir)
-  compactPackagedOrcadTemplate(resourcesDir)
+  referencePackagedOrcadBrowser(resourcesDir, targets)
+  compactPackagedOrcadTemplate(resourcesDir, targets)
   return { signedDarwinRipgrep }
 }
 
@@ -180,6 +202,8 @@ module.exports = {
   ORCAD_TEMPLATE_RESOURCE_DIR,
   assertOrcadTemplateBuilt,
   finalizePackagedOrcadTemplate,
+  packagedOrcadTemplateTargets,
+  verifyPackagedOrcadTemplateForTarget,
   findOrcadTemplateMachOFiles,
   isOrcadTemplateRequired,
   orcadTemplateExtraResource,
