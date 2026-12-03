@@ -21,7 +21,7 @@ export function BotTeamSmartPanel({
     <DraftConversationPanel
       smart={smart}
       targetHost={LOCAL_EXECUTION_HOST_ID}
-      allowWorkspace={false}
+      workspaceTools={false}
       onHide={() => smart.changeOpen(false)}
       onDiscard={smart.reset}
       discardLabel={t('bots.teams.resetSmart', 'Clear conversation')}
@@ -30,10 +30,9 @@ export function BotTeamSmartPanel({
         'bots.teams.smartReplyFailed',
         'Couldn’t draft a reply. Try again or edit the team manually.'
       )}
-      sendDraft={(agent, model) => {
+      sendDraft={(selection) => {
         void smart.generate(
-          agent,
-          model,
+          selection,
           {
             mode: 'team',
             currentDraft: { name: '', purpose: '' },

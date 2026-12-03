@@ -79,7 +79,7 @@ export function getClientCreationActionPolicy(
 ): ClientCreationActionPolicy {
   return worktreeId
     ? getWorkspaceClientCreationActionPolicy(state, worktreeId, statuses)
-    : creationPolicyForRuntime(
+    : getRuntimeClientCreationActionPolicy(
         state,
         state.settings?.activeRuntimeEnvironmentId?.trim() ?? null,
         false,
@@ -93,7 +93,7 @@ export function getWorkspaceClientCreationActionPolicy(
   statuses: RuntimeStatuses = readAppRuntimeStatuses()
 ): ClientCreationActionPolicy {
   const floatingWorkspace = worktreeId === FLOATING_TERMINAL_WORKTREE_ID
-  return creationPolicyForRuntime(
+  return getRuntimeClientCreationActionPolicy(
     state,
     floatingWorkspace ? null : runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId),
     floatingWorkspace,
@@ -101,11 +101,11 @@ export function getWorkspaceClientCreationActionPolicy(
   )
 }
 
-function creationPolicyForRuntime(
+export function getRuntimeClientCreationActionPolicy(
   state: AppState,
   runtimeEnvironmentId: string | null,
   floatingWorkspace: boolean,
-  statuses: RuntimeStatuses
+  statuses: RuntimeStatuses = readAppRuntimeStatuses()
 ): ClientCreationActionPolicy {
   const runtimeStatus = runtimeEnvironmentId
     ? (statuses.get(runtimeEnvironmentId)?.status ?? null)

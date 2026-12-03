@@ -1,7 +1,6 @@
 import { ArrowUp, Square } from 'lucide-react'
 import { NativeChatComposerPrimaryButton } from '@/components/native-chat/composer/controls/NativeChatComposerPrimaryButton'
 import { useTranslate } from '@/i18n/use-translate'
-import { NativeChatPermissionModePicker } from '@/components/native-chat/session/options/controls/NativeChatPermissionModePicker'
 import { DraftModelPicker } from './DraftModelPicker'
 import type {
   DraftAgent,
@@ -11,13 +10,12 @@ import type {
 export function DraftConversationToolbar({
   agent,
   model,
+  effort,
   onModelChange,
+  onEffortChange,
   pending,
-  permission,
-  workspaceUnavailable,
+  modelDisabled,
   workspace,
-  onPermissionChange,
-  allowWorkspace,
   canSend,
   onSend,
   onStop,
@@ -25,20 +23,18 @@ export function DraftConversationToolbar({
 }: {
   agent: DraftAgent | undefined
   model: string | undefined
+  effort?: string
   onModelChange: (agent: DraftAgent, model?: string) => void
+  onEffortChange: (effort?: string) => void
   pending: boolean
-  permission: 'draft-only' | 'ask'
-  workspaceUnavailable?: string
+  modelDisabled: boolean
   workspace?: DraftWorkspace
-  onPermissionChange: (next: 'draft-only' | 'ask') => void
-  allowWorkspace: boolean
   canSend: boolean
   onSend: () => void
   onStop: () => void
   retrying: boolean
 }) {
   const t = useTranslate()
-  const draftOnly = t('smartDraft.permission', 'Draft only')
   return (
     <div className="flex min-w-0 items-center justify-between gap-2">
       <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -46,27 +42,13 @@ export function DraftConversationToolbar({
           <DraftModelPicker
             agent={agent}
             model={model}
+            effort={effort}
             onModelChange={onModelChange}
-            disabled={pending || (permission === 'ask' && !workspace)}
-            workspace={permission === 'ask' ? workspace : undefined}
+            onEffortChange={onEffortChange}
+            disabled={pending || modelDisabled}
+            workspace={workspace}
           />
         )}
-        {agent && allowWorkspace ? (
-          <NativeChatPermissionModePicker
-            current={permission === 'ask' ? 'ask' : undefined}
-            modes={workspaceUnavailable ? [] : ['ask']}
-            disabled={pending}
-            agent={agent}
-            onSelect={() => onPermissionChange('ask')}
-            inherit={{
-              label: draftOnly,
-              description:
-                workspaceUnavailable ??
-                t('smartDraft.workspaceToolsOff', 'Workspace tools are off.'),
-              onSelect: () => onPermissionChange('draft-only')
-            }}
-          />
-        ) : null}
       </div>
       <NativeChatComposerPrimaryButton
         size="compact"

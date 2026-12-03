@@ -8,7 +8,7 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit
 import {
   draftWorkspaceInstruction,
   runDraftGeneration,
-  type DraftWorkspaceRun,
+  type DraftGenerationContext,
   type SmartDraftGenerationSettings
 } from './draft-generation'
 
@@ -17,7 +17,7 @@ export async function generateProjectGroupDraft(
   settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   cancellation: AbortSignal,
-  runWorkspace?: DraftWorkspaceRun
+  context?: DraftGenerationContext
 ): Promise<ProjectGroupDraftResult> {
   const messages = [...request.history, { role: 'user' as const, text: request.source }]
   const sanitized = messages.map(({ role, text }) => ({ role, ...projectGroupDraftSource(text) }))
@@ -45,7 +45,7 @@ export async function generateProjectGroupDraft(
         conversation: sanitized.map(({ role, context }) => ({ role, text: context }))
       })
     ].join('\n'),
-    runWorkspace
+    context
   )
   if (result.status !== 'ready') {
     return result

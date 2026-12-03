@@ -41,6 +41,7 @@ export type CreateWebRuntimeSessionBrowserTabArgs = {
   worktreeId: string
   isCurrentRequest?: () => boolean
   onMaterialized?: (remotePageId: string) => void
+  validateOwner?: () => void
   environmentId?: string | null
   url?: string
   profileId?: string | null

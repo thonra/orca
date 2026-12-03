@@ -9,13 +9,18 @@ import {
   matchesBotSmartTeamDraft
 } from '../../../shared/bots/bot-smart-team-draft'
 import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit-message-agent-environment'
-import { runDraftGeneration, type SmartDraftGenerationSettings } from './draft-generation'
+import {
+  runDraftGeneration,
+  type DraftGenerationContext,
+  type SmartDraftGenerationSettings
+} from './draft-generation'
 
 export async function generateBotTeamDraft(
   request: BotSmartDraftRequest,
   settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
-  cancellation: AbortSignal
+  cancellation: AbortSignal,
+  context?: DraftGenerationContext
 ): Promise<BotSmartDraftResult> {
   if (request.workspace) {
     return { status: 'workspace-unavailable' }
@@ -47,7 +52,8 @@ export async function generateBotTeamDraft(
         currentTeam,
         conversation: [...history, { role: 'user', text: source }]
       })
-    ].join('\n')
+    ].join('\n'),
+    context
   )
   if (result.status !== 'ready') {
     return result

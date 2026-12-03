@@ -10,7 +10,10 @@ import {
 import { runClaudeGenerationAttempts } from '../../shared/text-generation/launch/claude-background-run-isolation'
 import { stripPrefilledReasoningPreamble } from '../../shared/source-control/ai/generation/commit-message-agent-output'
 import type { CommandTemplateBackslash } from '../../shared/source-control/ai/generation/commit-message-prompt'
-import { isCustomAgentId } from '../../shared/source-control/ai/generation/commit-message-agent-spec'
+import {
+  isCustomAgentId,
+  type CommitMessageModel
+} from '../../shared/source-control/ai/generation/commit-message-agent-spec'
 import {
   planCommitMessageGeneration,
   type CommitMessagePlan
@@ -49,6 +52,7 @@ export async function runGenerationRequest(input: {
   spawnAgent: SpawnSourceControlAgent
   shouldExecute?: () => boolean
   requireRequestedModel?: boolean
+  discoveredModel?: CommitMessageModel
 }): Promise<InternalTextGenerationResult> {
   const params = {
     ...input.params,
@@ -57,13 +61,16 @@ export async function runGenerationRequest(input: {
       input.operation === 'project-group-draft' ||
       input.operation === 'bot-draft' ||
       input.operation === 'folder-workspace-draft' ||
+      input.operation === 'tab-naming' ||
       (input.operation === 'dictation-cleanup' && input.params.agentId === 'claude')
   }
   const prompt =
     input.operation === 'conversation-name'
       ? conversationNameTaskPrompt(input.prompt)
       : input.prompt
-  const planned = planCommitMessageGeneration(params, prompt)
+  const planned = planCommitMessageGeneration(params, prompt, {
+    discoveredModel: input.discoveredModel
+  })
   if (!planned.ok) {
     return { success: false, error: planned.error, ...textGenerationFailureCodeFields(planned) }
   }
@@ -120,7 +127,8 @@ export async function runGenerationRequest(input: {
           })
   let result = await runClaudeGenerationAttempts({
     agentId: input.params.agentId,
-    canOmitEffort: Boolean(params.thinkingLevel),
+    canOmitEffort:
+      input.operation !== 'tab-naming' && Boolean(params.thinkingLevel) && !input.discoveredModel,
     run: (attempt): Promise<InternalTextGenerationResult> => {
       if (attempt.strictMcp && !attempt.legacyToolPolicy && !attempt.omitEffort) {
         return execute(plan)
@@ -135,7 +143,7 @@ export async function runGenerationRequest(input: {
       const retry = planCommitMessageGeneration(
         attempt.omitEffort ? { ...params, thinkingLevel: undefined } : params,
         prompt,
-        attempt
+        { ...attempt, discoveredModel: input.discoveredModel }
       )
       return retry.ok
         ? execute(localPlan(retry))

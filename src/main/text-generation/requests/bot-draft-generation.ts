@@ -8,7 +8,7 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit
 import {
   draftWorkspaceInstruction,
   runDraftGeneration,
-  type DraftWorkspaceRun,
+  type DraftGenerationContext,
   type SmartDraftGenerationSettings
 } from './draft-generation'
 import { generateBotTeamDraft } from './bot-team-draft-generation'
@@ -18,10 +18,10 @@ export async function generateBotDraft(
   settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   cancellation: AbortSignal,
-  runWorkspace?: DraftWorkspaceRun
+  context?: DraftGenerationContext
 ): Promise<BotSmartDraftResult> {
   if (request.mode === 'team') {
-    return generateBotTeamDraft(request, settings, resolvers, cancellation)
+    return generateBotTeamDraft(request, settings, resolvers, cancellation, context)
   }
   const { currentDraft, history, source } = request
   const pool = new Set(
@@ -54,7 +54,7 @@ export async function generateBotDraft(
         conversation: [...history, { role: 'user', text: source }]
       })
     ].join('\n'),
-    runWorkspace
+    context
   )
   if (result.status !== 'ready') {
     return result

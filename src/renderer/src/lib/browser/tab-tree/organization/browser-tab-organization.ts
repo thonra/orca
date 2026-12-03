@@ -1,0 +1,170 @@
+import { useAppStore } from '@/store'
+import {
+  browserTabTreeActionPageKey,
+  discoverBrowserTabTreeActionPages
+} from '../browser-tab-tree-action-scope'
+import { useBrowserTabTreeStore } from '../browser-tab-tree-preferences'
+import { createBrowserTabTreeGroupForOwner } from '../browser-tab-tree-group-create'
+import { closeWorkspaceBrowserTab } from '../../workspace/workspace-browser-tab-close'
+import {
+  browserTabDuplicateReason,
+  planBrowserTabOrganization,
+  type BrowserTabOrganizationCandidate,
+  type BrowserTabOrganizationOperation,
+  type BrowserTabOrganizationPlan
+} from './browser-tab-organization-plan'
+import {
+  currentTree,
+  isStillCurrent,
+  observePage,
+  sameObservation,
+  validLocalClose,
+  type BrowserTabOrganizationObservation,
+  type BrowserTabOrganizationScope
+} from './browser-tab-organization-observation'
+import type { ClosedOrganizationPage } from './browser-tab-organization-recovery'
+
+export type BrowserTabOrganizationPreview = BrowserTabOrganizationPlan & {
+  selection: BrowserTabOrganizationScope
+  unavailable: number
+  protectedPages: number
+  observed: ReadonlyMap<string, BrowserTabOrganizationObservation>
+}
+
+export async function previewBrowserTabOrganization(
+  selection: BrowserTabOrganizationScope,
+  operations: ReadonlySet<BrowserTabOrganizationOperation>,
+  signal: AbortSignal
+): Promise<BrowserTabOrganizationPreview | null> {
+  const tree = currentTree(selection)
+  if (!tree) {
+    return null
+  }
+  const pages = discoverBrowserTabTreeActionPages(tree, selection.owner, selection.scope)
+  const candidates: BrowserTabOrganizationObservation[] = []
+  // Sampling in small batches avoids attaching a debugger to every browser guest at once.
+  for (let i = 0; i < pages.length && !signal.aborted; i += 4) {
+    const batch = await Promise.all(
+      pages.slice(i, i + 4).map((page) => observePage(selection, page, signal))
+    )
+    candidates.push(
+      ...batch.filter((entry): entry is BrowserTabOrganizationObservation => entry !== null)
+    )
+  }
+  if (signal.aborted || !currentTree(selection)) {
+    return null
+  }
+  const plan = planBrowserTabOrganization(candidates, operations)
+  return {
+    ...plan,
+    selection,
+    unavailable: pages.length - candidates.length,
+    protectedPages: candidates.filter((candidate) => !candidate.canClose && !candidate.canGroup)
+      .length,
+    observed: new Map(
+      candidates.map((candidate) => [browserTabTreeActionPageKey(candidate.page), candidate])
+    )
+  }
+}
+
+function closeReviewedPage(
+  selection: BrowserTabOrganizationScope,
+  verified: BrowserTabOrganizationObservation
+): ClosedOrganizationPage | null {
+  const { page, committedUrl } = verified
+  if (!isStillCurrent(selection, verified)) {
+    return null
+  }
+  const state = useAppStore.getState()
+  if (!validLocalClose(state, page)) {
+    return null
+  }
+  const pages = state.browserPagesByWorkspace[page.workspaceId]
+  const item = pages?.find((entry) => entry.id === page.pageId)
+  if (!item || pages.some((entry) => entry.worktreeId !== page.worktreeId)) {
+    return null
+  }
+  try {
+    if (pages.length > 1) {
+      state.closeBrowserPage(page.pageId)
+    } else {
+      const tab = state.unifiedTabsByWorktree[page.worktreeId]?.find(
+        (entry) => entry.contentType === 'browser' && entry.entityId === page.workspaceId
+      )
+      closeWorkspaceBrowserTab(page.worktreeId, page.workspaceId, tab?.id)
+    }
+  } catch {
+    // Some close paths can throw after removing the page. Keep the receipt if it is already closed.
+  }
+  const current = useAppStore.getState()
+  return current.browserPagesByWorkspace[page.workspaceId]?.some(
+    (entry) => entry.id === page.pageId
+  )
+    ? null
+    : {
+        page,
+        committedUrl,
+        title: item.title,
+        position: useBrowserTabTreeStore.getState().positions[page.pageId]
+      }
+}
+
+export async function applyBrowserTabOrganization(
+  plan: BrowserTabOrganizationPreview,
+  signal: AbortSignal
+): Promise<{ closed: ClosedOrganizationPage[]; grouped: number; skipped: number }> {
+  const closed: ClosedOrganizationPage[] = []
+  let grouped = 0
+  async function refresh(
+    candidate: BrowserTabOrganizationCandidate
+  ): Promise<BrowserTabOrganizationObservation | null> {
+    const before = plan.observed.get(browserTabTreeActionPageKey(candidate.page))
+    const after = await observePage(plan.selection, candidate.page, signal).catch(() => null)
+    return before && after && sameObservation(before, after) ? after : null
+  }
+  for (const action of plan.closes) {
+    if (signal.aborted) {
+      break
+    }
+    const keep = action.keep ? await refresh(action.keep) : undefined
+    const candidate = await refresh(action.candidate)
+    if (!candidate?.canClose) {
+      continue
+    }
+    const approved = action.keep
+      ? keep &&
+        isStillCurrent(plan.selection, keep) &&
+        browserTabDuplicateReason(candidate, keep) === action.reason
+      : candidate.obsoleteReason === action.reason
+    if (approved) {
+      const receipt = closeReviewedPage(plan.selection, candidate)
+      if (receipt) {
+        closed.push(receipt)
+      }
+    }
+  }
+  for (const group of plan.groups) {
+    if (signal.aborted) {
+      break
+    }
+    const verified = await Promise.all(group.members.map(refresh))
+    if (
+      verified.every(
+        (candidate) => candidate?.canGroup && isStillCurrent(plan.selection, candidate)
+      )
+    ) {
+      if (
+        createBrowserTabTreeGroupForOwner(
+          group.title,
+          group.members[0].page,
+          group.members.map(({ page }) => page.pageId)
+        )
+      ) {
+        grouped += group.members.length
+      }
+    }
+  }
+  const intended =
+    plan.closes.length + plan.groups.reduce((sum, group) => sum + group.members.length, 0)
+  return { closed, grouped, skipped: intended - closed.length - grouped }
+}

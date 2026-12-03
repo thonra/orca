@@ -1,5 +1,9 @@
 import type { FolderDraftApi } from '../shared/folder-workspaces/folder-workspace-smart-draft'
-import type { DraftNativeSession } from '../shared/text-generation/draft-generation'
+import type {
+  DraftAgent,
+  DraftModelListing,
+  DraftNativeSession
+} from '../shared/text-generation/draft-generation'
 import type { BotSmartDraftApi } from '../shared/bots/bot-smart-draft'
 import type {
   AntigravityAccountsApi,
@@ -112,6 +116,7 @@ export type PreloadApi = {
   projects: ProjectsApi
   projectGroups: ProjectGroupsApi
   onSmartDraftNativeSession: (listener: (session: DraftNativeSession) => void) => () => void
+  listSmartDraftModels?: (agent: DraftAgent) => Promise<DraftModelListing | null>
   botDraft: BotSmartDraftApi
   folderDraft: FolderDraftApi
   folderWorkspaces: FolderWorkspacesApi

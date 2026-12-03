@@ -79,6 +79,7 @@ export const browserPageSchema = lazyZodSchema(() =>
       worktreeId: z.string(),
       url: z.string(),
       title: z.string(),
+      customTitle: z.string().max(200).optional(),
       loading: z.boolean(),
       faviconUrl: z.string().nullable(),
       canGoBack: z.boolean(),

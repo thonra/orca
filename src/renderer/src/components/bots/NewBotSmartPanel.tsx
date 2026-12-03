@@ -37,11 +37,10 @@ export function NewBotSmartPanel({
         'bots.new.smart.failed',
         'Couldn’t draft a reply. Try again or edit the bot manually.'
       )}
-      sendDraft={(agent, model, workspace) => {
+      sendDraft={(selection) => {
         let skills: SmartBotDraftSkills
         void smart.generate(
-          agent,
-          model,
+          selection,
           async () => {
             skills = await prepareSkills()
             return {
@@ -54,8 +53,7 @@ export function NewBotSmartPanel({
               }))
             }
           },
-          (draft) => onApply(draft, skills),
-          workspace
+          (draft) => onApply(draft, skills)
         )
       }}
     />

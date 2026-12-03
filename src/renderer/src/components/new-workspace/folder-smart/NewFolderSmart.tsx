@@ -5,10 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslate } from '@/i18n/use-translate'
 import { useCreationDraft } from '@/components/creation/use-creation-draft'
 import { DraftConversationPanel } from '@/components/creation/DraftConversationPanel'
-import type {
-  DraftAgent,
-  DraftWorkspace
-} from '../../../../../shared/text-generation/draft-generation'
+import type { DraftGenerationSelection } from '../../../../../shared/text-generation/draft-generation'
 import type { FolderComposerSuggestions } from '@/hooks/composer-state/folder-children/folder-child-draft'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import {
@@ -76,13 +73,12 @@ export function NewFolderSmart({
     trigger.current?.focus()
   }
 
-  const send = (agent: DraftAgent, model?: string, workspace?: DraftWorkspace) => {
+  const send = (selection: DraftGenerationSelection) => {
     const { target, name, context, repositories, children } = review
     const catalog = folderDraftCatalog(repositories).slice(0, FOLDER_DRAFT_REPO_LIMIT)
     setFeedback(undefined)
     void smart.generate(
-      agent,
-      model,
+      selection,
       {
         currentDraft: {
           name: sliceAtCodeUnitLimit(name, FOLDER_DRAFT_NAME_LIMIT),
@@ -115,8 +111,7 @@ export function NewFolderSmart({
         )
         current.apply(target, { name: draft.name, children: suggestions.children })
         setFeedback({ target: targetKey, problems: suggestions.problems })
-      },
-      workspace
+      }
     )
   }
 

@@ -4,6 +4,7 @@ import { NativeChatModelCombobox } from '@/components/native-chat/session/option
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslate } from '@/i18n/use-translate'
 import { discoverRuntimeCommitMessageModels } from '@/runtime/source-control/git/runtime-git-generation-client'
 import type { SessionOptionSelectChoice } from '../../../../shared/native-chat/input/native-chat-session-options'
@@ -14,16 +15,18 @@ import {
 import {
   draftWorkspaceSelector,
   type DraftAgent,
+  type DraftModelListing,
   type DraftWorkspace
 } from '../../../../shared/text-generation/draft-generation'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
-
+import { structuredModelEfforts } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
+import { orderEffortLevels } from '../../../../shared/agent-session/options/view/effort-level-order'
 import { joinHostModelListingWait } from '../../../../shared/agent-session/options/model-catalog/host-model-listing-waits'
 
 const DEFAULT = 'orca-draft-default'
 type CatalogState = 'loading' | 'ready' | 'empty' | 'unavailable' | 'failed'
-type CatalogModels = readonly Pick<CommitMessageModel, 'id' | 'label' | 'description'>[]
+type CatalogModels = readonly CommitMessageModel[]
 type Catalog = {
   key: string
   request: number
@@ -34,13 +37,17 @@ type Catalog = {
 export function DraftModelPicker({
   agent,
   model,
+  effort,
   onModelChange,
+  onEffortChange,
   disabled,
   workspace
 }: {
   agent: DraftAgent
   model: string | undefined
+  effort?: string
   onModelChange: (agent: DraftAgent, model?: string) => void
+  onEffortChange: (effort?: string) => void
   disabled: boolean
   workspace?: DraftWorkspace
 }) {
@@ -67,6 +74,17 @@ export function DraftModelPicker({
   const value = model ?? DEFAULT
   const label = choices.find((choice) => choice.value === value)?.label
   const pickerLabel = t('smartDraft.model', 'Model')
+  const effortLabel = t('smartDraft.effort', 'Effort')
+  const effortChoices = orderEffortLevels(
+    current?.models
+      ?.find(({ id }) => id === model)
+      ?.thinkingLevels?.map(({ id, label }) => ({
+        value: id,
+        label
+      })) ?? []
+  )
+  const selectedEffort = effortChoices.find((choice) => choice.value === effort)
+  const defaultLabel = t('bots.new.smart.defaultModel', 'Default')
   useEffect(() => {
     if (!open) {
       return
@@ -88,8 +106,20 @@ export function DraftModelPicker({
             { agent, worktree, waitForListing: true }
           ),
         (result) => {
+          const models =
+            result?.origin !== 'unknown'
+              ? result?.models?.map((entry) => ({
+                  id: entry.id,
+                  label: entry.label,
+                  description: entry.description,
+                  thinkingLevels: structuredModelEfforts(entry).map(({ value, label }) => ({
+                    id: value,
+                    label
+                  }))
+                }))
+              : undefined
           if (result?.listingInProgress) {
-            publish('loading', result.origin === 'unknown' ? undefined : result.models)
+            publish('loading', models)
           } else if (!result || result.unavailable) {
             publish('failed')
           } else if (result.origin === 'unknown') {
@@ -97,22 +127,28 @@ export function DraftModelPicker({
           } else {
             publish(
               result.models.some(({ id }) => id && id !== 'default') ? 'ready' : 'empty',
-              result.models
+              models
             )
           }
         }
       )
     }
     let active = true
-    void discoverRuntimeCommitMessageModels(
-      { target: { kind: 'local' }, worktreeId: null, worktreePath: '' },
-      agent
-    ).then(
+    const listing: Promise<DraftModelListing | null> =
+      window.api.listSmartDraftModels?.(agent) ??
+      discoverRuntimeCommitMessageModels(
+        { target: { kind: 'local' }, worktreeId: null, worktreePath: '' },
+        agent
+      ).then((result) => (result.success ? { models: result.models, confirmed: false } : null))
+    void listing.then(
       (result) => {
         if (active) {
           publish(
-            !result.success ? 'failed' : result.models.length ? 'ready' : 'empty',
-            result.success && result.models.length ? result.models : undefined
+            !result ? 'failed' : result.models.length ? 'ready' : 'empty',
+            result?.models.map(({ thinkingLevels, ...entry }) => ({
+              ...entry,
+              ...(result.confirmed ? { thinkingLevels } : {})
+            }))
           )
         }
       },
@@ -177,6 +213,9 @@ export function DraftModelPicker({
         </PopoverTrigger>
         <TooltipContent side="top" sideOffset={4}>
           {pickerLabel} · {provider} · {label}
+          {effortChoices.length
+            ? ` · ${effortLabel}: ${selectedEffort?.label ?? defaultLabel}`
+            : ''}
         </TooltipContent>
       </Tooltip>
       <PopoverContent
@@ -219,6 +258,33 @@ export function DraftModelPicker({
           busy={status === 'loading' && choices.length === 1}
           onSelect={(choice) => onModelChange(agent, choice === DEFAULT ? undefined : choice)}
         />
+        {effortChoices.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border px-3 py-2">
+            <span className="text-xs text-muted-foreground">{effortLabel}</span>
+            <ToggleGroup
+              type="single"
+              variant="segmented"
+              size="xs"
+              spacing={0.5}
+              aria-label={effortLabel}
+              value={selectedEffort?.value ?? DEFAULT}
+              disabled={disabled}
+              className="flex-wrap"
+              onValueChange={(next) => {
+                if (next) {
+                  onEffortChange(next === DEFAULT ? undefined : next)
+                }
+              }}
+            >
+              <ToggleGroupItem value={DEFAULT}>{defaultLabel}</ToggleGroupItem>
+              {effortChoices.map(({ value, label }) => (
+                <ToggleGroupItem key={value} value={value}>
+                  {label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   )

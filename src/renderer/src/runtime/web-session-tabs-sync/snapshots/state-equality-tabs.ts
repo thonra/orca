@@ -54,6 +54,7 @@ export function browserPageEqual(a: BrowserPage, b: BrowserPage): boolean {
     a.worktreeId === b.worktreeId &&
     a.url === b.url &&
     a.title === b.title &&
+    a.customTitle === b.customTitle &&
     a.loading === b.loading &&
     a.faviconUrl === b.faviconUrl &&
     a.canGoBack === b.canGoBack &&

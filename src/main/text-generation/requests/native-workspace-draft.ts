@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import { createStructuredAgentSessionOperationId } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { structuredModelEfforts } from '../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
 import { SendBody } from '../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
 import {
   draftWorkspaceSelector,
@@ -38,7 +39,7 @@ export function nativeWorkspaceDraft(
   onSession: (session: DraftNativeSession) => void
 ): DraftWorkspaceRun {
   return async (request, prompt, signal) => {
-    const { agent, model, workspace } = request
+    const { agent, model, effort, workspace } = request
     if (agent !== 'codex' || !workspace) {
       return { status: 'workspace-unavailable' }
     }
@@ -53,6 +54,17 @@ export function nativeWorkspaceDraft(
     })
     if (!support.supported) {
       return { status: 'workspace-unavailable' }
+    }
+    if (effort) {
+      const catalog = await runtime.structuredAgentModelCatalog()
+      const listing = await catalog?.read({ agent, workspacePath: cwd, waitForListing: true })
+      const selected =
+        !listing || listing.origin === 'unknown'
+          ? undefined
+          : listing.models.find(({ id }) => id === model)
+      if (!selected || !structuredModelEfforts(selected).some(({ value }) => value === effort)) {
+        return { status: 'effort-unavailable' }
+      }
     }
     await runtime.ensureStructuredAgentSessionHost()
     const host = getStructuredAgentSessionHost()
@@ -84,7 +96,8 @@ export function nativeWorkspaceDraft(
         agent,
         options: {
           [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: workspace.permission,
-          ...(model ? { model } : {})
+          ...(model ? { model } : {}),
+          ...(effort ? { effort } : {})
         },
         ...(model ? { optionsMode: 'replace-model-selection' } : {}),
         atRest: true,

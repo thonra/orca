@@ -23,7 +23,7 @@ import {
 import {
   draftConversationHistory,
   type DraftAgent,
-  type DraftWorkspace
+  type DraftGenerationSelection
 } from '../../../../../shared/text-generation/draft-generation'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { BookmarkPage } from '../../../../../shared/project/bookmarks/bookmark-contract'
@@ -98,7 +98,7 @@ export function ProjectGroupDraftConversation({
   )
 
   const generate = useCallback(
-    async (agent: DraftAgent, model?: string, workspace?: DraftWorkspace): Promise<void> => {
+    async (selection: DraftGenerationSelection): Promise<void> => {
       const { generateDraft } = window.api.projectGroups
       if (!generateDraft || !source.trim() || active.current || blocked) {
         return
@@ -129,9 +129,7 @@ export function ProjectGroupDraftConversation({
         async () => {
           try {
             const result = await generateDraft({
-              agent,
-              model,
-              workspace,
+              ...selection,
               requestId,
               source,
               history: draftConversationHistory(messages),
@@ -210,7 +208,7 @@ export function ProjectGroupDraftConversation({
                   'Couldn’t draft a reply. Try again or edit the group manually.'
                 )}
                 onHide={() => changeOpen(false)}
-                sendDraft={(agent, model, workspace) => void generate(agent, model, workspace)}
+                sendDraft={(selection) => void generate(selection)}
               />
             )
           }
