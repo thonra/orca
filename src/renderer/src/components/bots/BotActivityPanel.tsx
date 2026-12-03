@@ -105,6 +105,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
   const offline = useBotHostOffline(bot.hostId)
   const deletion = useBotAutomationDelete(bot, activityRead, offline)
   const listedActivity = activityRead.read?.activity ?? NO_ACTIVITY
+  const introduction = activityRead.read?.activity.introduction
   // One projection for every place this tab names an automation: deleted here, it's gone from all.
   const activity = useMemo(
     () => withoutHiddenAutomations(listedActivity, deletion.hidden),
@@ -245,7 +246,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           scroller={scroll}
         />
         <BotTeamConnectionSetup bot={bot} />
-        {bot.presetIntro ? <BotTeamIntroduction note={bot.presetIntro} /> : null}
+        {introduction ? <BotTeamIntroduction note={introduction} /> : null}
         <BotUpcomingSection
           bot={bot}
           rows={automationRows}

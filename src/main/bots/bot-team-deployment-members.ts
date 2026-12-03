@@ -122,7 +122,7 @@ export async function createDeploymentMembers(
           presetTeam: { deploymentId: id, roleId: member.id, tools: member.tools ?? 'ask' },
           teamPreferences: member.preferences,
           initialAvatarPng: png,
-          ...(member.presentation?.intro ? { presetIntro: member.presentation.intro } : {}),
+          teamIntroduction: member.presentation?.intro,
           teamFiles: member.assets && buildTeamAssetFiles(member.assets),
           ...(links?.length
             ? { smartSkills: links.map(({ skill }) => skill), teamSkillLinks: links }

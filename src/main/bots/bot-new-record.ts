@@ -20,6 +20,7 @@ import type { BotTeamAssetDocument } from '../../shared/bots/bot-team-assets'
 import { writeTeamAssetFiles } from './bot-team-assets'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { confirmLinkedSkillFiles, type ReviewedSkillLink } from './bot-team-reviewed-skills'
+import { BOT_TEAM_INTRO_FILE } from './bot-team-presentation'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<
@@ -31,13 +32,13 @@ export type BotOrigin = Partial<
     | 'smartSkills'
     | 'presetTeam'
     | 'presetConnections'
-    | 'presetIntro'
     | 'presetAutomationDrafts'
   >
 > & {
   soul?: string
   teamPreferences?: BotTeamPreferences
   initialAvatarPng?: Buffer
+  teamIntroduction?: string
   teamFiles?: BotTeamAssetDocument[]
   teamSkillLinks?: readonly ReviewedSkillLink[]
 }
@@ -56,7 +57,10 @@ export function newBotRecord(
   {
     teamPreferences: preferences,
     ...origin
-  }: Omit<BotOrigin, 'soul' | 'initialAvatarPng' | 'teamFiles' | 'teamSkillLinks'>,
+  }: Omit<
+    BotOrigin,
+    'soul' | 'initialAvatarPng' | 'teamIntroduction' | 'teamFiles' | 'teamSkillLinks'
+  >,
   bots: readonly Pick<Bot, 'id' | 'name'>[]
 ): Omit<Bot, 'folder' | 'folderWorkspaceId'> {
   return {
@@ -117,7 +121,14 @@ export async function prepareNewBot(
   >,
   store: BotStore,
   input: BotCreateParams,
-  { soul, initialAvatarPng, teamFiles, teamSkillLinks, ...origin }: BotOrigin = {},
+  {
+    soul,
+    initialAvatarPng,
+    teamIntroduction,
+    teamFiles,
+    teamSkillLinks,
+    ...origin
+  }: BotOrigin = {},
   assertCurrent?: () => void
 ): Promise<Bot> {
   const { filesystem } = deps
@@ -141,6 +152,9 @@ export async function prepareNewBot(
         )
         if (initialAvatarPng) {
           await filesystem.writeBytes(join(path, BOT_AVATAR_FILE), initialAvatarPng)
+        }
+        if (teamIntroduction) {
+          await filesystem.writeText(join(path, BOT_TEAM_INTRO_FILE), teamIntroduction)
         }
         if (teamFiles?.length) {
           await writeTeamAssetFiles(filesystem, path, teamFiles)
