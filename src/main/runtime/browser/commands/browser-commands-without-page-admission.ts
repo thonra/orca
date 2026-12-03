@@ -12,6 +12,8 @@ export const BROWSER_COMMANDS_WITHOUT_PAGE_ADMISSION: ReadonlySet<string> = new 
   // A presence check must leave a dormant page dormant; a cancel must reach work held behind a load.
   'browserGrabPickedPresent',
   'browserGrabCancel',
+  // Tab actions can use saved metadata without waking a page.
+  'browserTabActionSnapshot',
   // A right-click menu acts on the page as the person sees it, loaded or not.
   'browserReplaceMisspelling',
   'browserAddWordToDictionary',

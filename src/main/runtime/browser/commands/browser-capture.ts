@@ -7,17 +7,25 @@ import type {
   BrowserPdfResult,
   BrowserEvalResult
 } from '../../../../shared/browser/runtime/runtime-browser-contracts'
-import type { BrowserCommandTargetParams } from './browser-command-contracts'
+import type {
+  BrowserCommandTargetParams,
+  RuntimeBrowserCommandHost
+} from './browser-command-contracts'
 import type { RuntimeBrowserCommandTargets } from './browser-command-targets'
 
 import { readBrowserTabActionDocument } from '../../../browser/guest-lifecycle/navigation/browser-tab-action-document'
-import type { BrowserTabActionDocument } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
+import { BrowserError } from '../../../browser/browser-error'
+import type { BrowserTabActionSnapshotResult } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
 
 export class RuntimeBrowserCapture {
   constructor(
     private readonly targets: Pick<
       RuntimeBrowserCommandTargets,
       'requireAgentBrowserBridge' | 'resolveBrowserCommandTarget' | 'resolveBrowserPageWebContents'
+    >,
+    private readonly host: Pick<
+      RuntimeBrowserCommandHost,
+      'getRuntimeBrowserPageRegistry' | 'readBrowserTabBar' | 'serveBrowserTabs'
     >
   ) {}
 
@@ -82,19 +90,46 @@ export class RuntimeBrowserCapture {
   }
   async browserTabActionSnapshot(
     params: BrowserCommandTargetParams
-  ): Promise<BrowserTabActionDocument | null> {
-    const target = await this.targets.resolveBrowserCommandTarget(params, { passive: true })
-    if (!target.browserPageId) {
+  ): Promise<BrowserTabActionSnapshotResult> {
+    const { worktreeId, browserPageId } = await this.targets.resolveBrowserCommandTarget(params, {
+      passive: true
+    })
+    if (!browserPageId) {
       return null
     }
-    const { webContents } = this.targets.resolveBrowserPageWebContents(
-      target.worktreeId,
-      target.browserPageId
-    )
+    let webContents: Electron.WebContents
+    try {
+      webContents = this.targets.resolveBrowserPageWebContents(
+        worktreeId,
+        browserPageId
+      ).webContents
+    } catch (error) {
+      if (
+        error instanceof BrowserError &&
+        error.code === 'browser_tab_not_found' &&
+        this.isSavedBrowserPage(worktreeId, browserPageId)
+      ) {
+        return { status: 'unloaded' }
+      }
+      throw error
+    }
     const document = await readBrowserTabActionDocument(webContents)
-    return this.targets.resolveBrowserPageWebContents(target.worktreeId, target.browserPageId)
-      .webContents === webContents
+    return this.targets.resolveBrowserPageWebContents(worktreeId, browserPageId).webContents ===
+      webContents
       ? document
       : null
+  }
+
+  private isSavedBrowserPage(worktreeId: string | undefined, browserPageId: string): boolean {
+    if (this.host.getRuntimeBrowserPageRegistry().getPage(browserPageId)) {
+      return false
+    }
+    if (
+      this.host.readBrowserTabBar?.(worktreeId).some((page) => page.browserPageId === browserPageId)
+    ) {
+      return true
+    }
+    const savedWorktree = this.host.serveBrowserTabs?.savedWorktreeOf(browserPageId)
+    return savedWorktree !== undefined && (worktreeId === undefined || savedWorktree === worktreeId)
   }
 }

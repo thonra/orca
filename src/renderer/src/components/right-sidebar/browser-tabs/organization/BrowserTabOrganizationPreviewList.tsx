@@ -109,6 +109,11 @@ export function BrowserTabOrganizationPreviewList({
           </section>
         )}
       </div>
+      {plan.unloaded > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('browser.organize.unloadedCount', 'Unloaded · {{count}}', { count: plan.unloaded })}
+        </p>
+      )}
       {unchanged > 0 && (
         <p className="text-xs text-muted-foreground">
           {t('browser.organize.protectedCount', 'Protected or unavailable · {{count}}', {

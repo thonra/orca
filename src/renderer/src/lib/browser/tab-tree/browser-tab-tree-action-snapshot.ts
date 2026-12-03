@@ -6,7 +6,7 @@ import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-
 import { runtimeEnvironmentIdForWorkspaceOwner } from '@/lib/workspace/ownership/resolve-owner'
 import { getBrowserPageRuntimeEnvironmentId } from '../../../../../shared/browser/browser-page-runtime-owner'
 import {
-  browserTabActionDocumentSchema,
+  browserTabActionSnapshotResultSchema,
   type BrowserTabActionDocument
 } from '../../../../../shared/browser/workspaces/browser-tab-action-snapshot'
 import { readBrowserTabTreePage } from './browser-tab-tree-page-actions'
@@ -18,6 +18,7 @@ import { readActiveBrowserTabTree } from './browser-tab-tree-projection'
 export type BrowserTabTreeActionSnapshot = Omit<BrowserTabActionDocument, 'documentRevision'> & {
   documentRevision: string | null
   pinned: boolean | null
+  unloaded: boolean
 }
 
 function readPinned(state: AppState, candidate: BrowserTabTreePage): boolean | null {
@@ -99,6 +100,7 @@ export async function readBrowserTabTreeActionSnapshot(
   const environmentId =
     handle?.environmentId || getBrowserPageRuntimeEnvironmentId(page, owner.environmentId)
   let document: BrowserTabActionDocument | null = null
+  let unloaded = false
   try {
     const localPage = page.remoteBrowserPageClientHosted === true
     const value = await callRuntimeRpc<unknown>(
@@ -110,7 +112,12 @@ export async function readBrowserTabTreeActionSnapshot(
       },
       { signal, timeoutMs: 15_000, suppressFeatureInteraction: true }
     )
-    document = browserTabActionDocumentSchema.safeParse(value).data ?? null
+    const result = browserTabActionSnapshotResultSchema.safeParse(value).data
+    if (result && 'status' in result) {
+      unloaded = true
+    } else {
+      document = result ?? null
+    }
   } catch {
     // Disabled Browser Use or a page without a live document can only provide tab metadata.
   }
@@ -134,6 +141,7 @@ export async function readBrowserTabTreeActionSnapshot(
     textCompleteness: document?.textCompleteness ?? 'unknown',
     inputState: document?.inputState ?? 'unknown',
     partitionId: document?.partitionId ?? null,
-    pinned: readPinned(current, candidate)
+    pinned: readPinned(current, candidate),
+    unloaded
   }
 }

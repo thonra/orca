@@ -133,7 +133,7 @@ export class RuntimeBrowserCommands {
     const navigation = new RuntimeBrowserNavigation(host, targets)
     const elements = new RuntimeBrowserElementActions(targets)
     const pointer = new RuntimeBrowserPointerInput(targets)
-    const capture = new RuntimeBrowserCapture(targets)
+    const capture = new RuntimeBrowserCapture(targets, host)
     this.browserTabActionSnapshot = capture.browserTabActionSnapshot.bind(capture)
     const network = new RuntimeBrowserNetwork(targets)
     const storage = new RuntimeBrowserStorage(targets)
