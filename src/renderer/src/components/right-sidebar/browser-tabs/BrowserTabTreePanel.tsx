@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type DragEvent, type SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type DragEvent, type SetStateAction } from 'react'
 import { ChevronRight, Folder } from 'lucide-react'
 import { toast } from 'sonner'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { activateBrowserPagePaletteResult } from '@/lib/browser/palette/browser-page-palette-activation'
 import {
-  useActiveBrowserTabTree,
+  useBrowserTabTreeContext,
+  workspacePinTarget,
   type BrowserTabTreeNode
 } from '@/lib/browser/tab-tree/browser-tab-tree-projection'
 import {
@@ -16,12 +17,22 @@ import {
   browserTabTreeNodeId,
   endBrowserTabTreeDrag,
   moveBrowserTabTreeBranch,
-  useBrowserTabTreeStore
+  useBrowserTabTreeStore,
+  type BrowserTabTreePinTarget
 } from '@/lib/browser/tab-tree/browser-tab-tree-state'
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store/index'
 import { BrowserTabTreeGroupActions } from './browser-tab-tree-group-controls'
-import { BrowserTabTreePageMenu } from './BrowserTabTreePageMenu'
 import { BrowserTabTreeToolbar } from './BrowserTabTreeToolbar'
+import { BrowserTabTreePageMenu } from './BrowserTabTreePageMenu'
+import { BotGroupBrowserAddUrl, BotGroupBrowserOpenPage } from './bot-group-browser-open-controls'
+import {
+  botGroupBrowserUnavailableMessage,
+  getBotGroupBrowserHome,
+  resolveBotGroupBrowserRoute
+} from '@/lib/browser/workspace/bot-group-browser-owner'
+import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-app-store-with-host-statuses'
+import type { BotGroup } from '../../../../../shared/bots/bot-group'
 
 type DropPosition = 'before' | 'inside' | 'after'
 type DropIndicator = { nodeId: string; position: DropPosition }
@@ -38,9 +49,27 @@ function getDropPosition(event: DragEvent<HTMLDivElement>): DropPosition {
   return 'inside'
 }
 
-export default function BrowserTabTreePanel(): React.JSX.Element {
+export default function BrowserTabTreePanel({
+  botGroup
+}: {
+  botGroup: BotGroup | null
+}): React.JSX.Element {
   const t = useTranslate()
-  const nodes = useActiveBrowserTabTree()
+  const home = useAppStore((state) =>
+    botGroup ? getBotGroupBrowserHome(state, botGroup) : undefined
+  )
+  const scope = useMemo(
+    () => (botGroup ? (home ? workspacePinTarget(home) : null) : undefined),
+    [home, botGroup]
+  )
+  const { nodes, owner } = useBrowserTabTreeContext(scope)
+  const groupOwner =
+    botGroup && home
+      ? { groupId: botGroup.id, hostId: botGroup.hostId, instanceId: home.instanceId }
+      : null
+  const canOpenGroupPage = useAppStoreWithHostStatuses((state, statuses) =>
+    Boolean(home && groupOwner && resolveBotGroupBrowserRoute(state, home.id, groupOwner, statuses))
+  )
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null)
 
   return (
@@ -59,12 +88,28 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
         }
       }}
     >
-      <BrowserTabTreeToolbar nodes={nodes} />
+      <BrowserTabTreeToolbar workspace={owner} nodes={nodes} scope={scope}>
+        {home && groupOwner && canOpenGroupPage && (
+          <BotGroupBrowserAddUrl worktreeId={home.id} owner={groupOwner} />
+        )}
+      </BrowserTabTreeToolbar>
       <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2 pe-1">
-        {nodes.length === 0 ? (
-          <p className="py-3 ps-4 pe-3 text-sm text-muted-foreground">
-            {t('browser.tabTree.empty', 'No browser tabs in this workspace tree')}
+        {botGroup && !canOpenGroupPage && (
+          <p role="status" className="py-3 ps-4 pe-3 text-sm text-muted-foreground">
+            {botGroupBrowserUnavailableMessage()}
           </p>
+        )}
+        {nodes.length === 0 ? (
+          (!botGroup || canOpenGroupPage) && (
+            <div className="space-y-2 py-3 ps-4 pe-3">
+              <p className="text-sm text-muted-foreground">
+                {t('browser.tabTree.empty', 'No browser tabs in this workspace tree')}
+              </p>
+              {home && groupOwner && (
+                <BotGroupBrowserOpenPage worktreeId={home.id} owner={groupOwner} />
+              )}
+            </div>
+          )
         ) : (
           <ul
             data-browser-tab-tree
@@ -76,6 +121,7 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
               parentNodeId={null}
               dropIndicator={dropIndicator}
               setDropIndicator={setDropIndicator}
+              scope={scope}
             />
           </ul>
         )}
@@ -87,13 +133,15 @@ export default function BrowserTabTreePanel(): React.JSX.Element {
 type BrowserTabTreeDragState = {
   dropIndicator: DropIndicator | null
   setDropIndicator: Dispatch<SetStateAction<DropIndicator | null>>
+  scope?: BrowserTabTreePinTarget | null
 }
 
 function BrowserTabTreeRows({
   nodes,
   parentNodeId,
   dropIndicator,
-  setDropIndicator
+  setDropIndicator,
+  scope
 }: {
   nodes: readonly BrowserTabTreeNode[]
   parentNodeId: string | null
@@ -108,6 +156,7 @@ function BrowserTabTreeRows({
         nextNodeId={next ? browserTabTreeNodeId(next) : undefined}
         dropIndicator={dropIndicator}
         setDropIndicator={setDropIndicator}
+        scope={scope}
       />
     )
   })
@@ -118,7 +167,8 @@ function BrowserTabTreeRow({
   parentNodeId,
   nextNodeId,
   dropIndicator,
-  setDropIndicator
+  setDropIndicator,
+  scope
 }: {
   node: BrowserTabTreeNode
   parentNodeId: string | null
@@ -152,7 +202,9 @@ function BrowserTabTreeRow({
       onDragStart={(event) => {
         event.dataTransfer.setData(BROWSER_TAB_TREE_DRAG_TYPE, nodeId)
         event.dataTransfer.effectAllowed = 'copyMove'
-        beginBrowserTabTreeDrag(nodeId)
+        if (scope === undefined) {
+          beginBrowserTabTreeDrag(nodeId)
+        }
       }}
       onClick={() => {
         if (isGroup) {
@@ -218,14 +270,15 @@ function BrowserTabTreeRow({
           endBrowserTabTreeDrag()
           const placement = getDropPosition(event)
           if (placement === 'inside') {
-            if (moveBrowserTabTreeBranch(draggedNodeId, nodeId) && collapsed) {
+            if (moveBrowserTabTreeBranch(draggedNodeId, nodeId, undefined, scope) && collapsed) {
               toggleCollapsed(nodeId)
             }
           } else {
             moveBrowserTabTreeBranch(
               draggedNodeId,
               parentNodeId,
-              placement === 'before' ? nodeId : nextNodeId
+              placement === 'before' ? nodeId : nextNodeId,
+              scope
             )
           }
         }}
@@ -268,7 +321,9 @@ function BrowserTabTreeRow({
         ) : (
           <BrowserTabTreePageMenu node={node}>{rowButton}</BrowserTabTreePageMenu>
         )}
-        {isGroup ? <BrowserTabTreeGroupActions groupId={node.groupId} title={title} /> : null}
+        {isGroup ? (
+          <BrowserTabTreeGroupActions groupId={node.groupId} title={title} scope={scope} />
+        ) : null}
       </div>
       {node.children.length > 0 && !collapsed && (
         <ul className="relative ps-4 before:pointer-events-none before:absolute before:inset-y-0 before:start-3.5 before:w-px before:bg-border">
@@ -277,6 +332,7 @@ function BrowserTabTreeRow({
             parentNodeId={nodeId}
             dropIndicator={dropIndicator}
             setDropIndicator={setDropIndicator}
+            scope={scope}
           />
         </ul>
       )}

@@ -9,15 +9,18 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   createBrowserTabTreeGroup,
   removeBrowserTabTreeGroup,
-  renameBrowserTabTreeGroup
+  renameBrowserTabTreeGroup,
+  type BrowserTabTreePinTarget
 } from '@/lib/browser/tab-tree/browser-tab-tree-state'
 
 const GROUP_POPOVER_CLASS = 'w-72 max-w-(--radix-popover-content-available-width)'
 
 export function NewBrowserTabTreeGroupButton({
-  disabled
+  disabled,
+  scope
 }: {
   disabled: boolean
+  scope?: BrowserTabTreePinTarget | null
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -35,7 +38,7 @@ export function NewBrowserTabTreeGroupButton({
         <BrowserTabTreeGroupForm
           initialTitle=""
           submitLabel={t('browser.tabTree.createGroup', 'Create group')}
-          save={createBrowserTabTreeGroup}
+          save={(name) => createBrowserTabTreeGroup(name, scope)}
           close={() => setOpen(false)}
         />
       </PopoverContent>
@@ -45,10 +48,12 @@ export function NewBrowserTabTreeGroupButton({
 
 export function BrowserTabTreeGroupActions({
   groupId,
-  title
+  title,
+  scope
 }: {
   groupId: string
   title: string
+  scope?: BrowserTabTreePinTarget | null
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -77,8 +82,8 @@ export function BrowserTabTreeGroupActions({
         <BrowserTabTreeGroupForm
           initialTitle={title}
           submitLabel={t('browser.tabTree.saveGroup', 'Save')}
-          save={(name) => renameBrowserTabTreeGroup(groupId, name)}
-          remove={() => removeBrowserTabTreeGroup(groupId)}
+          save={(name) => renameBrowserTabTreeGroup(groupId, name, scope)}
+          remove={() => removeBrowserTabTreeGroup(groupId, scope)}
           close={() => setOpen(false)}
         />
       </PopoverContent>

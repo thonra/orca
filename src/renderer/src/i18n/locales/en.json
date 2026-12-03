@@ -29630,7 +29630,12 @@
       "deliveryUnconfirmed": "Delivery unconfirmed",
       "starting": "Starting…",
       "notStarted": "Not started",
-      "renameThreadNeedsHostUpdate": "Update Orca on {{host}} to rename threads."
+      "renameThreadNeedsHostUpdate": "Update Orca on {{host}} to rename threads.",
+      "browserOpenPage": "Open page",
+      "browserAddUrl": "Add URL",
+      "browserUrlField": "Page URL",
+      "browserInvalidUrl": "Enter an HTTP or HTTPS URL.",
+      "browserUnavailable": "Browser pages are unavailable on this group’s host."
     },
     "google": {
       "turnOn": {

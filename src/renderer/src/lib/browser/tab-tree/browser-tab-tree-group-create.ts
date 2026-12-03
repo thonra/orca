@@ -1,4 +1,3 @@
-import { useAppStore } from '@/store/index'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   sameBrowserTabTreeOwner,
@@ -8,14 +7,11 @@ import {
 import { useBrowserTabTreeStore } from './browser-tab-tree-preferences'
 import { readActiveBrowserTabTreeContext, workspacePinTarget } from './browser-tab-tree-projection'
 
-export function createBrowserTabTreeGroup(title: string): boolean {
-  const state = useAppStore.getState()
-  const owner = state.activeWorktreeId
-    ? state.getKnownWorktreeById(
-        state.activeWorktreeId,
-        state.activeWorkspaceExecutionHostId ?? undefined
-      )
-    : undefined
+export function createBrowserTabTreeGroup(
+  title: string,
+  scope?: BrowserTabTreePinTarget | null
+): boolean {
+  const { owner } = readActiveBrowserTabTreeContext(scope)
   return owner ? createBrowserTabTreeGroupForOwner(title, workspacePinTarget(owner)) : false
 }
 

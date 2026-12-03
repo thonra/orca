@@ -25,8 +25,10 @@ export function getVisibleRightSidebarActivityItems(
   }: RightSidebarActivityVisibilityState
 ): ActivityBarItem[] {
   if (isGroupHome) {
-    // A group's page keeps its Items; its folder panels are always empty.
-    return items.filter((item) => item.botOnly)
+    return [
+      ...items.filter((item) => item.botOnly),
+      ...items.filter((item) => item.id === 'browser-tabs')
+    ]
   }
   if (isBot) {
     // A bot's own tabs lead, followed by the shared workspace panels.

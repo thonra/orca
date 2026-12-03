@@ -23,10 +23,10 @@ export function useRightSidebarTabRouting({
   pluginSystemEnabled,
   pluginFetchStatus,
   installedPluginTabKeys,
-  isBotPage
+  leadWithFirstTab
 }: {
   visibleItems: ActivityBarItem[]
-  isBotPage: boolean
+  leadWithFirstTab: boolean
   activeFolderWorkspaceKey: string | null
   pluginSystemEnabled: boolean
   pluginFetchStatus: PluginPanelsFetchStatus
@@ -59,7 +59,7 @@ export function useRightSidebarTabRouting({
     visibleItems,
     activeFolderWorkspaceKey,
     rememberedFolderTab: requestedFolderTab ?? rememberedFolderTab,
-    leadWithFirstTab: isBotPage
+    leadWithFirstTab
   })
 
   useInstalledPluginRouteReconciliation({

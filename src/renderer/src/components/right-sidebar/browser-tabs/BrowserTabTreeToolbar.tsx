@@ -3,11 +3,12 @@ import { useShallow } from 'zustand/react/shallow'
 import { BrowserBookmarksButton } from '@/components/bookmarks/BrowserBookmarksButton'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
-import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
+import type { Worktree } from '../../../../../shared/worktree/types'
 import { discoverBrowserTabTreeActionPages } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
 import {
   sameBrowserTabTreeOwner,
-  type BrowserTabTreeNode
+  type BrowserTabTreeNode,
+  type BrowserTabTreePinTarget
 } from '@/lib/browser/tab-tree/browser-tab-tree-model'
 import { workspacePinTarget } from '@/lib/browser/tab-tree/browser-tab-tree-projection'
 import {
@@ -20,11 +21,16 @@ import { RenameWorkspaceTabsDialog } from './RenameWorkspaceTabsDialog'
 import { BrowserTabOrganizationDialog } from './organization/BrowserTabOrganizationDialog'
 
 export function BrowserTabTreeToolbar({
-  nodes
+  nodes,
+  workspace,
+  scope,
+  children
 }: {
   nodes: readonly BrowserTabTreeNode[]
+  workspace: Worktree | undefined
+  scope?: BrowserTabTreePinTarget | null
+  children?: React.ReactNode
 }): React.JSX.Element {
-  const workspace = useActiveWorktree()
   const owner = workspace
     ? { ...workspacePinTarget(workspace), workspaceName: workspace.displayName }
     : undefined
@@ -33,15 +39,23 @@ export function BrowserTabTreeToolbar({
     owner?.worktreeId,
     owner?.worktreeInstanceId
   ])
-  return <WorkspaceTabTreeToolbar key={workspaceKey} owner={owner} nodes={nodes} />
+  return (
+    <WorkspaceTabTreeToolbar key={workspaceKey} owner={owner} nodes={nodes} scope={scope}>
+      {children}
+    </WorkspaceTabTreeToolbar>
+  )
 }
 
 function WorkspaceTabTreeToolbar({
   owner,
-  nodes
+  nodes,
+  scope,
+  children
 }: {
   owner?: TabNamingOwner
   nodes: readonly BrowserTabTreeNode[]
+  scope?: BrowserTabTreePinTarget | null
+  children?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const [dialog, setDialog] = useState<'rename' | 'organize' | null>(null)
@@ -49,7 +63,8 @@ function WorkspaceTabTreeToolbar({
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 border-b border-border px-2 py-1">
-        <NewBrowserTabTreeGroupButton disabled={!owner} />
+        {children}
+        <NewBrowserTabTreeGroupButton disabled={!owner} scope={scope} />
         <BrowserBookmarksButton />
         <WorkspaceTabActionsButton
           owner={owner}

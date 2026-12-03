@@ -20,15 +20,14 @@ import {
 } from './browser-tab-tree-model'
 import { useBrowserTabTreeStore } from './browser-tab-tree-preferences'
 import {
-  readActiveBrowserTabTree,
   readActiveBrowserTabTreeContext,
   readPinnedBrowserTabOwner,
   workspacePinTarget
 } from './browser-tab-tree-projection'
 import type { PendingSidebarWorktreeReveal } from '@/store/slices/ui/ui-slice-contract-core'
 
-export { BROWSER_TAB_TREE_DRAG_TYPE, useBrowserTabTreeStore } from './browser-tab-tree-preferences'
 export { createBrowserTabTreeGroup } from './browser-tab-tree-group-create'
+export { BROWSER_TAB_TREE_DRAG_TYPE, useBrowserTabTreeStore } from './browser-tab-tree-preferences'
 export { browserTabTreeNodeId } from './browser-tab-tree-model'
 export type { BrowserTabTreePinTarget, PinnedBrowserTabBranch } from './browser-tab-tree-model'
 
@@ -205,10 +204,11 @@ export function activatePinnedBrowserTab(
 export function moveBrowserTabTreeBranch(
   nodeId: string,
   parentId: string | null,
-  beforeId?: string
+  beforeId?: string,
+  scope?: BrowserTabTreePinTarget | null
 ): boolean {
   const positions = moveBrowserTabTreeNode(
-    readActiveBrowserTabTree(),
+    readActiveBrowserTabTreeContext(scope).nodes,
     useBrowserTabTreeStore.getState().positions,
     nodeId,
     parentId,
@@ -221,8 +221,12 @@ export function moveBrowserTabTreeBranch(
   return true
 }
 
-export function renameBrowserTabTreeGroup(groupId: string, title: string): boolean {
-  const group = findBrowserTabTreeNode(readActiveBrowserTabTree(), groupId)
+export function renameBrowserTabTreeGroup(
+  groupId: string,
+  title: string,
+  scope?: BrowserTabTreePinTarget | null
+): boolean {
+  const group = findBrowserTabTreeNode(readActiveBrowserTabTreeContext(scope).nodes, groupId)
   const name = title.trim()
   if (group?.kind !== 'group' || !name) {
     return false
@@ -233,8 +237,11 @@ export function renameBrowserTabTreeGroup(groupId: string, title: string): boole
   return true
 }
 
-export function removeBrowserTabTreeGroup(groupId: string): boolean {
-  const tree = readActiveBrowserTabTree()
+export function removeBrowserTabTreeGroup(
+  groupId: string,
+  scope?: BrowserTabTreePinTarget | null
+): boolean {
+  const tree = readActiveBrowserTabTreeContext(scope).nodes
   const { positions, groupsById, collapsedByPageId, pinnedByWorkspace } =
     useBrowserTabTreeStore.getState()
   const nextPositions = removeBrowserTabTreeGroupNode(tree, positions, groupId)
