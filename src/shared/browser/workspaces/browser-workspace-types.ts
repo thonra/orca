@@ -87,6 +87,7 @@ export type BrowserPage = {
   /** Blank for a page whose `docLocation` is set; a live grant URL is never written here. */
   url: string
   title: string
+  customTitle?: string
   loading: boolean
   faviconUrl: string | null
   canGoBack: boolean

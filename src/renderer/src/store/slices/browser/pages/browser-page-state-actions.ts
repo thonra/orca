@@ -45,11 +45,11 @@ export function createBrowserPageStateActions(
     updateBrowserTabPageState: (pageId, updates, loadingOwner) =>
       get().updateBrowserPageState(pageId, updates, loadingOwner),
 
-    updateBrowserPageState: (pageId, updates, loadingOwner) => {
+    updateBrowserPageState: (pageId, updates, loadingOwner, rename) => {
       updates = redactBrowserMetadata(updates)
       set((s) => {
         const page = findPage(s.browserPagesByWorkspace, pageId)
-        if (!page) {
+        if (!page || (rename && page !== rename.expected)) {
           return s
         }
         const workspace = findWorkspace(s.browserTabsByWorktree, page.workspaceId)
@@ -58,6 +58,7 @@ export function createBrowserPageStateActions(
         }
         const nextPage = {
           ...page,
+          ...(rename ? { customTitle: rename.title } : {}),
           title:
             updates.title === undefined
               ? page.title
@@ -70,13 +71,14 @@ export function createBrowserPageStateActions(
         }
         const unifiedTabs = s.unifiedTabsByWorktree[workspace.worktreeId] ?? []
         const unifiedIndex =
-          workspace.activePageId === pageId && updates.title !== undefined
+          workspace.activePageId === pageId && (updates.title !== undefined || rename !== undefined)
             ? unifiedTabs.findIndex(
                 (entry) => entry.contentType === 'browser' && entry.entityId === workspace.id
               )
             : -1
         const unifiedLabelNeedsRepair =
-          unifiedIndex !== -1 && unifiedTabs[unifiedIndex]?.label !== nextPage.title
+          unifiedIndex !== -1 &&
+          unifiedTabs[unifiedIndex]?.label !== (nextPage.customTitle || nextPage.title)
         const pageStateUnchanged = browserPageEqual(nextPage, page)
         if (updates.loading === undefined) {
           preserveBrowserPageLoadingOwner(page, pageStateUnchanged ? page : nextPage)
@@ -111,7 +113,9 @@ export function createBrowserPageStateActions(
               [
                 workspace.worktreeId,
                 unifiedTabs.map((entry, index) =>
-                  index === unifiedIndex ? { ...entry, label: nextPage.title } : entry
+                  index === unifiedIndex
+                    ? { ...entry, label: nextPage.customTitle || nextPage.title }
+                    : entry
                 )
               ]
             ])
@@ -148,11 +152,7 @@ export function createBrowserPageStateActions(
             workspace.worktreeId
           ])
         }
-        if (
-          workspace.activePageId === pageId &&
-          updates.title !== undefined &&
-          unifiedIndex !== -1
-        ) {
+        if (workspace.activePageId === pageId && unifiedIndex !== -1) {
           if (unifiedLabelNeedsRepair || unifiedTabs[unifiedIndex]?.label !== nextWorkspace.title) {
             nextState.unifiedTabsByWorktree = replaceTabBuckets(s.unifiedTabsByWorktree, [
               [

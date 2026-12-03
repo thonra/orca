@@ -39,6 +39,7 @@ type EmulatorHost = ConstructorParameters<typeof RuntimeEmulatorCommands>[0]
 
 const BROWSER_COMMAND_NAMES = [
   'browserSnapshot',
+  'browserTabActionSnapshot',
   'browserClick',
   'browserGoto',
   'browserFill',

@@ -124,7 +124,7 @@ export function mirrorWorkspaceFromActivePage(
     activePageId: activePage.id,
     pageIds,
     url: activePage.url,
-    title: activePage.title,
+    title: activePage.customTitle || activePage.title,
     loading: activePage.loading,
     faviconUrl: activePage.faviconUrl,
     canGoBack: activePage.canGoBack,

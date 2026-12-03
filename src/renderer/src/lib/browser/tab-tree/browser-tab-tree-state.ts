@@ -1,6 +1,5 @@
 import { useAppStore } from '@/store/index'
 import { create } from 'zustand'
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { findPage } from '@/store/slices/browser/pages/browser-page-records'
@@ -14,7 +13,6 @@ import {
   moveBrowserTabTreeNode,
   removeBrowserTabTreeGroupNode,
   sameBrowserTabTreeOwner,
-  type BrowserTabTreeGroup,
   type BrowserTabTreeNode,
   type BrowserTabTreePinTarget,
   type PinnedBrowserTabPage,
@@ -28,6 +26,7 @@ import {
 } from './browser-tab-tree-projection'
 import type { PendingSidebarWorktreeReveal } from '@/store/slices/ui/ui-slice-contract-core'
 
+export { createBrowserTabTreeGroup } from './browser-tab-tree-group-create'
 export { BROWSER_TAB_TREE_DRAG_TYPE, useBrowserTabTreeStore } from './browser-tab-tree-preferences'
 export { browserTabTreeNodeId } from './browser-tab-tree-model'
 export type { BrowserTabTreePinTarget, PinnedBrowserTabBranch } from './browser-tab-tree-model'
@@ -219,29 +218,6 @@ export function moveBrowserTabTreeBranch(
     return false
   }
   useBrowserTabTreeStore.setState({ positions })
-  return true
-}
-
-export function createBrowserTabTreeGroup(
-  title: string,
-  scope?: BrowserTabTreePinTarget | null
-): boolean {
-  const { owner } = readActiveBrowserTabTreeContext(scope)
-  const name = title.trim()
-  if (!owner || owner.isArchived || !name) {
-    return false
-  }
-  const groupId = `group:${createBrowserUuid()}`
-  const group: BrowserTabTreeGroup = {
-    kind: 'group',
-    groupId,
-    title: name,
-    ...workspacePinTarget(owner),
-    workspaceName: owner.displayName
-  }
-  useBrowserTabTreeStore.setState((current) => ({
-    groupsById: { ...current.groupsById, [groupId]: group }
-  }))
   return true
 }
 

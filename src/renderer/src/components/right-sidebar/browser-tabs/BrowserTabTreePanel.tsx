@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
 import { Button } from '@/components/ui/button'
-import { BrowserBookmarksButton } from '@/components/bookmarks/BrowserBookmarksButton'
 import { useTranslate } from '@/i18n/use-translate'
 import { activateBrowserPagePaletteResult } from '@/lib/browser/palette/browser-page-palette-activation'
 import {
@@ -23,10 +22,8 @@ import {
 } from '@/lib/browser/tab-tree/browser-tab-tree-state'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import {
-  BrowserTabTreeGroupActions,
-  NewBrowserTabTreeGroupButton
-} from './browser-tab-tree-group-controls'
+import { BrowserTabTreeGroupActions } from './browser-tab-tree-group-controls'
+import { BrowserTabTreeToolbar } from './BrowserTabTreeToolbar'
 import { BrowserTabTreePageMenu } from './BrowserTabTreePageMenu'
 import { BotGroupBrowserAddUrl, BotGroupBrowserOpenPage } from './bot-group-browser-open-controls'
 import {
@@ -91,22 +88,11 @@ export default function BrowserTabTreePanel({
         }
       }}
     >
-      <div
-        className={cn(
-          'flex shrink-0 items-center justify-end gap-1 border-b border-border px-2 py-1',
-          botGroup && 'flex-wrap'
-        )}
-      >
+      <BrowserTabTreeToolbar workspace={owner} nodes={nodes} scope={scope}>
         {home && groupOwner && canOpenGroupPage && (
           <BotGroupBrowserAddUrl worktreeId={home.id} owner={groupOwner} />
         )}
-        <NewBrowserTabTreeGroupButton
-          key={JSON.stringify([owner?.hostId, owner?.id, owner?.instanceId])}
-          disabled={!owner}
-          scope={scope}
-        />
-        <BrowserBookmarksButton />
-      </div>
+      </BrowserTabTreeToolbar>
       <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2 pe-1">
         {botGroup && !canOpenGroupPage && (
           <p role="status" className="py-3 ps-4 pe-3 text-sm text-muted-foreground">

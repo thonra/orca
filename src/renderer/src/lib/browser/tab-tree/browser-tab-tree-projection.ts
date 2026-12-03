@@ -160,7 +160,7 @@ function projectTree(
           executionHostId: owner.hostId,
           worktreeInstanceId: owner.instanceId,
           workspaceName: owner.displayName,
-          title: page.title || page.url,
+          title: page.customTitle || page.title || page.url,
           url: page.url,
           faviconUrl: page.faviconUrl,
           sessionProfileId: tab.sessionProfileId,
@@ -311,4 +311,8 @@ export function readActiveBrowserTabTreeContext(
   const { positions, groupsById } = useBrowserTabTreeStore.getState()
   const inputs = selectTreeInputs(useAppStore.getState(), readRuntimeStatuses())
   return projectTreeContext(inputs, positions, groupsById, scope)
+}
+
+export function readActiveBrowserTabTree(): readonly BrowserTabTreeNode[] {
+  return readActiveBrowserTabTreeContext().nodes
 }
