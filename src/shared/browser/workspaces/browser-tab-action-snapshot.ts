@@ -5,7 +5,8 @@ export const BROWSER_TAB_ACTION_TEXT_LIMIT = 2_400
 export const browserTabActionSnapshotParams = lazyZodSchema(() =>
   z.object({
     worktree: z.string().min(1).optional(),
-    page: z.string().min(1)
+    page: z.string().min(1),
+    loadUnloaded: z.boolean().optional()
   })
 )
 

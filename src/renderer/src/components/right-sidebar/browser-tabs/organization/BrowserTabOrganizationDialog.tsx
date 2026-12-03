@@ -43,6 +43,12 @@ export function BrowserTabOrganizationDialog({
   const t = useTranslate()
   const id = useId()
   const [scope, setScope] = useState<BrowserTabTreeActionScope>('workspace')
+  const [loadUnloaded, setLoadUnloaded] = useState(false)
+  const [progress, setProgress] = useState<{
+    phase: 'loading' | 'reading'
+    checked: number
+    total: number
+  } | null>(null)
   const [operations, setOperations] = useState(
     () => new Set<BrowserTabOrganizationOperation>(['duplicates'])
   )
@@ -104,6 +110,7 @@ export function BrowserTabOrganizationDialog({
     const controller = new AbortController()
     work.current = controller
     setPending(plan ? 'apply' : 'preview')
+    setProgress(null)
     setError(null)
     try {
       if (plan) {
@@ -120,7 +127,10 @@ export function BrowserTabOrganizationDialog({
         const next = await previewBrowserTabOrganization(
           { owner, scope },
           operations,
-          controller.signal
+          controller.signal,
+          loadUnloaded
+            ? (phase, checked, total) => setProgress({ phase, checked, total })
+            : undefined
         )
         if (!controller.signal.aborted) {
           setPlan(next)
@@ -222,7 +232,33 @@ export function BrowserTabOrganizationDialog({
                   </div>
                 ))}
               </div>
+              <div className="flex min-h-7 items-center gap-2">
+                <Checkbox
+                  id={`${id}-load-unloaded`}
+                  checked={loadUnloaded}
+                  disabled={pending !== null}
+                  onCheckedChange={(checked) => setLoadUnloaded(checked === true)}
+                />
+                <Label htmlFor={`${id}-load-unloaded`}>
+                  {t('browser.organize.loadUnloaded', 'Load unopened pages before preview')}
+                </Label>
+              </div>
             </fieldset>
+          )}
+          {pending === 'preview' && progress && progress.total > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {progress.phase === 'loading'
+                ? t(
+                    'browser.organize.prepareProgress',
+                    'Preparing pages · {{checked}} of {{total}}',
+                    progress
+                  )
+                : t(
+                    'browser.organize.loadProgress',
+                    'Checked {{checked}} of {{total}} pages',
+                    progress
+                  )}
+            </p>
           )}
           {plan && !result && (
             <BrowserTabOrganizationPreviewList
@@ -324,11 +360,13 @@ export function BrowserTabOrganizationDialog({
                   >
                     {pending === 'apply'
                       ? t('browser.organize.applying', 'Applying…')
-                      : pending === 'preview'
-                        ? t('browser.organize.reading', 'Reading pages…')
-                        : plan
-                          ? confirmation
-                          : t('browser.organize.preview', 'Preview')}
+                      : pending === 'preview' && progress?.phase === 'loading'
+                        ? t('browser.organize.loadingPages', 'Loading unopened pages…')
+                        : pending === 'preview'
+                          ? t('browser.organize.reading', 'Reading pages…')
+                          : plan
+                            ? confirmation
+                            : t('browser.organize.preview', 'Preview')}
                   </Button>
                 )}
               </>

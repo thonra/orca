@@ -319,7 +319,9 @@ function BrowserTabTreeRow({
         {isGroup ? (
           rowButton
         ) : (
-          <BrowserTabTreePageMenu node={node}>{rowButton}</BrowserTabTreePageMenu>
+          <BrowserTabTreePageMenu node={node} scope={scope}>
+            {rowButton}
+          </BrowserTabTreePageMenu>
         )}
         {isGroup ? (
           <BrowserTabTreeGroupActions groupId={node.groupId} title={title} scope={scope} />

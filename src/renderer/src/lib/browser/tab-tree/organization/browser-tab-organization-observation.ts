@@ -53,7 +53,10 @@ export function currentTree({
     : null
 }
 
-function samePlacement(a: BrowserTabTreePage, b: BrowserTabTreePage): boolean {
+export function sameBrowserOrganizationPagePlacement(
+  a: BrowserTabTreePage,
+  b: BrowserTabTreePage
+): boolean {
   return (
     a.pageId === b.pageId &&
     a.workspaceId === b.workspaceId &&
@@ -69,7 +72,7 @@ function findNode(
   page: BrowserTabTreePage
 ): (BrowserTabTreePage & { children: readonly BrowserTabTreeNode[] }) | undefined {
   for (const node of nodes) {
-    if (node.kind !== 'group' && samePlacement(node, page)) {
+    if (node.kind !== 'group' && sameBrowserOrganizationPagePlacement(node, page)) {
       return node
     }
     const child = findNode(node.children, page)

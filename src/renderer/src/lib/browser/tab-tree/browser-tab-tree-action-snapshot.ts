@@ -82,7 +82,8 @@ function readPinned(state: AppState, candidate: BrowserTabTreePage): boolean | n
 
 export async function readBrowserTabTreeActionSnapshot(
   candidate: BrowserTabTreePage,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  loadUnloaded = false
 ): Promise<BrowserTabTreeActionSnapshot | null> {
   const state = useAppStore.getState()
   const page = readBrowserTabTreePage(state, candidate)
@@ -108,9 +109,10 @@ export async function readBrowserTabTreeActionSnapshot(
       'browser.tabActionSnapshot',
       {
         worktree: toRuntimeWorktreeSelector(candidate.worktreeId),
-        page: localPage ? page.id : (handle?.remotePageId ?? page.id)
+        page: localPage ? page.id : (handle?.remotePageId ?? page.id),
+        ...(loadUnloaded ? { loadUnloaded } : {})
       },
-      { signal, timeoutMs: 15_000, suppressFeatureInteraction: true }
+      { signal, timeoutMs: loadUnloaded ? 30_000 : 15_000, suppressFeatureInteraction: true }
     )
     const result = browserTabActionSnapshotResultSchema.safeParse(value).data
     if (result && 'status' in result) {
@@ -127,7 +129,7 @@ export async function readBrowserTabTreeActionSnapshot(
     !live ||
     signal?.aborted ||
     live.createdAt !== page.createdAt ||
-    live.url !== page.url ||
+    (live.url !== page.url && (!loadUnloaded || document?.committedUrl !== live.url)) ||
     live.loading ||
     live.browserRuntimeEnvironmentId !== page.browserRuntimeEnvironmentId ||
     current.remoteBrowserPageHandlesByPageId[page.id] !== handle
