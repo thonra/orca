@@ -57,9 +57,11 @@ export function WorkspaceTabActionsButton({
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={4}>
-          {label}
-        </TooltipContent>
+        {!menuOpen ? (
+          <TooltipContent side="top" sideOffset={4}>
+            {label}
+          </TooltipContent>
+        ) : null}
       </Tooltip>
       <DropdownMenuContent
         align="end"
