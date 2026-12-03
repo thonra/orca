@@ -238,6 +238,7 @@ export function BotTeamAutomationRules({
   const t = useTranslate()
   const rules = config.automations ?? []
   const members = config.members.filter((member) => member.tools !== 'reply-only')
+  const firstMemberId = members[0]?.id
   const setRules = (next: BotTeamAutomationRule[]): void =>
     onChange({ ...config, automations: next.length ? next : undefined })
   return (
@@ -279,13 +280,16 @@ export function BotTeamAutomationRules({
           className="justify-self-start"
           variant="outline"
           size="sm"
-          disabled={members.length === 0 || rules.length >= BOT_TEAM_AUTOMATION_LIMIT}
-          onClick={() =>
+          disabled={!firstMemberId || rules.length >= BOT_TEAM_AUTOMATION_LIMIT}
+          onClick={() => {
+            if (!firstMemberId) {
+              return
+            }
             setRules([
               ...rules,
               {
                 id: createNonSecureContextUuid(),
-                roleId: members[0].id,
+                roleId: firstMemberId,
                 title: '',
                 prompt: '',
                 schedule: defaultSchedule,
@@ -294,7 +298,7 @@ export function BotTeamAutomationRules({
                 wake: false
               }
             ])
-          }
+          }}
         >
           {t('bots.teams.automationAdd', 'Add automation')}
         </Button>
