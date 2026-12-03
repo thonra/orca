@@ -19,6 +19,7 @@ import { admitBrowserPageCommands } from './browser-command-page-admission'
 
 export class RuntimeBrowserCommands {
   readonly browserSnapshot: RuntimeBrowserCommandTargets['browserSnapshot']
+  readonly browserTabActionSnapshot: RuntimeBrowserCapture['browserTabActionSnapshot']
   readonly browserClick: RuntimeBrowserNavigation['browserClick']
   readonly browserGoto: RuntimeBrowserNavigation['browserGoto']
   readonly browserBack: RuntimeBrowserNavigation['browserBack']
@@ -133,6 +134,7 @@ export class RuntimeBrowserCommands {
     const elements = new RuntimeBrowserElementActions(targets)
     const pointer = new RuntimeBrowserPointerInput(targets)
     const capture = new RuntimeBrowserCapture(targets)
+    this.browserTabActionSnapshot = capture.browserTabActionSnapshot.bind(capture)
     const network = new RuntimeBrowserNetwork(targets)
     const storage = new RuntimeBrowserStorage(targets)
     const queries = new RuntimeBrowserTabQueries(host, targets, catalog)
