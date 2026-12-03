@@ -65,14 +65,15 @@ export async function readBrowserGuestOrganizationEvidence(
     return undefined
   }
   const response = responses.get(guest)
-  let emptyRedirect = false
-  if (response?.url === url && response.redirected) {
-    // A textless image, viewer or script-driven app is not an empty redirect.
+  let obsoleteResponse = false
+  if (response?.url === url && (response.redirected || response.gone)) {
+    const documentCheck = response.redirected
+      ? `document.body.children.length === 0 && !document.body.textContent?.trim() &&
+        !document.querySelector('script, meta[http-equiv]')`
+      : `!document.querySelector('a[href], area[href], audio[controls], video[controls], meta[http-equiv]')`
     const code = `document.contentType === 'text/html' &&
-      document.readyState === 'complete' && !!document.body &&
-      document.body.children.length === 0 && !document.body.textContent?.trim() &&
-      !document.querySelector('script, meta[http-equiv]')`
-    emptyRedirect = await withTimeout(
+      document.readyState === 'complete' && !!document.body && (${documentCheck})`
+    obsoleteResponse = await withTimeout(
       guest.executeJavaScriptInIsolatedWorld(409, [{ code }]).then(
         (value: unknown) => value === true,
         () => false
@@ -96,7 +97,7 @@ export async function readBrowserGuestOrganizationEvidence(
     inputSafe:
       readBrowserGuestDiscardProtection(guest).protection === 'discardable' &&
       readBrowserGuestCurrentFormData(guest) === 'none',
-    emptyRedirect,
-    gone: response?.url === url && response.gone
+    emptyRedirect: obsoleteResponse && response?.redirected === true,
+    gone: obsoleteResponse && response?.gone === true
   }
 }

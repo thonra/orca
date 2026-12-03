@@ -87,7 +87,7 @@ function obsoleteReason(
   if (evidence.emptyRedirect && !text) {
     return 'empty-redirect'
   }
-  if (!text || text.length > 400) {
+  if (!evidence.gone || !text || text.length > 400) {
     return null
   }
   const url = new URL(evidence.url)
@@ -96,16 +96,7 @@ function obsoleteReason(
   }
   const expired =
     /^(?:(?:the |this |your )?(?:sign[ -]in |login |verification |invitation |authentication )?(?:link|session|request|redirect) (?:has )?expired)[.!\s]/iu
-  if (
-    (evidence.gone ||
-      /(?:^|\/)(?:auth|oauth2?|verify|callback|redirect|login|sign[-]?in|interstitial)(?:[/._-]|$)/iu.test(
-        url.pathname
-      )) &&
-    expired.test(`${text} `)
-  ) {
-    return 'expired-interstitial'
-  }
-  return null
+  return expired.test(`${text} `) ? 'expired-interstitial' : null
 }
 
 export function validLocalClose(state: AppState, page: BrowserTabTreePage): boolean {
@@ -186,6 +177,7 @@ export async function observePage(
   const leaf = node.children.length === 0
   const position = positions[page.pageId]
   const positionParent = position?.parentId ?? position?.parentPageId
+  const textComplete = snapshot.textCompleteness === 'complete'
   return {
     page: node,
     committedUrl: snapshot.committedUrl,
@@ -194,7 +186,7 @@ export async function observePage(
     preferences: { positions, pinnedByWorkspace },
     partitionId: snapshot.partitionId,
     text: snapshot.text,
-    textComplete: snapshot.textCompleteness === 'complete',
+    textComplete,
     canClose:
       clear &&
       leaf &&
@@ -202,7 +194,10 @@ export async function observePage(
       evidence?.url === snapshot.committedUrl &&
       validLocalClose(state, page),
     canGroup: clear && leaf && !positionParent,
-    obsoleteReason: evidence ? obsoleteReason(evidence, snapshot.text) : null,
+    obsoleteReason:
+      textComplete && evidence?.url === snapshot.committedUrl
+        ? obsoleteReason(evidence, snapshot.text)
+        : null,
     ...(guestId !== null && evidence
       ? { guest: { id: guestId, navigationRevision: evidence.navigationRevision } }
       : {})
