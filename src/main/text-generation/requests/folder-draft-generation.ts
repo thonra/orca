@@ -10,7 +10,7 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../execution/commit
 import {
   draftWorkspaceInstruction,
   runDraftGeneration,
-  type DraftWorkspaceRun,
+  type DraftGenerationContext,
   type SmartDraftGenerationSettings
 } from './draft-generation'
 
@@ -19,7 +19,7 @@ export async function generateFolderDraft(
   settings: SmartDraftGenerationSettings,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   cancellation: AbortSignal,
-  runWorkspace?: DraftWorkspaceRun
+  context?: DraftGenerationContext
 ): Promise<FolderDraftResult> {
   const conversation = [...request.history, { role: 'user' as const, text: request.source }].map(
     ({ role, text }) => ({ role, ...projectGroupDraftSource(text) })
@@ -54,7 +54,7 @@ export async function generateFolderDraft(
         conversation: conversation.map(({ role, context }) => ({ role, text: context }))
       })
     ].join('\n'),
-    runWorkspace
+    context
   )
   if (result.status !== 'ready') {
     return result

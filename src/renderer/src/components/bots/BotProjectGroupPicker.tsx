@@ -38,7 +38,8 @@ export function BotProjectGroupPicker({
   disabled,
   triggerRef,
   onCreate,
-  hostId
+  hostId,
+  showSelectedDetail = false
 }: {
   value: BotProjectGroupFilter | 'unavailable'
   fieldLabel?: string
@@ -50,6 +51,7 @@ export function BotProjectGroupPicker({
   triggerRef?: Ref<HTMLButtonElement>
   onCreate?: () => void
   hostId?: ExecutionHostId | null
+  showSelectedDetail?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { options: allOptions, fallbackHostLabel } = useBotProjectGroupOptions(
@@ -155,6 +157,9 @@ export function BotProjectGroupPicker({
           <FolderTree aria-hidden className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate text-left" title={current.label}>
             {current.label}
+            {showSelectedDetail && current.detail ? (
+              <span className="text-muted-foreground"> · {current.detail}</span>
+            ) : null}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0 opacity-65" />
         </Button>

@@ -6,20 +6,13 @@ import type {
   BotProjectGroupScope
 } from '../../shared/bots/bot-project-group-scope'
 import { withTimeoutResult } from '../../shared/concurrency/promise-timeout-fallback'
-import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { resolveQualifiedFolderWorkspaceResult } from '../../shared/folder-workspaces/folder-workspace-execution-host'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
-import { getProjectGroupSubtreeIds } from '../../shared/project/groups/project-groups'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { WorkspaceChildWorktreeList } from '../../shared/worktree/catalog/workspace-child-worktrees'
 import { getResolvedFolderWorkspacePathStatus } from '../project-groups/folder-workspace-path-status'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
-import {
-  runtimeVisibleFolderWorkspaces,
-  runtimeVisibleProjectGroups,
-  runtimeVisibleRepos
-} from '../runtime/workspaces/catalog/runtime-visible-catalog'
-import { groupForFolder } from './bot-task-workspace-groups'
+import { readVisibleProjectGroupContext } from '../project-groups/visible-project-group-context'
 import type { PreparedHostTurnContext } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 
 const LOOKUP_TIMEOUT_MS = 1_500
@@ -44,42 +37,10 @@ export type BotTurnCatalog = {
 
 type ScopedGroup = Exclude<BotProjectGroupScope, string | null>
 
-function readGroup(store: ScopeCatalog, scope: ScopedGroup) {
-  const groups = runtimeVisibleProjectGroups(store)
-  const matches = groups.filter(
-    (row) =>
-      row.id === scope.groupId &&
-      (scope.executionHostId === undefined || getRepoExecutionHostId(row) === scope.executionHostId)
-  )
-  const row = matches.length === 1 ? matches[0] : undefined
-  if (!row) {
-    return null
-  }
-  const hostId = getRepoExecutionHostId(row)
-  if (hostId.startsWith('runtime:')) {
-    return null
-  }
-  const scopeGroups = groups.filter((group) => getRepoExecutionHostId(group) === hostId)
-  const subtree = getProjectGroupSubtreeIds(scopeGroups, row.id)
-  const duplicatedIds = new Set(
-    groups.filter((group) => getRepoExecutionHostId(group) !== hostId).map((group) => group.id)
-  )
-  const folderWorkspaces = runtimeVisibleFolderWorkspaces(store)
-  const catalog = { projectGroups: groups, folderWorkspaces, repos: runtimeVisibleRepos(store) }
-  const folders = folderWorkspaces.filter((folder) => {
-    if (folder.isArchived || !subtree.has(folder.projectGroupId)) {
-      return false
-    }
-    return (
-      !duplicatedIds.has(folder.projectGroupId) || groupForFolder(folder, groups)?.hostId === hostId
-    )
-  })
-  return { group: { id: row.id, name: row.name, executionHostId: hostId }, catalog, folders }
-}
-
 function visibleGroup(store: ScopeCatalog, scope: ScopedGroup) {
   try {
-    return readGroup(store, scope)
+    const catalog = readVisibleProjectGroupContext(store, scope)
+    return catalog?.group.executionHostId.startsWith('runtime:') ? null : catalog
   } catch {
     return null
   }
@@ -87,7 +48,7 @@ function visibleGroup(store: ScopeCatalog, scope: ScopedGroup) {
 
 async function readFolder(
   folder: FolderWorkspace,
-  scope: NonNullable<ReturnType<typeof readGroup>>,
+  scope: NonNullable<ReturnType<typeof visibleGroup>>,
   listChildren: (selector: string) => Promise<WorkspaceChildWorktreeList>
 ): Promise<BotProjectGroupRoutingFolder | null> {
   const { executionHostId } = scope.group

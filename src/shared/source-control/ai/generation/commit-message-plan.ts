@@ -14,7 +14,8 @@ import type { CommandTemplateBackslash } from './commit-message-prompt'
 import {
   getCommitMessageAgentSpec,
   getCommitMessageModel,
-  isCustomAgentId
+  isCustomAgentId,
+  type CommitMessageModel
 } from './commit-message-agent-spec'
 import { planCustomCommand } from './commit-message-prompt'
 import {
@@ -111,7 +112,11 @@ function insertAdditionalAgentArgs(args: {
 export function planCommitMessageGeneration(
   input: CommitMessagePlanInput,
   prompt: string,
-  options: { strictMcp?: boolean; legacyToolPolicy?: boolean } = {}
+  options: {
+    strictMcp?: boolean
+    legacyToolPolicy?: boolean
+    discoveredModel?: CommitMessageModel
+  } = {}
 ): CommitMessagePlanResult {
   if (isCustomAgentId(input.agentId)) {
     const command = input.customAgentCommand?.trim() ?? ''
@@ -149,7 +154,10 @@ export function planCommitMessageGeneration(
   if (!spec) {
     return { ok: false, ...textGenerationFailure('planAgentUnsupported', { agent: input.agentId }) }
   }
-  const model = getCommitMessageModel(input.agentId, input.model)
+  const model =
+    options.discoveredModel?.id === input.model
+      ? options.discoveredModel
+      : getCommitMessageModel(input.agentId, input.model)
   if (!model) {
     return {
       ok: false,

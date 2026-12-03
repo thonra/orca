@@ -2,7 +2,10 @@ import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { folderDraftRequestSchema } from '../../shared/folder-workspaces/folder-workspace-smart-draft'
 import { botSmartDraftRequestSchema } from '../../shared/bots/bot-smart-draft'
-import type { DraftGenerationRequest } from '../../shared/text-generation/draft-generation'
+import {
+  DRAFT_AGENTS,
+  type DraftGenerationRequest
+} from '../../shared/text-generation/draft-generation'
 import type { BrowserWindow } from 'electron'
 import { projectGroupDraftRequestSchema } from '../../shared/project/groups/project-group-draft'
 import type { Store } from '../persistence/loading-store/store'
@@ -10,7 +13,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { addFanoutListener } from '../runtime/events/event-listener-fanout'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 import { isTrustedMainRendererSender } from './renderer-requests/main-renderer-sender-trust'
-import type { DraftWorkspaceRun } from '../text-generation/requests/draft-generation'
+import type { DraftGenerationContext } from '../text-generation/requests/draft-generation'
 
 type DraftSettings = ReturnType<Store['getSettings']>
 type EnvironmentResolvers = ReturnType<
@@ -26,7 +29,7 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
       settings: DraftSettings,
       resolvers: EnvironmentResolvers,
       signal: AbortSignal,
-      runWorkspace?: DraftWorkspaceRun
+      context?: DraftGenerationContext
     ) => Promise<Result>
   >,
   mainWindow: BrowserWindow,
@@ -53,17 +56,22 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
           store.getSettings(),
           runtime.getCommitMessageAgentEnvironmentResolvers(),
           controller.signal,
-          request.workspace
-            ? async (...args) => {
-                const { nativeWorkspaceDraft } =
-                  await import('../text-generation/requests/native-workspace-draft')
-                return nativeWorkspaceDraft(runtime, (session) => {
-                  if (!event.sender.isDestroyed()) {
-                    event.sender.send('smartDraft:nativeSession', session)
-                  }
-                })(...args)
-              }
-            : undefined
+          {
+            runWorkspace: async (...args) => {
+              const { nativeWorkspaceDraft } =
+                await import('../text-generation/requests/native-workspace-draft')
+              return nativeWorkspaceDraft(runtime, (session) => {
+                if (!event.sender.isDestroyed()) {
+                  event.sender.send('smartDraft:nativeSession', session)
+                }
+              })(...args)
+            },
+            resolveProjectGroup: async (selection) => {
+              const { resolveDraftProjectGroup } =
+                await import('../text-generation/requests/draft-project-group-context')
+              return resolveDraftProjectGroup(runtime.requireStore(), selection)
+            }
+          }
         )
       } finally {
         release()
@@ -88,6 +96,29 @@ export function registerDraftHandlers(
   store: Store,
   runtime: OrcaRuntimeService
 ): void {
+  const models = 'smartDraft:listModels'
+  ipcMain.removeHandler(models)
+  registerLazyIpcHandleGroup([models], async (ipc) => {
+    const [{ listDraftModels }, { prepareCodexOrClaudeTextGenerationEnv }] = await Promise.all([
+      import('../text-generation/requests/draft-model-listing'),
+      import('../text-generation/execution/commit-message-agent-environment')
+    ])
+    ipc.handle(models, async (event, input: unknown) => {
+      const agent = z.enum(DRAFT_AGENTS).safeParse(input)
+      if (
+        !agent.success ||
+        !isTrustedMainRendererSender(event.sender, mainWindow.webContents.id) ||
+        store.getSettings().disabledTuiAgents?.includes(agent.data)
+      ) {
+        return null
+      }
+      const env = await prepareCodexOrClaudeTextGenerationEnv(
+        agent.data,
+        runtime.getCommitMessageAgentEnvironmentResolvers()
+      )
+      return env.ok ? listDraftModels(agent.data, env.env) : null
+    })
+  })
   registerDraft(
     ['projectGroups:generateDraft', 'projectGroups:cancelDraft'],
     projectGroupDraftRequestSchema,

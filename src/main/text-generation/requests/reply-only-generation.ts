@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
+import type { CommitMessageModel } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type { SmartDraftOperation } from '../../../shared/text-generation/smart-draft-instructions'
 import type { DraftAgent } from '../../../shared/text-generation/draft-generation'
 import { runGenerationRequest } from '../agent-generation-request'
@@ -22,14 +23,22 @@ export async function runReplyOnlyGeneration(input: {
   usesOrcaDefaultModel?: boolean
   agentCommandOverride?: string
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined
+  preparedEnvironment?: Extract<
+    Awaited<ReturnType<typeof prepareCodexOrClaudeTextGenerationEnv>>,
+    { ok: true }
+  >
+  discoveredModel?: CommitMessageModel
+  shouldExecute?: () => boolean
   signal: AbortSignal
   prompt: string
 }) {
   const { operation, agent, model, effort, prompt, signal } = input
-  const prepared = await waitForPromiseWithSignal(
-    prepareCodexOrClaudeTextGenerationEnv(agent, input.resolvers),
-    signal
-  )
+  const prepared =
+    input.preparedEnvironment ??
+    (await waitForPromiseWithSignal(
+      prepareCodexOrClaudeTextGenerationEnv(agent, input.resolvers),
+      signal
+    ))
   if (!prepared.ok) {
     return null
   }
@@ -52,7 +61,8 @@ export async function runReplyOnlyGeneration(input: {
       prompt,
       spawnAgent: spawnSourceControlAgent,
       requireRequestedModel: input.requireRequestedModel,
-      shouldExecute: () => !signal.aborted
+      discoveredModel: input.discoveredModel,
+      shouldExecute: () => !signal.aborted && (input.shouldExecute?.() ?? true)
     })
   } finally {
     signal.removeEventListener('abort', cancel)

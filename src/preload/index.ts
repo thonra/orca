@@ -138,6 +138,7 @@ const api = {
     ipcRenderer.on('smartDraft:nativeSession', receive)
     return () => ipcRenderer.removeListener('smartDraft:nativeSession', receive)
   },
+  listSmartDraftModels: (agent) => ipcRenderer.invoke('smartDraft:listModels', agent),
   botDraft: {
     generate: (request) => ipcRenderer.invoke('botDraft:generate', request),
     cancel: (requestId) => ipcRenderer.invoke('botDraft:cancel', requestId)
