@@ -169,8 +169,8 @@ function MemberRow({
         {avatar}
         <span
           className={cn(
-            'min-w-0 flex-1 truncate text-start',
-            active || unread ? 'font-semibold' : 'font-normal'
+            'min-w-0 flex-1 truncate text-start text-worktree-sidebar-foreground',
+            unread ? 'font-semibold' : 'font-normal'
           )}
         >
           {name}
