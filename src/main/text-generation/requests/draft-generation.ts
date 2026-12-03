@@ -2,20 +2,15 @@ import {
   applySmartDraftInstructions,
   type SmartDraftOperation
 } from '../../../shared/text-generation/smart-draft-instructions'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { getCommitMessageAgentSpec } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { runGenerationRequest } from '../agent-generation-request'
-import { spawnSourceControlAgent } from '../execution/source-control-agent-launch'
-import { cancelLocalGeneration } from '../execution/source-control-generation-lanes'
 import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from '../execution/source-control-generation-limits'
 import {
   prepareCodexOrClaudeTextGenerationEnv,
   type CommitMessageAgentEnvironmentResolvers
 } from '../execution/commit-message-agent-environment'
+import { runReplyOnlyGeneration } from './reply-only-generation'
 import type {
   DraftProjectGroup,
   DraftGenerationRequest,
@@ -112,49 +107,42 @@ export async function runDraftGeneration(
     if (group && group.status !== 'ready') {
       return group
     }
-    signal.throwIfAborted()
-    const cwd = await mkdtemp(join(tmpdir(), 'orca-draft-'))
-    const cancel = (): void => cancelLocalGeneration(operation, cwd, requestId)
-    signal.addEventListener('abort', cancel, { once: true })
-    try {
-      signal.throwIfAborted()
-      const sourceControl = settings.sourceControlAi
-      const selectedModel =
-        model ??
-        sourceControl?.selectedModelByAgentByHost?.local?.[agent] ??
-        sourceControl?.selectedModelByAgent?.[agent]
-      const result = await runGenerationRequest({
-        operation,
-        target: { kind: 'local', cwd, env: prepared.env, laneId: requestId },
-        params: {
-          agentId: agent,
-          model: selectedModel || spec.defaultModelId,
-          usesOrcaDefaultModel: !selectedModel,
-          thinkingLevel: effort
-        },
-        prompt: group ? `${instructions}\n\n${group.prompt}` : instructions,
-        spawnAgent: spawnSourceControlAgent,
-        requireRequestedModel: model !== undefined,
-        discoveredModel,
-        shouldExecute: () => !signal.aborted && (group?.isCurrent() ?? true)
-      })
-      if (signal.aborted) {
-        return failure()
-      }
-      if (group && !group.isCurrent()) {
-        return { status: 'group-unavailable' }
-      }
-      if (!result.success) {
-        if (result.errorCode === 'planModelUnavailable') {
-          return { status: 'model-unavailable' }
-        }
-        return result.errorCode === 'timedOut' ? { status: 'timed-out' } : failure()
-      }
-      return { status: 'ready', output: result.rawOutput }
-    } finally {
-      signal.removeEventListener('abort', cancel)
-      await rm(cwd, { recursive: true, force: true }).catch(() => undefined)
+    const sourceControl = settings.sourceControlAi
+    const selectedModel =
+      model ??
+      sourceControl?.selectedModelByAgentByHost?.local?.[agent] ??
+      sourceControl?.selectedModelByAgent?.[agent]
+    const result = await runReplyOnlyGeneration({
+      operation,
+      agent,
+      laneId: requestId,
+      model: selectedModel || spec.defaultModelId,
+      effort,
+      requireRequestedModel: model !== undefined,
+      usesOrcaDefaultModel: !selectedModel,
+      preparedEnvironment: prepared,
+      discoveredModel,
+      shouldExecute: group?.isCurrent,
+      resolvers,
+      signal,
+      prompt: group ? `${instructions}\n\n${group.prompt}` : instructions
+    })
+    if (signal.aborted) {
+      return failure()
     }
+    if (group && !group.isCurrent()) {
+      return { status: 'group-unavailable' }
+    }
+    if (!result) {
+      return { status: 'unavailable' }
+    }
+    if (!result.success) {
+      if (result.errorCode === 'planModelUnavailable') {
+        return { status: 'model-unavailable' }
+      }
+      return result.errorCode === 'timedOut' ? { status: 'timed-out' } : failure()
+    }
+    return { status: 'ready', output: result.rawOutput }
   } catch {
     return failure()
   }

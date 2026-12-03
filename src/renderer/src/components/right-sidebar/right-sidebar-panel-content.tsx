@@ -4,6 +4,8 @@ import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { BotChatsSkeleton } from '../bots/BotChatsSkeleton'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { isPluginPanelTabKey } from '../../../../shared/plugins/frames/plugin-tab-key'
+import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { botRefKey } from '@/lib/bot-hosts'
 
 const FileExplorer = lazy(() => import('./file-explorer/panel/FileExplorer'))
 const BrowserTabTreePanel = lazy(() => import('./browser-tabs/BrowserTabTreePanel'))
@@ -27,6 +29,7 @@ const BotChatsPanel = lazy(() => import('../bots/BotChatsPanel'))
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
+  botGroup: BotGroup | null
   rightSidebarOpen: boolean
   focusVaultSearch: boolean
   onVaultSearchFocusHandled: () => void
@@ -34,6 +37,7 @@ type RightSidebarPanelContentProps = {
 
 export function RightSidebarPanelContent({
   effectiveTab,
+  botGroup,
   rightSidebarOpen,
   focusVaultSearch,
   onVaultSearchFocusHandled
@@ -51,7 +55,12 @@ export function RightSidebarPanelContent({
     >
       <Suspense fallback={effectiveTab === 'bot-chats' ? <BotChatsSkeleton toolbar /> : null}>
         {effectiveTab === 'explorer' && <FileExplorer />}
-        {effectiveTab === 'browser-tabs' && <BrowserTabTreePanel />}
+        {effectiveTab === 'browser-tabs' && (
+          <BrowserTabTreePanel
+            key={botGroup ? botRefKey(botGroup) : undefined}
+            botGroup={botGroup}
+          />
+        )}
         {effectiveTab === 'source-control' &&
           (isFolderWorkspace ? (
             rightSidebarOpen && <FolderWorkspaceSourceControl />

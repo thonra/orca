@@ -1,0 +1,181 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import {
+  BROWSER_TAB_ACTION_TEXT_LIMIT,
+  browserTabActionDocumentSchema,
+  type BrowserTabActionDocument
+} from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
+import { redactBrowserMetadata } from '../../../../shared/browser/browser-metadata-redaction'
+import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
+import type { CdpCommandSender } from '../debugger/cdp-command-sender'
+
+const frameTree = lazyZodSchema(() =>
+  z.object({
+    frameTree: z.object({
+      frame: z.object({
+        id: z.string(),
+        loaderId: z.string(),
+        url: z.string(),
+        urlFragment: z.string().optional()
+      })
+    })
+  })
+)
+const world = lazyZodSchema(() => z.object({ executionContextId: z.number() }))
+const result = lazyZodSchema(() =>
+  z.object({
+    result: z.object({
+      value: browserTabActionDocumentSchema.pick({
+        text: true,
+        textCompleteness: true,
+        inputState: true
+      })
+    })
+  })
+)
+
+const ARIA_WIDGET_ROLES = [
+  'button',
+  'checkbox',
+  'combobox',
+  'grid',
+  'gridcell',
+  'link',
+  'listbox',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'progressbar',
+  'radio',
+  'radiogroup',
+  'scrollbar',
+  'searchbox',
+  'slider',
+  'spinbutton',
+  'switch',
+  'tab',
+  'tablist',
+  'textbox',
+  'tree',
+  'treegrid',
+  'treeitem'
+]
+
+// An isolated world keeps page scripts from replacing the native DOM getters used here.
+const DOCUMENT_SCRIPT = `(() => {
+  if (!document.body || !['http:', 'https:'].includes(location.protocol) || document.designMode === 'on') {
+    return { text: null, textCompleteness: 'unknown', inputState: 'unknown' };
+  }
+  const widgets = ${JSON.stringify(
+    [
+      ...ARIA_WIDGET_ROLES.map((role) => `[role~="${role}" i]`),
+      '[contenteditable]',
+      '[aria-valuetext]',
+      '[aria-valuenow]',
+      '[aria-selected]',
+      '[aria-checked]',
+      '[aria-haspopup]:not([aria-haspopup="false" i])',
+      '[aria-expanded]',
+      '[aria-pressed]',
+      '[aria-autocomplete]',
+      '[tabindex]:not([tabindex="-1"])',
+      '[onclick]',
+      '[oninput]',
+      '[onchange]'
+    ].join(', ')
+  )};
+  const controls = 'button, datalist, fieldset, form, input, label, meter, output, progress, select, summary, textarea';
+  const opaque = 'iframe, frame, object, embed, canvas';
+  const omitted = new Set();
+  let inputState = 'clear';
+  for (const el of document.querySelectorAll('*')) {
+    const opaqueRoot = el.shadowRoot || el.localName.includes('-') || el.hasAttribute('is') || el.matches(opaque);
+    const widget = el.matches(widgets);
+    if (opaqueRoot || widget) inputState = 'unknown';
+    if (!opaqueRoot && !widget && !el.matches(controls)) continue;
+    omitted.add(el);
+    // A widget can render its value or options outside of its own subtree.
+    for (const attr of ['aria-owns', 'aria-controls', 'aria-activedescendant', 'aria-labelledby', 'aria-describedby', 'aria-details']) {
+      for (const id of (el.getAttribute(attr) || '').split(/\\s+/)) {
+        const related = id && document.getElementById(id);
+        if (related) omitted.add(related);
+      }
+    }
+  }
+  for (const input of document.querySelectorAll('input, textarea, select')) {
+    if (input.type === 'hidden' || input.type === 'submit' || input.type === 'button' || input.type === 'reset') continue;
+    const edited = input instanceof HTMLSelectElement
+      ? Array.from(input.options).some(option => option.selected !== option.defaultSelected)
+      : input.type === 'checkbox' || input.type === 'radio'
+        ? input.checked !== input.defaultChecked
+        : input.type === 'file'
+          ? input.files.length > 0
+          : input.value !== input.defaultValue;
+    if (edited) inputState = 'present';
+  }
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let text = '';
+  let clipped = false;
+  let visited = 0;
+  let node;
+  while ((node = walk.nextNode()) && text.length <= ${BROWSER_TAB_ACTION_TEXT_LIMIT} && visited++ < 8_000) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('script, style, noscript, template') || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+    let ancestor = parent;
+    while (ancestor && !omitted.has(ancestor)) ancestor = ancestor.parentElement;
+    if (ancestor) continue;
+    const source = node.textContent;
+    if (source.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT}) clipped = true;
+    const chunk = source.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT} + 1).replace(/\\s+/g, ' ').trim();
+    if (chunk) text += (text ? ' ' : '') + chunk;
+  }
+  const truncated = clipped || !!node || text.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT};
+  return {
+    text: text.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT}).trim() || null,
+    textCompleteness: omitted.size ? 'unknown' : truncated ? 'truncated' : 'complete',
+    inputState
+  };
+})()`
+
+export async function readCdpBrowserTabActionDocument(
+  send: CdpCommandSender,
+  pageId: string | number,
+  partitionId: string | null
+): Promise<BrowserTabActionDocument | null> {
+  const before = frameTree.parse(await send('Page.getFrameTree')).frameTree.frame
+  const { executionContextId } = world.parse(
+    await send('Page.createIsolatedWorld', {
+      frameId: before.id,
+      worldName: 'orca-tab-actions'
+    })
+  )
+  const { value } = result.parse(
+    await send('Runtime.evaluate', {
+      expression: DOCUMENT_SCRIPT,
+      contextId: executionContextId,
+      returnByValue: true
+    })
+  ).result
+  const after = frameTree.parse(await send('Page.getFrameTree')).frameTree.frame
+  const url = before.url + (before.urlFragment ?? '')
+  if (
+    !before.loaderId ||
+    before.id !== after.id ||
+    before.loaderId !== after.loaderId ||
+    url !== after.url + (after.urlFragment ?? '')
+  ) {
+    return null
+  }
+  const text = value.text && redactSecretLike(value.text)
+  return {
+    ...value,
+    text: text?.slice(0, BROWSER_TAB_ACTION_TEXT_LIMIT) || null,
+    ...(text !== value.text ? { textCompleteness: 'unknown' } : {}),
+    committedUrl: redactBrowserMetadata({ url }).url,
+    documentRevision: JSON.stringify([pageId, before.id, before.loaderId]),
+    partitionId
+  }
+}

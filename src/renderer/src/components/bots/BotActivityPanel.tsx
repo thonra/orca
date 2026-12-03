@@ -59,9 +59,9 @@ function focusGearAfterClose(panel: HTMLElement | null): void {
 export default function BotActivityPanel(): React.JSX.Element | null {
   const workspaceId = useAppStore((s) => s.activeWorktreeId)
   const bot = useBotForWorkspace(workspaceId)
-  const group = useBotGroupForWorkspace(bot ? null : workspaceId)
+  const group = useBotGroupForWorkspace(workspaceId)
   if (group) {
-    return <BotGroupItemsPanel key={group.id} group={group} />
+    return <BotGroupItemsPanel key={botRefKey(group)} group={group} />
   }
   if (!bot) {
     return <ChatWorkersActivity />

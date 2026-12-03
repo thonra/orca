@@ -214,7 +214,8 @@ export type BrowserSlice = {
   updateBrowserPageState: (
     pageId: string,
     updates: BrowserTabPageState,
-    loadingOwner?: BrowserPageLoadingOwner
+    loadingOwner?: BrowserPageLoadingOwner,
+    rename?: { expected: BrowserPage; title: string }
   ) => void
   setBrowserPageCertificateFailure: (
     pageId: string,

@@ -93,7 +93,8 @@ function RightSidebarInner(): React.JSX.Element {
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage
+    isBotPage,
+    botGroup
   } = useRightSidebarActivityItems({ rightSidebarOpen })
   const { effectiveTab, selectActivityTab } = useRightSidebarTabRouting({
     visibleItems: availableItems,
@@ -101,7 +102,7 @@ function RightSidebarInner(): React.JSX.Element {
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage
+    leadWithFirstTab: isBotPage || botGroup !== null
   })
 
   const { order, botOrder, hidden } = useAppStore(
@@ -223,6 +224,7 @@ function RightSidebarInner(): React.JSX.Element {
         <RightSidebarGutterResizeProvider value={gutterResize}>
           <RightSidebarPanelContent
             effectiveTab={effectiveTab}
+            botGroup={botGroup}
             rightSidebarOpen={rightSidebarOpen}
             focusVaultSearch={focusVaultSearch}
             onVaultSearchFocusHandled={() => setFocusVaultSearch(false)}

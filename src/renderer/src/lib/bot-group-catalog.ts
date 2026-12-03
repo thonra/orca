@@ -16,9 +16,13 @@ import type { AppState } from '../store/types'
 import { selectFrontTab } from '../store/slices/tabs/active-tab-selection'
 
 /** The tab of one room in the group: the original room's, or a thread's. */
-function roomTab(state: AppState, group: Pick<BotGroup, 'folderWorkspaceId'>, roomId: string) {
-  return state.unifiedTabsByWorktree[folderWorkspaceKey(group.folderWorkspaceId)]?.find(
-    (tab) => tab.contentType === 'room' && tab.entityId === roomId
+function roomTab(state: AppState, group: BotGroup, roomId: string) {
+  const workspaceId = folderWorkspaceKey(group.folderWorkspaceId)
+  return state.unifiedTabsByWorktree[workspaceId]?.find(
+    (tab) =>
+      tab.contentType === 'room' &&
+      tab.entityId === roomId &&
+      (tab.executionHostId ?? state.getKnownWorktreeById(workspaceId)?.hostId) === group.hostId
   )
 }
 

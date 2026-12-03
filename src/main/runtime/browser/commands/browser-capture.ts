@@ -10,11 +10,14 @@ import type {
 import type { BrowserCommandTargetParams } from './browser-command-contracts'
 import type { RuntimeBrowserCommandTargets } from './browser-command-targets'
 
+import { readBrowserTabActionDocument } from '../../../browser/guest-lifecycle/navigation/browser-tab-action-document'
+import type { BrowserTabActionDocument } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
+
 export class RuntimeBrowserCapture {
   constructor(
     private readonly targets: Pick<
       RuntimeBrowserCommandTargets,
-      'requireAgentBrowserBridge' | 'resolveBrowserCommandTarget'
+      'requireAgentBrowserBridge' | 'resolveBrowserCommandTarget' | 'resolveBrowserPageWebContents'
     >
   ) {}
 
@@ -76,5 +79,22 @@ export class RuntimeBrowserCapture {
     return this.targets
       .requireAgentBrowserBridge()
       .evaluate(params.expression, target.worktreeId, target.browserPageId, signal)
+  }
+  async browserTabActionSnapshot(
+    params: BrowserCommandTargetParams
+  ): Promise<BrowserTabActionDocument | null> {
+    const target = await this.targets.resolveBrowserCommandTarget(params, { passive: true })
+    if (!target.browserPageId) {
+      return null
+    }
+    const { webContents } = this.targets.resolveBrowserPageWebContents(
+      target.worktreeId,
+      target.browserPageId
+    )
+    const document = await readBrowserTabActionDocument(webContents)
+    return this.targets.resolveBrowserPageWebContents(target.worktreeId, target.browserPageId)
+      .webContents === webContents
+      ? document
+      : null
   }
 }

@@ -44,24 +44,39 @@ import {
   writeNativeChatDraftCache
 } from '../native-chat/drafts/native-chat-draft-views'
 import type { NativeChatComposerHandle } from '../native-chat/composer/native-chat-composer-types'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 const EMPTY_MESSAGES: BotGroupMessage[] = []
 
 export function BotGroupChat({
   roomId,
   tabId,
+  worktreeId,
+  executionHostId,
   isVisible,
   isFocusedGroup
 }: {
   /** The room tab's entity: the group's id, or one of its threads'. */
   roomId: string
   tabId: string
+  worktreeId: string
+  executionHostId?: ExecutionHostId
   isVisible: boolean
   isFocusedGroup: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const groups = useBotGroups()
-  const place = findBotGroupRoom(groups, roomId)
+  const roomHostId = useAppStore(
+    (state) => executionHostId ?? state.getKnownWorktreeById(worktreeId)?.hostId
+  )
+  const place = findBotGroupRoom(
+    groups.filter(
+      (group) =>
+        group.hostId === roomHostId && folderWorkspaceKey(group.folderWorkspaceId) === worktreeId
+    ),
+    roomId
+  )
   const placeGroup = place?.group
   const threadId = place?.threadId
   // Thread rooms derive a `{ ...group, members }` view; memoize so `readers` stays stable while transcript data is loading.

@@ -240,6 +240,7 @@ export function buildMirroredBrowserTabs(
       workspaceId,
       worktreeId: snapshot.worktree,
       ...content,
+      customTitle: existing?.page.customTitle,
       // Guest owns client-hosted loadError; host omission must not clear it.
       loadError:
         (tab.placement?.kind === 'client'
@@ -269,7 +270,7 @@ export function buildMirroredBrowserTabs(
           ? existingPageIds
           : [page.id],
       url: page.url,
-      title: page.title,
+      title: page.customTitle || page.title,
       loading: page.loading,
       faviconUrl: page.faviconUrl,
       canGoBack: page.canGoBack,

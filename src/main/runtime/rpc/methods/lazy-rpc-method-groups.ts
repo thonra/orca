@@ -1,6 +1,7 @@
 import { ORCAD_TERMINAL_CENSUS_METHOD } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import { ACCOUNT_STREAMING_METHOD_NAMES } from './accounts/account-streaming-method-names'
 import { AUTO_NAME_RPC_METHODS } from '../../../../shared/worktree/branch-auto-rename-attempt'
+import { TAB_NAMING_SUGGEST_RPC } from '../../../../shared/text-generation/tab-naming-contract'
 import { AGENT_SESSION_AGENTS_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-registered-agents'
 import { AGENT_SESSION_AVAILABILITY_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
@@ -213,7 +214,7 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     [],
     async () =>
       (await import('./workspaces/worktree-auto-name-methods')).WORKTREE_AUTO_NAME_METHODS,
-    { exactNames: Object.values(AUTO_NAME_RPC_METHODS) }
+    { exactNames: [...Object.values(AUTO_NAME_RPC_METHODS), TAB_NAMING_SUGGEST_RPC] }
   ),
   prefixRpcMethodGroup(
     ['worktree.'],

@@ -33,6 +33,8 @@ import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
 import { useBotNeedsYouCount, useBotNow } from '../../bots/use-bot-now'
 import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
+import { botRefKey } from '@/lib/bot-hosts'
+import type { BotGroup } from '../../../../../shared/bots/bot-group'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -41,6 +43,7 @@ export type RightSidebarActivityItems = {
   pluginFetchStatus: PluginPanelsFetchStatus
   installedPluginTabKeys: Set<string>
   isBotPage: boolean
+  botGroup: BotGroup | null
 }
 
 export function useRightSidebarActivityItems({
@@ -63,10 +66,10 @@ export function useRightSidebarActivityItems({
   const activeWorkspaceScope = parseWorkspaceKey(activeWorktreeId ?? '')
   const isFolderWorkspace = activeWorkspaceScope?.type === 'folder'
   const isFolder = isFolderWorkspace || (activeRepo ? isFolderRepo(activeRepo) : false)
-  const bot = useBotForWorkspace(isFolderWorkspace ? activeWorktreeId : null)
-  const isBot = bot !== null
   const group = useBotGroupForWorkspace(isFolderWorkspace ? activeWorktreeId : null)
   const isGroupHome = group !== null
+  const bot = useBotForWorkspace(isFolderWorkspace && !isGroupHome ? activeWorktreeId : null)
+  const isBot = bot !== null
   const groupMembers = useBotGroupMembers(group)
   const now = useBotNow(bot)
   const { needs } = now
@@ -172,7 +175,11 @@ export function useRightSidebarActivityItems({
     ]
   )
 
-  const activeFolderWorkspaceKey = isFolderWorkspace ? (activeWorktreeId ?? null) : null
+  const activeFolderWorkspaceKey = group
+    ? `bot-group:${botRefKey(group)}:${activeWorktreeId}`
+    : isFolderWorkspace
+      ? activeWorktreeId
+      : null
 
   return {
     visibleItems,
@@ -180,6 +187,7 @@ export function useRightSidebarActivityItems({
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage: isBot
+    isBotPage: isBot,
+    botGroup: group
   }
 }

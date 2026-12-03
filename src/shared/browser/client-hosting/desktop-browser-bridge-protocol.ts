@@ -75,6 +75,7 @@ export const DESKTOP_BROWSER_BRIDGE_METHODS: ReadonlySet<string> = new Set([
   'browser.forward',
   'browser.reload',
   'browser.snapshot',
+  'browser.tabActionSnapshot',
   'browser.screenshot',
   'browser.fullScreenshot',
   'browser.get',

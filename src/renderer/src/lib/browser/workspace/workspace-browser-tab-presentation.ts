@@ -3,7 +3,7 @@ import { recordRendererCrashBreadcrumb } from '@/diagnostics/crash-reporting/cra
 import { browserCreateFailureCode } from '@/runtime/browser/creation/web-runtime-browser-create-failure-code'
 import type { WebRuntimeBrowserCreationFailureInfo } from '@/runtime/browser/creation/web-runtime-browser-creation-context'
 import { SEARCH_ENGINE_LABELS } from '../../../../../shared/browser/navigation/browser-url'
-import type { WorkspaceBrowserTabIntent } from './workspace-browser-tab-open'
+import type { WorkspaceBrowserTabIntent } from './workspace-browser-tab-request'
 
 // Differentiate concurrent URL tabs before titles load; omit queries so persisted labels cannot retain credentials/tokens.
 function urlTabTitle(url: string): string | null {
@@ -23,6 +23,12 @@ export function intentPresentation(
   error: string
   title: string
 } {
+  if (intent.kind === 'new-tab') {
+    return {
+      error: translate('auto.lib.workspace.browser.tab.open.urlFailed', 'Unable to open URL.'),
+      title: translate('auto.store.slices.browser.d175274b6d', 'New Browser Tab')
+    }
+  }
   if (intent.kind === 'url') {
     return {
       error: translate('auto.lib.workspace.browser.tab.open.urlFailed', 'Unable to open URL.'),

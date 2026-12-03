@@ -18,7 +18,6 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 import { isBotHomeTab, type HostlessChatsAreLocal } from '../../../../shared/bots/bot-home-tab'
 
 // The catalog is a snapshot replaced on change; every row naming a sender looks its bot up again
@@ -119,7 +118,22 @@ export function useBotGroupForWorkspace(workspaceId: string | null): BotGroup | 
   const groups = useBotGroups(
     botsEnabled && parseWorkspaceKey(workspaceId ?? '')?.type === 'folder'
   )
-  return botOfHomeWorkspace(groups, workspaceId)
+  const hostId = useAppStore((state) =>
+    workspaceId
+      ? state.getKnownWorktreeById(
+          workspaceId,
+          state.activeWorktreeId === workspaceId
+            ? (state.activeWorkspaceExecutionHostId ?? undefined)
+            : undefined
+        )?.hostId
+      : undefined
+  )
+  return (
+    groups.find(
+      (group) =>
+        group.hostId === hostId && folderWorkspaceKey(group.folderWorkspaceId) === workspaceId
+    ) ?? null
+  )
 }
 
 /** The bot's Chat, shown as its Home tab, which stays open for the life of the bot. */
