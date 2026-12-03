@@ -14,6 +14,7 @@ const {
   orcadTemplateTargetFilenames
 } = require('../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts')
 const {
+  COMPAT_SERVER_TARGET_BASES,
   COMPAT_SERVER_TARGETS,
   ORCAD_TEMPLATE_TARGETS,
   pinnedNodeRuntimeAsset
@@ -157,7 +158,7 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
+/** `targets` narrows the inventory for an explicit build profile. */
 function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
@@ -220,9 +221,10 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
   }
 
   const manifestTargets = requireRecord(manifest.targets, 'targets')
-  // Compat targets (design D6 rung B) are optional: a build without the compat slot omits them.
-  const compatTargets = COMPAT_SERVER_TARGETS.filter((target) =>
-    Object.hasOwn(manifestTargets, target)
+  // Compat slots can only be shipped alongside their base target.
+  const compatTargets = COMPAT_SERVER_TARGETS.filter(
+    (target) =>
+      targets.includes(COMPAT_SERVER_TARGET_BASES[target]) && Object.hasOwn(manifestTargets, target)
   )
   const expectedTargets = [...targets, ...compatTargets]
   requireExactNames(Object.keys(manifestTargets), expectedTargets, 'target manifest inventory')

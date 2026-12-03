@@ -85,10 +85,10 @@ function pruneEmptyDirs(dir, rootDir) {
  * in the desktop's copy of `orcad-template` against `Resources/`. Only regular, non-symlink files
  * whose SHA-256 matches the template manifest are shared.
  */
-function compactPackagedOrcadTemplate(resourcesDir) {
+function compactPackagedOrcadTemplate(resourcesDir, targets) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifestPath = join(templateDir, ORCAD_TEMPLATE_MANIFEST_FILENAME)
-  verifyPackagedOrcadTemplate(resourcesDir)
+  verifyPackagedOrcadTemplate(resourcesDir, targets)
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 
   const packagedCommonPaths = { ...manifest.packagedCommonPaths }
@@ -129,7 +129,7 @@ function compactPackagedOrcadTemplate(resourcesDir) {
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
     pruneEmptyDirs(templateDir, templateDir)
   }
-  verifyPackagedOrcadTemplate(resourcesDir)
+  verifyPackagedOrcadTemplate(resourcesDir, targets)
   if (removedCount > 0) {
     console.log(
       `[compact-packaged-orcad-template] OK — deduplicated ${removedCount} common file(s) (-${(removedBytes / (1024 * 1024)).toFixed(2)} MiB)`

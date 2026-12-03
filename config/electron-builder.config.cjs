@@ -88,6 +88,7 @@ const {
 const {
   assertOrcadTemplateBuilt,
   finalizePackagedOrcadTemplate,
+  packagedOrcadTemplateTargets,
   orcadTemplateExtraResource,
   orcadTemplateNodeModulesExtraResource,
   orcadTemplateMacSignIgnore
@@ -511,6 +512,12 @@ module.exports = {
     orcadTemplateDir = join(__dirname, '..', orcadTemplateExtraResource.from),
     ensureProviderExec = ensureBundledProviderExec
   ) => {
+    if (process.env.ORCA_FORK_MAC_TEMPLATE_PROFILE !== undefined) {
+      packagedOrcadTemplateTargets({
+        platform: context.electronPlatformName,
+        arch: normalizeElectronArchitecture(context.arch)
+      })
+    }
     // The template is the server every SSH host gets, so a dark test template must never ship.
     assertNotDarkBuild([join(__dirname, '..', 'out', 'main'), mobileWebBundleDir, orcadTemplateDir])
     assertPackagedNativeVariantsInstalled(context.electronPlatformName, context.arch)
@@ -737,6 +744,7 @@ module.exports = {
     }
     const { signedDarwinRipgrep } = await finalizePackagedOrcadTemplate(resourcesDir, {
       platform: context.electronPlatformName,
+      arch: normalizeElectronArchitecture(context.arch),
       signMacBinary: (path) =>
         signMacStandaloneHelper(path, 'orcad template binary', context.packager)
     })
