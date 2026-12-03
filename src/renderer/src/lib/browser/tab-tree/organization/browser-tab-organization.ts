@@ -4,6 +4,7 @@ import {
   discoverBrowserTabTreeActionPages
 } from '../browser-tab-tree-action-scope'
 import { useBrowserTabTreeStore } from '../browser-tab-tree-preferences'
+import { readBrowserTabTreeActionSnapshot } from '../browser-tab-tree-action-snapshot'
 import { createBrowserTabTreeGroupForOwner } from '../browser-tab-tree-group-create'
 import { closeWorkspaceBrowserTab } from '../../workspace/workspace-browser-tab-close'
 import {
@@ -35,20 +36,36 @@ export type BrowserTabOrganizationPreview = BrowserTabOrganizationPlan & {
 export async function previewBrowserTabOrganization(
   selection: BrowserTabOrganizationScope,
   operations: ReadonlySet<BrowserTabOrganizationOperation>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  loadProgress?: (phase: 'loading' | 'reading', checked: number, total: number) => void
 ): Promise<BrowserTabOrganizationPreview | null> {
   const tree = currentTree(selection)
   if (!tree) {
     return null
   }
   const pages = discoverBrowserTabTreeActionPages(tree, selection.owner, selection.scope)
+  if (loadProgress) {
+    loadProgress('loading', 0, pages.length)
+    // Complete the load pass first so new guests can publish their input protection before review.
+    for (let i = 0; i < pages.length && !signal.aborted && currentTree(selection); i += 4) {
+      const batch = pages.slice(i, i + 4)
+      await Promise.all(batch.map((page) => readBrowserTabTreeActionSnapshot(page, signal, true)))
+      if (!signal.aborted) {
+        loadProgress('loading', i + batch.length, pages.length)
+      }
+    }
+  }
   const candidates: BrowserTabOrganizationObservation[] = []
   let unloaded = 0
   // Sampling in small batches avoids attaching a debugger to every browser guest at once.
-  for (let i = 0; i < pages.length && !signal.aborted; i += 4) {
+  loadProgress?.('reading', 0, pages.length)
+  for (let i = 0; i < pages.length && !signal.aborted && currentTree(selection); i += 4) {
     const batch = await Promise.all(
       pages.slice(i, i + 4).map((page) => observePage(selection, page, signal))
     )
+    if (!signal.aborted) {
+      loadProgress?.('reading', i + batch.length, pages.length)
+    }
     for (const entry of batch) {
       if (entry === 'unloaded') {
         unloaded += 1
@@ -78,17 +95,26 @@ function closeReviewedPage(
   selection: BrowserTabOrganizationScope,
   verified: BrowserTabOrganizationObservation
 ): ClosedOrganizationPage | null {
-  const { page, committedUrl } = verified
-  if (!isStillCurrent(selection, verified)) {
-    return null
-  }
+  return isStillCurrent(selection, verified)
+    ? closeBrowserOrganizationPage(verified.page, verified.committedUrl)
+    : null
+}
+
+export function closeBrowserOrganizationPage(
+  page: BrowserTabOrganizationObservation['page'],
+  committedUrl: string
+): ClosedOrganizationPage | null {
   const state = useAppStore.getState()
   if (!validLocalClose(state, page)) {
     return null
   }
   const pages = state.browserPagesByWorkspace[page.workspaceId]
   const item = pages?.find((entry) => entry.id === page.pageId)
-  if (!item || pages.some((entry) => entry.worktreeId !== page.worktreeId)) {
+  if (
+    !item ||
+    item.url !== committedUrl ||
+    pages.some((entry) => entry.worktreeId !== page.worktreeId)
+  ) {
     return null
   }
   try {

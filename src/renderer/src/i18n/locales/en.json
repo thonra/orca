@@ -361,7 +361,11 @@
       "reloadFailed": "Could not reload the page",
       "pinnedBranches": "Pinned browser tabs",
       "unpinBranch": "Unpin browser branch",
-      "openPinnedFailed": "Could not open the browser tab"
+      "openPinnedFailed": "Could not open the browser tab",
+      "closeBelow": "Close tabs below",
+      "closeBelowDescription": "Only pages below this tab at the same level in its workspace are included.",
+      "closingPages": "Closing pages…",
+      "noPagesToClose": "No pages available to close."
     },
     "googleCookieClear": {
       "signInKeyword": "sign-in",
@@ -804,7 +808,11 @@
       "plannedGroupCount": "Group · {{count}}",
       "topicGroup": "{{title}} · {{count}}",
       "protectedCount": "Protected or unavailable · {{count}}",
-      "unloadedCount": "Unloaded · {{count}}"
+      "unloadedCount": "Unloaded · {{count}}",
+      "loadUnloaded": "Load unopened pages before preview",
+      "loadProgress": "Checked {{checked}} of {{total}} pages",
+      "loadingPages": "Loading unopened pages…",
+      "prepareProgress": "Preparing pages · {{checked}} of {{total}}"
     }
   },
   "editor": {

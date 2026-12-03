@@ -15,13 +15,18 @@ import type { RuntimeBrowserCommandTargets } from './browser-command-targets'
 
 import { readBrowserTabActionDocument } from '../../../browser/guest-lifecycle/navigation/browser-tab-action-document'
 import { BrowserError } from '../../../browser/browser-error'
+import { waitForTabFirstLoad } from '../../../ipc/browser/browser-tab-registration-wait'
 import type { BrowserTabActionSnapshotResult } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
+import { untilAborted } from './browser-page-admission-cancel'
 
 export class RuntimeBrowserCapture {
   constructor(
     private readonly targets: Pick<
       RuntimeBrowserCommandTargets,
-      'requireAgentBrowserBridge' | 'resolveBrowserCommandTarget' | 'resolveBrowserPageWebContents'
+      | 'requireAgentBrowserBridge'
+      | 'resolveBrowserCommandTarget'
+      | 'resolveBrowserPageWebContents'
+      | 'withPageOperation'
     >,
     private readonly host: Pick<
       RuntimeBrowserCommandHost,
@@ -89,7 +94,8 @@ export class RuntimeBrowserCapture {
       .evaluate(params.expression, target.worktreeId, target.browserPageId, signal)
   }
   async browserTabActionSnapshot(
-    params: BrowserCommandTargetParams
+    params: BrowserCommandTargetParams & { loadUnloaded?: boolean },
+    signal?: AbortSignal
   ): Promise<BrowserTabActionSnapshotResult> {
     const { worktreeId, browserPageId } = await this.targets.resolveBrowserCommandTarget(params, {
       passive: true
@@ -109,6 +115,17 @@ export class RuntimeBrowserCapture {
         error.code === 'browser_tab_not_found' &&
         this.isSavedBrowserPage(worktreeId, browserPageId)
       ) {
+        if (params.loadUnloaded && !signal?.aborted) {
+          return this.targets.withPageOperation(
+            { worktree: params.worktree, page: browserPageId },
+            async (target) => {
+              await untilAborted(waitForTabFirstLoad(browserPageId), signal)
+              return this.browserTabActionSnapshot(target)
+            },
+            'ordinary',
+            signal
+          )
+        }
         return { status: 'unloaded' }
       }
       throw error

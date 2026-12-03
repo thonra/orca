@@ -8,8 +8,9 @@ export const BROWSER_PAGE_LOAD_METHODS = [
     name: 'browser.tabActionSnapshot',
     permission: 'workspace',
     params: browserTabActionSnapshotParams,
-    handler: async (params, { runtime, assertAgentBrowserUse }) => {
-      const snapshot = await runtime.browserTabActionSnapshot(params)
+    handler: async (params, { runtime, assertAgentBrowserUse, signal }) => {
+      assertAgentBrowserUse?.()
+      const snapshot = await runtime.browserTabActionSnapshot(params, signal)
       assertAgentBrowserUse?.()
       return snapshot
     }
