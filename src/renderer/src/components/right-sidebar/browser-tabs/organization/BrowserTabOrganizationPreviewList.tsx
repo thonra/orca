@@ -42,7 +42,6 @@ export function BrowserTabOrganizationPreviewList({
     'expired-interstitial': t('browser.organize.expiredInterstitial', 'Expired interstitial')
   }
   const groupedPages = plan.groups.reduce((count, group) => count + group.members.length, 0)
-  const unchanged = plan.unavailable + plan.protectedPages
   return (
     <div className="min-h-0 space-y-2">
       <div className="scrollbar-sleek max-h-[48dvh] min-h-0 space-y-3 overflow-y-auto pe-1">
@@ -114,11 +113,22 @@ export function BrowserTabOrganizationPreviewList({
           {t('browser.organize.unloadedCount', 'Unloaded · {{count}}', { count: plan.unloaded })}
         </p>
       )}
-      {unchanged > 0 && (
+      {plan.unavailable > 0 && (
         <p className="text-xs text-muted-foreground">
-          {t('browser.organize.protectedCount', 'Protected or unavailable · {{count}}', {
-            count: unchanged
+          {t('browser.organize.unavailableCount', 'Could not inspect · {{count}}', {
+            count: plan.unavailable
           })}
+        </p>
+      )}
+      {plan.protectedPages > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'browser.organize.protectedActionsCount',
+            'Protected from selected actions · {{count}}',
+            {
+              count: plan.protectedPages
+            }
+          )}
         </p>
       )}
     </div>
