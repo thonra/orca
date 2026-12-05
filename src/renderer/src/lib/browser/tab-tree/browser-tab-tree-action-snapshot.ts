@@ -140,6 +140,7 @@ export async function readBrowserTabTreeActionSnapshot(
     committedUrl: document?.committedUrl ?? live.url,
     documentRevision: document?.documentRevision ?? null,
     text: document?.text ?? null,
+    heading: document?.heading,
     textCompleteness: document?.textCompleteness ?? 'unknown',
     inputState: document?.inputState ?? 'unknown',
     partitionId: document?.partitionId ?? null,

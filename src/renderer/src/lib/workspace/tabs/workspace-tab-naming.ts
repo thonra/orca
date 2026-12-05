@@ -21,11 +21,8 @@ import {
   type TabNamingOwner,
   type WorkspaceNamingCandidate
 } from './workspace-tab-naming-candidates'
-import {
-  fallbackWebNamingContext,
-  tabNamingContext,
-  workspaceNamingContext
-} from './workspace-tab-naming-context'
+import { webTabNamingContext, workspaceNamingContext } from './workspace-tab-naming-context'
+import { formatWebTabName, readGitHubTabSubject } from './github-web-tab-naming'
 
 type SkipReason = 'changed' | 'no-context' | 'no-suggestion' | 'same-name' | 'model-failed'
 type Evidence = { context: string | null; snapshot?: BrowserTabTreeActionSnapshot; changed?: true }
@@ -50,19 +47,11 @@ async function evidenceFor(candidate: TabNamingCandidate, signal: AbortSignal): 
     snapshot.committedUrl !== candidate.page.url ||
     page.createdAt !== candidate.page.createdAt ||
     page.customTitle !== candidate.page.customTitle ||
-    (snapshot.documentRevision === null && page.title !== candidate.page.title)
+    page.title !== candidate.page.title
   ) {
     return { context: null, changed: true }
   }
-  // A title or URL can echo the value omitted from an inspected document.
-  const canUseMetadata =
-    snapshot.documentRevision === null || snapshot.textCompleteness === 'complete'
-  const context = snapshot.text
-    ? tabNamingContext(snapshot.text)
-    : canUseMetadata
-      ? fallbackWebNamingContext(candidate.page.title, snapshot.committedUrl)
-      : null
-  return { context, snapshot }
+  return { context: webTabNamingContext(candidate.page.title, snapshot), snapshot }
 }
 
 export async function generateWorkspaceTabNames(
@@ -106,7 +95,11 @@ export async function generateWorkspaceTabNames(
         suggestions.push({ candidate, reason: 'model-failed' })
         return
       }
-      const name = result.names[sourceIndex++]
+      const suggestion = result.names[sourceIndex++]
+      const name =
+        suggestion && input.snapshot
+          ? formatWebTabName(suggestion, readGitHubTabSubject(input.snapshot.committedUrl))
+          : suggestion
       if (!name || name === candidate.title) {
         suggestions.push({ candidate, reason: name ? 'same-name' : 'no-suggestion' })
         return

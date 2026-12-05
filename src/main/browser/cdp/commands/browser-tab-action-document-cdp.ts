@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
+  BROWSER_TAB_ACTION_HEADING_LIMIT,
   BROWSER_TAB_ACTION_TEXT_LIMIT,
   browserTabActionDocumentSchema,
   type BrowserTabActionDocument
@@ -27,6 +28,7 @@ const result = lazyZodSchema(() =>
     result: z.object({
       value: browserTabActionDocumentSchema.pick({
         text: true,
+        heading: true,
         textCompleteness: true,
         inputState: true
       })
@@ -116,26 +118,50 @@ const DOCUMENT_SCRIPT = `(() => {
           : input.value !== input.defaultValue;
     if (edited) inputState = 'present';
   }
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let text = '';
-  let clipped = false;
-  let visited = 0;
-  let node;
-  while ((node = walk.nextNode()) && text.length <= ${BROWSER_TAB_ACTION_TEXT_LIMIT} && visited++ < 8_000) {
-    const parent = node.parentElement;
-    if (!parent || parent.closest('script, style, noscript, template') || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
-    let ancestor = parent;
-    while (ancestor && !omitted.has(ancestor)) ancestor = ancestor.parentElement;
-    if (ancestor) continue;
-    const source = node.textContent;
-    if (source.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT}) clipped = true;
-    const chunk = source.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT} + 1).replace(/\\s+/g, ' ').trim();
-    if (chunk) text += (text ? ' ' : '') + chunk;
+  const readText = (root, limit, nodeLimit) => {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let text = '';
+    let clipped = false;
+    let visited = 0;
+    let node;
+    while ((node = walk.nextNode()) && text.length <= limit && visited++ < nodeLimit) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('script, style, noscript, template') || !parent.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+      let ancestor = parent;
+      while (ancestor && !omitted.has(ancestor)) ancestor = ancestor.parentElement;
+      if (ancestor) continue;
+      const source = node.textContent;
+      if (source.length > limit) clipped = true;
+      const chunk = source.slice(0, limit + 1);
+      if (root === document.body) {
+        const normalized = chunk.replace(/\\s+/g, ' ').trim();
+        if (normalized) text += (text ? ' ' : '') + normalized;
+      } else {
+        text += chunk;
+      }
+    }
+    return { text: text.slice(0, limit).replace(/\\s+/g, ' ').trim(), truncated: clipped || !!node || text.length > limit };
+  };
+  const body = readText(document.body, ${BROWSER_TAB_ACTION_TEXT_LIMIT}, 8_000);
+  let heading;
+  let mainHeading;
+  let headingsChecked = 0;
+  for (const element of document.querySelectorAll('h1')) {
+    if (headingsChecked++ === 24) break;
+    const insideMain = element.closest('main, [role="main"]');
+    if (element.closest('nav, footer, aside, [aria-hidden="true"]') || (!insideMain && element.closest('header'))) continue;
+    const sample = readText(element, ${BROWSER_TAB_ACTION_HEADING_LIMIT}, 128);
+    if (!sample.text || sample.truncated) continue;
+    if (insideMain) {
+      mainHeading = sample.text;
+      break;
+    }
+    heading ??= sample.text;
   }
-  const truncated = clipped || !!node || text.length > ${BROWSER_TAB_ACTION_TEXT_LIMIT};
   return {
-    text: text.slice(0, ${BROWSER_TAB_ACTION_TEXT_LIMIT}).trim() || null,
-    textCompleteness: omitted.size ? 'unknown' : truncated ? 'truncated' : 'complete',
+    text: body.text || null,
+    heading: mainHeading ?? heading,
+    textCompleteness: omitted.size ? 'unknown' : body.truncated ? 'truncated' : 'complete',
     inputState
   };
 })()`
@@ -170,10 +196,12 @@ export async function readCdpBrowserTabActionDocument(
     return null
   }
   const text = value.text && redactSecretLike(value.text)
+  const heading = value.heading && redactSecretLike(value.heading)
   return {
-    ...value,
     text: text?.slice(0, BROWSER_TAB_ACTION_TEXT_LIMIT) || null,
-    ...(text !== value.text ? { textCompleteness: 'unknown' } : {}),
+    ...(heading && heading === value.heading ? { heading } : {}),
+    textCompleteness: text !== value.text ? 'unknown' : value.textCompleteness,
+    inputState: value.inputState,
     committedUrl: redactBrowserMetadata({ url }).url,
     documentRevision: JSON.stringify([pageId, before.id, before.loaderId]),
     partitionId

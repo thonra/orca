@@ -2,7 +2,9 @@ import { useAppStore } from '@/store'
 import { inspectRuntimeTerminalProcess } from '@/runtime/hosted-terminals/inspection/runtime-terminal-process-inspection'
 import { readStructuredAgentSessionConversationOutline } from '@/runtime/native-chat/journal/structured-agent-session-journal-reads'
 import { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import type { BrowserTabTreeActionSnapshot } from '@/lib/browser/tab-tree/browser-tab-tree-action-snapshot'
 import { redactSecretLike } from '../../../../../shared/crash-reporting/crash-report-redaction'
+import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import type { WorkspaceNamingCandidate } from './workspace-tab-naming-candidates'
 
 function contextFromUrl(raw: string): string | null {
@@ -46,12 +48,42 @@ function meaningfulLabel(label: string | null | undefined): string | null {
     : null
 }
 
-export function fallbackWebNamingContext(title: string, url: string): string | null {
-  const titleContext = title === url ? null : meaningfulLabel(title)
-  if (titleContext && !/^(?:https?:\/\/|[^\s]+\.[a-z]{2,}(?:\/|$))/i.test(title)) {
-    return titleContext
+function meaningfulWebLabel(value: string | null | undefined): string | null {
+  const text = meaningfulLabel(value)
+  return text &&
+    !/^(?:sign in(?: to github)?|log in|navigation menu|skip to content|page not found|access denied|loading(?:[.… ]+please wait)?)[. …]*$/i.test(
+      text
+    )
+    ? text
+    : null
+}
+
+export function webTabNamingContext(
+  title: string,
+  snapshot: BrowserTabTreeActionSnapshot
+): string | null {
+  // A title or URL can echo text intentionally omitted from an inspected document.
+  const canUseMetadata =
+    snapshot.documentRevision === null || snapshot.textCompleteness === 'complete'
+  const heading = meaningfulWebLabel(snapshot.heading)
+  const pageTitle =
+    canUseMetadata &&
+    title !== snapshot.committedUrl &&
+    !/^(?:https?:\/\/|[^\s]+\.[a-z]{2,}(?:\/|$))/i.test(title)
+      ? meaningfulWebLabel(title)
+      : null
+  const body = meaningfulWebLabel(snapshot.text)
+  const context = [
+    heading && `Heading: ${heading}`,
+    pageTitle && pageTitle !== heading && `Title: ${sliceAtCodeUnitLimit(pageTitle, 240)}`,
+    body && body !== heading && body !== pageTitle && `Excerpt: ${body}`
+  ]
+    .filter(Boolean)
+    .join('\n')
+  if (context || !canUseMetadata || snapshot.text) {
+    return sliceAtCodeUnitLimit(context, 1_200) || null
   }
-  const path = meaningfulLabel(contextFromUrl(url))
+  const path = meaningfulWebLabel(contextFromUrl(snapshot.committedUrl))
   return path && /\p{L}+\s+\p{L}+/u.test(path) ? path : null
 }
 

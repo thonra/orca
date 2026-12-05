@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const BROWSER_TAB_ACTION_TEXT_LIMIT = 2_400
+export const BROWSER_TAB_ACTION_HEADING_LIMIT = 240
 export const browserTabActionSnapshotParams = lazyZodSchema(() =>
   z.object({
     worktree: z.string().min(1).optional(),
@@ -15,6 +16,7 @@ export const browserTabActionDocumentSchema = lazyZodSchema(() =>
     committedUrl: z.string(),
     documentRevision: z.string(),
     text: z.string().max(BROWSER_TAB_ACTION_TEXT_LIMIT).nullable(),
+    heading: z.string().max(BROWSER_TAB_ACTION_HEADING_LIMIT).optional(),
     // Omitted controls, opaque regions, and secret redactions make completeness unknown.
     textCompleteness: z.enum(['complete', 'truncated', 'unknown']),
     inputState: z.enum(['clear', 'present', 'unknown']),
