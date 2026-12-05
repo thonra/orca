@@ -170,17 +170,13 @@ export async function observePage(
   ) {
     return null
   }
-  const local =
-    !getBrowserPageRemoteOwnerEnvironmentId(state, live) && !live.remoteBrowserPageClientHosted
-  const clear =
-    snapshot.inputState === 'clear' &&
+  const canReorganize =
+    node.children.length === 0 &&
     snapshot.pinned === false &&
     !state.browserAnnotationsByPageId[page.pageId]?.length &&
     !state.unifiedTabsByWorktree[page.worktreeId]?.some(
       (tab) => tab.contentType === 'browser' && tab.entityId === page.workspaceId && tab.isPinned
-    ) &&
-    (!local || evidence?.inputSafe === true)
-  const leaf = node.children.length === 0
+    )
   const position = positions[page.pageId]
   const positionParent = position?.parentId ?? position?.parentPageId
   const textComplete = snapshot.textCompleteness === 'complete'
@@ -194,12 +190,14 @@ export async function observePage(
     text: snapshot.text,
     textComplete,
     canClose:
-      clear &&
-      leaf &&
+      canReorganize &&
+      snapshot.inputState === 'clear' &&
+      evidence?.inputSafe === true &&
       guestId !== null &&
-      evidence?.url === snapshot.committedUrl &&
+      evidence.url === snapshot.committedUrl &&
       validLocalClose(state, page),
-    canGroup: clear && leaf && !positionParent,
+    // Grouping only changes tree positions and does not discard the live page.
+    canGroup: canReorganize && snapshot.inputState !== 'present' && !positionParent,
     obsoleteReason:
       textComplete && evidence?.url === snapshot.committedUrl
         ? obsoleteReason(evidence, snapshot.text)

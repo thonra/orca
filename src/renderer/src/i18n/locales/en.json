@@ -812,7 +812,9 @@
       "loadUnloaded": "Load unopened pages before preview",
       "loadProgress": "Checked {{checked}} of {{total}} pages",
       "loadingPages": "Loading unopened pages…",
-      "prepareProgress": "Preparing pages · {{checked}} of {{total}}"
+      "prepareProgress": "Preparing pages · {{checked}} of {{total}}",
+      "unavailableCount": "Could not inspect · {{count}}",
+      "protectedActionsCount": "Protected from selected actions · {{count}}"
     }
   },
   "editor": {

@@ -78,13 +78,17 @@ export async function previewBrowserTabOrganization(
     return null
   }
   const plan = planBrowserTabOrganization(candidates, operations)
+  const closingSelected = operations.has('duplicates') || operations.has('obsolete')
+  const groupingSelected = operations.has('topics')
   return {
     ...plan,
     selection,
     unloaded,
     unavailable: pages.length - candidates.length - unloaded,
-    protectedPages: candidates.filter((candidate) => !candidate.canClose && !candidate.canGroup)
-      .length,
+    protectedPages: candidates.filter(
+      (candidate) =>
+        !(closingSelected && candidate.canClose) && !(groupingSelected && candidate.canGroup)
+    ).length,
     observed: new Map(
       candidates.map((candidate) => [browserTabTreeActionPageKey(candidate.page), candidate])
     )
