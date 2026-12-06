@@ -102,6 +102,13 @@ function mergeInputsUnchanged(applied: MergeInputSnapshot, current: MergeInputSn
   )
 }
 
+/** Older hosts returned the workspace-keyed map itself; named envelope keys only occur on newer hosts. */
+function isLineageEnvelope(
+  value: Record<string, WorktreeLineage> | LineageListResponse
+): value is LineageListResponse {
+  return Object.hasOwn(value, 'lineage') || Object.hasOwn(value, 'workspaceLineage')
+}
+
 function normalizeLineageResponse(
   value: Record<string, WorktreeLineage> | LineageListResponse,
   sinceRevision?: string
@@ -117,24 +124,21 @@ function normalizeLineageResponse(
       revision: typeof value.revision === 'string' ? value.revision : sinceRevision
     }
   }
-  const hasEnvelope = Object.hasOwn(value, 'lineage') || Object.hasOwn(value, 'workspaceLineage')
-  const envelope = value as LineageListResponse
+  if (!isLineageEnvelope(value)) {
+    return {
+      unchanged: false,
+      list: { worktreeLineageById: value, workspaceLineageByChildKey: {} }
+    }
+  }
   return {
     unchanged: false,
-    ...(hasEnvelope && typeof envelope.revision === 'string'
-      ? { revision: envelope.revision }
-      : {}),
-    list: hasEnvelope
-      ? {
-          worktreeLineageById: envelope.lineage ?? {},
-          workspaceLineageByChildKey: envelope.workspaceLineage ?? {},
-          crossStoreLineageByChildKey: envelope.crossStoreLineage,
-          installationId: envelope.installationId
-        }
-      : {
-          worktreeLineageById: value as Record<string, WorktreeLineage>,
-          workspaceLineageByChildKey: {}
-        }
+    ...(typeof value.revision === 'string' ? { revision: value.revision } : {}),
+    list: {
+      worktreeLineageById: value.lineage ?? {},
+      workspaceLineageByChildKey: value.workspaceLineage ?? {},
+      crossStoreLineageByChildKey: value.crossStoreLineage,
+      installationId: value.installationId
+    }
   }
 }
 
