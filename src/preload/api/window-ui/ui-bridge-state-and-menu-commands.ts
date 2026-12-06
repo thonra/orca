@@ -19,6 +19,7 @@ export const uiStateAndMenuCommandsApi = {
   set: (args) => ipcRenderer.invoke('ui:set', args),
   setBotProjectGroup: (bot, group) => ipcRenderer.invoke('ui:setBotProjectGroup', bot, group),
   setWithAck: (args) => ipcRenderer.invoke('ui:set', args),
+  patchActivityMarks: (patch, live) => ipcRenderer.invoke('ui:patchActivityMarks', patch, live),
   recordFeatureInteraction: (id) => ipcRenderer.invoke('ui:recordFeatureInteraction', id),
   onStateChanged: (callback: (ui: PersistedUIState) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, ui: PersistedUIState): void => callback(ui)

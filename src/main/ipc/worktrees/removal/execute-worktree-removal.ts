@@ -18,9 +18,12 @@ import {
   usesNativeWindowsRemoval
 } from '../../../git/worktrees/removal/windows-worktree-removal'
 import { isPrunableGitFileWorktree } from '../../../workspaces/removal/worktree-prunable-git-file'
+import { isCheckoutMarkerAbsentForArchiveHook } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { findRegisteredWorktreeReleasingDiedAddLock } from '../../../workspaces/removal/died-worktree-add-lock'
 import { assertNestedWorktreeRemovalApproval } from '../../../workspaces/removal/nested-worktree-removal-plan'
 import { removeStaleLocalWorktreeRegistration } from '../../../workspaces/removal/local-worktree-removal-recovery'
+import { cleanupStoredWorktreeCompanions } from '../../../runtime/workspaces/task-folder/project-worktree-companion-cleanup'
 import { resolveWorktreeRemovalHomeForHost } from '../../../workspaces/removal/worktree-removal-execution-host-route'
 import { getEffectiveHooks, runHook } from '../../../workspace-hooks/hooks'
 import type { ArchiveHookOverride } from '../../../../shared/worktree/removal/archive-hook-removal-gate'
@@ -92,7 +95,8 @@ export async function executeWorktreeRemoval(
     repo.path,
     worktreePath,
     args.force ?? false,
-    localWorktreeGitOptions
+    localWorktreeGitOptions,
+    Boolean(removedMeta)
   )
   if (!registeredWorktree) {
     return removeUnregisteredWorktree(
@@ -150,6 +154,12 @@ export async function executeWorktreeRemoval(
       removedPushTarget
     )
     runtime.clearOptimisticReconcileToken(args.worktreeId)
+    clearFailedWorktreeRemovalRecord(args.worktreeId)
+    await cleanupStoredWorktreeCompanions(store, args.worktreeId, canonicalWorktreePath, {
+      force: args.force,
+      deleteBranch,
+      hostId: removalHostId
+    })
     await removeDeletedCheckoutMetadataAndTransientState(
       { store, runtime },
       args.worktreeId,
@@ -166,11 +176,12 @@ export async function executeWorktreeRemoval(
   const archiveScript = hooks?.scripts.archive
 
   // Archive failure must refuse before PTY teardown or checkout deletion (#19334).
+  const willCheckOrRunArchiveHook = Boolean(archiveScript && !args.skipArchive)
   let archiveHookOverride: ArchiveHookOverride | undefined
   if (
-    archiveScript &&
-    !args.skipArchive &&
-    !(await nativeWindowsMarkerMissing(canonicalWorktreePath, localWorktreeGitOptions))
+    willCheckOrRunArchiveHook &&
+    !(await nativeWindowsMarkerMissing(canonicalWorktreePath, localWorktreeGitOptions)) &&
+    !(await isCheckoutMarkerAbsentForArchiveHook(canonicalWorktreePath, localWorktreeGitOptions))
   ) {
     await withWorktreeRemoveStageSpan('archive_hook', 'local', async () => {
       const result = await runHook(
@@ -189,17 +200,28 @@ export async function executeWorktreeRemoval(
     })
   }
 
+  // Reuse the initial listing only when zero async I/O or Git mutations ran since it returned.
+  const staleCheckMayDoIo =
+    registeredWorktree.prunable === true || (args.force === true && process.platform === 'win32')
+  const companionCheckMayDoIo = !args.force && Boolean(removedMeta?.taskFolderMembers)
+  const canReusePrelisted =
+    registeredWorktrees.includes(registeredWorktree) &&
+    !staleCheckMayDoIo &&
+    !willCheckOrRunArchiveHook &&
+    !companionCheckMayDoIo &&
+    !args.expectedCheckout
   const result = await removeRegisteredLocalWorktree(
     context,
     args,
     repo,
     repoId,
-    canonicalWorktreePath,
+    registeredWorktree,
     removalHostId,
     removedPushTarget,
     localWorktreeGitOptions,
     hasLocalWorktreeGitOptions,
-    deleteBranch
+    deleteBranch,
+    canReusePrelisted ? registeredWorktrees : undefined
   )
   return archiveHookOverride ? { ...result, archiveHookOverride } : result
 }

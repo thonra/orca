@@ -13,6 +13,7 @@ import {
   getRepoExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
+import { failProjectGroupCreate } from './project-group-create-failure'
 import { refreshFolderProjectGroup } from './project-group-folder-refresh'
 import {
   selectDetectedWorktreesByRepo,
@@ -182,11 +183,12 @@ export function useProjectGroupDialogs(args: {
       }
       if (nameDialog.type === 'create-from-repo') {
         const group = await createProjectGroup(name, getRepoExecutionHostId(nameDialog.repo))
-        if (group) {
-          await (getProjectGroupIds(nameDialog.repo).length > 0 && nameDialog.repo.kind !== 'folder'
-            ? updateMembership(nameDialog.repo, { kind: 'add', groupId: group.id })
-            : moveProjectToGroup(nameDialog.repo, group.id))
+        if (!group) {
+          failProjectGroupCreate()
         }
+        await (getProjectGroupIds(nameDialog.repo).length > 0 && nameDialog.repo.kind !== 'folder'
+          ? updateMembership(nameDialog.repo, { kind: 'add', groupId: group.id })
+          : moveProjectToGroup(nameDialog.repo, group.id))
         return
       }
       const { group } = nameDialog

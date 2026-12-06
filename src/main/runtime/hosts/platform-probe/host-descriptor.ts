@@ -55,23 +55,37 @@ export async function readExistingHostInstallationId(
 ): Promise<string | undefined> {
   try {
     const current = await readInstallation(join(userDataPath, HOST_INSTALLATION_FILENAME))
-    return current.kind === 'valid' ? current.installationId : undefined
+    return current.kind === 'valid' ? known(userDataPath, current.installationId) : undefined
   } catch {
     return undefined
   }
+}
+
+// An identity never changes once valid, so each one read or created is kept for later callers.
+const knownInstallationIds = new Map<string, string>()
+
+/** The profile's identity if this process already read or created it; never touches the disk, for a
+ *  request whose timing must not shift. */
+export function knownHostInstallationId(userDataPath: string): string | undefined {
+  return knownInstallationIds.get(userDataPath)
+}
+
+function known(userDataPath: string, installationId: string): string {
+  knownInstallationIds.set(userDataPath, installationId)
+  return installationId
 }
 
 export async function loadOrCreateHostInstallationId(userDataPath: string): Promise<string> {
   const filePath = join(userDataPath, HOST_INSTALLATION_FILENAME)
   const current = await readInstallation(filePath)
   if (current.kind === 'valid') {
-    return current.installationId
+    return known(userDataPath, current.installationId)
   }
   // Decide only after any racing creator/repairer publishes.
   return await withFileTransactionLock(filePath, async () => {
     const locked = await readInstallation(filePath)
     if (locked.kind === 'valid') {
-      return locked.installationId
+      return known(userDataPath, locked.installationId)
     }
     const installationId = randomUUID()
     const draftPath = `${filePath}.${installationId}.draft`
@@ -81,7 +95,7 @@ export async function loadOrCreateHostInstallationId(userDataPath: string): Prom
     } finally {
       await rm(draftPath, { force: true })
     }
-    return installationId
+    return known(userDataPath, installationId)
   })
 }
 

@@ -248,7 +248,7 @@ export type RepoSlice = {
     connectionId?: string
     scanId?: string
     runtimeEnvironmentId: string | null
-    mode: 'group' | 'separate'
+    mode: 'project' | 'group' | 'separate'
   }) => Promise<ProjectGroupImportResult | null>
   createProjectGroup: ProjectGroupCreator
   createFolderWorkspace: (
@@ -298,7 +298,9 @@ export type RepoSlice = {
   moveProjectToGroup: (
     project: RepoHostTarget,
     groupId: string | null,
-    order?: number
+    order?: number,
+    // options.errorFeedback defaults to 'toast'; 'silent' is for bulk callers that report their own summary.
+    options?: { errorFeedback?: 'toast' | 'silent' }
   ) => Promise<boolean>
   updateProjectGroupMembership: (
     project: RepoHostTarget,

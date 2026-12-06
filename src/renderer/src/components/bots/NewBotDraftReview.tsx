@@ -16,6 +16,7 @@ export function NewBotDraftReview({
   kept,
   setKept,
   proposal,
+  worktrees,
   shown,
   editFields,
   smartReview
@@ -24,6 +25,7 @@ export function NewBotDraftReview({
   hostLabel: string
   hideTemplateHost: boolean
   proposal?: BotProposal
+  worktrees: ProposalFields['worktrees']
   shown: ProposalFields['draft']
   editFields: ProposalFields['onChange']
   smartReview: SmartReview | null
@@ -32,7 +34,7 @@ export function NewBotDraftReview({
     <>
       {template ? (
         <NewBotTemplateReview
-          worktrees={proposal?.worktrees}
+          worktrees={worktrees}
           template={template}
           packages={packages}
           hostLabel={hideTemplateHost ? undefined : hostLabel}
@@ -43,7 +45,7 @@ export function NewBotDraftReview({
         <div className="border-t border-border pt-4">
           <NewBotProposalFields
             draft={shown}
-            worktrees={proposal?.worktrees}
+            worktrees={worktrees}
             bounded={smartReview !== null}
             onChange={editFields}
           />

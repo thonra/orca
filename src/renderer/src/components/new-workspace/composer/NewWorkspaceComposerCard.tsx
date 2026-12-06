@@ -1,6 +1,5 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
@@ -11,12 +10,13 @@ import {
   AddRemoteHostDialog,
   type AddRemoteHostMode
 } from '@/components/sidebar/host-admission/ssh/AddRemoteHostDialog'
-import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import type * as SetProjectLocationDialogModule from '@/components/new-workspace/project-location/SetProjectLocationDialog'
+import {
+  loadSetProjectLocationDialog,
+  SetProjectLocationDialog
+} from './new-workspace-location-dialog-loader'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { withUiConnectTimeout } from '@/ssh/ssh-connect-ui-timeout'
 import { isSshConnectInFlight, trackSshConnect } from '@/ssh/ssh-connect-in-flight'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_DISABLED_TUI_AGENTS,
@@ -25,11 +25,13 @@ import {
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import type { SparsePresetDraftState } from '@/components/sparse/SparseCheckoutPresetSelect'
 import { NewWorkspaceComposerAdvancedSection } from './NewWorkspaceComposerAdvancedSection'
 import { NewWorkspaceComposerAgentSection } from './NewWorkspaceComposerAgentSection'
 import { NewWorkspaceComposerFooter } from './NewWorkspaceComposerFooter'
 import { NewWorkspaceFolderChildren } from './NewWorkspaceFolderChildren'
 import { NewWorkspaceComposerNameSection } from './NewWorkspaceComposerNameSection'
+import { ComposerMemberBaseBranchesSection } from '../branch-selection/ComposerMemberBaseBranchesSection'
 import { NewWorkspaceComposerProjectSection } from './NewWorkspaceComposerProjectSection'
 import {
   EMPTY_EPHEMERAL_VM_RECIPES,
@@ -38,22 +40,11 @@ import {
   type NewWorkspaceComposerCardProps
 } from './new-workspace-composer-card-props'
 import type { NeedsSetupProjectHostOption } from '../../../lib/workspace/creation/project-host-setup-options'
+import { toastHostConnectFailure } from './new-workspace-composer-host-connect-failure'
 import { getSshStatusLabel } from './new-workspace-composer-ssh-status'
 import { useNewWorkspaceComposerFileDrop } from './use-new-workspace-composer-file-drop'
 import { useComposerFileDragOver } from './use-composer-file-drag-over'
 import { buildDefaultAgentSettingsUpdate } from '../../../../../shared/agent-launch/choices/default-agent-settings'
-
-// Lazy-load the project-location browser outside boot; warming shares this module entry with the click.
-const loadSetProjectLocationDialog = (): Promise<typeof SetProjectLocationDialogModule> =>
-  import('@/components/new-workspace/project-location/SetProjectLocationDialog')
-
-const SetProjectLocationDialog = lazyWithRetry(
-  () =>
-    loadSetProjectLocationDialog().then((module) => ({
-      default: module.SetProjectLocationDialog
-    })),
-  { reloadKey: 'set-project-location-dialog' }
-)
 
 export default function NewWorkspaceComposerCard(
   props: NewWorkspaceComposerCardProps
@@ -100,13 +91,14 @@ export default function NewWorkspaceComposerCard(
   const disabledTuiAgents = useAppStore(
     (state) => state.settings?.disabledTuiAgents ?? DEFAULT_DISABLED_TUI_AGENTS
   )
-  const updateSettings = useAppStore((state) => state.updateSettings)
   const projects = useAppStore((state) => state.projects)
   const repos = useAppStore((state) => state.repos)
   const nameInputFocusFrameRef = React.useRef<number | null>(null)
   const branchNameInputId = React.useId()
   const projectDescriptionId = React.useId()
-  const [sparseEditing, setSparseEditing] = React.useState(false)
+  const [sparseDraftState, setSparseDraftState] = React.useState<SparsePresetDraftState>('idle')
+  const sparseHasUnsavedChanges = sparseDraftState === 'unsaved'
+  const createDisabled = props.createDisabled || sparseHasUnsavedChanges
   const [addRemoteHostMode, setAddRemoteHostMode] = React.useState<AddRemoteHostMode | null>(null)
   const [addWslDistro, setAddWslDistro] = React.useState<string>()
   const remoteHostDialogOpenRef = React.useRef(false)
@@ -263,24 +255,14 @@ export default function NewWorkspaceComposerCard(
         if (action.kind === 'runtime') {
           await useAppStore.getState().readRuntimeHostStatusSnapshots()
         }
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : translate(
-                'auto.components.NewWorkspaceComposerCard.hostConnectionFailed',
-                'Connection failed'
-              )
-        )
+        toastHostConnectFailure(action, error)
       }
     },
     []
   )
-  const handleSetDefaultAgent = React.useCallback(
-    (next: TuiAgent | 'blank' | null): void => {
-      void updateSettings(buildDefaultAgentSettingsUpdate(next))
-    },
-    [updateSettings]
-  )
+  const handleSetDefaultAgent = React.useCallback((next: TuiAgent | 'blank' | null): void => {
+    void useAppStore.getState().updateSettings(buildDefaultAgentSettingsUpdate(next))
+  }, [])
   const handleNamePlainEnter = React.useCallback((): void => {
     const agentTrigger = composerRef?.current?.querySelector<HTMLElement>(
       '[data-agent-launch-picker-trigger="true"]'
@@ -301,7 +283,7 @@ export default function NewWorkspaceComposerCard(
     <div
       ref={setComposerNode}
       data-workspace-composer-root="true"
-      data-sparse-preset-editing={sparseEditing ? 'true' : undefined}
+      data-sparse-preset-editing={sparseHasUnsavedChanges ? 'true' : undefined}
       onDragEnter={dragHandlers.onDragEnter}
       onDragLeave={dragHandlers.onDragLeave}
       className={cn(
@@ -318,7 +300,7 @@ export default function NewWorkspaceComposerCard(
         <fieldset disabled={props.folderChildren?.parentLocked} className="min-w-0 space-y-4">
           <NewWorkspaceComposerProjectSection
             {...props}
-            disabled={sparseEditing || (props.folderWorkspaceEntry && props.creating)}
+            disabled={sparseHasUnsavedChanges || (props.folderWorkspaceEntry && props.creating)}
             projectOptions={projectOptions}
             folderTaskSource={
               props.folderWorkspaceEntry
@@ -351,6 +333,12 @@ export default function NewWorkspaceComposerCard(
             selectedProjectName={selectedProjectName}
           />
           <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
+          <ComposerMemberBaseBranchesSection
+            key={selectedProjectId ?? selectedRepoProjectId ?? repoId}
+            projectId={selectedProjectId ?? selectedRepoProjectId}
+            repoId={repoId}
+            executionHostId={selectedRepoExecutionHostId}
+          />
         </fieldset>
         {props.folderChildren ? (
           <NewWorkspaceFolderChildren plan={props.folderChildren} creating={props.creating} />
@@ -359,16 +347,18 @@ export default function NewWorkspaceComposerCard(
           <NewWorkspaceComposerAgentSection
             quickAgentIsUnselected={props.quickAgentIsUnselected}
             {...props}
-            createDisabled={props.createDisabled || sparseEditing}
-            advancedLocked={sparseEditing}
+            createDisabled={createDisabled}
+            setupFailed={Boolean(
+              import.meta.env.DEV && setupControlsEnabled && setupConfig && props.setupFailure
+            )}
             visibleQuickAgents={visibleQuickAgents}
             defaultTuiAgent={defaultTuiAgent}
             handleSetDefaultAgent={handleSetDefaultAgent}
           />
           <NewWorkspaceComposerAdvancedSection
             {...props}
-            onSparseEditingChange={setSparseEditing}
-            sparseEditing={sparseEditing}
+            onSparseDraftStateChange={setSparseDraftState}
+            sparseDraftState={sparseDraftState}
             branchNameInputId={branchNameInputId}
             showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
             parentWorktreeId={parentWorktreeId}
@@ -379,14 +369,21 @@ export default function NewWorkspaceComposerCard(
           />
         </fieldset>
       </div>
-      {!sparseEditing ? (
-        <div className="shrink-0 space-y-1">
-          <NewWorkspaceComposerFooter
-            {...props}
-            submitShortcutModifierLabel={getScreenSubmitModifierLabel()}
-          />
-        </div>
-      ) : null}
+      <div className="shrink-0 space-y-1 pt-2.5">
+        <NewWorkspaceComposerFooter
+          {...props}
+          createDisabled={createDisabled}
+          createDisabledReason={
+            sparseHasUnsavedChanges
+              ? t(
+                  'auto.components.NewWorkspaceComposerCard.unsavedPresetCreateHint',
+                  'Unsaved preset changes. Save or cancel in Advanced to create.'
+                )
+              : undefined
+          }
+          submitShortcutModifierLabel={getScreenSubmitModifierLabel()}
+        />
+      </div>
       <AddRemoteHostDialog
         mode={addRemoteHostMode}
         onOpenChange={handleRemoteHostModeChange}

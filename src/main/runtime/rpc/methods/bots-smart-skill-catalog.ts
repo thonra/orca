@@ -6,6 +6,7 @@ import { ownerOnly } from './bots-caller-gates'
 export const BOT_SMART_SKILL_CATALOG_METHOD = defineMethod({
   name: 'bots.smartSkillCatalog',
   permission: 'workspace',
+  share: 'not-shared',
   params: BotSmartSkillCatalogParams,
   handler: (params, context) => {
     ownerOnly(context, 'Only the owner can choose skills for a new Bot.')

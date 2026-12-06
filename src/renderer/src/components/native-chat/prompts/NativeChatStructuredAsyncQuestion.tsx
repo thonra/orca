@@ -11,17 +11,15 @@ import {
 import type { QueuedMessageCard } from '../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import type { AgentJournalSubmission } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
-  nativeChatAnswerOperationEvidence,
-  nativeChatAnswerOperationPending,
   type NativeChatAnswerOperation,
   formatAskAnswer
 } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
+import { createNativeChatAnswerGivenBackHook } from '../../../../../shared/native-chat/input/questions/use-native-chat-answer-given-back'
 import { nativeChatAnswerSendIntent } from '../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import { NativeChatQuestionCard } from './NativeChatQuestionCard'
 import type { NativeChatLiveSession } from '../session/terminal/read/native-chat-live-session-contract'
 import { useNativeChatAsyncQuestions } from './use-native-chat-async-questions'
-import { projectionBesideStreamedText } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import {
   useStructuredAgentSessionAsyncQuestionSkip,
   type StructuredAgentSessionAsyncQuestionSkip
@@ -30,6 +28,8 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 
 const NO_SUBMISSIONS: readonly AgentJournalSubmission[] = []
+
+const useNativeChatAnswerGivenBack = createNativeChatAnswerGivenBackHook({ useEffect, useMemo })
 
 type PromptAnswerOperation = NativeChatAnswerOperation & { promptKey: string }
 
@@ -47,7 +47,8 @@ export function NativeChatStructuredAsyncQuestion({
   label,
   sendFollowUp,
   queuedCards,
-  submissions = NO_SUBMISSIONS
+  submissions = NO_SUBMISSIONS,
+  working = false
 }: {
   paneKey: string
   /** The host's saved Skip; absent on a host that keeps none. */
@@ -60,47 +61,40 @@ export function NativeChatStructuredAsyncQuestion({
   sendAnswer?: (text: string, itemId: string) => Promise<string | undefined>
   label?: ReactNode
   sendFollowUp?: NativeChatStructuredComposerTransport['sendFollowUp']
-  queuedCards?: readonly Pick<QueuedMessageCard, 'text'>[]
+  queuedCards?: readonly Pick<QueuedMessageCard, 'messageId' | 'text' | 'hold'>[]
   submissions?: readonly AgentJournalSubmission[]
+  working?: boolean
 }): React.JSX.Element | null {
   // Kept with the chat tab: a chat released mid-send returns still holding its answer. Each rewind starts a
-  // new scope, so only the newest few settled ones are kept, and one is dropped once its delivery shows.
+  // new scope, so only the newest few settled ones are kept.
   const [operation, setOperation] = useNativeChatViewState<PromptAnswerOperation | null>(
     `async-answer:${sourceScope}`,
     null,
     KEPT_PROMPT_VIEWS
   )
   const queuedTexts = useMemo(() => queuedCards?.map((card) => card.text), [queuedCards])
-  const { prompt, itemId, dismiss, ownerKey, answerPending } = useNativeChatAsyncQuestions({
-    paneKey,
-    sourceKey,
-    sourceScope,
-    viewKey: paneKey,
-    messages: session.messages,
-    settled: session.readPhase === 'ready' && !blocked,
-    queuedTexts,
-    skip,
-    targeted: sendAnswer !== undefined
-  })
-  // A send's evidence is its own row or submission, never a streamed reply's text.
-  const structure = projectionBesideStreamedText(session.messages)
-  const operationPending = useMemo(
-    () => nativeChatAnswerOperationPending(operation, structure, submissions),
-    [operation, structure, submissions]
+  const { prompt, itemId, dismiss, ownerKey, answerPending, heldSteers } =
+    useNativeChatAsyncQuestions({
+      paneKey,
+      sourceKey,
+      sourceScope,
+      viewKey: paneKey,
+      messages: session.messages,
+      settled: session.readPhase === 'ready' && !blocked,
+      queuedTexts,
+      skip,
+      targeted: sendAnswer !== undefined
+    })
+  // A held steer is its queue card: withdrawn before its handoff, it gives its answer back.
+  const answerCards = useMemo(
+    () => (heldSteers.length > 0 ? [...(queuedCards ?? []), ...heldSteers] : queuedCards),
+    [queuedCards, heldSteers]
   )
-  // Dropped only on proof the answer landed (a queue handoff can still bring a pending submission), or when the
-  // send never created a message to wait on.
-  const settled =
-    operation !== null &&
-    !operation.inFlight &&
-    (operation.clientMessageId === undefined ||
-      nativeChatAnswerOperationEvidence(operation.clientMessageId, structure, submissions) ===
-        false)
-  useEffect(() => {
-    if (settled) {
-      setOperation(null)
-    }
-  }, [settled, setOperation])
+  const givenBack = useNativeChatAnswerGivenBack([operation, setOperation], {
+    submissions,
+    queuedCards: answerCards,
+    working
+  })
   if (!prompt) {
     return null
   }
@@ -110,7 +104,7 @@ export function NativeChatStructuredAsyncQuestion({
       key={promptKey}
       prompt={prompt}
       memoryKey={`async-question:${promptKey}`}
-      isSubmitting={answerPending || (operation?.promptKey === promptKey && operationPending)}
+      isSubmitting={answerPending || (operation?.promptKey === promptKey && !givenBack)}
       onAnswer={(selections) => {
         const current: PromptAnswerOperation = { promptKey, inFlight: true }
         const text = formatAskAnswer(prompt, selections)
@@ -131,10 +125,22 @@ export function NativeChatStructuredAsyncQuestion({
           onCreated: (id) => {
             current.clientMessageId = id
           },
-          onSettled: () =>
-            setOperation((active) =>
-              active === current ? { ...current, inFlight: false } : active
-            )
+          onSettled: (outcome) =>
+            setOperation((active) => {
+              // By its message: a queued card's sighting replaces the kept object.
+              if (active === null || active.clientMessageId !== current.clientMessageId) {
+                return active
+              }
+              // With no message to wait on, its question comes back.
+              if (active.clientMessageId === undefined) {
+                return null
+              }
+              if (outcome === 'unconfirmed') {
+                return { ...active, inFlight: false, unconfirmed: true }
+              }
+              // A returned or dropped answer never reached the host, so its question comes back.
+              return outcome === 'recorded' ? { ...active, inFlight: false } : null
+            })
         })
         if (sent) {
           setOperation(current)
@@ -169,11 +175,13 @@ export function nativeChatStructuredAsyncQuestion(
   props: Pick<NativeChatStructuredViewProps, 'target' | 'agent' | 'sessionId' | 'tabId'>,
   controller: Pick<
     ReturnType<typeof useStructuredAgentSession>,
-    'epoch' | 'prompts' | 'submissions'
+    'epoch' | 'prompts' | 'submissions' | 'isWorking'
   >,
   session: Pick<NativeChatLiveSession, 'messages' | 'readPhase'>,
   transport: Pick<NativeChatStructuredComposerTransport, 'send' | 'sendFollowUp'>,
-  submits: { queuedMessages: { cards: readonly Pick<QueuedMessageCard, 'text'>[] } }
+  submits: {
+    queuedMessages: { cards: readonly Pick<QueuedMessageCard, 'messageId' | 'text' | 'hold'>[] }
+  }
 ): React.JSX.Element {
   const { agent, sessionId } = props
   const { epoch } = controller
@@ -184,6 +192,7 @@ export function nativeChatStructuredAsyncQuestion(
       paneKey={chatPaneKey(sessionId)}
       session={session}
       submissions={controller.submissions}
+      working={controller.isWorking}
       send={transport.send}
       sendFollowUp={transport.sendFollowUp}
       queuedCards={submits.queuedMessages.cards}

@@ -8,6 +8,7 @@ import { readActingSessionRecord } from '../../orchestration/callers/orchestrati
 export const WORKTREE_CHILDREN_METHOD = defineMethod({
   name: 'worktree.children',
   permission: 'workspace',
+  share: 'not-shared',
   params: WorktreeChildrenParams,
   handler: async (
     { worktree },

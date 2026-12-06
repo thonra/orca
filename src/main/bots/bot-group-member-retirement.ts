@@ -1,8 +1,5 @@
-import {
-  botGroupRoomMembers,
-  indexBotGroupJournal,
-  type BotGroup
-} from '../../shared/bots/bot-group'
+import { botGroupRoomMembers, type BotGroup } from '../../shared/bots/bot-group'
+import { indexFrozenBotGroupJournal } from './bot-group-frozen-turn-items'
 import { requireStructuredHost } from './bot-chat-session'
 import { closeSessions } from './bot-group-member-sessions'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
@@ -40,7 +37,7 @@ export async function retireMembers(
     return group
   }
   const host = await requireStructuredHost(groups.runtime)
-  const frozen = new Map<string, ReturnType<typeof indexBotGroupJournal>>()
+  const frozen = new Map<string, ReturnType<typeof indexFrozenBotGroupJournal>>()
   const messages = groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)
   for (const { sessionId } of leaving) {
     // Only the turns the member ran in this room, and the rows that place them.
@@ -50,7 +47,7 @@ export async function retireMembers(
     const { snapshot } = await (
       await host.journalReads(sessionId)
     ).operationWindow({ operationIds })
-    frozen.set(sessionId, indexBotGroupJournal(snapshot))
+    frozen.set(sessionId, indexFrozenBotGroupJournal(snapshot))
   }
   assertCurrent?.()
   groups.store.transaction(() => {

@@ -1,4 +1,4 @@
-import { useId, type MouseEventHandler } from 'react'
+import { useCallback, useId, type MouseEventHandler } from 'react'
 import { ChevronDown, Workflow } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -6,8 +6,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
 import type { WorktreeStatus } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
 import { cn } from '@/lib/class-names'
+import { observeOffscreenAnimation } from '@/lib/window-activity/offscreen-animation-pause'
 import StatusIndicator from '../surface/StatusIndicator'
 import { useWorktreeActivityStatuses } from '../activity/use-worktree-activity-statuses'
+import {
+  identityIndicatorHoverHandlers,
+  type IdentityBadgeProps
+} from './worktree-card-header-items'
 
 const EMPTY_CHILD_IDS: readonly string[] = []
 const STATUS_ORDER: readonly WorktreeStatus[] = [
@@ -26,6 +31,9 @@ export function WorktreeLineageToggle({
   label,
   count,
   iconOnly = false,
+  inline = false,
+  card,
+  hasHoverDetails = false,
   onToggle
 }: {
   childWorktreeIds?: readonly string[]
@@ -34,6 +42,9 @@ export function WorktreeLineageToggle({
   label: string
   count: number
   iconOnly?: boolean
+  inline?: boolean
+  card?: IdentityBadgeProps['card']
+  hasHoverDetails?: boolean
   onToggle?: MouseEventHandler<HTMLButtonElement>
 }) {
   const t = useTranslate()
@@ -57,80 +68,136 @@ export function WorktreeLineageToggle({
       )}
     />
   )
+  const hover = inline && card ? identityIndicatorHoverHandlers({ card, hasHoverDetails }) : null
+  const handlePointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+  }, [])
+  const handleDoubleClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+  }, [])
+  const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.stopPropagation()
+    }
+  }, [])
+
+  const button = (
+    <Button
+      type="button"
+      variant={iconOnly ? 'ghost-inset' : inline ? 'sidebar-chip-filled' : 'outline'}
+      size={iconOnly ? 'icon-xs' : inline ? 'chip-padded' : 'chip'}
+      // Why: only the inline line-2 chip owns its pointer/keys; the classic/v1 chip keeps
+      // letting the card start a drag or take Enter as before.
+      draggable={inline || iconOnly ? false : undefined}
+      data-worktree-card-identity-indicator={inline || iconOnly ? '' : undefined}
+      className={iconOnly ? 'size-5' : 'relative z-10 h-auto min-h-4 max-w-full'}
+      aria-label={ariaLabel}
+      aria-describedby={description ? descriptionId : undefined}
+      aria-expanded={!collapsed}
+      onPointerDown={inline || iconOnly ? handlePointerDown : undefined}
+      onDoubleClick={inline || iconOnly ? handleDoubleClick : undefined}
+      onKeyDown={inline || iconOnly ? handleKeyDown : undefined}
+      onPointerEnter={hover?.onPointerEnter}
+      onPointerLeave={hover?.onPointerLeave}
+      onFocus={hover?.onFocus}
+      onClick={onToggle}
+    >
+      {iconOnly ? (
+        chevron
+      ) : (
+        <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 py-px">
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <Workflow className="size-2.5" />
+            {inline ? (
+              <span className="tabular-nums">{count}</span>
+            ) : (
+              <>
+                <span
+                  className={cn('tabular-nums', summary.length > 0 && 'hidden @min-[13rem]:inline')}
+                >
+                  {label}
+                </span>
+                {summary.length > 0 ? (
+                  <span className="tabular-nums @min-[13rem]:hidden">{count}</span>
+                ) : null}
+              </>
+            )}
+          </span>
+          <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
+            {summary.length > 0 && (!inline || collapsed) ? (
+              <span
+                className={cn(
+                  'inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l pl-1',
+                  inline
+                    ? 'border-worktree-sidebar-foreground/15 text-worktree-sidebar-foreground/75'
+                    : 'border-border text-muted-foreground @max-[13rem]:pl-0.5'
+                )}
+              >
+                {summary.map((status) => (
+                  <span
+                    key={status}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-0.5 tabular-nums',
+                      !inline && '@max-[13rem]:gap-0'
+                    )}
+                    data-child-worktree-status={status}
+                    aria-hidden="true"
+                  >
+                    {inline && status === 'working' ? (
+                      <span className="inline-flex size-2.5 shrink-0 items-center justify-center">
+                        <span
+                          ref={observeOffscreenAnimation}
+                          className="block size-1.5 rounded-full bg-agent-working animate-pulse"
+                        />
+                      </span>
+                    ) : (
+                      <StatusIndicator status={status} showTooltip={false} />
+                    )}
+                    <span>{counts.get(status)}</span>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+            <ChevronDown
+              className={cn(
+                'size-2.5 shrink-0 transition-transform motion-reduce:transition-none',
+                collapsed && '-rotate-90'
+              )}
+            />
+          </span>
+        </span>
+      )}
+    </Button>
+  )
 
   return (
     <div
-      className={
+      className={cn(
         iconOnly
           ? 'shrink-0 text-muted-foreground'
-          : '@container relative mt-1 flex min-w-0 justify-start'
-      }
+          : inline
+            ? 'relative inline-flex min-w-0 shrink-0 items-center'
+            : '@container relative mt-1 flex min-w-0 justify-start'
+      )}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant={iconOnly ? 'ghost-inset' : 'outline'}
-            size={iconOnly ? 'icon-xs' : 'chip'}
-            className={iconOnly ? 'size-5' : 'relative z-10 h-auto min-h-4 max-w-full'}
-            aria-label={ariaLabel}
-            aria-describedby={description ? descriptionId : undefined}
-            aria-expanded={!collapsed}
-            data-worktree-card-identity-indicator={iconOnly ? '' : undefined}
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-            onClick={onToggle}
-          >
-            {iconOnly ? (
-              chevron
-            ) : (
-              <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 py-px">
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <Workflow className="size-2.5" />
-                  <span
-                    className={cn(
-                      'tabular-nums',
-                      summary.length > 0 && 'hidden @min-[13rem]:inline'
-                    )}
-                  >
-                    {label}
-                  </span>
-                  {summary.length > 0 ? (
-                    <span className="tabular-nums @min-[13rem]:hidden">{count}</span>
-                  ) : null}
-                </span>
-                <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-                  {summary.length > 0 ? (
-                    <span className="inline-flex min-w-0 flex-wrap items-center gap-0.5 border-l border-border pl-1 text-muted-foreground @max-[13rem]:pl-0.5">
-                      {summary.map((status) => (
-                        <span
-                          key={status}
-                          className="inline-flex shrink-0 items-center gap-0.5 tabular-nums @max-[13rem]:gap-0"
-                          data-child-worktree-status={status}
-                          aria-hidden="true"
-                        >
-                          <StatusIndicator status={status} showTooltip={false} />
-                          <span>{counts.get(status)}</span>
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
-                  {chevron}
-                </span>
-              </span>
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8}>
-          {iconOnly
-            ? ariaLabel
-            : description ||
-              (collapsed
-                ? t('auto.components.sidebar.WorktreeCard.8cb634cda6', 'Show child workspaces')
-                : t('auto.components.sidebar.WorktreeCard.57eaa61b55', 'Hide child workspaces'))}
-          {iconOnly && description && <div>{description}</div>}
-        </TooltipContent>
-      </Tooltip>
+      {inline ? (
+        button
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          {/* One line: the children's states when any runs or waits, else what a click does. */}
+          <TooltipContent side="right" sideOffset={8}>
+            {iconOnly
+              ? ariaLabel
+              : description ||
+                (collapsed
+                  ? t('auto.components.sidebar.WorktreeCard.8cb634cda6', 'Show child workspaces')
+                  : t('auto.components.sidebar.WorktreeCard.57eaa61b55', 'Hide child workspaces'))}
+            {iconOnly && description && <div>{description}</div>}
+          </TooltipContent>
+        </Tooltip>
+      )}
       {description ? (
         <span id={descriptionId} className="sr-only">
           {description}

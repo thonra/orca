@@ -65,6 +65,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         ...(args.nameWasGenerated ? { nameWasGenerated: true } : {}),
         ...(args.displayNameKind ? { displayNameKind: args.displayNameKind } : {}),
         baseBranch: args.baseBranch,
+        ...(args.memberBaseBranches ? { memberBaseBranches: args.memberBaseBranches } : {}),
         compareBaseRef: args.compareBaseRef,
         branchNameOverride: args.branchNameOverride,
         ...(args.branchIntent ? { branchIntent: args.branchIntent } : {}),
@@ -278,9 +279,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
           : {})
       }
     },
-    persistSortOrder: async ({ orderedIds, hostIds }) => {
-      await callRuntimeResult('worktree.persistSortOrder', { orderedIds, hostIds })
-    },
+    persistSortOrder: (args) => callRuntimeResult<void>('worktree.persistSortOrder', args),
     // Why: the capture lives in desktop main memory, unexposed over pairing; the dialog falls back to the persisted excerpt.
     getBranchRenameFailureOutput: async () => null,
     ...webWorktreeAutoNameCalls,

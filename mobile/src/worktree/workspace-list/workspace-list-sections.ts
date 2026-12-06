@@ -1,3 +1,4 @@
+import { mobileWorkspaceSectionLabels } from './workspace-section-labels'
 import { orderMainWorktreeFirst } from '../../../../src/shared/sidebar-list/sections/section-order'
 import { withFolderWorkspacesLast } from './folder-workspace-lane-order'
 import { prGroupOfPsLinkedPR } from '../../../../src/shared/sidebar-list/feed-facts/workspace-review-facts'
@@ -50,6 +51,7 @@ import {
 } from '../../../../src/shared/project/catalog/hidden-projects'
 import { filterWorktrees, isPhoneRowInHiddenProject } from './workspace-row-filtering'
 import { buildSectionRepoMap } from './section-repo-map'
+import { withoutUnlistedHostPlaceholders } from '../project-sections/projects-listed-elsewhere'
 import { translateWorkspaceStatusLabel } from './workspace-status-label'
 import { keepHiddenRowsBelowFolders } from '../../../../src/shared/sidebar-list/folders/folder-workspace-occurrences'
 import type { ProjectGroup } from '../../../../src/shared/project/groups/project-group-types'
@@ -70,6 +72,8 @@ export type ProjectSectionCatalog = {
   /** Manual header rank; undefined keeps first-row order. */
   repoOrder: ReadonlyMap<string, number> | undefined
   projectOrderBy: ProjectOrderBy
+  /** Servers whose rows list under the phone's own pairing; a project only they carry opens no empty section. */
+  unlistedHostIds?: readonly string[]
 }
 
 export const NO_PROJECT_SECTION_CATALOG: ProjectSectionCatalog = {
@@ -117,14 +121,7 @@ export function buildMobileWorkspacePlan(
   repoHostIdByRepoId: ReadonlyMap<string, ExecutionHostId> = new Map(),
   lineageStores?: Parameters<typeof getMobileWorkspaceLineageChildren>[1]
 ) {
-  const groupLabels = {
-    pinned: t('worktree.workspaceListSections.pinned', 'Pinned'),
-    all: t('worktree.workspaceListSections.all', 'All'),
-    done: t('worktree.workspaceListSections.done', 'Done'),
-    'in-review': t('worktree.workspaceListSections.inReview', 'In review'),
-    'in-progress': t('worktree.workspaceListSections.inProgress', 'In progress'),
-    closed: t('worktree.workspaceListSections.closed', 'Closed')
-  }
+  const groupLabels = mobileWorkspaceSectionLabels(t)
   const hiddenProjects = indexHiddenProjects(projectCatalog.repos, LOCAL_EXECUTION_HOST_ID)
   const listedFilterIds = withoutHiddenFilterRepoIds(filters.filterRepoIds, hiddenProjects)
   const rawLineage = getMobileWorkspaceLineageChildren(worktrees, lineageStores, listedFilterIds)
@@ -188,15 +185,19 @@ export function buildMobileWorkspacePlan(
         )
         const representedRepoIds = new Set(worktrees.map((w) => w.repoId))
         const query = search.trim().toLowerCase()
-        const placeholderRepoIds = projectCatalog.repos
-          .filter(
+        const placeholderRepoIds = withoutUnlistedHostPlaceholders(
+          projectCatalog.repos.filter(
             (repo) =>
               (!representedRepoIds.has(repo.id) || repo.projectGroupMemberships?.length) &&
               !isRepoHidden(repo) &&
               (listedFilterIds.length === 0 || listedFilterIds.includes(repo.id)) &&
               (!query || repo.displayName.toLowerCase().includes(query))
-          )
-          .map((repo) => repo.id)
+          ),
+          folderLane.projectRows,
+          (w) => folderLane.groupingRootOf(w).repoId,
+          projectCatalog.unlistedHostIds,
+          (repoId) => getProjectGroupingForRepo(repoId, repoMap, projectIndex).key
+        ).map((repo) => repo.id)
         const groupOf = (w: Worktree) =>
           getWorktreeProjectGroupId(repoMap.get(w.repoId), w.projectGroupScopeId)
         const projectSections = buildProjectSections({

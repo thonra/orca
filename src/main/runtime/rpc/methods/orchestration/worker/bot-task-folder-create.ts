@@ -85,6 +85,7 @@ export const BOT_TASK_FOLDER_CREATE_METHOD = defineOrchestrationMethod({
   name: 'orchestration.taskFolderCreate',
   access: { kind: 'localOnly', targets: {} },
   permission: 'workspace',
+  share: 'not-shared',
   params: BotTaskFolderCreate,
   handler: async ({ taskItem, taskReference, ...input }, context) =>
     createOrReuseBotTaskFolder(

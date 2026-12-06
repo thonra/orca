@@ -27,7 +27,7 @@ import { NewBotDialogContent } from './NewBotDialogContent'
 import { useNewBotHostLooks, useNewBotPicture } from './use-new-bot-picture'
 import { followedByPicture, useNewBotDialogPicture } from './use-new-bot-generate-face'
 import { useNewBotAgentMenu } from './use-bot-agent-choices'
-import { useBotCreateHost } from './bot-create-hosts'
+import { useBotOfferHostChoice } from './use-bot-offer-host-choice'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
 import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
@@ -38,6 +38,7 @@ import { NewBotDraftReview } from './NewBotDraftReview'
 import { NewBotSmartPanel } from './NewBotSmartPanel'
 import { NewBotSmartStatus, NewBotSmartTrigger } from './NewBotSmartStatus'
 import { useNewBotSmartCreation } from './use-new-bot-smart-creation'
+import { NewBotTakesOver } from './NewBotProposalFields'
 import { openBotTemplates } from './templates/bot-templates-open'
 import {
   canonicalDraft,
@@ -77,7 +78,8 @@ export function NewBotDialog({
   onImport,
   hosts,
   offerHostId,
-  fromShare
+  fromShare,
+  offerAcceptance
 }: NewBotDialogProps): React.JSX.Element {
   const t = useTranslate()
   const nameRef = useRef<HTMLInputElement>(null)
@@ -89,7 +91,8 @@ export function NewBotDialog({
   const [addHostMode, setAddHostMode] = useState<AddRemoteHostMode | null>(null)
   const [draft, setDraft] = useState(() => draftOf(proposal, initialPurpose))
   const shown = shownDraft(proposal, draft, t)
-  const hostChoice = useBotCreateHost(open, hosts, offerHostId)
+  const offer = useBotOfferHostChoice(open, hosts, offerHostId, offerAcceptance, proposal)
+  const { hostChoice, create } = offer
   const { hostId, blocked, label } = hostChoice.host
   const hostBots = useHostBots(hostId)
   const name = typedName ?? (fromShare ? freeBotName(fromShare.review.bot.name, hostBots) : '')
@@ -132,8 +135,7 @@ export function NewBotDialog({
     setDraft,
     templatePackages
   })
-  const smartEntry =
-    !proposal && !fromOffer && !fromShare && !takingOver && Boolean(window.api.botDraft)
+  const canDraft = !(proposal || fromOffer || offerAcceptance || fromShare || takingOver)
   const smartOpen = smart.conversation.open
   const editDraft = (next: typeof draft) => {
     smart.conversation.edited()
@@ -218,12 +220,11 @@ export function NewBotDialog({
           )
         )
       } else {
-        const offerHere = hostId === (offerHostId ?? LOCAL_EXECUTION_HOST_ID)
         const target = { templatePackages, skills: [...kept], fromOffer }
         bot = await follow(
-          createBot(hostId, {
+          create(hostId, {
             ...(made
-              ? newBotProposalParams(made, agentSetup.setup.agent, offerHere, target, t)
+              ? newBotProposalParams(made, agentSetup.setup.agent, offer.here, target, t)
               : { name: trimmedName }),
             ...agentSetup.setup,
             projectGroupScope,
@@ -231,7 +232,7 @@ export function NewBotDialog({
             avatarColor: picture.avatarColor,
             avatarOutfit: picture.avatarOutfit,
             ...(takingOver ? { takingOver } : {})
-          }).then(picture.saveUpload)
+          }).then((created) => created && picture.saveUpload(created))
         )
       }
     } catch (error) {
@@ -256,7 +257,7 @@ export function NewBotDialog({
     // its agent starting.
     createdBot.current = true
     close(bot)
-    void openCreatedBot(bot).then((opened) => {
+    void openCreatedBot(bot, offer.reveal(bot)).then((opened) => {
       if (opened || takingOver) {
         onCreated?.(bot)
       }
@@ -343,7 +344,9 @@ export function NewBotDialog({
                       }
                 }
                 smartTrigger={
-                  smartEntry ? <NewBotSmartTrigger {...smart.triggerProps} /> : undefined
+                  canDraft && window.api.botDraft ? (
+                    <NewBotSmartTrigger {...smart.triggerProps} />
+                  ) : undefined
                 }
               />
               <NewBotPlacementFields
@@ -354,7 +357,7 @@ export function NewBotDialog({
                 onSetupChange={agentSetup.setSetup}
                 keptPermission={agentSetup.intent}
                 chatDefault={agentSetup.chatDefault}
-                onAddHost={hosts ? undefined : setAddHostMode}
+                onAddHost={hosts || offerAcceptance ? undefined : setAddHostMode}
                 onManageHosts={handleManageHosts}
                 agentAsked={
                   agentAskedBy && initialAgent && agentSetup.initial
@@ -366,6 +369,7 @@ export function NewBotDialog({
                 onProjectGroupChange={setProjectGroup}
                 creating={creating}
               />
+              <NewBotTakesOver worktrees={offer.omitted} staysBehind />
               <NewBotDraftReview
                 template={template}
                 packages={templatePackages}
@@ -374,6 +378,7 @@ export function NewBotDialog({
                 kept={kept}
                 setKept={setKept}
                 proposal={proposal}
+                worktrees={offer.worktrees}
                 shown={shown}
                 editFields={(fields) => editDraft({ ...draft, ...fields })}
                 smartReview={smart.active ? smart.review : null}

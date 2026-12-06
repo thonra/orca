@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { BotGroupMemberHostGroup, BotGroupMemberRow } from './BotGroupMemberRow'
@@ -388,7 +389,7 @@ export function suggestGroupName(names: readonly string[]): string | null {
       : suggestion.key === 'suggestThree'
         ? translate('bots.groups.suggestThree', '{{a}}, {{b}} & {{c}}', suggestion.values)
         : translate('bots.groups.suggestMore', '{{a}}, {{b}} & {{count}} more', suggestion.values)
-  return text.slice(0, BOT_GROUP_NAME_MAX_LENGTH)
+  return sliceAtCodeUnitLimit(text, BOT_GROUP_NAME_MAX_LENGTH)
 }
 
 function missingText(missing: ReturnType<typeof botGroupMissing>): string | null {

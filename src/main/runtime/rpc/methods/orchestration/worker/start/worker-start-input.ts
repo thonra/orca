@@ -10,4 +10,6 @@ export type WorkerStartInput = z.infer<typeof WorkerStartParams> & {
   taskWorkspaceDelivery?: BotTaskWorkspaceDelivery
   taskWorkspaceReference?: WorkspaceAttachment
   taskParentFolder?: `folder:${string}`
+  /** Set internally when `worktree` was defaulted from `--retry-of`, never supplied by callers. */
+  inheritedWorktree?: boolean
 }

@@ -7,9 +7,14 @@ import { journalDomainSubmission } from './journal-domain-status-inputs'
 import { journalDomainLinkedInputs } from './journal-domain-input-populations'
 import { journalDomainQueueRow } from './journal-domain-queue-rows'
 import { nextJournalDomainQueueCard } from './journal-domain-submission-consume'
-import { readJournalDomainQueuePauseContext } from './journal-domain-queue-pauses'
+import {
+  readJournalDomainQueuePauseContext,
+  readJournalDomainQueueStopState
+} from './journal-domain-queue-pauses'
 import { readJournalSqlUsageLimitCut } from './journal-sql-status-cuts'
+import { isJournalSqlLatestFailedTurn } from './journal-sql-failed-turn-continuation'
 import { failureHoldsMail } from './queued-messages/queued-message-pause'
+import { journalQueueStopHolds } from './queued-messages/queued-message-pause-marks'
 import { applyJournalDomainSubmission } from './journal-domain-submission-admission'
 import { applyJournalDomainQueueCommand } from './journal-domain-queue-command'
 import {
@@ -18,16 +23,10 @@ import {
 } from './journal-domain-carried-cards'
 import { finishJournalSqlCommand, journalSqlInputCoordinates } from './journal-sql-command-result'
 import { journalDomainPublicCursor } from './journal-domain-context-replacement'
-import {
-  queuedMessagePublishedBytesRefusal,
-  publishedQueuedBodyBytes
-} from './queued-messages/queued-message-published-bytes'
+import { journalSqlQueueByteBudgetRefusal } from './journal-sql-queue-byte-budget'
 import type { JournalWriterCommand } from './journal-writer-command'
 import type { JournalSendAdmissionResult } from './journal-send-admission'
-import {
-  journalSqlAsyncQuestionIsOpen,
-  journalSqlHasAsyncQuestionAnswer
-} from './journal-sql-status-async-questions'
+import { journalSqlCanReserveAsyncQuestion } from './journal-sql-status-async-questions'
 
 /** Replay, queue eligibility, byte budget and acceptance share this writer position. */
 export function applyJournalSqlSendAdmission(
@@ -150,16 +149,7 @@ export function applyJournalSqlSendAdmission(
     })
   }
   const question = operation.expectedAsyncQuestionItemId
-  if (
-    question &&
-    (eligibility.prompts.length > 0 ||
-      !journalSqlAsyncQuestionIsOpen(
-        eligibility.context,
-        question,
-        eligibility.record?.asyncQuestionsSkippedThrough
-      ) ||
-      journalSqlHasAsyncQuestionAnswer(eligibility.context, question))
-  ) {
+  if (question && !journalSqlCanReserveAsyncQuestion(eligibility, question)) {
     return superseded()
   }
   // A connector message's carried cards: read again here, so a Retry or edit since never sends twice.
@@ -169,7 +159,19 @@ export function applyJournalSqlSendAdmission(
   }
   const settleCarried = () =>
     settleJournalDomainCarriedCards(db, scope, id, carried, { fence: input.fence, savedAt })
+  const failedTurn =
+    operation.continuationOfTurnItemId !== undefined && operation.continuationMode === 'failed-turn'
+  if (failedTurn) {
+    const stop = readJournalDomainQueueStopState(db, scope)
+    if (
+      !isJournalSqlLatestFailedTurn(eligibility.context, operation.continuationOfTurnItemId!) ||
+      journalQueueStopHolds(stop.marks, stop.latestAcceptedTurnSequence)
+    ) {
+      return superseded()
+    }
+  }
   let queue = false
+  let staleMail = false
   if (operation.fromAgent || !pendingPromptsAllUnanswerableHere(eligibility.prompts)) {
     queue = eligibility.prompts.length > 0 || eligibility.work.working() || !!eligibility.pending
     if (!queue && operation.fromAgent) {
@@ -184,17 +186,35 @@ export function applyJournalSqlSendAdmission(
       const next = nextJournalDomainQueueCard(db, scope, {
         reopenFloor: facts.reopenFloor ?? null,
         now: savedAt,
-        automatic: false,
+        automatic: failedTurn,
         steer: false,
         mail: facts.mail
       })
       if (next.kind === 'needs-custody') {
         return empty(next)
       }
-      queue = next.card !== null
+      // No picks are passed here, so the selector never asks whether the chat owes work.
+      queue = next.kind === 'selected' && next.card !== null
+      staleMail = queue && next.kind === 'selected' && next.owed === 'stale'
     }
   }
+  if (input.targetSelection) {
+    queue = true
+  }
+  if (failedTurn && queue) {
+    return staleMail
+      ? empty({
+          kind: 'refused',
+          refusal: refuse(
+            'agent_session_operation_invalid',
+            { reason: 'messagesUnsettled' },
+            'Queued coordinator mail is stale; check the chat before continuing.'
+          )
+        })
+      : superseded()
+  }
   if (
+    !failedTurn &&
     operation.continuationOfTurnItemId !== undefined &&
     (queue ||
       readJournalSqlUsageLimitCut(eligibility.context)?.turnItemId !==
@@ -204,17 +224,11 @@ export function applyJournalSqlSendAdmission(
   }
   if (queue || question) {
     // Cards this message carries leave the queue with it; its own body already holds their text.
-    const carriedIds = carried.map((row) => row.card.messageId)
-    const queuedBytes = Number(
-      db
-        .prepare(`SELECT COALESCE(SUM(length(CAST(json_extract(payload_json,'$.body') AS BLOB))),0) AS bytes
-      FROM journal_queue_cards WHERE session_id=? AND epoch=? AND state IN ('waiting','returned')
-        AND message_id NOT IN (SELECT value FROM json_each(?))`)
-        .get(...scope.prefix, JSON.stringify(carriedIds))!.bytes
-    )
-    const refusal = queuedMessagePublishedBytesRefusal(
-      queuedBytes + publishedQueuedBodyBytes(input.body),
-      operation.fromPerson
+    const refusal = journalSqlQueueByteBudgetRefusal(
+      scope,
+      input.body,
+      operation.fromPerson,
+      carried.map((row) => row.card.messageId)
     )
     if (refusal) {
       return empty({ kind: 'refused', refusal })
@@ -230,6 +244,7 @@ export function applyJournalSqlSendAdmission(
           messageId: id,
           body: input.body,
           options: input.options,
+          targetSelection: input.targetSelection,
           deliveryMode: operation.deliveryMode,
           ...(question ? { asyncQuestionItemId: question } : {}),
           unattended: !operation.fromPerson,

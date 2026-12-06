@@ -1,3 +1,5 @@
+import { getOrcaDispatchBriefPointerDispatchId } from '../../orchestration/workers/dispatch-brief-pointer'
+
 export const WORKSPACE_BROWSER_GUIDANCE =
   'Use a dedicated CLI such as `gh`, an API or a connector when it can complete the task. ' +
   'For opening, inspecting, interacting with, screenshotting or choosing files on ordinary web pages, first use the Orca built-in browser in the target workspace when agent browser use is authorized. ' +
@@ -11,6 +13,8 @@ export function withWorkspaceBrowserGuidance(prompt: string): string {
   if (
     !prompt ||
     prompt.trimStart().startsWith('/') ||
+    // The worker reads these instructions in its brief; the pointer has a strict parser.
+    getOrcaDispatchBriefPointerDispatchId(prompt) !== null ||
     prompt.includes(WORKSPACE_BROWSER_GUIDANCE)
   ) {
     return prompt

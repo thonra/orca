@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildAgentStartupPlan } from './tui-agent-startup'
-import { quoteStartupArg, type AgentStartupShell } from './tui-agent-startup-shell'
+import {
+  quoteStartupArg,
+  tokenizeStartupCommand,
+  type AgentStartupShell
+} from './tui-agent-startup-shell'
 import { withWorkspaceBrowserGuidance } from '../../browser/automation/workspace-browser-guidance'
 import type { TuiAgent } from '../catalog/tui-agent'
 
@@ -70,5 +74,37 @@ describe('argv prompt separator (#48072)', () => {
     expect(promptLaunch('--disallowedTools Agent', 'posix', 'claude', 'happy')).toBe(
       "happy '--disallowedTools' 'Agent' 'Reply OK'"
     )
+  })
+})
+
+describe('PowerShell typographic single quotes (#57253)', () => {
+  it('reads a doubled typographic quote inside a single-quoted literal as one', () => {
+    const parsed = tokenizeStartupCommand(
+      "'Bob\u2019\u2019s \u2018\u2018x\u201A\u201A\u201B\u201B'",
+      'powershell'
+    )
+    expect(parsed.ok && parsed.tokens).toEqual(['Bob\u2019s \u2018x\u201A\u201B'])
+  })
+})
+
+describe('argv reserved prompts', () => {
+  // mcode 0.8.3 runs `mcode -- logout` as its logout command but opens the TUI for `mcode -- 'logout '`.
+  it.each([
+    ['logout', "mcode '--' 'logout '"],
+    ['update', "mcode '--' 'update '"],
+    [
+      'logout now',
+      `mcode '--' ${quoteStartupArg(withWorkspaceBrowserGuidance('logout now'), 'posix')}`
+    ]
+  ])('%s', (prompt, launchCommand) => {
+    const plan = buildAgentStartupPlan({
+      agent: 'minimax-code',
+      prompt,
+      cmdOverrides: {},
+      platform: 'darwin',
+      shell: 'posix'
+    })
+    expect(plan?.launchCommand).toBe(launchCommand)
+    expect(plan?.followupPrompt).toBeNull()
   })
 })

@@ -1,9 +1,10 @@
+import {
+  applyHostLineageRefresh,
+  captureLineageAtRequestStart
+} from './worktree-lineage-refresh-merge'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../../types'
-import type {
-  WorkspaceLineage,
-  WorktreeLineage
-} from '../../../../../../shared/worktree/lineage-types'
+import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { callRuntimeRpc } from '../../../../runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -12,11 +13,9 @@ import {
   type HostRoute
 } from '../../../../runtime/rpc/targets/runtime-client-target'
 import { toRuntimeWorktreeSelector } from '../../../../runtime/rpc/targets/runtime-worktree-selector'
-import { OWN_LINEAGE_STORE_KEY } from '../../../../../../shared/worktree/lineage/cross-store-lineage-resolution'
 import {
   lineageStoreKeyOfTarget,
   withoutChildCrossStoreLineage,
-  withStoreCrossStoreLineage,
   type HostLineageList
 } from './cross-store-lineage-state'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -26,7 +25,6 @@ import {
   worktreeHostMatchOptions,
   worktreeMatchesHost
 } from '../listing/worktree-host-ownership'
-import { mergeLineageForHost, mergeWorkspaceLineageForHost } from './worktree-lineage-host-merge'
 import {
   projectWorktreeLineageToWorkspaceLineage,
   withWorkspaceLineage
@@ -38,30 +36,19 @@ import {
 import { beginWorktreeLineageRefresh } from './worktree-lineage-readiness'
 import { getRuntimeEnvironmentRevision } from '../../../../runtime/rpc/environment-revisions/runtime-environment-revision'
 import { runtimeEnvironmentPairingChangedError } from '../../../../runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
+import {
+  fetchWorktreeLineagePayload,
+  runCoalescedLocalLineageRefresh,
+  type LocalLineageMergeInputs
+} from './local-worktree-lineage-refresh'
 import type {
   WorktreeLineageUpdateResult,
   WorktreeWithLineage
 } from '../listing/worktree-slice-types'
 
-/** Per-row baseline the reply is merged against, so any local write since then outranks it. */
-type LineageAtRequestStart = {
-  worktreeLineageById: Readonly<Record<string, WorktreeLineage>>
-  workspaceLineageByChildKey: Readonly<Record<string, WorkspaceLineage>>
-  crossStoreLineageByStoreKey?: AppState['crossStoreLineageByStoreKey']
-}
+type LineageRefreshState = LocalLineageMergeInputs & Pick<AppState, 'crossStoreLineageByStoreKey'>
 
-type LineageRefreshState = Pick<
-  AppState,
-  'worktreeLineageById' | 'workspaceLineageByChildKey' | 'crossStoreLineageByStoreKey'
->
-
-function captureLineageAtRequestStart(state: LineageRefreshState): LineageAtRequestStart {
-  return {
-    crossStoreLineageByStoreKey: state.crossStoreLineageByStoreKey,
-    worktreeLineageById: state.worktreeLineageById,
-    workspaceLineageByChildKey: state.workspaceLineageByChildKey
-  }
-}
+export { applyHostLineageRefresh } from './worktree-lineage-refresh-merge'
 
 export async function setWorktreeLineageForRuntime(
   route: HostRoute,
@@ -202,47 +189,52 @@ export function applyWorktreeLineageUpdate(
   })
 }
 
-export function applyHostLineageRefresh(
+export function refreshWorktreeLineageForTarget(
+  target: RuntimeClientTarget,
   set: Parameters<StateCreator<AppState>>[0],
-  hostId: ExecutionHostId,
-  lineage: HostLineageList,
-  lineageAtRequestStart?: LineageAtRequestStart,
-  storeKey = OWN_LINEAGE_STORE_KEY
-): void {
-  set((s) => {
-    const crossStore = withStoreCrossStoreLineage(s, storeKey, lineage, lineageAtRequestStart)
-    const worktreeLineageById = mergeLineageForHost(
-      s,
-      hostId,
-      lineage.worktreeLineageById,
-      lineageAtRequestStart?.worktreeLineageById
-    )
-    const workspaceLineageByChildKey = mergeWorkspaceLineageForHost(
-      s,
-      hostId,
-      lineage.workspaceLineageByChildKey,
-      lineageAtRequestStart?.workspaceLineageByChildKey
-    )
-    if (
-      worktreeLineageById === s.worktreeLineageById &&
-      workspaceLineageByChildKey === s.workspaceLineageByChildKey &&
-      Object.keys(crossStore).length === 0
-    ) {
-      return s
-    }
-    return { worktreeLineageById, workspaceLineageByChildKey, ...crossStore }
-  })
-}
-
+  getState: () => LineageRefreshState,
+  options: WorktreeLineageListOptions & { requireCompleteSnapshot: true }
+): Promise<HostLineageList>
+export function refreshWorktreeLineageForTarget(
+  target: RuntimeClientTarget,
+  set: Parameters<StateCreator<AppState>>[0],
+  getState: () => LineageRefreshState,
+  options?: WorktreeLineageListOptions
+): Promise<HostLineageList | undefined>
 export async function refreshWorktreeLineageForTarget(
   target: RuntimeClientTarget,
   set: Parameters<StateCreator<AppState>>[0],
   getState: () => LineageRefreshState,
   options: WorktreeLineageListOptions = {}
-): Promise<HostLineageList> {
+): Promise<HostLineageList | undefined> {
   const finish = beginWorktreeLineageRefresh(getState, target)
   let succeeded = false
   try {
+    if (target.kind === 'local' && !options.requireCompleteSnapshot) {
+      await runCoalescedLocalLineageRefresh(getState, async (sinceRevision) => {
+        const lineageAtRequestStart = captureLineageAtRequestStart(getState())
+        const result = await fetchWorktreeLineagePayload(target, options, sinceRevision)
+        const current = getState()
+        // Rows written mid-request outrank the reply, so the store no longer mirrors its revision.
+        const writtenDuringRequest =
+          current.worktreeLineageById !== lineageAtRequestStart.worktreeLineageById ||
+          current.workspaceLineageByChildKey !== lineageAtRequestStart.workspaceLineageByChildKey ||
+          current.crossStoreLineageByStoreKey !== lineageAtRequestStart.crossStoreLineageByStoreKey
+        if (result.unchanged) {
+          return writtenDuringRequest ? undefined : (result.revision ?? sinceRevision)
+        }
+        applyHostLineageRefresh(
+          set,
+          getRuntimeTargetHostId(target),
+          result.list,
+          lineageAtRequestStart,
+          lineageStoreKeyOfTarget(target)
+        )
+        return writtenDuringRequest ? undefined : result.revision
+      })
+      succeeded = true
+      return
+    }
     const lineageAtRequestStart = captureLineageAtRequestStart(getState())
     const lineage = await listWorktreeLineageForRuntime(target, options)
     const revision = options.expectedEnvironmentPairingRevision

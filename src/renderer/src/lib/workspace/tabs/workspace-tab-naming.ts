@@ -1,3 +1,5 @@
+import { ownWorkspaceValues, viewedWorkspaceEntries } from '../ownership/own-workspace-entries'
+import { getTerminalTabOwnerWorktreeIds } from '@/store/terminals/ownership/terminal-tab-owner-index'
 import { useAppStore } from '@/store'
 import { readBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-page-actions'
 import { renameBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-page-rename'
@@ -133,13 +135,23 @@ function currentWorkspaceTab(
   ) {
     return undefined
   }
-  const terminals = Object.values(state.tabsByWorktree).flat()
-  const tabs = Object.values(state.unifiedTabsByWorktree).flat()
-  const unique =
-    current.tab.contentType === 'terminal'
-      ? terminals.filter((tab) => tab.id === current.tab.entityId).length === 1
-      : tabs.filter((tab) => tab.id === current.tab.id).length === 1
-  return unique ? current : undefined
+  // Renaming addresses a tab ID, so a twin in a teammate's view also makes the ID unsafe.
+  if (current.tab.contentType === 'terminal') {
+    const worktrees = [
+      ...getTerminalTabOwnerWorktreeIds(state.tabsByWorktree, current.tab.entityId)
+    ]
+    const ids = state.tabsByWorktree[owner.worktreeId]
+    return worktrees.length === 1 &&
+      ids?.filter((tab) => tab.id === current.tab.entityId).length === 1
+      ? current
+      : undefined
+  }
+  const matchesTab = (tab: WorkspaceNamingCandidate['tab']) => tab.id === current.tab.id
+  const duplicateView = viewedWorkspaceEntries(state.unifiedTabsByWorktree).some(([, tabs]) =>
+    tabs.some(matchesTab)
+  )
+  const matches = ownWorkspaceValues(state.unifiedTabsByWorktree).flat().filter(matchesTab)
+  return !duplicateView && matches.length === 1 ? current : undefined
 }
 
 export async function applyWorkspaceTabName(

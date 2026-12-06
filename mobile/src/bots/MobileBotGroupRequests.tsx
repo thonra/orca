@@ -123,9 +123,9 @@ function MobileBotGroupAsyncQuestion({
         key={nativeChatAskDismissKey(ask)}
         prompt={ask}
         answerPending={answerPending}
-        answerSendSource={{ messages, submissions: session.submissions }}
+        answerSendSource={{ submissions: session.submissions, working: session.isWorking }}
         autoFocus={false}
-        onAnswer={async (selections, onCreated) => {
+        onAnswer={async (selections, hooks) => {
           try {
             const { message } = groupAnswerAsyncQuestion.interpret(
               await groupAnswerAsyncQuestion.request(client, {
@@ -143,7 +143,7 @@ function MobileBotGroupAsyncQuestion({
               return false
             }
             if (turn) {
-              onCreated?.(turn.operationId)
+              hooks?.onCreated(turn.operationId)
             }
             onError(null)
             return true

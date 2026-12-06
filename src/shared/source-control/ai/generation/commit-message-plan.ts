@@ -1,16 +1,13 @@
+import type { CommitMessagePlanInput, CommitMessagePlanResult } from './commit-message-plan-types'
 import {
   generationArgumentText,
   generationOptionTokens,
   type GenerationArgument
 } from './generation-argument'
-import {
-  textGenerationFailure,
-  type TextGenerationFailureFields
-} from '../../../text-generation/text-generation-failure-copy'
+import { textGenerationFailure } from '../../../text-generation/text-generation-failure-copy'
 import { findOptionOccurrence } from '../../../cli/command-option-occurrence'
 import { planAgentBinary } from '../../../agent-launch/startup/agent-command-plan'
 
-import type { CommandTemplateBackslash } from './commit-message-prompt'
 import {
   getCommitMessageAgentSpec,
   getCommitMessageModel,
@@ -29,50 +26,12 @@ import {
   codexRecipeConfigArgs,
   applySingletonOptionOverrides
 } from './commit-message-recipe-options'
-import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
 import {
   isDirectOpenCodeGenerationCommand,
   openCodeGenerationLauncherBoundary,
   mergeOpenCodeGenerationArgs
 } from '../../../text-generation/launch/opencode-generation-command'
-
-// Share pure request/prompt-to-spawn validation and argv planning between local main and SSH JSON-RPC generators.
-
-export type CommitMessagePlanInput = {
-  agentId: TuiAgent | 'custom'
-  /** Default POSIX escapes; use literal backslashes only for known native-Windows execution, where they separate paths (#11375). */
-  backslash?: CommandTemplateBackslash
-  model: string
-  thinkingLevel?: string
-  customAgentCommand?: string
-  agentCommandOverride?: string
-  agentArgs?: string
-  /** The prompt is the user's own words, not a repo task: the agent gets no tools where its CLI allows. */
-  toolFree?: boolean
-}
-
-export type CommitMessagePlan<Argument = string> = {
-  binary: string
-  args: Argument[]
-  /** Non-null when the prompt should be piped via stdin. */
-  stdinPayload: string | null
-  /** Execution-host-owned prompt attachment, materialized only when starting the process. */
-  promptFile?: { content: string; argIndex: number }
-  /** Task-owned UTF-8 policy artifacts, materialized on the execution host. */
-  taskFiles?: { name: string; content: string; argIndex?: number; interpolateDirectory?: boolean }[]
-  policyProbeArgs?: string[]
-  /** Human-readable label used in error prefixes (e.g. "Claude failed: ..."). */
-  label: string
-  /** Leading command assignments, applied on the execution host. */
-  env?: Record<string, string>
-  outputFormat?: 'opencode-json' | 'kimi-stream-json'
-  /** Resolved native-task inputs; the receiving execution runtime owns the server. */
-  openCodeTask?: { prefixArgs: string[]; runArgs: string[] }
-}
-
-export type CommitMessagePlanResult =
-  | { ok: true; plan: CommitMessagePlan; localArgs: GenerationArgument[] }
-  | ({ ok: false } & TextGenerationFailureFields)
+import { buildAntigravityGenerationInput } from '../../../text-generation/output/antigravity-generation-stream'
 
 const DEFAULT_SINGLETON_OPTIONS: readonly (readonly string[])[] = [['--model']]
 
@@ -196,8 +155,14 @@ export function planCommitMessageGeneration(
   if (!command.ok) {
     return { ok: false, error: command.error }
   }
-  const prefixArgs = taskPolicyRecipeArgs(input.agentId, command.prefixArgs)
-  const recipeArgs = taskPolicyRecipeArgs(input.agentId, agentArgs.args)
+  const prefixArgs = taskPolicyRecipeArgs(input.agentId, command.prefixArgs, {
+    toolFree: input.toolFree,
+    isPrefix: true,
+    binary: command.binary
+  })
+  const recipeArgs = taskPolicyRecipeArgs(input.agentId, agentArgs.args, {
+    toolFree: input.toolFree
+  })
   const baseArgs = spec.buildArgs({
     prompt: argvPrompt,
     model: input.model,
@@ -261,7 +226,12 @@ export function planCommitMessageGeneration(
     plan: {
       binary: command.binary,
       args: generationArgs.map(generationArgumentText),
-      stdinPayload: spec.promptDelivery === 'stdin' ? prompt : null,
+      stdinPayload:
+        input.agentId === 'antigravity'
+          ? buildAntigravityGenerationInput(prompt)
+          : spec.promptDelivery === 'stdin'
+            ? prompt
+            : null,
       ...(spec.promptDelivery === 'file'
         ? {
             promptFile: {
@@ -282,6 +252,10 @@ export function planCommitMessageGeneration(
             ]
           }
         : {}),
+      ...(input.agentId === 'antigravity'
+        ? { policyProbeArgs: merged.prefixArgs.map(generationArgumentText) }
+        : {}),
+      ...(input.toolFree ? { toolFree: true } : {}),
       ...(input.agentId === 'opencode' || input.agentId === 'opencode2'
         ? {
             openCodeTask: {
@@ -295,11 +269,21 @@ export function planCommitMessageGeneration(
             }
           }
         : {}),
+      ...(input.agentId === 'cursor' ? { outputFormat: 'cursor-text' as const } : {}),
       ...(formatOption?.value === 'json' ? { outputFormat: 'opencode-json' as const } : {}),
       ...(kimiFormatOption?.value === 'stream-json'
         ? { outputFormat: 'kimi-stream-json' as const }
+        : {}),
+      ...(input.agentId === 'antigravity'
+        ? { outputFormat: 'antigravity-stream-json' as const }
         : {}),
       ...(command.env ? { env: command.env } : {})
     }
   }
 }
+
+export type {
+  CommitMessagePlan,
+  CommitMessagePlanInput,
+  CommitMessagePlanResult
+} from './commit-message-plan-types'

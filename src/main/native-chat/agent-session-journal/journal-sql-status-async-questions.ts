@@ -1,3 +1,4 @@
+import type { journalDomainInputEligibility } from './journal-domain-input-eligibility'
 import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
@@ -118,4 +119,20 @@ export function readJournalSqlOpenAsyncQuestion(
     }
   }
   return undefined
+}
+
+/** Writer-side admission reserves one unanswered question in the current conversation. */
+export function journalSqlCanReserveAsyncQuestion(
+  eligibility: ReturnType<typeof journalDomainInputEligibility>,
+  question: string
+): boolean {
+  return (
+    eligibility.prompts.length === 0 &&
+    journalSqlAsyncQuestionIsOpen(
+      eligibility.context,
+      question,
+      eligibility.record?.asyncQuestionsSkippedThrough
+    ) &&
+    !journalSqlHasAsyncQuestionAnswer(eligibility.context, question)
+  )
 }

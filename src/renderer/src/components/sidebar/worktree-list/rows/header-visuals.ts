@@ -102,3 +102,8 @@ export function getSidebarHeaderVisual(
     }
   }
 }
+
+export function headerTitleClass(pinned: boolean): string {
+  const base = 'min-w-0 truncate text-[13px] leading-4'
+  return pinned ? `${base} font-medium text-muted-foreground` : `${base} font-semibold`
+}

@@ -94,7 +94,7 @@ function startSmartKickoff(runtime: OrcaRuntimeService, bot: Bot): void {
         return
       }
     }
-    await runtimeBotChats(runtime).sendToChat(bot.id, kickoff, 'bot-created')
+    await runtimeBotChats(runtime).sendToChat(bot.id, 'owner', kickoff, 'bot-created')
   }
   void run()
     .catch((error: unknown) => console.warn('[bots] first-run kickoff failed:', error))

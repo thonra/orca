@@ -38,6 +38,7 @@ import {
   updateBotProjectGroupAssignment
 } from '../../../../../shared/bots/bot-project-groups'
 import { writeWebChatReadMarkEdits, type WebChatReadMarks } from './web-chat-read-mark-storage'
+import { withClientReadMarkKeys } from '@/runtime/activity-marks/activity-mark-client-pane-key'
 
 type UIUpdates = Parameters<PreloadApi['ui']['set']>[0]
 export type WebUiApi = NonNullable<PreloadApi['ui']> & {
@@ -77,7 +78,8 @@ export function createWebUiApi(): WebUiApi {
     writeJson(UI_STORAGE_KEY, next)
     zoomLevel = next.uiZoomLevel
   }
-  const persistHostState = (incoming: PairedUiState) => {
+  const persistHostState = (hostUI: PairedUiState) => {
+    const incoming = withClientReadMarkKeys(hostUI, requireActiveEnvironmentOrNull()?.id)
     const local = readLocalWebUIState()
     const next = {
       ...mergeHostWebUIState(local, incoming),
@@ -213,7 +215,6 @@ export function createWebUiApi(): WebUiApi {
       zoomLevel = level
     },
     isMaximized: () => Promise.resolve(false),
-    isWindowActive: () => Promise.resolve(document.hasFocus()),
     onOpenSettings: () => noopUnsubscribe,
     // Why: the web client has no native tray/menu bar, so it never queues an open-settings or quit request.
     consumePendingOpenSettings: () => Promise.resolve(false),
@@ -276,6 +277,7 @@ export function createWebUiApi(): WebUiApi {
     replyTerminalCreate: () => {},
     onPublishAgentLaunchTab: () => noopUnsubscribe,
     onAgentLaunchPaneVerdict: () => noopUnsubscribe,
+    onStartupDraftNotPasted: () => noopUnsubscribe,
     onLaunchRecipe: () => noopUnsubscribe,
     replyAgentLaunchTabPublish: () => {},
     onRevealTerminalPane: () => noopUnsubscribe,

@@ -16,7 +16,7 @@ import {
   getExecutableAppArgs,
   resolveAppChildCwd,
   resolveAppRoot,
-  stripElectronRunAsNode
+  appLaunchEnv
 } from '../../orca-app-executable'
 import { RuntimeClientError } from '../../connection/types'
 import {
@@ -69,7 +69,7 @@ async function spawnElectronServe(
 ): Promise<number> {
   const pinned = pinServeUserDataPath(
     getExecutableAppArgs(executable),
-    stripElectronRunAsNode(process.env),
+    appLaunchEnv(),
     userDataPath
   )
   const childArgs = pinned.args

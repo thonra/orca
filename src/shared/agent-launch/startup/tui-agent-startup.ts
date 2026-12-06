@@ -53,8 +53,10 @@ export function buildAgentStartupPlan(args: {
 }): AgentStartupPlan | null {
   const { agent, prompt, cmdOverrides, platform, allowEmptyPromptLaunch = false } = args
   const shell = resolveStartupShell(platform, args.shell)
-  const trimmedPrompt = withWorkspaceBrowserGuidance(prompt.trim())
   const config = TUI_AGENT_CONFIG[agent]
+  const rawPrompt = prompt.trim()
+  const argvReserved = config.argvReservedPrompts?.includes(rawPrompt) === true
+  const trimmedPrompt = argvReserved ? rawPrompt : withWorkspaceBrowserGuidance(rawPrompt)
   const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
   const baseCommand = resolveAgentLaunchCommand({
     agent,
@@ -107,9 +109,12 @@ export function buildAgentStartupPlan(args: {
     }
   }
 
-  const quotedPrompt = quoteStartupArg(trimmedPrompt, shell)
+  const quotedPrompt = quoteStartupArg(argvReserved ? `${trimmedPrompt} ` : trimmedPrompt, shell)
 
-  if (config.promptInjectionMode === 'argv') {
+  // cmd submits literal newlines before argv is complete; paste MiniMax's multiline prompt after startup.
+  const minimaxCmdMultiline =
+    agent === 'minimax-code' && shell === 'cmd' && /[\r\n]/.test(trimmedPrompt)
+  if (config.promptInjectionMode === 'argv' && !minimaxCmdMultiline) {
     const promptSeparator = argvPromptSeparator(agent, baseCommand.command, args.agentArgs, shell)
     return {
       agent,
@@ -199,8 +204,7 @@ export function buildAgentStartupPlan(args: {
   }
 }
 
-/** Predict the builder’s null-followupPrompt verdict before choosing a launch surface; derive from the same injection table.
- * All modes except stdin-after-start carry the prompt through the launch command; Hermes may reference an env carrier instead of literal prompt argv. */
+/** Offer launch-command delivery for these agents; the built plan decides whether the actual prompt fits its shell. */
 export function agentPromptRidesLaunchCommand(agent: TuiAgent): boolean {
   return TUI_AGENT_CONFIG[agent].promptInjectionMode !== 'stdin-after-start'
 }

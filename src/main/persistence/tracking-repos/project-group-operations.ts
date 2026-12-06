@@ -2,7 +2,7 @@ import type { Repo } from '../../../shared/repository/repo-types'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { findRepoRowForHostScopedWrite } from './repo-update-operations'
-import { applyProjectGroupMembership } from './project-group-membership-write'
+import { updateStoredProjectGroupMembership } from './project-group-membership-operation'
 import type { ProfileSaveDomains } from '../profile-save-domains'
 import { WORKSPACE_SESSION_DOMAINS } from '../workspace-session-domains'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -24,8 +24,14 @@ import {
   hasProjectGroup,
   removeProjectGroupMemberships
 } from '../../../shared/project/groups/project-group-membership'
+import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
+import {
+  getRepoHostIdentity,
+  getRepoHostIdentityForParts
+} from '../../../shared/repository/repo-host-identity'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { removeWorkspaceSessionOwnersEverywhere } from '../restoring-sessions/session-owner-removal'
+import { migrateFolderWorkspaceToWorktreeMeta } from '../loading-store/profile-loading/folder-workspace-to-worktree-migration'
 
 export type ProjectGroupMutationOperations = {
   hydrateRepo: (repo: Repo) => Repo
@@ -199,11 +205,10 @@ export class ProjectGroupPersistenceOperations {
   }
 
   deleteProjectGroup(groupId: string): boolean {
-    const before = this.state.projectGroups?.length ?? 0
-    const deletedGroupIds = getProjectGroupSubtreeIds(this.state.projectGroups ?? [], groupId)
-    this.state.projectGroups = (this.state.projectGroups ?? []).filter(
-      (group) => !deletedGroupIds.has(group.id)
-    )
+    const existingGroups = this.state.projectGroups ?? []
+    const before = existingGroups.length
+    const deletedGroupIds = getProjectGroupSubtreeIds(existingGroups, groupId)
+    this.state.projectGroups = existingGroups.filter((group) => !deletedGroupIds.has(group.id))
     if ((this.state.projectGroups?.length ?? 0) === before) {
       return false
     }
@@ -211,23 +216,54 @@ export class ProjectGroupPersistenceOperations {
     this.state.repos = this.state.repos.map((repo) =>
       removeProjectGroupMemberships(repo, deletedGroupIds)
     )
+    const repoByHostIdentity = new Map(
+      this.state.repos.map((repo) => [getRepoHostIdentity(repo), repo])
+    )
     const removedFolderWorkspaceKeys = new Set<string>()
+    const retainedFolderWorkspaces: NonNullable<PersistedState['folderWorkspaces']> = []
+    let migratedProjectWorkspaces = false
     for (const workspace of this.state.folderWorkspaces ?? []) {
-      if (deletedGroupIds.has(workspace.projectGroupId)) {
-        removedFolderWorkspaceKeys.add(folderWorkspaceKey(workspace.id))
-        this.removeWorkspaceLineageForRemovedFolder(workspace.id)
+      if (!deletedGroupIds.has(workspace.projectGroupId)) {
+        retainedFolderWorkspaces.push(workspace)
+        continue
       }
+      if (workspace.projectId) {
+        const workspaceHostId = getFolderWorkspaceHostId(workspace, existingGroups)
+        const matchingSetups = (this.state.projectHostSetups ?? []).filter(
+          (entry) => entry.projectId === workspace.projectId
+        )
+        const setup = matchingSetups.find((entry) =>
+          repoByHostIdentity.has(getRepoHostIdentityForParts(entry.repoId, workspaceHostId))
+        )
+        const anchorRepo = setup
+          ? repoByHostIdentity.get(getRepoHostIdentityForParts(setup.repoId, workspaceHostId))
+          : undefined
+        if (anchorRepo) {
+          migrateFolderWorkspaceToWorktreeMeta({
+            state: this.state,
+            workspace,
+            anchorRepo,
+            projectId: workspace.projectId,
+            setupId: setup?.id
+          })
+          migratedProjectWorkspaces = true
+          continue
+        }
+        retainedFolderWorkspaces.push({ ...workspace, projectGroupId: '' })
+        continue
+      }
+      removedFolderWorkspaceKeys.add(folderWorkspaceKey(workspace.id))
+      this.removeWorkspaceLineageForRemovedFolder(workspace.id)
     }
     // Remove all partition copies or folder layouts could resurrect on load.
     removeWorkspaceSessionOwnersEverywhere(this.state, removedFolderWorkspaceKeys)
-    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter(
-      (workspace) => !deletedGroupIds.has(workspace.projectGroupId)
-    )
+    this.state.folderWorkspaces = retainedFolderWorkspaces
     this.pruneMobileClientTabSelections((worktreeId) => removedFolderWorkspaceKeys.has(worktreeId))
     this.scheduleSave([
       'projectGroups',
       'repos',
       'folderWorkspaces',
+      ...(migratedProjectWorkspaces ? (['worktreeMeta', 'worktreeLineageById'] as const) : []),
       'workspaceLineageByChildKey',
       'crossStoreLineageByChildKey',
       ...WORKSPACE_SESSION_DOMAINS,
@@ -277,27 +313,6 @@ export class ProjectGroupPersistenceOperations {
     target: RepoHostTarget,
     mutation: ProjectGroupMembershipMutation
   ): Repo | null {
-    const repo = findRepoRowForHostScopedWrite(
-      this.state.repos,
-      target.id,
-      getRepoExecutionHostId(target)
-    )
-    if (
-      !repo ||
-      (mutation.groupId !== null &&
-        mutation.kind !== 'remove' &&
-        !(this.state.projectGroups ?? []).some((group) => group.id === mutation.groupId))
-    ) {
-      return null
-    }
-    const updated = applyProjectGroupMembership(repo, this.state.repos, mutation)
-    if (!updated) {
-      return null
-    }
-    if (updated !== repo) {
-      Object.assign(repo, updated)
-      this.operations.scheduleSave(['repos'])
-    }
-    return this.operations.hydrateRepo(repo)
+    return updateStoredProjectGroupMembership(this.operations, target, mutation)
   }
 }

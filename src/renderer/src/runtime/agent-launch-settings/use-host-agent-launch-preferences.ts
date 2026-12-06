@@ -5,7 +5,7 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { lastVerifiedRuntimeStatus } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { AppState } from '@/store/types'
-import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { readRuntimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import {
   resolveAgentLaunchOwner,
   type ProspectiveWorkspace
@@ -42,18 +42,14 @@ function preferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspac
       ? {
           environmentId: host.environmentId,
           pairingRevision: getRuntimeEnvironmentRevision(host.environmentId),
-          runtimeId: lastVerifiedRuntimeStatus(readRuntimeStatuses().get(host.environmentId))
+          runtimeId: lastVerifiedRuntimeStatus(readRuntimeHostStatusEntry(host.environmentId))
             ?.runtimeId
         }
       : null
   return { desktop, owner }
 }
 
-/** The current owner model map shares the existing availability fallback. */
-export function readAgentLaunchPreferencesForWorkspace(
-  state: AppState,
-  workspace: ProspectiveWorkspace
-): AgentLaunchPreferences {
+function cachedPreferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspace) {
   const { desktop, owner } = preferencesForWorkspace(state, workspace)
   const snapshot = owner
     ? cachedSnapshot(
@@ -61,6 +57,15 @@ export function readAgentLaunchPreferencesForWorkspace(
         snapshotKey(owner.environmentId, owner.pairingRevision, owner.runtimeId)
       )
     : null
+  return { desktop, owner, snapshot }
+}
+
+/** The current owner model map shares the existing availability fallback. */
+export function readAgentLaunchPreferencesForWorkspace(
+  state: AppState,
+  workspace: ProspectiveWorkspace
+): AgentLaunchPreferences {
+  const { desktop, owner, snapshot } = cachedPreferencesForWorkspace(state, workspace)
   return effectiveAgentLaunchPreferences(owner, desktop, snapshot)
 }
 
@@ -75,6 +80,17 @@ export async function readWorkspaceCreationAgentSettings(
     // A failed read cannot confirm an automatic launch.
     return null
   }
+}
+
+/** Null until the workspace's runtime host has answered, so callers wait instead of auto-picking. */
+export function readAnsweredAgentLaunchPreferencesForWorkspace(
+  state: AppState,
+  workspace: ProspectiveWorkspace
+): AgentLaunchPreferences | null {
+  const { desktop, owner, snapshot } = cachedPreferencesForWorkspace(state, workspace)
+  return owner && snapshot === null
+    ? null
+    : effectiveAgentLaunchPreferences(owner, desktop, snapshot)
 }
 
 export function readAgentLaunchPreferencesForWorktree(
