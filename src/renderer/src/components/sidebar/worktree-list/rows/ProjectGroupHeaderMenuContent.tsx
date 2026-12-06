@@ -63,9 +63,13 @@ export function ProjectGroupHeaderMenuContent({
             appState.fetchFolderWorkspacesForAllHosts()
           ])
           toast.success(
-            t('settings.group.upgradedToMultiRepo', 'Upgraded "{{name}}" to a Multi-Repo Project', {
-              name: group.name
-            })
+            t(
+              'settings.projectGroup.upgradedToMultiRepo',
+              'Upgraded "{{name}}" to a Multi-Repo Project',
+              {
+                name: group.name
+              }
+            )
           )
         }
       })
