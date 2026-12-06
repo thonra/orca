@@ -97,4 +97,21 @@ describe('browser tab organization content safety', () => {
       }).toEqual({ confirmation: null, preview: [] })
     }
   )
+
+  it('requires the same navigation evidence and body when controls were omitted', () => {
+    const navigation = { textComplete: false, navigationFingerprint: 'a'.repeat(64) }
+    const keep = candidate('keep', '/document', navigation)
+    const matching = candidate('matching', '/document', navigation)
+    const changedButton = candidate('changed-button', '/document', {
+      ...navigation,
+      navigationFingerprint: 'b'.repeat(64)
+    })
+    const unknownControls = candidate('unknown', '/document', { textComplete: false })
+    const changedBody = candidate('changed-body', '/document', { ...navigation, text: blocked })
+    const plan = planBrowserTabOrganization(
+      [keep, matching, changedButton, unknownControls, changedBody],
+      new Set(['duplicates'])
+    )
+    expect(plan.closes.map(({ candidate: close }) => close.page.pageId)).toEqual(['matching'])
+  })
 })

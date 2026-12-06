@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
@@ -23,15 +24,14 @@ const frameTree = lazyZodSchema(() =>
   })
 )
 const world = lazyZodSchema(() => z.object({ executionContextId: z.number() }))
+const NAVIGATION_SAMPLE_LIMIT = 4_096
+const navigationFingerprintKey = randomBytes(32)
 const result = lazyZodSchema(() =>
   z.object({
     result: z.object({
-      value: browserTabActionDocumentSchema.pick({
-        text: true,
-        heading: true,
-        textCompleteness: true,
-        inputState: true
-      })
+      value: browserTabActionDocumentSchema
+        .pick({ text: true, heading: true, textCompleteness: true, inputState: true })
+        .extend({ navigationSample: z.string().max(NAVIGATION_SAMPLE_LIMIT).optional() })
     })
   })
 )
@@ -91,14 +91,23 @@ const DOCUMENT_SCRIPT = `(() => {
   )};
   const controls = 'button, datalist, fieldset, form, input, label, meter, output, progress, select, summary, textarea';
   const opaque = 'iframe, frame, object, embed, canvas';
+  // A native navigation button without value-bearing attributes can only contribute chrome here.
+  const navigationAttributes = new Set(['aria-expanded', 'aria-label', 'class', 'id', 'title', 'type']);
+  const navigationButtons = [];
   const omitted = new Set();
   let inputState = 'clear';
   for (const el of document.querySelectorAll('*')) {
     const opaqueRoot = el.shadowRoot || el.localName.includes('-') || el.hasAttribute('is') || el.matches(opaque);
     const widget = el.matches(widgets);
-    if (opaqueRoot || widget) inputState = 'unknown';
+    const navigationButton = !opaqueRoot && el instanceof HTMLButtonElement && !el.form &&
+      el.closest('nav, [role="navigation" i]') &&
+      (!el.hasAttribute('type') || el.type === 'button') &&
+      (!el.hasAttribute('aria-expanded') || el.matches('[aria-expanded="true"], [aria-expanded="false"]')) &&
+      Array.from(el.attributes).every(({ name }) => navigationAttributes.has(name));
+    if (opaqueRoot || (widget && !navigationButton)) inputState = 'unknown';
     if (!opaqueRoot && !widget && !el.matches(controls)) continue;
     omitted.add(el);
+    if (navigationButton) navigationButtons.push(el);
     // A widget can render its value or options outside of its own subtree.
     for (const attr of ['aria-owns', 'aria-controls', 'aria-activedescendant', 'aria-labelledby', 'aria-describedby', 'aria-details']) {
       for (const id of (el.getAttribute(attr) || '').split(/\\s+/)) {
@@ -143,6 +152,10 @@ const DOCUMENT_SCRIPT = `(() => {
     return { text: text.slice(0, limit).replace(/\\s+/g, ' ').trim(), truncated: clipped || !!node || text.length > limit };
   };
   const body = readText(document.body, ${BROWSER_TAB_ACTION_TEXT_LIMIT}, 8_000);
+  const navigationSample = !body.truncated && inputState === 'clear' &&
+    omitted.size > 0 && omitted.size <= 16 && omitted.size === navigationButtons.length
+    ? JSON.stringify(navigationButtons.map(button => button.outerHTML))
+    : undefined;
   let heading;
   let mainHeading;
   let headingsChecked = 0;
@@ -161,6 +174,7 @@ const DOCUMENT_SCRIPT = `(() => {
   return {
     text: body.text || null,
     heading: mainHeading ?? heading,
+    navigationSample: navigationSample?.length <= ${NAVIGATION_SAMPLE_LIMIT} ? navigationSample : undefined,
     textCompleteness: omitted.size ? 'unknown' : body.truncated ? 'truncated' : 'complete',
     inputState
   };
@@ -197,9 +211,15 @@ export async function readCdpBrowserTabActionDocument(
   }
   const text = value.text && redactSecretLike(value.text)
   const heading = value.heading && redactSecretLike(value.heading)
+  const navigation = value.navigationSample
+  const navigationFingerprint =
+    navigation && text && text === value.text && redactSecretLike(navigation) === navigation
+      ? createHmac('sha256', navigationFingerprintKey).update(navigation).digest('hex')
+      : undefined
   return {
     text: text?.slice(0, BROWSER_TAB_ACTION_TEXT_LIMIT) || null,
     ...(heading && heading === value.heading ? { heading } : {}),
+    ...(navigationFingerprint ? { navigationFingerprint } : {}),
     textCompleteness: text !== value.text ? 'unknown' : value.textCompleteness,
     inputState: value.inputState,
     committedUrl: redactBrowserMetadata({ url }).url,

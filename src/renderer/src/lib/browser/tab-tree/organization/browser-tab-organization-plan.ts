@@ -9,6 +9,7 @@ export type BrowserTabOrganizationCandidate = {
   documentRevision: string
   text: string | null
   textComplete: boolean
+  navigationFingerprint?: string
   partitionId: string
   canClose: boolean
   canGroup: boolean
@@ -84,12 +85,11 @@ function duplicateReason(a: ComparablePage, b: ComparablePage): 'same-url' | 'sa
   }
   // A URL or matching excerpt cannot identify a complete document.
   const text = a.candidate.text
-  if (
-    !a.candidate.textComplete ||
-    !b.candidate.textComplete ||
-    !text?.trim() ||
-    text !== b.candidate.text
-  ) {
+  const comparableText =
+    (a.candidate.textComplete && b.candidate.textComplete) ||
+    (a.candidate.navigationFingerprint &&
+      a.candidate.navigationFingerprint === b.candidate.navigationFingerprint)
+  if (!comparableText || !text?.trim() || text !== b.candidate.text) {
     return null
   }
   if (a.url.href === b.url.href) {
