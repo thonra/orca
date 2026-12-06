@@ -2,9 +2,13 @@ import {
   WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
   buildPosixClaudeBackgroundJobGuardLines
 } from '../../../agent-hooks/installation/scripts/claude-background-job-guard'
-import { buildPosixAgentHookPostCommand } from '../../../agent-hooks/installation/scripts/hook-post-command'
+import {
+  buildPosixAgentHookPostCommand,
+  buildPosixHookMetadataCacheLines
+} from '../../../agent-hooks/installation/scripts/hook-post-command'
 import { buildHookTmuxPaneCapture } from '../../../agent-hooks/installation/scripts/hook-process-capture'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildPosixHookPayloadCapture,
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines,
@@ -20,9 +24,9 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
-      'setlocal',
+      'setlocal DisableDelayedExpansion',
       // Reload the endpoint so surviving PTYs reach the current server after restart.
-      'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
       WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
       buildWindowsAgentHookCurlPostCommand('codex', WORKSPACE_BROWSER_SESSION_START_HEADER),
@@ -39,6 +43,7 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     ...buildPosixHookSpoolLines('codex'),
     ...buildPosixClaudeBackgroundJobGuardLines(),
     ...buildWorkspaceBrowserSessionStartLines('print'),
+    ...buildPosixHookMetadataCacheLines(),
     // Reload endpoint state so surviving PTYs keep reporting after restart.
     'load_hook_endpoint() {',
     '  endpoint_path="$1"',
@@ -77,7 +82,9 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     // Send JSON through stdin to keep it off argv and avoid path-encoding IDS alerts.
     ...buildPosixAgentHookPostCommand('codex', {
       curlCommand: '"$curl_bin"',
-      indent: '    '
+      indent: '    ',
+      cachedMetadata: true,
+      windowsCurlFallback: true
     }).map((line) => `  ${line}`),
     '}',
     'is_wsl_runtime() {',

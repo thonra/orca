@@ -65,6 +65,7 @@ const HUMAN_VIEWER_BROWSER_RPC_METHODS = new Set<string>([
   'browser.grab.pickedPresent',
   'browser.grab.captureSelection',
   'browser.grab.extractHover',
+  'browser.grab.navigate',
   'browser.grab.viewportBridge',
   'browser.grab.watch',
   'browser.clientHost.attach',
@@ -78,6 +79,16 @@ const HUMAN_VIEWER_BROWSER_RPC_METHODS = new Set<string>([
   'browser.clientPage.initializationAction'
 ])
 
+let agentBrowserUseEnabledResolver: (() => boolean) | null = null
+
+export function setAgentBrowserUseEnabledResolver(resolver: (() => boolean) | null): void {
+  agentBrowserUseEnabledResolver = resolver
+}
+
+export function isAgentBrowserUseDisabledBySetting(): boolean {
+  return agentBrowserUseEnabledResolver !== null && !agentBrowserUseEnabledResolver()
+}
+
 export function isTeamBrowserUseBlocked(): boolean {
   return isTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.browserUse)
 }
@@ -85,6 +96,12 @@ export function isTeamBrowserUseBlocked(): boolean {
 export function assertTeamAllowsBrowserUse(): void {
   if (isTeamBrowserUseBlocked()) {
     throw new BrowserError('browser_use_disabled', 'Browser Use is turned off by your team.')
+  }
+  if (isAgentBrowserUseDisabledBySetting()) {
+    throw new BrowserError(
+      'browser_use_disabled',
+      'Agent Browser Use is turned off in Settings > Browser.'
+    )
   }
 }
 

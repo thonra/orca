@@ -28,6 +28,7 @@ async function chromeBookmarkCatalog(windowId: number) {
 export const CHROME_BOOKMARK_CAPTURE_METHOD = defineMethod({
   name: 'browser.chromeCapture',
   permission: 'workspace',
+  share: 'not-shared',
   params: chromeCaptureMessageSchema,
   handler: async (
     params,

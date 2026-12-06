@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { pinnedNodeRuntimeAsset } from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
 import {
   ORCAD_MOBILE_WEB_MANIFEST,
@@ -20,6 +20,7 @@ const require = createRequire(import.meta.url)
 const {
   assertOrcadTemplateBuilt,
   finalizePackagedOrcadTemplate,
+  orcadTemplateMacEntitlements,
   verifyPackagedOrcadTemplateForTarget
 } = require('./packaged-orcad-template.cjs')
 const { verifyPackagedOrcadTemplate } = require('./verify-packaged-orcad-template.cjs')
@@ -110,4 +111,25 @@ it('accepts a compatibility slot for its selected standard target', () => {
   } finally {
     rmSync(resources, { recursive: true, force: true })
   }
+})
+
+const ENTITLEMENTS = '/repo/resources/build/entitlements.mac.plist'
+const TEMPLATE_DIR = join('/app/Contents/Resources', 'orcad-template')
+
+describe('orcadTemplateMacEntitlements', () => {
+  it('gives the orcad server binary the app entitlements', () => {
+    const orcad = join(TEMPLATE_DIR, 'targets', 'darwin-arm64', 'orcad')
+    expect(orcadTemplateMacEntitlements(orcad, ENTITLEMENTS)).toBe(ENTITLEMENTS)
+  })
+
+  it('signs other template binaries with default entitlements', () => {
+    for (const path of [
+      join('/app/Contents/Resources', 'ripgrep', 'darwin-arm64', 'rg'),
+      join(TEMPLATE_DIR, 'targets', 'darwin-x64', 'orcad-browser'),
+      join(TEMPLATE_DIR, 'targets', 'darwin-x64', 'orcad.node'),
+      join(TEMPLATE_DIR, 'orcad', 'addon.node')
+    ]) {
+      expect(orcadTemplateMacEntitlements(path, ENTITLEMENTS)).toBeUndefined()
+    }
+  })
 })

@@ -143,6 +143,7 @@ export function BrowserToolbarMenuDropdown({
           ) : null}
           {profile ? <BrowserToolbarProfileSub {...profile} /> : null}
           {cookieImport || profile ? <DropdownMenuSeparator /> : null}
+          {overflow.navigationItems}
           <BrowserBookmarkMenu
             browserPageId={browserPageId}
             deferUntilClose={overflow.deferUntilClose}

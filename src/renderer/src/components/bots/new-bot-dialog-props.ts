@@ -1,3 +1,4 @@
+import type { BotOfferDialogAcceptance } from './use-bot-offer-host-choice'
 import type { RefObject } from 'react'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { BotProposal } from '../../../../shared/bots/bot-proposal'
@@ -43,4 +44,6 @@ export type NewBotDialogProps = {
    *  and Back returns to the review.
    *  Create writes the reviewed bot, so there is no purpose to type. */
   fromShare?: NewBotShareSource
+  /** Records acceptance of a bot offer on the selected host. */
+  offerAcceptance?: BotOfferDialogAcceptance
 }

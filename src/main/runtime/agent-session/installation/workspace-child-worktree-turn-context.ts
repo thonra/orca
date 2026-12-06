@@ -116,7 +116,7 @@ export function withWorkspaceChildWorktreeContext(
     ...existing,
     plan: (sessionId, message, held, clientMessageId) =>
       combine(sessionId, message, existing?.plan(sessionId, message, held, clientMessageId)),
-    launchUpdate: (sessionId, held, message) =>
-      combine(sessionId, message, existing?.launchUpdate?.(sessionId, held, message))
+    launchUpdate: (sessionId, message, held) =>
+      combine(sessionId, message, existing?.launchUpdate?.(sessionId, message, held))
   }
 }

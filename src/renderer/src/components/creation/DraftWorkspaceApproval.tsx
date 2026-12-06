@@ -19,6 +19,7 @@ export function DraftWorkspaceApproval({
     sessionId,
     target: LOCAL_TARGET,
     isVisible: true,
+    readable: true,
     enabled: true
   })
   const [prompt = null] = pendingStructuredSessionPrompts({

@@ -1,5 +1,6 @@
 import { HOOK_PARENT_CAPTURE } from '../scripts/hook-process-capture'
 import {
+  POSIX_HOOK_NEUTRAL_JSON_EXEC_DRAIN_COMMAND,
   POSIX_HOOK_STDIN_DRAIN_COMMAND,
   WINDOWS_GIT_BASH_HOOK_ENVIRONMENT_GUARD,
   WINDOWS_POWERSHELL_HOOK_ENVIRONMENT_GUARD
@@ -41,10 +42,15 @@ export function wrapRuntimeHomePosixHookCommand(scriptBaseName: string): string 
   return buildPosixBranch(scriptBaseName, POSIX_HOOK_STDIN_DRAIN_COMMAND, { requireHome: true })
 }
 
+export function usesPosixExecHookDrain(scriptBaseName: string): boolean {
+  return scriptBaseName === 'claude-hook' || scriptBaseName === 'openclaude-hook'
+}
+
 export function wrapRuntimeHomeHookCommand(
   scriptBaseName: string,
   options: {
     neutralJsonWhenMissing?: boolean
+    posixExecDrain?: boolean
     windowsScriptArg?: typeof WINDOWS_CLAUDE_SESSION_START_ARG
   } = {}
 ): string {
@@ -54,8 +60,15 @@ export function wrapRuntimeHomeHookCommand(
   const windowsScriptArg = options.windowsScriptArg ? ` ${options.windowsScriptArg}` : ''
   const drain = POSIX_HOOK_STDIN_DRAIN_COMMAND
   const neutralJson = options.neutralJsonWhenMissing ? `printf '{}\\n'` : ''
-  // POSIX drains before answering; Windows answers and checks Orca context before reading abandoned stdin.
-  const posixMissingScriptFallback = neutralJson ? `${drain}; ${neutralJson}` : drain
+  const useExecDrain =
+    options.posixExecDrain ?? (Boolean(neutralJson) && usesPosixExecHookDrain(scriptBaseName))
+  // Answer before tail-exec draining on POSIX so /bin/cat replaces /bin/sh instead of forking; Windows guards before reading abandoned stdin.
+  const posixMissingScriptFallback =
+    neutralJson && useExecDrain
+      ? POSIX_HOOK_NEUTRAL_JSON_EXEC_DRAIN_COMMAND
+      : neutralJson
+        ? `${drain}; ${neutralJson}`
+        : drain
   const windowsMissingScriptFallback = [
     ...(neutralJson ? [neutralJson] : []),
     WINDOWS_GIT_BASH_HOOK_ENVIRONMENT_GUARD,

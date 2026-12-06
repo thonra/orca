@@ -24,10 +24,8 @@ import {
   getRuntimeClientCreationActionPolicy
 } from '../../workspace/creation/surface-policy/client-creation-action-policy'
 import type { ClientCreationActionAvailability } from '../../workspace/creation/surface-policy/client-creation-action-policy'
-import {
-  getFloatingWorkspaceOperationRoute,
-  resolveWorktreeOperationRoute
-} from '../../workspace/ownership/worktree-operation-route'
+import { resolveWorktreeOperationRoute } from '../../workspace/ownership/worktree-operation-route'
+import { getFixedWorkspaceOperationRoute } from '../../workspace/ownership/fixed-workspace-operation-route'
 import {
   hostUnavailableFailure,
   intentPresentation,
@@ -84,7 +82,7 @@ export async function openWorkspaceBrowserTab(
   assertManagedBrowserEnabled(availability, presentation)
   const route =
     groupRoute ??
-    getFloatingWorkspaceOperationRoute(request.workspaceId) ??
+    getFixedWorkspaceOperationRoute(request.workspaceId) ??
     resolveWorktreeOperationRoute(state, request.workspaceId)
   if (!route) {
     throw hostUnavailableFailure(presentation.error, 'no active worktree route')
@@ -102,12 +100,8 @@ export async function openWorkspaceBrowserTab(
     return null
   }
   const environmentId = route.runtimeEnvironmentId?.trim() || null
-  const expectedEnvironmentId =
-    request.expectedRuntimeEnvironmentId === undefined
-      ? null
-      : request.expectedRuntimeEnvironmentId.trim()
-  const expectedSshConnectionId =
-    request.expectedSshConnectionId === undefined ? null : request.expectedSshConnectionId.trim()
+  const expectedEnvironmentId = request.expectedRuntimeEnvironmentId?.trim() ?? null
+  const expectedSshConnectionId = request.expectedSshConnectionId?.trim() ?? null
   if (expectedEnvironmentId !== null && expectedSshConnectionId !== null) {
     throw routeFailure(
       presentation.error,
@@ -214,6 +208,7 @@ export async function openWorkspaceBrowserTab(
         { ...request, targetGroupId, ...(destination ? { split: placement.split } : {}) },
         environmentId
       ),
+      initialNavigationSignal: request.linkContext?.initialNavigationSignal,
       ...(destination
         ? { profileId: destination.sessionProfileId }
         : request.botGroupOwner
@@ -233,9 +228,7 @@ export async function openWorkspaceBrowserTab(
       ...(request.afterTabId ? { clientAfterTabId: request.afterTabId } : {}),
       // Owner-pinned links need the host tab published before client reconciliation.
       ...(expectedEnvironmentId !== null ? { waitForRegistration: true } : {}),
-      ...(request.placementPreference !== undefined
-        ? { placementPreference: request.placementPreference }
-        : {}),
+      placementPreference: request.placementPreference,
       // Tab-bar opens must surface their workspace or background creates appear to do nothing.
       ...(request.focusOnCreate !== undefined ? { focusOnCreate: request.focusOnCreate } : {}),
       selectWorktree: request.selectWorktree !== false,

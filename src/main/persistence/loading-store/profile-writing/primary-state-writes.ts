@@ -1,3 +1,4 @@
+import { noteRequestWrite } from '../../request-write-scope'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import {
   parseCodexResetCreditAttemptLedger,
@@ -66,7 +67,7 @@ export class PrimaryStateWriteOperations {
     if (runtime.writesFrozen || runtime.quitFlushStarted || runtime.profileMaintenancePending) {
       return Promise.reject(new Error('Cannot mutate finalized profile persistence'))
     }
-    return enqueuePrimaryStateOperation(this, async () => {
+    const write = enqueuePrimaryStateOperation(this, async () => {
       if (options.verifyRevision) {
         await verifyCurrentProfileRevision(runtime)
       } else if (runtime.profileStateAuthority?.asynchronous) {
@@ -114,6 +115,8 @@ export class PrimaryStateWriteOperations {
       }
       return mutation.value
     })
+    noteRequestWrite(write)
+    return write
   }
 
   private runAdmittedMutationCallback<T>(

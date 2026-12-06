@@ -7,6 +7,7 @@ export const BROWSER_PAGE_LOAD_METHODS = [
   defineMethod({
     name: 'browser.tabActionSnapshot',
     permission: 'workspace',
+    share: 'not-shared',
     params: browserTabActionSnapshotParams,
     handler: async (params, { runtime, assertAgentBrowserUse, signal }) => {
       assertAgentBrowserUse?.()
@@ -18,12 +19,14 @@ export const BROWSER_PAGE_LOAD_METHODS = [
   defineMethod({
     name: 'browser.reload',
     permission: 'workspace',
+    share: 'not-shared',
     params: Reload,
     handler: async (params, { runtime }) => runtime.browserReload(params)
   }),
   defineMethod({
     name: 'browser.stop',
     permission: 'workspace',
+    share: 'not-shared',
     params: BrowserTarget,
     handler: async (params, { runtime }) => runtime.browserStop(params)
   })

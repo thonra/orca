@@ -1,7 +1,7 @@
 import type { Repo } from '../../repository/repo-types'
 import { isGitRepoKind } from '../../repository/repo-kind'
 import {
-  isRepoHidden,
+  isRepoHiddenFromProjects,
   withoutHiddenFilterRepoIds,
   type HiddenProjects
 } from '../../project/catalog/hidden-projects'
@@ -33,7 +33,7 @@ export function getEmptyProjectPlaceholderRepoIds(args: {
     if (
       (filterSet && !filterSet.has(repo.id)) ||
       args.pendingVmRepoIds?.has(repo.id) ||
-      isRepoHidden(repo) ||
+      isRepoHiddenFromProjects(repo) ||
       (args.hideStandaloneGitProjects && isGitRepoKind(repo))
     ) {
       continue

@@ -11,6 +11,8 @@ export const projectGroupsApi = {
   update: (args) => ipcRenderer.invoke('projectGroups:update', args),
   updateMany: (args) => ipcRenderer.invoke('projectGroups:updateMany', args),
   delete: (args) => ipcRenderer.invoke('projectGroups:delete', args),
+  upgradeToMultiRepoProject: (args) =>
+    ipcRenderer.invoke('projectGroups:upgradeToMultiRepoProject', args),
   moveProject: (args) => ipcRenderer.invoke('projectGroups:moveProject', args),
   updateMembership: (args) => ipcRenderer.invoke('projectGroups:updateMembership', args),
   scanNested: (args) => ipcRenderer.invoke('projectGroups:scanNested', args),

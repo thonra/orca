@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { failProjectGroupCreate } from '../../worktree-list/rows/project-group-create-failure'
 import type { useWorktreeContextMenuCommands } from './use-worktree-context-menu-commands'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
@@ -18,14 +19,15 @@ export function useWorktreeProjectGroupCommands(
         return
       }
       const group = await args.createProjectGroup(name, getRepoExecutionHostId(args.repo))
-      if (group) {
-        await (args.repo.kind !== 'folder' &&
-        (args.repo.projectGroupId || args.repo.projectGroupMemberships?.length)
-          ? args
-              .getState()
-              .updateProjectGroupMembership(args.repo, { kind: 'add', groupId: group.id })
-          : args.moveProjectToGroup(args.repo, group.id))
+      if (!group) {
+        failProjectGroupCreate()
       }
+      await (args.repo.kind !== 'folder' &&
+      (args.repo.projectGroupId || args.repo.projectGroupMemberships?.length)
+        ? args
+            .getState()
+            .updateProjectGroupMembership(args.repo, { kind: 'add', groupId: group.id })
+        : args.moveProjectToGroup(args.repo, group.id))
     },
     [args]
   )

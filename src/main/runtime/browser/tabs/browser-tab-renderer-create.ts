@@ -21,7 +21,9 @@ export async function createBrowserTabInRenderer(
   split?: { direction: BrowserTabSplitDirection; fromTabId?: string },
   /** Opens a paired server's This-device tab beside this client-hosted page instead of locally. */
   clientHostedSourcePageId?: string,
-  agentSession?: BrowserTabCreateRequest['agentSession']
+  agentSession?: BrowserTabCreateRequest['agentSession'],
+  /** Layout owner: the tab the page joins, or the tab a new tab follows. */
+  place?: { browserTabId?: string; afterTabId?: string }
 ): Promise<{ browserPageId: string }> {
   assertActiveRpcAgentBrowserUse()
   const windowId = host.getAuthoritativeWindowId()
@@ -38,7 +40,9 @@ export async function createBrowserTabInRenderer(
     ...(fallbackWorktreeId ? { fallbackWorktreeId } : {}),
     ...(clientHostedSourcePageId ? { clientHostedSourcePageId } : {}),
     ...(split ? { split: split.direction, splitFromTabId: split.fromTabId } : {}),
-    ...(agentSession ? { agentSession } : {})
+    ...(agentSession ? { agentSession } : {}),
+    ...(place?.browserTabId ? { browserTabId: place.browserTabId } : {}),
+    ...(place?.afterTabId ? { afterTabId: place.afterTabId } : {})
   }
   const reply = await desktop.requestRenderer<{
     requestId: string

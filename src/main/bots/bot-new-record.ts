@@ -12,7 +12,7 @@ import { proposalSoul } from '../../shared/bots/bot-proposal'
 import { botTemplate } from '../../shared/bots/bot-templates'
 import { templateBotFolderName } from '../../shared/bots/bot-template-view'
 import type { BotControllerDependencies } from './bot-controller'
-import type { BotStore } from './bot-controller-store'
+import type { BotAllocationCheckpoint, BotStore } from './bot-controller-store'
 import { botHomeFolder, writeBotHome } from './bot-home'
 import { makeBotsHome } from './bot-home-workspace'
 import type { BotTeamPreferences } from '../../shared/bots/bot-team-library'
@@ -129,10 +129,23 @@ export async function prepareNewBot(
     teamSkillLinks,
     ...origin
   }: BotOrigin = {},
-  assertCurrent?: () => void
+  assertCurrent?: () => void,
+  checkpoint?: BotAllocationCheckpoint
 ): Promise<Bot> {
   const { filesystem } = deps
-  const draft = newBotRecord(input, Date.now(), origin, store.getBots())
+  const draft = newBotRecord(
+    input,
+    Date.now(),
+    origin,
+    store.getBotsIncludingPending?.() ?? store.getBots()
+  )
+  const slug = templateBotFolderName(
+    draft.name,
+    botTemplate(origin.templateId),
+    input.templateNameShown
+  )
+  const folder = checkpoint ? `${slug}-${draft.id}` : slug
+  await checkpoint?.({ ...draft, folder, folderWorkspaceId: draft.id })
   const initialSoul =
     soul ?? input.smart?.soul ?? (input.seed && proposalSoul(draft.name, input.seed))
   const bot: Bot = {
@@ -140,7 +153,7 @@ export async function prepareNewBot(
     ...(await makeBotsHome(
       deps,
       store,
-      templateBotFolderName(draft.name, botTemplate(origin.templateId), input.templateNameShown),
+      folder,
       draft.name,
       draft.agent,
       async (path, folder) => {
@@ -161,7 +174,7 @@ export async function prepareNewBot(
           await linkBotOwnSkills(path)
         }
       },
-      assertCurrent
+      { assertCurrent, fixedFolder: Boolean(checkpoint) }
     ))
   }
   if (assertCurrent || teamSkillLinks?.length) {

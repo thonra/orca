@@ -1,9 +1,6 @@
 import { createBrowserLinkHostMatcher } from './browser-link-owner'
 import { createBrowserLinkSessionMatcher } from './browser-link-session'
-import {
-  normalizeBrowserNavigationUrl,
-  redactKagiSessionToken
-} from '../../../../../shared/browser/navigation/browser-url'
+import { browserLinkUrlIdentity } from './browser-link-url-identity'
 import { browserPageDocLocationsEqual } from '../../../../../shared/browser/workspaces/browser-page-doc-location'
 import { findVisibleBrowserLinkTarget } from './visible-browser-link-target'
 import { isLiveLinkOpenGroup, liveLinkOpenGroupIds } from '../../links/placement/link-open-intent'
@@ -27,6 +24,7 @@ export type BrowserLinkDestination = {
   profileHostId: ExecutionHostId
   sessionProfileId: string | null
   sessionPartition: string | null
+  reuseWebsite?: boolean
   resource:
     | { kind: 'website'; url: string }
     | { kind: 'local-file'; url: string }
@@ -52,22 +50,16 @@ export type BrowserLinkOpenContext = {
   linkIntent: LinkOpenIntent | null
   isCurrentRequest?: () => boolean
   canReveal?: () => boolean
+  onBeforeReveal?: () => void
+  /** An explicit browser choice presents the tab even when ordinary links open in background. */
+  foreground?: boolean
+  /** Setup pages may reopen an existing tab with the same URL and browser profile. */
   reuseWebsite?: boolean
+  /** Wait for the initial remote navigation while the caller still owns the open. */
+  initialNavigationSignal?: AbortSignal
 }
 
 /** Credential-bearing requests cannot use their redacted stored URL as an identity. */
-export function browserLinkUrlIdentity(url: string): string | null {
-  if (!/^https?:\/\//i.test(url.trim())) {
-    return null
-  }
-  const normalized = normalizeBrowserNavigationUrl(url)
-  if (!normalized || redactKagiSessionToken(normalized) !== normalized) {
-    return null
-  }
-  const parsed = new URL(normalized)
-  return parsed.username || parsed.password ? null : normalized
-}
-
 export function createBrowserLinkPageMatcher(
   state: AppState,
   destination: BrowserLinkDestination
@@ -80,7 +72,7 @@ export function createBrowserLinkPageMatcher(
   )
   const inferredRuntimeId =
     runtimeEnvironmentIdOrLocalUnlessTwin(state, destination.worktreeId) ?? null
-  const resource = destination.resource
+  const { resource } = destination
   const urlIdentity = resource.kind === 'website' ? browserLinkUrlIdentity(resource.url) : null
   return (workspace, page) => {
     if (page.workspaceId !== workspace.id || page.worktreeId !== destination.worktreeId) {
@@ -109,12 +101,13 @@ export function createBrowserLinkPageMatcher(
     if (resource.kind === 'document') {
       return browserPageDocLocationsEqual(page.docLocation ?? null, resource.docLocation)
     }
-    if (page.docLocation) {
-      return false
-    }
-    return resource.kind === 'local-file'
-      ? page.url === resource.url
-      : urlIdentity !== null && browserLinkUrlIdentity(page.url) === urlIdentity
+    return (
+      !page.docLocation &&
+      (!destination.reuseWebsite || !page.loadError) &&
+      (resource.kind === 'local-file'
+        ? page.url === resource.url
+        : urlIdentity !== null && browserLinkUrlIdentity(page.url) === urlIdentity)
+    )
   }
 }
 
@@ -212,6 +205,7 @@ export function selectBrowserLinkDestination(
   }
   const reusePage =
     reuseWebsite ||
+    destination.reuseWebsite ||
     destination.resource.kind !== 'website' ||
     (destination.browserRuntimeEnvironmentId !== null && !!intent?.targetGroupId)
   if (intent?.targetGroupId && !reusePage) {
@@ -311,3 +305,5 @@ export function selectBrowserLinkDestination(
   }
   return { status: 'ready', groupId, match: null }
 }
+
+export { browserLinkUrlIdentity } from './browser-link-url-identity'

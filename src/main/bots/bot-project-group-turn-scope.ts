@@ -1,3 +1,4 @@
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../shared/bot-types'
 import type {
@@ -218,4 +219,24 @@ export async function botProjectGroupTurnScope({
       catalogRevision() === revision &&
       groupSnapshot(visibleGroup(store, scope)) === snapshot
   )
+}
+
+export function prepareBotProjectGroupTurn(
+  deps: BotTurnCatalog,
+  botOfRecord: (record: AgentSessionRecord) => Bot | null
+) {
+  return (record: AgentSessionRecord, message: AgentJournalMessageItem) => {
+    if (botOfRecord(record)?.chatSessionId !== record.sessionId) {
+      return undefined
+    }
+    return () =>
+      botProjectGroupTurnScope({
+        store: deps.store(),
+        currentBot: () => botOfRecord(record) ?? undefined,
+        sessionId: record.sessionId,
+        message,
+        listChildren: deps.listProjectGroupChildren,
+        catalogRevision: deps.projectGroupCatalogRevision
+      })
+  }
 }

@@ -70,13 +70,16 @@ async function assertSettingsBoundary(page: Page): Promise<void> {
 async function assertHydrationGuard(page: Page): Promise<void> {
   const before = await page.evaluate(() => window.api.onboarding.get())
   await page.keyboard.press('Escape')
-  const confirmation = page.getByRole('dialog', { name: 'Skip onboarding?' })
-  const skip = confirmation.getByRole('button', { name: 'Skip', exact: true })
+  const skip = page
+    .getByRole('dialog', { name: 'Skip onboarding?' })
+    .getByRole('button', { name: 'Skip', exact: true })
   await expect(skip).toBeVisible()
-  await skip.evaluate((button: HTMLButtonElement) => {
+  await skip.evaluate((button) => {
     window.__store!.setState({ settings: null })
     // Click before React can unmount the confirmation.
-    button.click()
+    if (button instanceof HTMLButtonElement) {
+      button.click()
+    }
   })
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
   await expect(skip).toHaveCount(0)
@@ -128,7 +131,11 @@ async function assertBoundaryRetryGuard(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Set up later', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
-  await expect(page.getByRole('dialog', { name: 'Skip onboarding?' })).toHaveCount(0)
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Skip onboarding?' })
+      .getByRole('button', { name: 'Skip', exact: true })
+  ).toHaveCount(0)
   expect(await page.evaluate(() => window.api.onboarding.get())).toEqual(before)
 
   await page.evaluate(() => window.__store!.setState({ activeOrcaProfileId: 'other-test-profile' }))

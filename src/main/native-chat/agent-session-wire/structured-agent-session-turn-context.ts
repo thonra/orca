@@ -53,8 +53,8 @@ export type StructuredAgentSessionTurnContext = {
    *  worker's report, an attachment); `plan` carries it on a person's words. Null adds nothing. */
   launchUpdate?: (
     sessionId: string,
-    held?: HeldInstructions,
-    message?: AgentJournalMessageItem
+    message?: AgentJournalMessageItem,
+    held?: HeldInstructions
   ) => Promise<StructuredAgentSessionTurnContextPlan | null>
   /** The host instructions key this session's launch rendered, and whether its start gives them to
    *  any context (an agent that rebuilds its prompt) rather than only a new one. Null: none. */
@@ -104,4 +104,13 @@ export async function readTurnEndedItems(
     ...(await readJournalTurnOpenerRows(reads, snapshot.items)),
     head: snapshot.cursor.sequence
   }
+}
+
+export type StructuredAgentSessionSetOptionInput = {
+  sessionId: string
+  key: string
+  value: string
+  fence: number
+  /** Stop/close/quit aborts cannot wait for hung option writes; self-bounded adapters may ignore the signal. */
+  signal?: AbortSignal
 }

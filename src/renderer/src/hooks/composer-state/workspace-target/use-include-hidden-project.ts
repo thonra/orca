@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { readHostSettings } from '@/components/settings/host-scope/use-host-setting'
+import { readHostSettings } from '@/components/settings/host-scope/host-settings-read'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
@@ -29,7 +29,7 @@ export function useIncludeHiddenProject(
     let current = true
     const enabled = new Set<string>()
     for (const environmentId of environments) {
-      void readHostSettings(environmentId).then(
+      void readHostSettings(environmentId).result.then(
         ({ settings }) => {
           if (current && resolveHostOwnedSetting(settings, 'includeHiddenProjects')) {
             enabled.add(environmentId)

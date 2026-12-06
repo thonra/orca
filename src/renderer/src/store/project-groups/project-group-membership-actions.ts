@@ -35,7 +35,8 @@ export function createProjectGroupMembershipActions(
     project: RepoHostTarget,
     groupId: string | null,
     order?: number,
-    mutation?: ProjectGroupMembershipMutation
+    mutation?: ProjectGroupMembershipMutation,
+    options?: { errorFeedback?: 'toast' | 'silent' }
   ): Promise<boolean> {
     try {
       const repo = get().repos.find((candidate) => isSameRepoRow(candidate, project))
@@ -49,7 +50,9 @@ export function createProjectGroupMembershipActions(
         mutation?.kind !== 'remove' &&
         !isProjectGroupJoinableFromCatalog(get().projectGroups, groupId, target)
       ) {
-        notifyProjectGroupOnOtherHost()
+        if (options?.errorFeedback !== 'silent') {
+          notifyProjectGroupOnOtherHost()
+        }
         return false
       }
       const moved = mutation
@@ -104,7 +107,9 @@ export function createProjectGroupMembershipActions(
       })
       // Why: hosts store an unknown group id as "no group" and still return the row (#13699).
       if (!mutation && groupId && !hasProjectGroup(moved, groupId)) {
-        notifyProjectGroupOnOtherHost()
+        if (options?.errorFeedback !== 'silent') {
+          notifyProjectGroupOnOtherHost()
+        }
         return false
       }
       return true
@@ -114,7 +119,8 @@ export function createProjectGroupMembershipActions(
     }
   }
   return {
-    moveProjectToGroup: (project, groupId, order) => persistMembership(project, groupId, order),
+    moveProjectToGroup: (project, groupId, order, options) =>
+      persistMembership(project, groupId, order, undefined, options),
     updateProjectGroupMembership: (project, mutation) =>
       persistMembership(project, mutation.groupId, undefined, mutation)
   }

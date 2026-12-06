@@ -53,6 +53,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.list',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: (_params, context) => {
       assertTeamOwner(context)
@@ -62,6 +63,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.save',
     permission: 'workspace',
+    share: 'not-shared',
     params: SaveBotTeamPresetSchema,
     handler: (preset, context) => {
       assertTeamOwner(context)
@@ -71,6 +73,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.restore',
     permission: 'workspace',
+    share: 'not-shared',
     params: RestoreBotTeamPresetSchema,
     handler: (preset, context) => {
       assertTeamOwner(context)
@@ -80,6 +83,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.snapshot',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamGroupSnapshotSchema,
     handler: ({ groupId }, context) => {
       assertTeamOwner(context)
@@ -90,6 +94,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.snapshotWithSources',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamGroupSnapshotSchema,
     handler: ({ groupId }, context) => {
       assertTeamOwner(context)
@@ -100,6 +105,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.assetSources',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamAssetSourceSchema,
     handler: (params, context) => {
       assertTeamOwner(context)
@@ -110,6 +116,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.captureAsset',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamAssetCaptureSchema,
     handler: (params, context) => {
       assertTeamOwner(context)
@@ -120,6 +127,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.presets.capturePresentation',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamAssetSourceSchema,
     handler: (params, context) => {
       assertTeamOwner(context)
@@ -130,6 +138,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.status',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDeploymentIdSchema,
     handler: async ({ id }, context) => {
       assertTeamOwner(context)
@@ -139,6 +148,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.review',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDraftSchema,
     handler: (draft, context) => {
       assertTeamOwner(context)
@@ -148,6 +158,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.deploy',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDeploySchema,
     handler: (submission, context) => {
       assertTeamOwner(context)
@@ -157,6 +168,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.resume',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDeploymentIdSchema,
     handler: (submission, context) => {
       assertTeamOwner(context)
@@ -166,6 +178,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.recovery.details',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDeploymentIdSchema,
     handler: ({ id }, context) => {
       assertTeamOwner(context)
@@ -175,6 +188,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.recovery.review',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamRecoverySelectionSchema,
     handler: (selection, context) => {
       assertTeamOwner(context)
@@ -184,6 +198,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.recovery.resume',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamRecoveryConfirmationSchema,
     handler: (confirmation, context) => {
       assertTeamOwner(context)
@@ -193,6 +208,7 @@ export const BOT_TEAM_DEPLOYMENT_METHODS = [
   defineMethod({
     name: 'bots.teams.recovery.stop',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotTeamDeploymentIdSchema,
     handler: ({ id }, context) => {
       assertTeamOwner(context)

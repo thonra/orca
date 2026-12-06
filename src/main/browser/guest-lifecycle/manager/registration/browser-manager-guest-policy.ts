@@ -22,6 +22,7 @@ import {
 import { readBrowserMemoryPageDiscardProtection } from '../../browser-page-memory'
 import { isBrowserClientPageGuest } from '../../../client-pages/lifecycle/browser-client-page-memory-registry'
 import { installBrowserNavigationStallWatchdog } from '../navigation/browser-navigation-stall-watchdog'
+import { attachGuestFileProtocolRequestGate } from '../../../sessions/requests/browser-session-request-gate'
 
 export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestCleanup {
   getFloatingWorkspaceShortcutsActive(): boolean {
@@ -48,6 +49,7 @@ export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestClean
     const disposeDetachTracking = this.trackDebuggerDetachForCdpOverrides(guest)
     const disposePopupPolicy = this.installGuestPopupPolicy(guest)
     const disposeNavigationPolicy = this.installGuestNavigationPolicy(guest)
+    const disposeFileProtocolGate = attachGuestFileProtocolRequestGate(guest)
     const disposeDiscardProtection = installBrowserGuestDiscardProtection(guest, () =>
       this.invalidateGuestMemoryProtection(guest)
     )
@@ -139,6 +141,7 @@ export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestClean
         disposeDetachTracking,
         disposePopupPolicy,
         disposeNavigationPolicy,
+        disposeFileProtocolGate,
         disposeDiscardProtection,
         disposeStallWatchdog,
         disposeMetadata,
@@ -175,6 +178,14 @@ export abstract class BrowserManagerGuestPolicy extends BrowserManagerGuestClean
       } else {
         this.mutedOffscreenPageIds.delete(browserPageId)
       }
+    }
+    if (browserPageId && !this.offscreenGuestIds.has(guest.id)) {
+      // The window's tab strip takes it from the message below; main-written rows from here.
+      this.windowPageRows.setTabMuted(
+        this.workspaceIdByPageId.get(browserPageId) ?? browserPageId,
+        muted,
+        this.worktreeIdByTabId.get(browserPageId)
+      )
     }
     if (browserPageId) {
       this.resolveRendererForBrowserTab(browserPageId)?.send('browser:audio-muted-changed', {
