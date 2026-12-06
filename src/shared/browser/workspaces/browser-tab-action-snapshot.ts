@@ -19,6 +19,11 @@ export const browserTabActionDocumentSchema = lazyZodSchema(() =>
     heading: z.string().max(BROWSER_TAB_ACTION_HEADING_LIMIT).optional(),
     // Omitted controls, opaque regions, and secret redactions make completeness unknown.
     textCompleteness: z.enum(['complete', 'truncated', 'unknown']),
+    // Only present for a complete body with inspectable navigation buttons as its sole omission.
+    navigationFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
     inputState: z.enum(['clear', 'present', 'unknown']),
     partitionId: z.string().nullable()
   })

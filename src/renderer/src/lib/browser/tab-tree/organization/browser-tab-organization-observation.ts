@@ -189,6 +189,7 @@ export async function observePage(
     partitionId: snapshot.partitionId,
     text: snapshot.text,
     textComplete,
+    navigationFingerprint: snapshot.navigationFingerprint,
     canClose:
       canReorganize &&
       snapshot.inputState === 'clear' &&
@@ -221,6 +222,7 @@ export function sameObservation(
     before.committedUrl === after.committedUrl &&
     before.text === after.text &&
     before.textComplete === after.textComplete &&
+    before.navigationFingerprint === after.navigationFingerprint &&
     before.guest?.id === after.guest?.id &&
     before.guest?.navigationRevision === after.guest?.navigationRevision
   )

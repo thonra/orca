@@ -142,6 +142,7 @@ export async function readBrowserTabTreeActionSnapshot(
     text: document?.text ?? null,
     heading: document?.heading,
     textCompleteness: document?.textCompleteness ?? 'unknown',
+    navigationFingerprint: document?.navigationFingerprint,
     inputState: document?.inputState ?? 'unknown',
     partitionId: document?.partitionId ?? null,
     pinned: readPinned(current, candidate),
