@@ -129,6 +129,7 @@ export const TEAMMATE_BROWSER_METHODS = {
     'browser.zoom'
   ],
   refused: [
+    'browser.chromeCapture',
     'browser.extensionList',
     'browser.extensionReload',
     'browser.identity.get',
@@ -141,7 +142,8 @@ export const TEAMMATE_BROWSER_METHODS = {
     'browser.profileDetectBrowsers',
     'browser.profileImportFromBrowser',
     'browser.profileList',
-    'browser.screencast.reclaimForDesktop'
+    'browser.screencast.reclaimForDesktop',
+    'browser.tabActionSnapshot'
   ]
 } as const satisfies Record<string, readonly `browser.${string}`[]>
 

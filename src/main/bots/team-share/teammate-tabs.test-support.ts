@@ -172,6 +172,8 @@ export async function rig(
     }
   }
   profile = opened.profile
+  // Exercise teammate scope on a host whose owner enabled agent browser use.
+  opened.profile.updateSettings({ agentBrowserUseEnabled: true })
   opened.runtime.botShareDevices = shareDevices()
   const dispatcher = new RpcDispatcher({ runtime: opened.runtime, methods: ALL_RPC_METHODS })
   /** `clientKind`: a desktop's by default; `mobile` as a phone's app calls. */

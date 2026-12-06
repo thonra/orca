@@ -92,7 +92,10 @@ describe('argv reserved prompts', () => {
   it.each([
     ['logout', "mcode '--' 'logout '"],
     ['update', "mcode '--' 'update '"],
-    ['logout now', "mcode '--' 'logout now'"]
+    [
+      'logout now',
+      `mcode '--' ${quoteStartupArg(withWorkspaceBrowserGuidance('logout now'), 'posix')}`
+    ]
   ])('%s', (prompt, launchCommand) => {
     const plan = buildAgentStartupPlan({
       agent: 'minimax-code',

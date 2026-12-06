@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { withWorkspaceBrowserGuidance } from '../../../shared/browser/automation/workspace-browser-guidance'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { AGENT_LAUNCH_METHODS } from '../../runtime/rpc/methods/agent-launch/agent-launch'
 import { pluginHostCallRevoked } from '../workers/host-api/plugin-host-call-scope'
@@ -115,7 +116,9 @@ it.each([undefined, prompt])(
     await expect(fixture.launch(firstPrompt)).resolves.toEqual({ ok: true, value: { terminalId } })
     await fixture.settled
     expect(fixture.terminals).toEqual([`id:${workspaceId}`])
-    expect(fixture.writtenPrompts).toEqual(firstPrompt ? [firstPrompt] : [])
+    expect(fixture.writtenPrompts).toEqual(
+      firstPrompt ? [withWorkspaceBrowserGuidance(firstPrompt)] : []
+    )
   }
 )
 

@@ -380,6 +380,7 @@ const NOT_LAYOUT_WRITES = new Set([
   'session.tabs.unsubscribeAll',
   'session.tabs.terminalShellChoices',
   'browser.tabList',
+  'browser.tabActionSnapshot',
   'browser.tabShow',
   'browser.tabCurrent',
   'browser.tabAnnotations',

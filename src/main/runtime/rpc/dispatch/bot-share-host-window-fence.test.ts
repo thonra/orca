@@ -41,6 +41,7 @@ const clientPage = (browserPageId: string, pairedDeviceId: string) => ({
 beforeEach(() => {
   vi.stubEnv('ORCA_TEST_PAIRED_DEVICE_AS_TEAMMATE', '1')
   const runtime = new OrcaRuntimeService()
+  vi.spyOn(runtime, 'getAgentBrowserUseSettings').mockReturnValue({ agentBrowserUseEnabled: true })
   getRuntimeBrowserPageRegistry(runtime).publishClientPage(clientPage('own-page', 'desk-b'))
   getRuntimeBrowserPageRegistry(runtime).publishClientPage(clientPage('owners-page', 'desk-owner'))
   // Orchestration methods keep their own access check; none of these cases needs one.

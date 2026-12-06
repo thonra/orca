@@ -271,14 +271,13 @@ export function useMobileConnectSignIn(
         : false
   )
   const liveSignInPageId = liveSignInTab?.browserPageId ?? null
-  useEffect(() => {
-    if (
-      signInFallback &&
-      (liveSignInPageId === signInFallback.tab.browserPageId || fallbackSuperseded)
-    ) {
-      setSignInFallback(null)
-    }
-  }, [fallbackSuperseded, liveSignInPageId, signInFallback])
+  // Retire the fallback before render so it cannot reopen after the live tab closes.
+  if (
+    signInFallback &&
+    (liveSignInPageId === signInFallback.tab.browserPageId || fallbackSuperseded)
+  ) {
+    setSignInFallback(null)
+  }
   const fallbackSignInTab = pendingFallback && !fallbackSuperseded ? pendingFallback.tab : null
   const signInTab = (signInTrip && (liveSignInTab ?? fallbackSignInTab)) || null
 

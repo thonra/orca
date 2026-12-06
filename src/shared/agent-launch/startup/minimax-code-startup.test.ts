@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { withWorkspaceBrowserGuidance } from '../../browser/automation/workspace-browser-guidance'
 import { buildAgentStartupPlan } from './tui-agent-startup'
+import { quoteStartupArg } from './tui-agent-startup-shell'
 
 describe('MiniMax Code prompt delivery', () => {
   it.each([
@@ -7,14 +9,19 @@ describe('MiniMax Code prompt delivery', () => {
     ['powershell', `mcode '--' 'Fix Bob''s parser & "$HOME"'`],
     ['cmd', `mcode "--" "Fix Bob's parser & ""$HOME"""`]
   ] as const)('quotes a single-line prompt for %s', (shell, command) => {
+    const prompt = `Fix Bob's parser & "$HOME"`
     const plan = buildAgentStartupPlan({
       agent: 'minimax-code',
-      prompt: `Fix Bob's parser & "$HOME"`,
+      prompt,
       cmdOverrides: {},
       platform: shell === 'posix' ? 'linux' : 'win32',
       shell
     })
-    expect(plan?.launchCommand).toBe(command)
+    expect(plan?.launchCommand).toBe(
+      command.replace(quoteStartupArg(prompt, shell), () =>
+        quoteStartupArg(withWorkspaceBrowserGuidance(prompt), shell)
+      )
+    )
     expect(plan?.followupPrompt).toBeNull()
   })
 
@@ -29,7 +36,7 @@ describe('MiniMax Code prompt delivery', () => {
         shell: 'cmd'
       })
       expect(plan?.launchCommand).toBe('mcode')
-      expect(plan?.followupPrompt).toBe(prompt)
+      expect(plan?.followupPrompt).toBe(withWorkspaceBrowserGuidance(prompt))
     }
   )
 
@@ -37,14 +44,19 @@ describe('MiniMax Code prompt delivery', () => {
     ['posix', "mcode '--' 'first line\nsecond line'"],
     ['powershell', 'mcode \'--\' "first line`nsecond line"']
   ] as const)('keeps multiline argv delivery for %s', (shell, command) => {
+    const prompt = 'first line\nsecond line'
     const plan = buildAgentStartupPlan({
       agent: 'minimax-code',
-      prompt: 'first line\nsecond line',
+      prompt,
       cmdOverrides: {},
       platform: shell === 'posix' ? 'linux' : 'win32',
       shell
     })
-    expect(plan?.launchCommand).toBe(command)
+    expect(plan?.launchCommand).toBe(
+      command.replace(quoteStartupArg(prompt, shell), () =>
+        quoteStartupArg(withWorkspaceBrowserGuidance(prompt), shell)
+      )
+    )
     expect(plan?.followupPrompt).toBeNull()
   })
 })

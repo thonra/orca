@@ -63,6 +63,7 @@ function installEngineFreeOrcadCommands(): void {
 
 function createRuntime(): { runtime: OrcaRuntimeService; dispatcher: RpcDispatcher } {
   const runtime = new OrcaRuntimeService(null)
+  vi.spyOn(runtime, 'getAgentBrowserUseSettings').mockReturnValue({ agentBrowserUseEnabled: true })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the resolved workspace id is read by browser routing.
   vi.spyOn(runtime, 'resolveBrowserWorkspace').mockResolvedValue(WORKSPACE as never)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the resolved workspace id is read by browser routing.

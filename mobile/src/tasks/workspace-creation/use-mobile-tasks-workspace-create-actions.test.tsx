@@ -229,7 +229,7 @@ describe('useMobileTasksWorkspaceCreateActions agent.launch routing', () => {
       ...createFakeRpcClient(),
       sendRequest: async (method, _params, options) => {
         calls.push({ method, executionHost: options?.envelope?.executionHost })
-        if (method === 'settings.get') {
+        if (method === 'settings.get' || method === 'settings.getAgentLaunch') {
           return {
             id: '1',
             ok: true,
@@ -290,7 +290,7 @@ describe('useMobileTasksWorkspaceCreateActions agent.launch routing', () => {
 
     expect(
       calls.filter((call) => call.executionHost === 'runtime:srv-1').map((call) => call.method)
-    ).toEqual(['status.get', 'agent.launchReplay'])
+    ).toEqual(['settings.getAgentLaunch', 'status.get', 'agent.launchReplay'])
     expect(navigated).toEqual([
       '/h/host-1/session/wt-pi-server?name=Open+ChatUI+for+task+workspaces&created=1&executionHost=runtime%3Asrv-1'
     ])

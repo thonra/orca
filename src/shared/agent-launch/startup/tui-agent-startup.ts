@@ -53,8 +53,10 @@ export function buildAgentStartupPlan(args: {
 }): AgentStartupPlan | null {
   const { agent, prompt, cmdOverrides, platform, allowEmptyPromptLaunch = false } = args
   const shell = resolveStartupShell(platform, args.shell)
-  const trimmedPrompt = withWorkspaceBrowserGuidance(prompt.trim())
   const config = TUI_AGENT_CONFIG[agent]
+  const rawPrompt = prompt.trim()
+  const argvReserved = config.argvReservedPrompts?.includes(rawPrompt) === true
+  const trimmedPrompt = argvReserved ? rawPrompt : withWorkspaceBrowserGuidance(rawPrompt)
   const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
   const baseCommand = resolveAgentLaunchCommand({
     agent,
@@ -107,7 +109,6 @@ export function buildAgentStartupPlan(args: {
     }
   }
 
-  const argvReserved = config.argvReservedPrompts?.includes(trimmedPrompt) === true
   const quotedPrompt = quoteStartupArg(argvReserved ? `${trimmedPrompt} ` : trimmedPrompt, shell)
 
   // cmd submits literal newlines before argv is complete; paste MiniMax's multiline prompt after startup.
