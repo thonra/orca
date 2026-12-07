@@ -133,7 +133,8 @@ function RightSidebarInner(): React.JSX.Element {
   const hiddenActiveItem = orderedItems.find(
     (item) => item.id === effectiveTab && hidden.includes(item.id) && item.pluginKey
   )
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const distance = activityBarPosition === 'top' ? { x: 5 } : { y: 5 }
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance } }))
   useEffect(() => cancelActivityBarFocusHandoff, [])
 
   useEffect(() => {
