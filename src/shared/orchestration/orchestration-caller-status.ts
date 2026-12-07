@@ -19,6 +19,8 @@ export type OrchestrationCallerShowResult = {
   caller: OrchestrationCallerSession | null
   /** True when this Orca verified the calling terminal agent's launch. Absent from older Orcas. */
   terminal?: boolean
+  /** A verified Bot Home or assigned Worker workspace; null if its binding is no longer usable. */
+  defaultCreationWorkspace?: string | null
 }
 
 /** `orchestration.sessionAddress`: a session's Orca session ID, its `/clear` root's. */

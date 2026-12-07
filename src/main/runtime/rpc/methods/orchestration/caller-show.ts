@@ -12,6 +12,16 @@ import {
   PartyLocationParams,
   SessionAddressParams
 } from '../../../../../shared/rpc-contract/orchestration/orchestration-params'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toSshExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { isStructuredWorkerHandle } from '../../../../../shared/orchestration/workers/structured-worker-handle'
+import {
+  normalizeWorkspaceSessionKeyToWorkspaceId,
+  parseWorkspaceKey
+} from '../../../../../shared/workspace/identity/workspace-scope'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { resolveOrcaSessionParty } from '../../../orchestration/addressing/orchestration-party'
 import { locateOrchestrationParty } from '../../../orchestration/addressing/orchestration-party-location'
@@ -65,6 +75,76 @@ function closedWorkerHandle(
     : address
 }
 
+async function showCaller({
+  caller,
+  orchestrationCaller,
+  orchestrationCompatibilityEvidence,
+  runtime
+}: RpcContext): Promise<OrchestrationCallerShowResult> {
+  const session = orchestrationCaller?.kind === 'peer' ? undefined : orchestrationCaller
+  // The calling pane and launch secret prove a terminal agent even before its first hook.
+  const terminal = !orchestrationCaller
+    ? runtime.verifyOrchestrationCompatibilityCaller(orchestrationCompatibilityEvidence, {
+        currentRuntimeLaunchSufficient: true
+      })
+    : null
+  const result: OrchestrationCallerShowResult = {
+    caller: session
+      ? { orcaSessionId: formatOrcaSessionAddress(session.orcaSessionId), live: true }
+      : null,
+    terminal: terminal !== null
+  }
+  if (caller?.kind !== 'local-cli') {
+    return result
+  }
+
+  let hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
+  let workspaceId: string
+  if (
+    session &&
+    (isStructuredWorkerHandle(session.terminalHandle) ||
+      runtime.readBotWorkspacePlace(session.workspaceId) === 'home')
+  ) {
+    workspaceId = session.workspaceId
+  } else if (terminal) {
+    const authority = runtime.getOrchestrationDispatchAuthority(terminal.terminalHandle)
+    const dispatch =
+      authority &&
+      runtime
+        .getOrchestrationDb()
+        ?.getActiveDispatchForTerminal(terminal.terminalHandle, authority.paneKey ?? undefined)
+    if (
+      !authority ||
+      !dispatch ||
+      authority.processIncarnation !== terminal.processIncarnation ||
+      (dispatch.process_incarnation &&
+        dispatch.process_incarnation !== authority.processIncarnation)
+    ) {
+      return result
+    }
+    workspaceId = authority.worktreeId
+    if (authority.hostScope.kind === 'ssh') {
+      hostId = toSshExecutionHostId(authority.hostScope.targetId)
+    }
+  } else {
+    return result
+  }
+
+  const id = normalizeWorkspaceSessionKeyToWorkspaceId(workspaceId)
+  const selector = parseWorkspaceKey(id)?.type === 'folder' ? id : `id:${id}`
+  try {
+    const workspace = await runtime.showManagedWorktree(selector, hostId, {
+      requireUsableFolderPath: true
+    })
+    result.defaultCreationWorkspace = workspace.identity?.key
+      ? `identity:${workspace.identity.key}`
+      : selector
+  } catch {
+    result.defaultCreationWorkspace = null
+  }
+  return result
+}
+
 export const ORCHESTRATION_CALLER_METHODS = [
   defineOrchestrationMethod({
     name: 'orchestration.callerShow',
@@ -73,24 +153,7 @@ export const ORCHESTRATION_CALLER_METHODS = [
     share: 'not-shared',
     params: null,
     // Dispatch already admitted the environment's session; do not resolve another caller from params.
-    handler: (
-      _params,
-      { orchestrationCaller, orchestrationCompatibilityEvidence, runtime }
-    ): OrchestrationCallerShowResult => ({
-      caller:
-        orchestrationCaller && orchestrationCaller.kind !== 'peer'
-          ? {
-              orcaSessionId: formatOrcaSessionAddress(orchestrationCaller.orcaSessionId),
-              live: true
-            }
-          : null,
-      // An Orca-launched agent's own pane and launch secret prove it is one; no hook needs to have fired.
-      terminal:
-        !orchestrationCaller &&
-        runtime.verifyOrchestrationCompatibilityCaller(orchestrationCompatibilityEvidence, {
-          currentRuntimeLaunchSufficient: true
-        }) !== null
-    })
+    handler: (_params, ctx): Promise<OrchestrationCallerShowResult> => showCaller(ctx)
   }),
   defineOrchestrationMethod({
     name: 'orchestration.sessionAddress',
