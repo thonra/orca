@@ -8,9 +8,10 @@ import type { ResourcePtyGroup, ResourcePtyRow } from './resource-pty-view-model
 const MAX_CONCURRENT_INSPECTIONS = 4
 const WORKSPACE_END_CHECK_TIMEOUT_MS = 4_000
 const inspectionSlots = new PrioritySemaphore(MAX_CONCURRENT_INSPECTIONS)
+type PtyInspectionRow = Pick<ResourcePtyRow, 'session' | 'identity'>
 
 async function inspectRunningWork(
-  row: ResourcePtyRow,
+  row: PtyInspectionRow,
   runningWorkSinceMs: number,
   runningWorkCheckId: string,
   signal: AbortSignal
@@ -40,7 +41,7 @@ async function inspectRunningWork(
 }
 
 export async function checkResourcePtysRunningWork(
-  rows: readonly ResourcePtyRow[],
+  rows: readonly PtyInspectionRow[],
   cancellation: AbortSignal
 ): Promise<ReadonlyMap<string, PtyRunningWorkObservation>> {
   const observed = new Map<string, PtyRunningWorkObservation>()

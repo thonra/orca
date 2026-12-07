@@ -132,7 +132,7 @@ function WorkspaceTabRename({
       treePageCount={treePages.length}
       showTreeScope={treePages.length > workspacePageCount}
       onClose={onClose}
-      triggerRef={triggerRef}
+      returnFocus={() => triggerRef.current?.focus({ preventScroll: true })}
     />
   )
 }

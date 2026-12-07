@@ -27719,6 +27719,30 @@
       "unconfirmedFolder": "Orca could not confirm the new Folder’s project group and host.",
       "unknownFolder": "Orca could not confirm Folder creation. Check your workspaces before creating another Folder.",
       "updateHost": "Update Orca on the Folder’s host to create child worktrees."
+    },
+    "tabOrganizer": {
+      "suggestedName": "New name for {{title}}",
+      "roomName": "New room name for {{title}}",
+      "closeInactive": "Close inactive tabs",
+      "closed": "Closed {{count}} tabs.",
+      "skipped": "Kept {{count}} tabs that changed or could not be checked.",
+      "unusedFor": "Unused for at least",
+      "oneHour": "1 hour",
+      "oneDay": "1 day",
+      "sevenDays": "7 days",
+      "thirtyDays": "30 days",
+      "checking": "Checking tabs…",
+      "closing": "Closing selected tabs…",
+      "changed": "The workspace changed. Reopen Organize tabs to try again.",
+      "noSelected": "No tabs selected to close.",
+      "includeClose": "Close {{name}}",
+      "unknown": "Unknown",
+      "close": "Close",
+      "keep": "Keep",
+      "done": "Done",
+      "closeSelected": "Close selected tabs",
+      "preview": "Preview inactive tabs",
+      "title": "Organize tabs"
     }
   },
   "tabHoverCard": {

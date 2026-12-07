@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import {
   Check,
   FileText,
@@ -7,7 +7,8 @@ import {
   MessageCircle,
   MessagesSquare,
   Smartphone,
-  SquareTerminal
+  SquareTerminal,
+  SlidersHorizontal
 } from 'lucide-react'
 import { toDisplayUrl } from '@/components/browser-pane/describe-page/browser-page-url-display'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,11 @@ import {
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  currentTabNamingOwner,
+  type TabNamingOwner
+} from '@/lib/workspace/tabs/workspace-tab-naming-candidates'
+import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { projectedStructuredChatTabSavedName } from '@/runtime/native-chat/naming/structured-chat-tab-name'
@@ -30,7 +36,14 @@ import { tabItemLabel } from '../model/tab-bar-item-label'
 import type { TabBarItem } from '../model/tab-bar-item-model'
 import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 
+const WorkspaceTabOrganizer = lazy(() =>
+  import('./WorkspaceTabOrganizer').then(({ WorkspaceTabOrganizer }) => ({
+    default: WorkspaceTabOrganizer
+  }))
+)
+
 type TabStripSearchProps = {
+  worktreeId: string
   items: readonly TabBarItem[]
   clientHostedRows: readonly ClientHostedBrowserRow[]
   activeId: string | null
@@ -43,61 +56,126 @@ type TabStripSearchProps = {
 export function TabStripSearch(props: TabStripSearchProps): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [organizer, setOrganizer] = useState<TabNamingOwner | null>(null)
+  const openingOrganizer = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  const returnPending = useRef(false)
   const terminalSelected = useRef(false)
+  const organizeLabel = t('workspace.tabOrganizer.title', 'Organize tabs')
+  const returnToSearch = () => {
+    returnPending.current = true
+    setOrganizer(null)
+  }
   const label = t('tabStripSearch.title', 'Search tabs')
   return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (nextOpen) {
-          terminalSelected.current = false
-        }
-        setOpen(nextOpen)
-      }}
-    >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className={props.className}
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              aria-label={label}
-            >
-              <ListFilter className="size-3.5" aria-hidden />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {label}
-        </TooltipContent>
-      </Tooltip>
-      <PopoverContent
-        aria-label={label}
-        align="end"
-        side="bottom"
-        sideOffset={6}
-        tone="menu"
-        className="w-72 max-w-(--radix-popover-content-available-width)"
-        onCloseAutoFocus={(event) => {
-          // The terminal activator already focuses xterm or its chat composer.
-          if (terminalSelected.current) {
-            event.preventDefault()
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) {
+            terminalSelected.current = false
+            setQuery('')
           }
+          setOpen(nextOpen)
         }}
       >
-        <TabStripSearchList
-          {...props}
-          onSelectTab={(type, activate) => {
-            terminalSelected.current = type === 'terminal'
-            setOpen(false)
-            activate()
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className={props.className}
+                style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+                aria-label={label}
+              >
+                <ListFilter className="size-3.5" aria-hidden />
+              </Button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {label}
+          </TooltipContent>
+        </Tooltip>
+        <PopoverContent
+          aria-label={label}
+          align="end"
+          side="bottom"
+          sideOffset={6}
+          tone="menu"
+          className="w-72 max-w-(--radix-popover-content-available-width)"
+          onOpenAutoFocus={(event) => {
+            openingOrganizer.current = false
+            event.preventDefault()
+            input.current?.focus({ preventScroll: true })
           }}
-        />
-      </PopoverContent>
-    </Popover>
+          onCloseAutoFocus={(event) => {
+            // The terminal activator already focuses xterm or its chat composer.
+            if (terminalSelected.current || openingOrganizer.current) {
+              event.preventDefault()
+            }
+          }}
+        >
+          <TabStripSearchList
+            {...props}
+            input={input}
+            query={query}
+            onQueryChange={setQuery}
+            trailing={
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="mr-1 shrink-0"
+                    aria-label={organizeLabel}
+                    onKeyDown={(event) => {
+                      // cmdk handles Enter for its selected row. Let the button handle its own Enter.
+                      if (event.key === 'Enter') {
+                        event.stopPropagation()
+                      }
+                    }}
+                    onClick={() => {
+                      const owner = currentTabNamingOwner(useAppStore.getState())
+                      if (owner?.worktreeId === props.worktreeId) {
+                        openingOrganizer.current = true
+                        setOrganizer(owner)
+                        setOpen(false)
+                      }
+                    }}
+                  >
+                    <SlidersHorizontal className="size-3.5" aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{organizeLabel}</TooltipContent>
+              </Tooltip>
+            }
+            onSelectTab={(type, activate) => {
+              terminalSelected.current = type === 'terminal'
+              setOpen(false)
+              activate()
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      {organizer ? (
+        <Suspense fallback={null}>
+          <WorkspaceTabOrganizer
+            owner={organizer}
+            onClose={returnToSearch}
+            returnFocus={() => {
+              if (returnPending.current) {
+                returnPending.current = false
+                setOpen(true)
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
   )
 }
 
@@ -108,8 +186,16 @@ function TabStripSearchList({
   generatedTitlesEnabled,
   actions,
   activateClientHostedRow,
+  input,
+  query,
+  onQueryChange,
+  trailing,
   onSelectTab
 }: TabStripSearchProps & {
+  input: React.RefObject<HTMLInputElement | null>
+  query: string
+  onQueryChange: (query: string) => void
+  trailing: React.ReactNode
   onSelectTab: (type: TabBarItem['type'], activate: () => void) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -226,7 +312,13 @@ function TabStripSearchList({
           : 0
       }}
     >
-      <CommandInput placeholder={t('tabStripSearch.placeholder', 'Filter by title or type…')} />
+      <CommandInput
+        ref={input}
+        value={query}
+        onValueChange={onQueryChange}
+        trailing={trailing}
+        placeholder={t('tabStripSearch.placeholder', 'Filter by title or type…')}
+      />
       <CommandList className="max-h-[min(18rem,var(--radix-popover-content-available-height)-3rem)]">
         <CommandEmpty>{t('tabStripSearch.empty', 'No matching tabs')}</CommandEmpty>
         {groupOrder.map((type) => {

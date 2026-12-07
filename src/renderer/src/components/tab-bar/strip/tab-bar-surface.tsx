@@ -220,8 +220,9 @@ export function renderTabBarSurface(
           </TooltipContent>
         </Tooltip>
       ) : null}
-      {tabCount > 1 ? (
+      {tabCount > 0 ? (
         <TabStripSearch
+          worktreeId={worktreeId}
           items={orderedItems}
           clientHostedRows={clientHostedBrowserRows}
           activeId={activeClientHostedBrowserRowId ?? activeVisibleTabId}

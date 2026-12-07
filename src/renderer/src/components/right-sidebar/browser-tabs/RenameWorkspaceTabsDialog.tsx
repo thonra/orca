@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -22,7 +22,16 @@ import type {
   TabNamingKind,
   TabNamingOwner
 } from '@/lib/workspace/tabs/workspace-tab-naming-candidates'
+import { WorkspaceRoomNameField, WorkspaceTabNameField } from './WorkspaceTabNameFields'
 import { BrowserTabTreeActionScopeSelect } from './BrowserTabTreeActionScopeSelect'
+
+type EditableRoomLabel = {
+  id: string
+  title: string
+  apply: (name: string, signal: AbortSignal) => Promise<boolean>
+}
+
+const NO_EDITABLE_ROOMS: readonly EditableRoomLabel[] = []
 
 type RenameStage =
   | { kind: 'select' }
@@ -37,14 +46,18 @@ export function RenameWorkspaceTabsDialog({
   treePageCount,
   showTreeScope,
   onClose,
-  triggerRef
+  returnFocus,
+  editableSuggestions = false,
+  roomLabels = NO_EDITABLE_ROOMS
 }: {
   owner: TabNamingOwner
   counts: Record<TabNamingKind, number>
   treePageCount: number
   showTreeScope: boolean
   onClose: () => void
-  triggerRef: React.RefObject<HTMLButtonElement | null>
+  returnFocus: () => void
+  editableSuggestions?: boolean
+  roomLabels?: readonly EditableRoomLabel[]
 }): React.JSX.Element {
   const t = useTranslate()
   const [kinds, setKinds] = useState<ReadonlySet<TabNamingKind>>(
@@ -52,6 +65,9 @@ export function RenameWorkspaceTabsDialog({
       new Set(counts.web ? ['web'] : counts.agent ? ['agent'] : counts.terminal ? ['terminal'] : [])
   )
   const [scope, setScope] = useState<BrowserTabTreeActionScope>('workspace')
+  const [includeRooms, setIncludeRooms] = useState(false)
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [roomEdits, setRoomEdits] = useState<Record<string, string>>({})
   const [stage, setStage] = useState<RenameStage>({ kind: 'select' })
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set())
   const request = useRef<AbortController | null>(null)
@@ -60,10 +76,25 @@ export function RenameWorkspaceTabsDialog({
   const working = stage.kind === 'generate' || stage.kind === 'apply'
   const actualScope = showTreeScope && kinds.has('web') ? scope : 'workspace'
   const visibleCounts = { ...counts, web: actualScope === 'tree' ? treePageCount : counts.web }
-  const selectedCount = [...kinds].reduce((sum, kind) => sum + visibleCounts[kind], 0)
+  const selectedCount =
+    [...kinds].reduce((sum, kind) => sum + visibleCounts[kind], 0) +
+    (includeRooms ? roomLabels.length : 0)
   const selected = reviewing
-    ? stage.suggestions.filter((row) => row.name && !excluded.has(row.candidate.key))
+    ? stage.suggestions.flatMap((row) => {
+        const name = (names[row.candidate.key] ?? row.name)?.trim()
+        return row.name && name && name !== row.candidate.title && !excluded.has(row.candidate.key)
+          ? [{ ...row, name }]
+          : []
+      })
     : []
+  const selectedRooms =
+    reviewing && includeRooms
+      ? roomLabels.flatMap((room) => {
+          const name = roomEdits[room.id]?.trim()
+          return name && name !== room.title ? [{ room, name }] : []
+        })
+      : []
+  const selectedNames = selected.length + selectedRooms.length
   const labels = {
     agent: t('browser.tabActions.agent', 'Agent'),
     terminal: t('browser.tabActions.terminal', 'Terminal'),
@@ -86,7 +117,12 @@ export function RenameWorkspaceTabsDialog({
   function start(): void {
     const controller = new AbortController()
     request.current = controller
-    setStage({ kind: 'generate', done: 0, total: selectedCount })
+    const modelCount = selectedCount - (includeRooms ? roomLabels.length : 0)
+    if (modelCount === 0) {
+      setStage({ kind: 'review', suggestions: [] })
+      return
+    }
+    setStage({ kind: 'generate', done: 0, total: modelCount })
     void generateWorkspaceTabNames(owner, kinds, actualScope, controller.signal, (done, total) => {
       if (!controller.signal.aborted) {
         setStage({ kind: 'generate', done, total })
@@ -119,10 +155,15 @@ export function RenameWorkspaceTabsDialog({
         submitted++
       }
     }
+    for (const { room, name } of selectedRooms) {
+      if (await room.apply(name, controller.signal).catch(() => false)) {
+        submitted++
+      }
+    }
     if (controller.signal.aborted) {
       return
     }
-    const skipped = selected.length - submitted
+    const skipped = selectedNames - submitted
     if (submitted > 0) {
       toast.success(
         t('browser.tabActions.renameSubmitted', 'Submitted names for {{count}} tabs', {
@@ -155,14 +196,14 @@ export function RenameWorkspaceTabsDialog({
         busy={stage.kind === 'apply'}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          triggerRef.current?.focus({ preventScroll: true })
+          returnFocus()
         }}
       >
         <form
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            if (reviewing && selected.length) {
+            if (reviewing && selectedNames) {
               void apply()
             } else if (!reviewing && !working && selectedCount) {
               start()
@@ -201,6 +242,18 @@ export function RenameWorkspaceTabsDialog({
                     </span>
                   </label>
                 ))}
+                {roomLabels.length ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={includeRooms}
+                      onCheckedChange={(checked) => setIncludeRooms(checked === true)}
+                    />
+                    <span>{t('tabStripSearch.rooms', 'Rooms')}</span>
+                    <span aria-hidden="true" className="text-muted-foreground tabular-nums">
+                      {roomLabels.length}
+                    </span>
+                  </label>
+                ) : null}
               </fieldset>
               {showTreeScope && kinds.has('web') ? (
                 <BrowserTabTreeActionScopeSelect scope={scope} onScopeChange={setScope} />
@@ -238,7 +291,7 @@ export function RenameWorkspaceTabsDialog({
           {reviewing ? (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
-                {selected.length
+                {selectedNames
                   ? t(
                       'browser.tabActions.review',
                       'Review the suggested names before applying them.'
@@ -270,17 +323,15 @@ export function RenameWorkspaceTabsDialog({
                         }
                       />
                     ) : null}
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="break-words text-muted-foreground">{candidate.title}</span>
-                        {name ? (
-                          <ArrowRight
-                            className="size-3 shrink-0 rtl:rotate-180"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        {name ? <span className="break-words font-medium">{name}</span> : null}
-                      </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <WorkspaceTabNameField
+                        title={candidate.title}
+                        name={names[candidate.key] ?? name}
+                        editable={editableSuggestions}
+                        onChange={(value) =>
+                          setNames((previous) => ({ ...previous, [candidate.key]: value }))
+                        }
+                      />
                       <p className="text-xs text-muted-foreground">
                         {[
                           labels[candidate.kind],
@@ -295,6 +346,18 @@ export function RenameWorkspaceTabsDialog({
                     </div>
                   </li>
                 ))}
+                {includeRooms
+                  ? roomLabels.map((room) => (
+                      <WorkspaceRoomNameField
+                        key={room.id}
+                        title={room.title}
+                        name={roomEdits[room.id] ?? room.title}
+                        onChange={(name) =>
+                          setRoomEdits((previous) => ({ ...previous, [room.id]: name }))
+                        }
+                      />
+                    ))
+                  : null}
               </ul>
             </div>
           ) : null}
@@ -312,7 +375,7 @@ export function RenameWorkspaceTabsDialog({
               ref={primary}
               type="submit"
               size="sm"
-              disabled={working || (reviewing ? selected.length === 0 : selectedCount === 0)}
+              disabled={working || (reviewing ? selectedNames === 0 : selectedCount === 0)}
             >
               {reviewing
                 ? t('browser.tabActions.applyNames', 'Apply names')
