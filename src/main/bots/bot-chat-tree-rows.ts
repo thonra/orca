@@ -7,6 +7,8 @@ import { getToneForAutomationRunStatus } from '../../shared/automation-last-run'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import { automationRunDot } from '../../shared/bots/bot-activity-model'
+import type { BotChatTreeWorker } from '../../shared/bots/bot-chat-tree'
+import type { handedAgentRows } from '../../shared/bots/bot-activity-handed-agents'
 import type { BotChatFacts } from '../../shared/bots/bot-chat-tree-model'
 
 export function chatLive(row: AgentStatusIpcPayload | undefined): BotChatFacts['live'] {
@@ -67,4 +69,20 @@ function skippedBeforeLaunch(run: AutomationRun): boolean {
 
 export function terminalRunChatId(runId: string): string {
   return `run:${runId}`
+}
+
+export function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatTreeWorker {
+  return {
+    key: row.key,
+    title: row.title,
+    state:
+      row.dot === 'permission' || row.dot === 'blocked' || row.dot === 'waiting'
+        ? 'needs-you'
+        : 'running',
+    startedAt: row.at,
+    ...(row.workspaceId ? { worktreeId: row.workspaceId } : {}),
+    ...(row.paneKey ? { paneKey: row.paneKey } : {}),
+    note: 'handed-over',
+    ...(row.hostId ? { hostId: row.hostId } : {})
+  }
 }

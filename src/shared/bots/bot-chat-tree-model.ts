@@ -6,7 +6,6 @@ import {
   sessionWorkerRestsOnAsk,
   type OrchestrationSessionWorker
 } from '../orchestration-session-workers'
-import { shownRowCount } from '../list-overflow'
 import { toRuntimeExecutionHostId } from '../execution-host/execution-host'
 import { clipActivityTitle } from './bot-activity-recorded-workers'
 import {
@@ -18,8 +17,13 @@ import {
   type BotChatHostFacts,
   type BotChatHostTree
 } from './bot-chat-tree-homes'
-import { CHAT_TREE_CAPS, type BotChatTreeChat, type BotChatTreeWorker } from './bot-chat-tree'
+import type { BotChatTreeChat, BotChatTreeWorker, BotTaskFolderWorker } from './bot-chat-tree'
+import type { BotTaskFolderAttempt } from './bot-task-folder-worker-attempts'
+import type { ExecutionHostId } from '../execution-host/execution-host'
 import { botWorkspaceChats } from './bot-workspace-chats'
+import { refsByChat, finishedSlice, type ChatRefs, type FinishedRef } from './bot-chat-tree-pages'
+
+export { botChatTreeCursor, mergeShownFinished } from './bot-chat-tree-pages'
 
 /** A chat's own facts, before its workers are placed. */
 export type BotChatFacts = Omit<
@@ -40,6 +44,9 @@ export {
 export type BotChatTreeDispatch = {
   id: string
   chatId: string | null
+  previousAttemptId?: string
+  /** Worker authority's host, for following a retry to the same workspace copy. */
+  attemptHostId?: ExecutionHostId
   settled: boolean
   failed: boolean
   /** Settled: when; else when it started. */
@@ -64,7 +71,7 @@ export type BotChatTreeExtra = { worker: BotChatTreeWorker; settled: boolean; at
 /** Where a chat's finished list resumes: just past the last worker shown. */
 export type BotChatTreeCursor = { at: number; key: string }
 
-export type BotChatTreePage = { chatId: string; after?: BotChatTreeCursor }
+export type BotChatTreePage = { chatId: string; after?: BotChatTreeCursor; taskFolder?: boolean }
 
 /** A Dispatch under the chat it shows in. */
 export type BotChatTreePlaced = {
@@ -73,126 +80,38 @@ export type BotChatTreePlaced = {
   note?: BotChatTreeWorker['note']
 }
 
-/** A finished row before its record is read: a Dispatch, or an extra that needs none. */
-type FinishedRef = { key: string; at: number; placed?: BotChatTreePlaced; extra?: BotChatTreeExtra }
-
-/** Newest first; the key breaks ties, so a cursor names one place in the list. */
-function finishedOrder(a: FinishedRef, b: FinishedRef): number {
-  return b.at - a.at || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0)
-}
-
-/** A chat's finished list as a surface shows it: the host's newest plus the pages it read, each once,
- *  in list order. Rows read earlier stay, so one finishing between pages never opens a gap; one running
- *  again (its terminal turned up) shows only as running. */
-export function mergeShownFinished(
-  newest: readonly BotChatTreeWorker[],
-  loaded: readonly BotChatTreeWorker[],
-  runningKeys?: ReadonlySet<string>
-): BotChatTreeWorker[] {
-  const retained = runningKeys ? loaded.filter((worker) => !runningKeys.has(worker.key)) : loaded
-  const byKey = new Map([...retained, ...newest].map((worker) => [worker.key, worker]))
-  const order = (a: BotChatTreeWorker, b: BotChatTreeWorker): number =>
-    finishedOrder({ ...botChatTreeCursor(a), key: a.key }, { ...botChatTreeCursor(b), key: b.key })
-  return [...byKey.values()].sort(order)
-}
-
-/** A worker's place in its chat's finished list, for the next page's cursor. */
-export function botChatTreeCursor(worker: BotChatTreeWorker): BotChatTreeCursor {
-  return { at: worker.settledAt ?? worker.startedAt, key: worker.key }
-}
-
-type ChatRefs = {
-  running: BotChatTreePlaced[]
-  runningExtras: BotChatTreeWorker[]
-  finished: FinishedRef[]
-}
-
-/** With `workers`, an open Dispatch whose record reads ended (exited without reporting, or its terminal gone) is
- *  history, as Activity shows it: in its own chat, where it stays once settled, keyed by start as its cursor is. */
-function refsByChat(
-  placed: readonly BotChatTreePlaced[],
-  extras: readonly BotChatTreeExtra[],
-  home: string,
-  workers?: ReadonlyMap<string, OrchestrationSessionWorker>
-): Map<string, ChatRefs> {
-  const byChat = new Map<string, ChatRefs>()
-  const refs = (chatId: string): ChatRefs => {
-    let found = byChat.get(chatId)
-    if (!found) {
-      found = { running: [], runningExtras: [], finished: [] }
-      byChat.set(chatId, found)
-    }
-    return found
-  }
-  for (const entry of placed) {
-    const worker = entry.dispatch.settled ? undefined : workers?.get(entry.dispatch.id)
-    if (worker && !sessionWorkerIsRunning(worker)) {
-      // A closed chat's open worker waited under Home; ended, it goes back to its chat. Its outcome is the record's.
-      const chatId = (entry.note === 'from-closed-chat' && entry.dispatch.chatId) || entry.chatId
-      const dispatch = { ...entry.dispatch, failed: worker.state === 'failed' }
-      const key = `worker:${dispatch.id}`
-      refs(chatId).finished.push({ key, at: worker.startedAt, placed: { dispatch, chatId } })
-      continue
-    }
-    const chat = refs(entry.chatId)
-    if (entry.dispatch.settled) {
-      chat.finished.push({
-        key: `worker:${entry.dispatch.id}`,
-        at: entry.dispatch.at,
-        placed: entry
-      })
-    } else {
-      chat.running.push(entry)
-    }
-  }
-  for (const extra of extras) {
-    const chat = refs(home)
-    if (extra.settled) {
-      chat.finished.push({ key: extra.worker.key, at: extra.at, extra })
-    } else {
-      chat.runningExtras.push(extra.worker)
-    }
-  }
-  for (const chat of byChat.values()) {
-    chat.finished.sort(finishedOrder)
-  }
-  return byChat
-}
-
-function finishedSlice(finished: readonly FinishedRef[], page?: BotChatTreePage): FinishedRef[] {
-  if (!page) {
-    return finished.slice(0, shownRowCount(finished.length, CHAT_TREE_CAPS.finishedShown))
-  }
-  const { after } = page
-  const start = after
-    ? finished.findIndex((ref) => finishedOrder(ref, { key: after.key, at: after.at }) > 0)
-    : 0
-  return start < 0
-    ? []
-    : finished.slice(start, start + shownRowCount(finished.length - start, CHAT_TREE_CAPS.step))
-}
-
 /** The Dispatches whose worker records a read needs: the running ones, and the finished rows it shows. */
 export function botChatTreeDispatchIds(
   chats: readonly BotChatFacts[],
   placed: readonly BotChatTreePlaced[],
   extras: readonly BotChatTreeExtra[],
-  page?: BotChatTreePage
+  page?: BotChatTreePage,
+  taskFolderAttempts?: ReadonlyMap<string, BotTaskFolderAttempt>
 ): string[] {
-  const ids: string[] = []
-  for (const [chatId, chat] of refsByChat(placed, extras, ownerHomeRowId(chats))) {
-    // Every running record, even for one chat's page: one that reads ended moves to its own chat's history.
-    ids.push(...chat.running.map((entry) => entry.dispatch.id))
-    if (page && page.chatId !== chatId) {
-      continue
-    }
-    for (const ref of finishedSlice(chat.finished, page)) {
-      if (ref.placed) {
-        ids.push(ref.placed.dispatch.id)
+  const ids = new Set<string>()
+  const home = ownerHomeRowId(chats)
+  const add = (refs: ReadonlyMap<string, ChatRefs>): void => {
+    for (const [chatId, chat] of refs) {
+      // Every running record, even for one chat's page: one that reads ended moves to its chat's history.
+      for (const entry of chat.running) {
+        ids.add(entry.dispatch.id)
+      }
+      if (!page || page.chatId === chatId) {
+        for (const ref of finishedSlice(chat.finished, page)) {
+          if (ref.placed) {
+            ids.add(ref.placed.dispatch.id)
+          }
+        }
       }
     }
   }
-  return ids
+  if (!page?.taskFolder) {
+    add(refsByChat(placed, extras, home))
+  }
+  if (taskFolderAttempts?.size && (!page || page.taskFolder)) {
+    add(refsByChat(placed, [], home, undefined, taskFolderAttempts))
+  }
+  return [...ids]
 }
 
 function workerState(worker: OrchestrationSessionWorker): BotChatTreeWorker['state'] {
@@ -288,10 +207,30 @@ export function buildBotChatTree(input: {
   /** Workspaces under the bot that no Dispatch places, such as ones moved in by hand. */
   homeWorkspaceIds?: readonly string[]
   page?: BotChatTreePage
+  taskFolderAttempts?: ReadonlyMap<string, BotTaskFolderAttempt>
 }): BotChatHostTree {
   const home = ownerHomeRowId(input.chats)
   const extras = input.extras ?? []
-  const byChat = refsByChat(input.placed, extras, home, input.workers)
+  const byChat = input.page?.taskFolder
+    ? new Map<string, ChatRefs>()
+    : refsByChat(input.placed, extras, home, input.workers)
+  const attempts = input.taskFolderAttempts
+  const taskFolderByChat =
+    attempts?.size && (!input.page || input.page.taskFolder)
+      ? refsByChat(input.placed, [], home, input.workers, attempts)
+      : null
+  const shortcut = (entry: BotChatTreePlaced): BotTaskFolderWorker[] => {
+    const attempt = attempts?.get(entry.dispatch.id)
+    return attempt
+      ? [
+          {
+            ...botChatTreeDispatchWorker(entry, input.workers.get(entry.dispatch.id)),
+            key: `task-folder:${attempt.originalDispatchId}`,
+            taskWorkspace: attempt.workspace
+          }
+        ]
+      : []
+  }
   const listed = new Set(input.chats.map((chat) => chat.chatId))
   const facts = [
     ...(listed.has(home) ? [] : [{ ...idleHomeRow(NO_HOME_CHAT_ID), whoseHome: 'owner' as const }]),
@@ -305,6 +244,7 @@ export function buildBotChatTree(input: {
     .filter((chat) => !input.page || chat.chatId === input.page.chatId)
     .map((chat): BotChatHostChat => {
       const refs = byChat.get(chat.chatId) ?? { running: [], runningExtras: [], finished: [] }
+      const taskFolder = taskFolderByChat?.get(chat.chatId)
       const running = [
         ...refs.running.map((entry) =>
           botChatTreeDispatchWorker(entry, input.workers.get(entry.dispatch.id))
@@ -321,7 +261,18 @@ export function buildBotChatTree(input: {
             : ref.extra!.worker
         ),
         finishedTotal: refs.finished.length,
-        failedTotal: failedCount(refs.finished)
+        failedTotal: failedCount(refs.finished),
+        ...(taskFolder
+          ? {
+              taskFolderWorkers: {
+                running: taskFolder.running.flatMap(shortcut).sort(runningOrder),
+                finished: finishedSlice(taskFolder.finished, input.page).flatMap((ref) =>
+                  ref.placed ? shortcut(ref.placed) : []
+                ),
+                finishedTotal: taskFolder.finished.length
+              }
+            }
+          : {})
       }
     })
   return {

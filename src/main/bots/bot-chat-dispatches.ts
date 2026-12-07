@@ -5,6 +5,8 @@ import {
 } from '../../shared/bots/bot-chat-tree-model'
 import type { DispatchCreatorLink } from '../runtime/orchestration/db/dispatch-context/dispatch-links-by-id'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import { getConnectionExecutionHostId } from '../../shared/execution-host/execution-host'
+import { parseWorkerTerminalHostScope } from '../../shared/orchestration/workers/worker-terminal-host-scope'
 
 /** How deep a worker's own workers are followed back to the chat that started the first. */
 const WORKER_CHAIN_MAX_DEPTH = 8
@@ -197,9 +199,17 @@ export class BotDispatchPlacement {
 function dispatchOf(link: DispatchCreatorLink, chatId: string | null): BotChatTreeDispatch {
   const settled =
     link.status === 'completed' || link.status === 'failed' || link.status === 'circuit_broken'
+  const scope = link.previousAttemptId ? parseWorkerTerminalHostScope(link.hostScope ?? null) : null
   return {
     id: link.id,
     chatId,
+    ...(link.previousAttemptId ? { previousAttemptId: link.previousAttemptId } : {}),
+    ...(scope
+      ? {
+          attemptHostId:
+            scope.kind === 'ssh' ? getConnectionExecutionHostId(scope.targetId) : scope.hostId
+        }
+      : {}),
     settled,
     // A stop or an abandon is the user's call, not a failure.
     failed:

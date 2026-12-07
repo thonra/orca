@@ -2,7 +2,7 @@
 import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { AgentListVerdict } from '../../shared/agent-status/presentation/agent-list-status'
 import { handedAgentRows } from '../../shared/bots/bot-activity-handed-agents'
-import type { BotChatTreeWorker } from '../../shared/bots/bot-chat-tree'
+import { handedWorker } from './bot-chat-tree-rows'
 import {
   buildBotChatTree,
   placeBotChatDispatches,
@@ -37,6 +37,8 @@ import type { Bot } from '../../shared/bot-types'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { hasPairedServerCards } from '../runtime/orchestration/db/federation/paired-server-asks-store'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { botTaskFolderWorkerAttempts } from '../../shared/bots/bot-task-folder-worker-attempts'
+import { listBotTaskWorkspaceOrigins } from '../runtime/orchestration/db/worker-dispatch/bot-task-workspace-delivery'
 
 export type BotChatTreeHost = BotActivityHost & {
   /** The chat records, which live in the chat host that opens lazily. */
@@ -56,22 +58,6 @@ export type BotChatTreeHost = BotActivityHost & {
   homeOfChat?: (bot: Bot, chatId: string) => BotHomeOf
   /** Whether the user deleted the chat this session was part of. */
   chatDeleted?: (sessionId: string) => boolean
-}
-
-function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatTreeWorker {
-  return {
-    key: row.key,
-    title: row.title,
-    state:
-      row.dot === 'permission' || row.dot === 'blocked' || row.dot === 'waiting'
-        ? 'needs-you'
-        : 'running',
-    startedAt: row.at,
-    ...(row.workspaceId ? { worktreeId: row.workspaceId } : {}),
-    ...(row.paneKey ? { paneKey: row.paneKey } : {}),
-    note: 'handed-over',
-    ...(row.hostId ? { hostId: row.hostId } : {})
-  }
 }
 
 /** The status row a worker's agent and host are read from, as a key that changes when that row does. */
@@ -197,13 +183,18 @@ export async function readBotChatTreeParts(
       ? {
           // A /clear successor names its chat by the session it runs now.
           chatId: rootOf(params.chatId),
-          ...(params.finishedAfter ? { after: params.finishedAfter } : {})
+          ...(params.finishedAfter ? { after: params.finishedAfter } : {}),
+          ...(params.taskFolder ? { taskFolder: true } : {})
         }
       : undefined
   // Handed-over agents, under Home.
   const extras: BotChatTreeExtra[] = []
+  const taskFolderAttempts =
+    !page || page.taskFolder
+      ? botTaskFolderWorkerAttempts(placed, listBotTaskWorkspaceOrigins(host.db(), bot.id))
+      : undefined
   // Unreadable worker records must not hide the chats.
-  const dispatchIds = workerRecordDispatchIds(shownChats, placed, extras, page)
+  const dispatchIds = workerRecordDispatchIds(shownChats, placed, extras, page, taskFolderAttempts)
   const workers: OrchestrationSessionWorker[] = await (
     host.workerCache
       ? host.workerCache.read(
@@ -250,7 +241,8 @@ export async function readBotChatTreeParts(
     workspacePlaced: everyPlaced,
     extras,
     homeWorkspaceIds: [...handedWorkspaces],
-    page
+    page,
+    taskFolderAttempts
   })
   const tree = host.pairedServerCards?.(bot.id)
     ? {

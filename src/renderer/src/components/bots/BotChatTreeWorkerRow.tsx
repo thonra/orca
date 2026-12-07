@@ -155,7 +155,8 @@ export function BotChatTreeWorkerRow({
   bot,
   worker,
   chat,
-  showChat = false
+  showChat = false,
+  sidebarWorkspace
 }: {
   bot: Bot
   worker: BotChatTreeWorker
@@ -163,6 +164,8 @@ export function BotChatTreeWorkerRow({
   chat: string
   /** Listed apart from its chat, so a second line names it. */
   showChat?: boolean
+  /** The execution workspace under a Bot sidebar shortcut. */
+  sidebarWorkspace?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const parsedHost = parseExecutionHostId(worker.hostId)
@@ -213,9 +216,12 @@ export function BotChatTreeWorkerRow({
         )
       }
       meta={stop ? usageLimitStopMeta(t, stop) : <Meta bot={bot} worker={worker} host={host} />}
+      workspaceLabel={sidebarWorkspace}
       detail={
-        showChat ? (
-          <span className="block truncate text-2xs text-muted-foreground">{line2}</span>
+        showChat || sidebarWorkspace ? (
+          <span className="block truncate text-2xs text-muted-foreground">
+            {sidebarWorkspace ?? line2}
+          </span>
         ) : null
       }
       onOpen={onOpen}

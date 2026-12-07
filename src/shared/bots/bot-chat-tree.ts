@@ -1,8 +1,19 @@
 // A bot's chats with the workers each one started nested under it: the Activity panel's and sidebar's one list.
+import type { ExecutionHostId } from '../execution-host/execution-host'
 import { isBotGroupMemberSession } from './bot-group'
 
 /** What a chat row's icon shows: Home Chat, an outside thread's mark, an automation or a side chat. */
 export type BotChatOrigin = 'home' | 'slack' | 'linear' | 'github' | 'automation' | 'side'
+
+export type BotTaskFolderWorkspace = { worktreeId: string; hostId: ExecutionHostId; name: string }
+
+export type BotTaskFolderWorker = BotChatTreeWorker & { taskWorkspace: BotTaskFolderWorkspace }
+
+export type BotTaskFolderWorkers = {
+  running: BotTaskFolderWorker[]
+  finished: BotTaskFolderWorker[]
+  finishedTotal: number
+}
 
 export type BotChatTreeWorker = {
   key: string
@@ -89,6 +100,8 @@ export type BotChatTreeChat = {
   finishedTotal: number
   /** Of `finishedTotal`, how many failed, for the folded line. */
   failedTotal: number
+  /** Shortcut rows under this chat in the desktop Bots sidebar. Absent from older hosts. */
+  taskFolderWorkers?: BotTaskFolderWorkers
 }
 
 /** `bots.chatTree`'s full read. */
@@ -231,6 +244,12 @@ export function botOwnChatTree<T extends BotChatTreeRead>(tree: T): T {
   }
   const roomIds = new Set(rooms.map((chat) => chat.chatId))
   const moved = rooms.flatMap((chat) => chat.finished)
+  const movedTaskFolder = rooms.flatMap((chat) => chat.taskFolderWorkers?.finished ?? [])
+  const homeTaskFolder = home.taskFolderWorkers
+  const runningTaskFolder = [
+    ...(homeTaskFolder?.running ?? []),
+    ...rooms.flatMap((chat) => chat.taskFolderWorkers?.running ?? [])
+  ]
   const merged: BotChatTreeChat = {
     ...home,
     running: [...home.running, ...rooms.flatMap((chat) => chat.running)].toSorted(
@@ -241,7 +260,20 @@ export function botOwnChatTree<T extends BotChatTreeRead>(tree: T): T {
       (a, b) => (b.settledAt ?? b.startedAt) - (a.settledAt ?? a.startedAt)
     ),
     finishedTotal: home.finishedTotal + moved.length,
-    failedTotal: home.failedTotal + moved.filter((worker) => worker.state === 'failed').length
+    failedTotal: home.failedTotal + moved.filter((worker) => worker.state === 'failed').length,
+    ...(homeTaskFolder || movedTaskFolder.length || runningTaskFolder.length
+      ? {
+          taskFolderWorkers: {
+            running: runningTaskFolder.toSorted(
+              (a, b) => Number(b.state === 'needs-you') - Number(a.state === 'needs-you')
+            ),
+            finished: [...(homeTaskFolder?.finished ?? []), ...movedTaskFolder].toSorted(
+              (a, b) => (b.settledAt ?? b.startedAt) - (a.settledAt ?? a.startedAt)
+            ),
+            finishedTotal: (homeTaskFolder?.finishedTotal ?? 0) + movedTaskFolder.length
+          }
+        }
+      : {})
   }
   const workspaceChats = Object.fromEntries(
     Object.entries(tree.workspaceChats).map(([workspace, chatId]) => [

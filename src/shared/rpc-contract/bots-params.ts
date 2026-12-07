@@ -31,7 +31,9 @@ export const BotChatTreeRead = lazyZodSchema(() =>
     botId: requiredString('Missing bot id'),
     chatId: z.string().optional(),
     /** The last finished worker shown (its settledAt and key); absent reads from the newest. */
-    finishedAfter: z.object({ at: z.number(), key: z.string() }).optional()
+    finishedAfter: z.object({ at: z.number(), key: z.string() }).optional(),
+    /** Page the sidebar's Task Folder shortcuts rather than the Chats list. */
+    taskFolder: z.literal(true).optional()
   })
 )
 export type BotChatTreeParams = z.infer<typeof BotChatTreeRead>

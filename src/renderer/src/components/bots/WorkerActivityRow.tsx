@@ -55,6 +55,8 @@ export type WorkerActivityRowProps = {
   /** Who answers its `ask`: the bot, or the chat that started it. */
   coordinator: string
   workspaceId: string | null
+  /** A workspace label resolved on the same execution host as the Dispatch's placement. */
+  workspaceLabel?: string
   /** The host's own record, which carries time, agent and result; absent for an older host. */
   worker: OrchestrationSessionWorker | null
   onOpen?: () => void
@@ -115,8 +117,10 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
     props.title,
     props.onStopped
   )
-  const workspace = useAppStore((state) =>
-    props.workspaceId ? selectOrchestrationWorkerWorkspaceLabel(state, props.workspaceId) : null
+  const workspace = useAppStore(
+    (state) =>
+      props.workspaceLabel ??
+      (props.workspaceId ? selectOrchestrationWorkerWorkspaceLabel(state, props.workspaceId) : null)
   )
   const look = worker ? sessionWorkerLook(worker) : null
   const badge = worker && !props.icon ? sessionWorkerActivityBadge(worker) : null
@@ -224,6 +228,7 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
           summary={worker?.summary ?? props.summary}
           chat={props.chat}
           workspaceId={props.workspaceId}
+          workspaceLabel={props.workspaceLabel}
           origin={props.origin}
         />
       </HoverCardContent>
@@ -259,6 +264,7 @@ export function WorkerActivityDetails({
   summary,
   chat,
   workspaceId,
+  workspaceLabel,
   origin
 }: {
   title?: string
@@ -267,14 +273,17 @@ export function WorkerActivityDetails({
   summary?: string
   chat?: string
   workspaceId: string | null
+  workspaceLabel?: string
   origin?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const workspace = useAppStore((state) =>
-    workspaceId ? selectOrchestrationWorkerWorkspaceLabel(state, workspaceId) : null
+  const workspace = useAppStore(
+    (state) =>
+      workspaceLabel ??
+      (workspaceId ? selectOrchestrationWorkerWorkspaceLabel(state, workspaceId) : null)
   )
   const branch = useAppStore((state) =>
-    workspaceId ? (findWorktreeById(state, workspaceId)?.branch ?? null) : null
+    !workspaceLabel && workspaceId ? (findWorktreeById(state, workspaceId)?.branch ?? null) : null
   )
   const agent = agentId && isTuiAgent(agentId) ? getAgentLabel(agentId) : null
   return (
