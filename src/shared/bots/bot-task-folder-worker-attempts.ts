@@ -24,7 +24,8 @@ export function botTaskFolderWorkerAttempts(
     let current: BotChatTreePlaced | undefined = entry
     let attempt: ResolvedAttempt | null = null
     while (current) {
-      const { id, worktreeId, previousAttemptId, serverEnvironmentId } = current.dispatch
+      const { id, worktreeId, serverEnvironmentId } = current.dispatch
+      const previousAttemptId: string | undefined = current.dispatch.previousAttemptId
       if (seen.has(id) || worktreeId !== entry.dispatch.worktreeId || serverEnvironmentId) {
         break
       }
