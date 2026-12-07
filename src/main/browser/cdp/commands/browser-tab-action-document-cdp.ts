@@ -92,22 +92,34 @@ const DOCUMENT_SCRIPT = `(() => {
   const controls = 'button, datalist, fieldset, form, input, label, meter, output, progress, select, summary, textarea';
   const opaque = 'iframe, frame, object, embed, canvas';
   // A native navigation button without value-bearing attributes can only contribute chrome here.
-  const navigationAttributes = new Set(['aria-expanded', 'aria-label', 'class', 'id', 'title', 'type']);
-  const navigationButtons = [];
+  const navigationSelector = 'nav, [role="navigation" i]';
+  const navigationAttributes = new Set(['aria-controls', 'aria-expanded', 'aria-label', 'class', 'id', 'title', 'type']);
+  const navigationOmissions = new Set();
   const omitted = new Set();
   let inputState = 'clear';
   for (const el of document.querySelectorAll('*')) {
     const opaqueRoot = el.shadowRoot || el.localName.includes('-') || el.hasAttribute('is') || el.matches(opaque);
     const widget = el.matches(widgets);
-    const navigationButton = !opaqueRoot && el instanceof HTMLButtonElement && !el.form &&
-      el.closest('nav, [role="navigation" i]') &&
+    const navigation = !opaqueRoot && el instanceof HTMLButtonElement && !el.form &&
       (!el.hasAttribute('type') || el.type === 'button') &&
       (!el.hasAttribute('aria-expanded') || el.matches('[aria-expanded="true"], [aria-expanded="false"]')) &&
-      Array.from(el.attributes).every(({ name }) => navigationAttributes.has(name));
+      Array.from(el.attributes).every(({ name }) => navigationAttributes.has(name))
+      ? el.closest(navigationSelector)
+      : null;
+    const controlled = navigation && el.hasAttribute('aria-controls')
+      ? el.getAttribute('aria-controls').trim().split(/\\s+/).map(id => document.getElementById(id))
+      : [];
+    const navigationButton = navigation && controlled.every(region =>
+      region && region.closest(navigationSelector) === navigation && !region.contains(el) &&
+      !region.matches(controls) && !region.matches(widgets) && !region.matches(opaque)
+    );
     if (opaqueRoot || (widget && !navigationButton)) inputState = 'unknown';
     if (!opaqueRoot && !widget && !el.matches(controls)) continue;
     omitted.add(el);
-    if (navigationButton) navigationButtons.push(el);
+    if (navigationButton) {
+      navigationOmissions.add(el);
+      for (const region of controlled) navigationOmissions.add(region);
+    }
     // A widget can render its value or options outside of its own subtree.
     for (const attr of ['aria-owns', 'aria-controls', 'aria-activedescendant', 'aria-labelledby', 'aria-describedby', 'aria-details']) {
       for (const id of (el.getAttribute(attr) || '').split(/\\s+/)) {
@@ -153,8 +165,8 @@ const DOCUMENT_SCRIPT = `(() => {
   };
   const body = readText(document.body, ${BROWSER_TAB_ACTION_TEXT_LIMIT}, 8_000);
   const navigationSample = !body.truncated && inputState === 'clear' &&
-    omitted.size > 0 && omitted.size <= 16 && omitted.size === navigationButtons.length
-    ? JSON.stringify(navigationButtons.map(button => button.outerHTML))
+    omitted.size > 0 && omitted.size <= 16 && omitted.size === navigationOmissions.size
+    ? JSON.stringify(Array.from(navigationOmissions, element => element.outerHTML))
     : undefined;
   let heading;
   let mainHeading;
