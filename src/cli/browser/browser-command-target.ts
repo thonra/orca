@@ -9,6 +9,10 @@ import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
 import { hasStructuredSessionMarker } from '../../shared/agent-launch/environment/structured-session-marker'
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
+  getCreationWorkspaceSelection,
+  type CreationWorkspaceSelection
+} from '../workspace-selection/creation-workspace-selector'
+import {
   getBrowserWorktreeSelector,
   normalizeWorktreeSelectorForCaller,
   resolveCurrentWorktreeSelector
@@ -65,7 +69,23 @@ export async function getScopedBrowserWorktreeSelector(
   cwd: string,
   client: RuntimeClient
 ): Promise<string | undefined> {
-  const worktree = await getBrowserWorktreeSelector(flags, cwd, client)
+  return requireScopedBrowserWorktree(await getBrowserWorktreeSelector(flags, cwd, client), client)
+}
+
+export async function getBrowserCreationWorkspace(
+  flags: Map<string, string | boolean>,
+  cwd: string,
+  client: RuntimeClient
+): Promise<CreationWorkspaceSelection> {
+  const selection = await getCreationWorkspaceSelection(flags, cwd, client)
+  requireScopedBrowserWorktree(selection.worktree, client)
+  return selection
+}
+
+function requireScopedBrowserWorktree(
+  worktree: string | undefined,
+  client: RuntimeClient
+): string | undefined {
   if (worktree !== undefined) {
     return worktree
   }

@@ -1,3 +1,4 @@
+import { getCreationWorkspaceSelection } from '../workspace-selection/creation-workspace-selector'
 import type { RuntimeTerminalCreate } from '../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { readReachableCliStatus } from '../runtime/status/reachable-cli-status'
 import type {
@@ -46,7 +47,6 @@ import {
   TERMINAL_SPLIT_RETRY_RUNTIME_CAPABILITY
 } from '../../shared/terminal/runtime-policy/terminal-runtime-capabilities'
 import {
-  getBrowserWorktreeSelector,
   getOptionalWorktreeSelector,
   getRequiredWorktreeSelector
 } from '../workspace-selection/workspace-selector'
@@ -209,10 +209,11 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
         )
       }
     }
+    const selection = await getCreationWorkspaceSelection(flags, cwd, client)
     const result = await client.call<{ terminal: RuntimeTerminalCreate }>(
       'terminal.create',
       {
-        worktree: await getBrowserWorktreeSelector(flags, cwd, client),
+        worktree: selection.worktree,
         command,
         ...(shell !== undefined ? { shell } : {}),
         title: getOptionalStringFlag(flags, 'title'),
@@ -222,7 +223,7 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
         // Compat: hosts before v1.4.211 (#22384) need renderer startup replies; remove once unsupported.
         ...(useRendererBackedInteractiveTerminal ? { rendererBacked: true, activate: focus } : {})
       },
-      { preflightRuntimeId }
+      { preflightRuntimeId: preflightRuntimeId ?? selection.preflightRuntimeId }
     )
     printResult(result, json, formatTerminalCreate)
   },
