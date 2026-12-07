@@ -134,11 +134,12 @@ export abstract class OrcaRuntimeWithListManagedWorktrees extends RuntimeWorkspa
   async showManagedWorktree(
     worktreeSelector: string,
     requiredHostId?: ExecutionHostId,
-    options: { matchFolders?: boolean } = {}
+    options: { matchFolders?: boolean; requireUsableFolderPath?: boolean } = {}
   ) {
     const worktree = await this.resolveWorkspaceSelector(worktreeSelector, {
       requiredHostId,
-      matchFolders: options.matchFolders
+      matchFolders: options.matchFolders,
+      requireUsableFolderPath: options.requireUsableFolderPath
     })
     const childKey = worktreeWorkspaceKey(worktree.id)
     const crossStoreLineage = this.store?.getCrossStoreWorkspaceLineage?.(childKey)

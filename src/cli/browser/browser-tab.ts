@@ -20,19 +20,23 @@ import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connectio
 import { escapeTerminalControlCharacters } from '../../shared/terminal/output/terminal-control-character-escape'
 import { isBrowserTabSplitDirection } from '../../shared/browser/workspaces/browser-tab-split-direction'
 import { getBrowserWorktreeSelector } from '../workspace-selection/workspace-selector'
-import { getBrowserCommandTarget, getScopedBrowserWorktreeSelector } from './browser-command-target'
+import {
+  getBrowserCommandTarget,
+  getBrowserCreationWorkspace,
+  getScopedBrowserWorktreeSelector
+} from './browser-command-target'
 
 export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
   'open-url': async ({ flags, client, cwd, json }) => {
     const url = getRequiredStringFlag(flags, 'url')
     let result: RuntimeRpcSuccess<{ browserPageId: string }>
     try {
-      const worktree = await getScopedBrowserWorktreeSelector(flags, cwd, client)
+      const { worktree, preflightRuntimeId } = await getBrowserCreationWorkspace(flags, cwd, client)
       const fromTabId = process.env.ORCA_TAB_ID
       result = await client.call<{ browserPageId: string }>(
         'browser.openUrl',
         { url, worktree, ...(fromTabId ? { fromTabId } : {}) },
-        { timeoutMs: 60_000 }
+        { timeoutMs: 60_000, ...(preflightRuntimeId ? { preflightRuntimeId } : {}) }
       )
     } catch (error) {
       throw withOpenUrlYourselfLine(error, url)
@@ -89,7 +93,12 @@ export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
     if (split !== undefined && !isBrowserTabSplitDirection(split)) {
       throw new RuntimeClientError('invalid_argument', '--split must be right, left, down, or up')
     }
-    const worktree = await getScopedBrowserWorktreeSelector(flags, cwd, client)
+    const { worktree, preflightRuntimeId } = split
+      ? {
+          worktree: await getScopedBrowserWorktreeSelector(flags, cwd, client),
+          preflightRuntimeId: undefined
+        }
+      : await getBrowserCreationWorkspace(flags, cwd, client)
     // Why the caller's tab: the split should sit beside the terminal that ran the command, not
     // wherever the user last clicked. Spread conditionally so a plain create keeps its old payload.
     const callerTabId = process.env.ORCA_TAB_ID
@@ -104,7 +113,7 @@ export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
         // A CLI has no screen, so a paired caller's default 'caller' audience would show it nowhere.
         ...(flags.has('focus') ? { activate: true, navigation: 'all' } : {})
       },
-      { timeoutMs: 60_000 }
+      { timeoutMs: 60_000, ...(preflightRuntimeId ? { preflightRuntimeId } : {}) }
     )
     printResult(result, json, (v) => `Created tab ${v.browserPageId}`)
   },
