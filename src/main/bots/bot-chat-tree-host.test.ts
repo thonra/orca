@@ -100,6 +100,159 @@ it("drops a deleted chat's worker from its parent chat, keeping its workspace th
   expect(tree.workspaceChats).toEqual({ 'wt-kept': '', 'wt-deleted': '' })
 })
 
+it("pages Task Folder dispatches by the originating bot's chat and keeps only the latest attempt", async () => {
+  dir = mkdtempSync(join(tmpdir(), 'orca-bot-task-folder-workers-'))
+  const orchestration = new OrchestrationDb(join(dir, 'orchestration.db'))
+  db = orchestration
+  const bot = makeTestBot()
+  const folder = 'folder:tasks'
+  const worker = (title: string, workspaceId = folder, owner = bot.id): string => {
+    const id = chatWorker(
+      orchestration,
+      testOrcaSessionId(title.toLowerCase().replaceAll(' ', '-')),
+      workspaceId,
+      { spec: title }
+    )
+    orchestration.db
+      .prepare('UPDATE worker_dispatches SET start_options = ? WHERE dispatch_id = ?')
+      .run(
+        JSON.stringify({
+          taskWorkspaceDelivery: {
+            key: JSON.stringify([
+              owner,
+              title.includes('Item') ? 'item-uid' : ['github', '7'],
+              title
+            ]),
+            placement: {
+              group: { id: 'group', hostId: 'local', name: 'Group' },
+              folder: { selector: folder, name: 'Tasks folder' },
+              workspace:
+                workspaceId === folder
+                  ? { kind: 'folder', selector: folder, name: 'Tasks folder' }
+                  : { kind: 'new-child', parent: folder, repoId: 'repo', repoName: 'Repo' }
+            }
+          }
+        }),
+        id
+      )
+    return id
+  }
+  const first = worker('Item in folder')
+  const child = worker('URL in checkout', 'wt:child')
+  const retry = chatWorker(orchestration, testOrcaSessionId('retry-worker'), 'wt:child', {
+    spec: 'Checkout retry'
+  })
+  const successor = chatWorker(orchestration, testOrcaSessionId('continue-worker'), 'wt:child', {
+    spec: 'Checkout continued'
+  })
+  const independent = worker('Another Worker in the same folder')
+  const older = worker('Old route')
+  worker('Another Bot in the same folder', folder, 'different-bot')
+  const archive = [older, first, independent, child, retry, successor]
+  archive.forEach((id, index) => {
+    orchestration.db
+      .prepare('UPDATE dispatch_contexts SET completed_at = ? WHERE id = ?')
+      .run(new Date(index * 1000).toISOString(), id)
+  })
+  orchestration.db
+    .prepare(`UPDATE dispatch_contexts SET retry_of_dispatch_id = ?,
+    host_scope = '{"kind":"local","hostId":"local"}' WHERE id = ?`)
+    .run(child, retry)
+  orchestration.db
+    .prepare(`UPDATE dispatch_contexts SET follow_up_of_dispatch_id = ?,
+    host_scope = '{"kind":"local","hostId":"local"}' WHERE id = ?`)
+    .run(retry, successor)
+  const other = chatWorker(orchestration, testOrcaSessionId('worker-on-twin'), 'wt:child', {
+    spec: 'Other host retry'
+  })
+  orchestration.db
+    .prepare(`UPDATE dispatch_contexts SET retry_of_dispatch_id = ?,
+    host_scope = '{"kind":"ssh","targetId":"other"}' WHERE id = ?`)
+    .run(successor, other)
+  const base = agentSessionRecordFixture(agentSessionLeaseFixture({ sessionId: CHAT }))
+  const record = agentSessionConversationView({
+    ...base,
+    conversationName: 'Parent chat',
+    lastTurn: { prompt: 'Run', reply: 'I started the workers', at: 0, state: 'settled' },
+    location: { ...base.location, workspaceId: folderWorkspaceKey(bot.folderWorkspaceId) }
+  })
+  const host: BotChatTreeHost = {
+    bots: () => [bot],
+    externalConversations: () => [parentChatLink],
+    chatTabs: async () => [{ sessionId: CHAT, title: 'Parent chat' }],
+    statusRows: () => [],
+    automations: () => [],
+    automationRuns: () => new Map(),
+    recordedWorkers: async () => [],
+    sessionRecords: async () => ({
+      getRecord: (id) => (id === CHAT ? record : null),
+      listRecords: () => [record]
+    }),
+    db: () => orchestration,
+    dispatchWorkers: async () => [],
+    backgroundRuns: { botOfLook: () => null, botOfTidyUp: () => null }
+  }
+
+  const tree = await readBotChatTree(host, { botId: bot.id })
+  const chat = tree.chats.find((entry) => entry.chatId === CHAT)
+  expect(chat?.taskFolderWorkers).toMatchObject({
+    finishedTotal: 4,
+    finished: [
+      {
+        key: `task-folder:${child}`,
+        dispatchId: successor,
+        taskWorkspace: { worktreeId: 'wt:child', hostId: 'local' }
+      },
+      { dispatchId: independent, taskWorkspace: { worktreeId: folder, name: 'Tasks folder' } }
+    ]
+  })
+  const last = chat?.taskFolderWorkers?.finished.at(-1)
+  const olderPage = await readBotChatTree(host, {
+    botId: bot.id,
+    chatId: CHAT,
+    finishedAfter: { key: last!.key, at: last!.settledAt! },
+    taskFolder: true
+  })
+  expect(olderPage.chats[0]?.taskFolderWorkers?.finished.map((entry) => entry.dispatchId)).toEqual([
+    first,
+    older
+  ])
+  expect(olderPage.chats[0]?.finished).toEqual([])
+
+  orchestration.db
+    .prepare("UPDATE dispatch_contexts SET status = 'dispatched', completed_at = NULL WHERE id = ?")
+    .run(successor)
+  for (const activity of ['working', 'blocked'] as const) {
+    host.dispatchWorkers = async () => [
+      {
+        dispatchId: successor,
+        taskId: 'continued-task',
+        runId: 'run_legacy_local',
+        title: 'Checkout continued',
+        agent: 'codex',
+        state: 'working',
+        activity,
+        liveness: 'live',
+        host: 'local',
+        worktreeId: 'wt:child',
+        paneKey: null,
+        chatSessionId: null,
+        startedAt: 5000,
+        settledAt: null
+      }
+    ]
+    const next = await readBotChatTree(host, { botId: bot.id })
+    const parent = next.chats.find((entry) => entry.chatId === CHAT)
+    expect(parent?.taskFolderWorkers?.running).toMatchObject([
+      {
+        dispatchId: successor,
+        state: activity === 'blocked' ? 'needs-you' : 'running'
+      }
+    ])
+    expect(parent?.taskFolderWorkers?.running[0]?.state).toBe(parent?.running[0]?.state)
+  }
+})
+
 it('tells the bot a deleted worker chat in its own workspace worked for', () => {
   dir = mkdtempSync(join(tmpdir(), 'orca-bot-chat-tree-index-'))
   const orchestration = new OrchestrationDb(join(dir, 'orchestration.db'))

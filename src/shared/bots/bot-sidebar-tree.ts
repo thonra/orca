@@ -71,6 +71,8 @@ export function buildBotSidebarTree<T extends { id: string }>(
     /** The bot's workspaces in the list's order, hidden ones already left out. */
     workspaces: readonly T[]
     workspaceChats: Readonly<Record<string, string>>
+    /** The desktop sidebar may also have an independent Worker list under a chat. */
+    hasWorkerShortcuts?: (chatId: string) => boolean
     /** This client's fold per chat id; undefined stays folded, live or not. */
     foldOf: (chatId: string) => BotChatFold | undefined
     /** "Show more" steps taken per chat id. */
@@ -84,7 +86,7 @@ export function buildBotSidebarTree<T extends { id: string }>(
       ? (line: T) => line === input.activeLine
       : (line: T) => line.id === input.activeLineId
   const chats = groups.map(({ chat, workspaces }): BotSidebarChatView<T> => {
-    const foldable = workspaces.length > 0
+    const foldable = workspaces.length > 0 || input.hasWorkerShortcuts?.(chat.chatId) === true
     const open = foldable && input.foldOf(chat.chatId) === 'open'
     const steps = input.stepsOf(chat.chatId)
     const limit = chatLinesLimit(workspaces, liveIds, steps)

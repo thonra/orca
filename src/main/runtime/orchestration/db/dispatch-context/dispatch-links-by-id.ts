@@ -24,13 +24,17 @@ export type DispatchCreatorLink = CreatedDispatch & {
   serverEnvironmentId: string | null
   /** The agent the server named for it; null for this Orca's, whose worker record names it. */
   serverAgent: string | null
+  /** A prior attempt explicitly retried or continued by this Dispatch. */
+  previousAttemptId?: string
+  hostScope?: string
 }
 
 export const DISPATCH_LINK_COLUMNS = `d.id, d.status, d.last_failure, d.creator_orca_session_id, d.creator_pane_key,
   d.assignee_orca_session_id, d.assignee_pane_key, COALESCE(w.worktree_id, r.worktree_id) AS worktree_id,
   COALESCE(d.completed_at, d.created_at) AS at, d.completed_at,
   COALESCE(t.task_title, t.display_name) AS title,
-  NULL AS server_environment_id, NULL AS server_agent`
+  NULL AS server_environment_id, NULL AS server_agent,
+  COALESCE(d.retry_of_dispatch_id, d.follow_up_of_dispatch_id) AS previous_attempt_id, d.host_scope`
 export const DISPATCH_LINK_JOINS = `LEFT JOIN worker_dispatches w INDEXED BY idx_worker_dispatches_dispatch_worktree ON w.dispatch_id = d.id
   LEFT JOIN worker_terminal_resources r INDEXED BY idx_worker_terminal_resources_owner_worktree ON r.owner_dispatch_id = d.id
   LEFT JOIN tasks t INDEXED BY idx_tasks_id_title ON t.id = d.task_id`
@@ -55,7 +59,8 @@ export const REMOTE_DISPATCH_LINK_COLUMNS = `rd.dispatch_id AS id,
   CASE WHEN ${REMOTE_LIVE} THEN rd.created_at ELSE rd.updated_at END AS at,
   CASE WHEN ${REMOTE_LIVE} THEN NULL ELSE rd.updated_at END AS completed_at,
   COALESCE(t.task_title, t.display_name) AS title,
-  rd.environment_id AS server_environment_id, rd.agent AS server_agent`
+  rd.environment_id AS server_environment_id, rd.agent AS server_agent,
+  NULL AS previous_attempt_id, NULL AS host_scope`
 export const REMOTE_DISPATCH_LINK_JOINS = `LEFT JOIN tasks t INDEXED BY idx_tasks_id_title ON t.id = rd.task_id
   LEFT JOIN remote_run_links rl ON rl.conversation_id = rd.conversation_id`
 
@@ -91,7 +96,13 @@ export function dispatchLinkRows(rows: unknown[]): DispatchCreatorLink[] {
             serverEnvironmentId: textOrNull(
               'server_environment_id' in row ? row.server_environment_id : null
             ),
-            serverAgent: textOrNull('server_agent' in row ? row.server_agent : null)
+            serverAgent: textOrNull('server_agent' in row ? row.server_agent : null),
+            ...('previous_attempt_id' in row && typeof row.previous_attempt_id === 'string'
+              ? { previousAttemptId: row.previous_attempt_id }
+              : {}),
+            ...('host_scope' in row && typeof row.host_scope === 'string'
+              ? { hostScope: row.host_scope }
+              : {})
           }
         ]
       : []

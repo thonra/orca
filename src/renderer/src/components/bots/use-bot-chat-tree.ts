@@ -9,7 +9,8 @@ import {
   orderBotChats,
   type BotChatTreeChat,
   type BotChatTreeRead,
-  type BotChatTreeWorker
+  type BotChatTreeWorker,
+  type BotTaskFolderWorker
 } from '../../../../shared/bots/bot-chat-tree'
 import { botChatTreeCursor, mergeShownFinished } from '../../../../shared/bots/bot-chat-tree-model'
 import { createBotHostRead, useBotHostRead, type BotHostReadState } from './use-bot-host-read'
@@ -38,7 +39,7 @@ export type BotChatTree = {
   /** Each of the bot's workspaces by the chat it sits under. */
   workspaceChats: Record<string, string>
   /** Reads the chat's next 8 finished workers onto its list. */
-  loadMore: (chatId: string) => void
+  loadMore: (chatId: string, scope?: 'task-folder') => void
   /** Whether the chats have been read. */
   state: BotHostReadState
   /** The chats are the last good read after a refresh failed. */
@@ -51,10 +52,10 @@ export type BotChatTree = {
 }
 
 /** Finished workers shown past the host's newest, by chat; kept per surface, so each steps on its own. */
-type LoadedPages = { botKey: string; byChat: Record<string, BotChatTreeWorker[]> }
+type LoadedPages<T> = { botKey: string; byChat: Record<string, T[]> }
 
 const NO_WORKSPACES: Record<string, string> = {}
-const NO_PAGES: LoadedPages['byChat'] = {}
+const NO_PAGES = {}
 
 type ChangeNotices = {
   unread: boolean
@@ -209,8 +210,13 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
     )
   )
   const botKey = bot ? botRefKey(bot) : ''
-  const [pages, setPages] = useState<LoadedPages>({ botKey, byChat: {} })
+  const [pages, setPages] = useState<LoadedPages<BotChatTreeWorker>>({ botKey, byChat: {} })
+  const [taskPages, setTaskPages] = useState<LoadedPages<BotTaskFolderWorker>>({
+    botKey,
+    byChat: {}
+  })
   const byChat = pages.botKey === botKey ? pages.byChat : NO_PAGES
+  const taskByChat = taskPages.botKey === botKey ? taskPages.byChat : NO_PAGES
 
   const chats = useMemo(() => {
     const ackOf = new Map(turnPanes.map((paneKey, index) => [paneKey, acks[index] ?? 0]))
@@ -220,10 +226,21 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
     const runningKeys = Object.keys(byChat).length
       ? new Set(entries.flatMap((chat) => chat.running.map((worker) => worker.key)))
       : undefined
+    const taskKnownKeys = Object.keys(taskByChat).length
+      ? new Set(
+          entries.flatMap((chat) => {
+            const workers = chat.taskFolderWorkers
+            return workers
+              ? [...workers.running, ...workers.finished].map((worker) => worker.key)
+              : []
+          })
+        )
+      : undefined
     return orderBotChats(
       entries.map((chat) => {
         const loaded = byChat[chat.chatId]
-        const { turnDone } = chat
+        const { turnDone, taskFolderWorkers } = chat
+        const loadedTasks = taskByChat[chat.chatId]
         return {
           ...chat,
           // The host can't see this client's acks, so unread is read against them here.
@@ -232,30 +249,57 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
             ? {
                 finished: mergeShownFinished(chat.finished, loaded, runningKeys)
               }
+            : {}),
+          ...(taskFolderWorkers && loadedTasks
+            ? {
+                taskFolderWorkers: {
+                  ...taskFolderWorkers,
+                  finished: mergeShownFinished(
+                    taskFolderWorkers.finished,
+                    loadedTasks,
+                    taskKnownKeys
+                  )
+                }
+              }
             : {})
         }
       })
     )
-  }, [read, byChat, turnPanes, acks, sharedHome, localTabs])
+  }, [read, byChat, taskByChat, turnPanes, acks, sharedHome, localTabs])
   const loading = useRef(new Set<string>())
 
   const hostId = bot?.hostId ?? null
   const botId = bot?.id ?? null
   const loadMore = useCallback(
-    (chatId: string) => {
-      if (!hostId || !botId || loading.current.has(chatId)) {
+    (chatId: string, scope?: 'task-folder') => {
+      const taskFolder = scope === 'task-folder'
+      const loadKey = `${botKey}\u0000${chatId}\u0000${scope ?? ''}`
+      if (!hostId || !botId || loading.current.has(loadKey)) {
         return
       }
-      const shown = chats.find((chat) => chat.chatId === chatId)?.finished ?? []
-      const last = shown.at(-1)
-      loading.current.add(chatId)
+      const chat = chats.find((entry) => entry.chatId === chatId)
+      const shown = chat?.finished ?? []
+      const tasks = chat?.taskFolderWorkers?.finished ?? []
+      const last = (taskFolder ? tasks : shown).at(-1)
+      loading.current.add(loadKey)
       void callBotRpc<BotChatTreeRead>({ hostId }, 'bots.chatTree', {
         botId,
         chatId,
-        ...(last ? { finishedAfter: botChatTreeCursor(last) } : {})
+        ...(last ? { finishedAfter: botChatTreeCursor(last) } : {}),
+        ...(taskFolder ? { taskFolder: true } : {})
       })
         .then(({ chats: [page] }) => {
           if (!page) {
+            return
+          }
+          if (taskFolder) {
+            const next = page.taskFolderWorkers?.finished
+            if (next?.length) {
+              setTaskPages((current) => {
+                const base = current.botKey === botKey ? current.byChat : {}
+                return { botKey, byChat: { ...base, [chatId]: [...tasks, ...next] } }
+              })
+            }
             return
           }
           setPages((current) => {
@@ -265,7 +309,7 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
           })
         })
         .catch((error: unknown) => console.error('Failed to read more of a bot chat:', error))
-        .finally(() => loading.current.delete(chatId))
+        .finally(() => loading.current.delete(loadKey))
     },
     [hostId, botId, botKey, chats]
   )

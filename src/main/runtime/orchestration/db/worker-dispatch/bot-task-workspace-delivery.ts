@@ -14,6 +14,52 @@ export type BotTaskWorkspaceDelivery = {
   selectors?: { worktree?: string }
 }
 
+/** Safe display and location facts from a recorded task-routing decision. */
+export function listBotTaskWorkspaceOrigins(db: OrchestrationDb, botId: string) {
+  // The delivery key starts with the JSON-encoded bot id and a comma. The range uses
+  // the existing sparse delivery index and never reads options for unrelated Dispatches.
+  const prefix = JSON.stringify([botId]).slice(0, -1)
+  const rows = db.db
+    .prepare(
+      `SELECT dispatch_id, worktree_id, start_options,
+         CASE WHEN json_valid(effects) THEN effects END AS effects
+       FROM worker_dispatches
+       WHERE ${taskWorkspaceDeliveryKeySql} >= ? AND ${taskWorkspaceDeliveryKeySql} < ?`
+    )
+    .all(`${prefix},`, `${prefix}-`)
+  return new Map(
+    rows.flatMap(({ dispatch_id, worktree_id, start_options, effects }) => {
+      if (
+        typeof dispatch_id !== 'string' ||
+        typeof worktree_id !== 'string' ||
+        typeof start_options !== 'string'
+      ) {
+        return []
+      }
+      const parsed = StartOptions.safeParse(JSON.parse(start_options))
+      if (!parsed.success) {
+        return []
+      }
+      const { workspace, group } = parsed.data.taskWorkspaceDelivery.placement
+      const createdName =
+        workspace.kind === 'new-child' && typeof effects === 'string'
+          ? createdWorktreeName(effects, worktree_id)
+          : undefined
+      return [
+        [
+          dispatch_id,
+          {
+            worktreeId: worktree_id,
+            hostId: group.hostId,
+            name:
+              workspace.kind === 'new-child' ? (createdName ?? workspace.repoName) : workspace.name
+          }
+        ] as const
+      ]
+    })
+  )
+}
+
 const taskWorkspaceDeliveryKeySql = `CASE WHEN json_valid(start_options)
   THEN json_extract(start_options, '$.taskWorkspaceDelivery.key') END`
 

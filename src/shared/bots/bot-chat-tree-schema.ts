@@ -73,6 +73,20 @@ const workerSchema = lazyZodSchema(() =>
   })
 )
 
+const taskFolderWorkerSchema = lazyZodSchema(() =>
+  workerSchema.extend({
+    taskWorkspace: z.object({
+      worktreeId: z.string(),
+      hostId: z.union([
+        z.literal('local'),
+        z.templateLiteral(['ssh:', z.string().min(1)]),
+        z.templateLiteral(['runtime:', z.string().min(1)])
+      ]),
+      name: z.string()
+    })
+  })
+)
+
 const chatSchema = lazyZodSchema(() =>
   z.looseObject({
     chatId: z.string(),
@@ -104,7 +118,15 @@ const chatSchema = lazyZodSchema(() =>
     runningTotal: z.number(),
     finished: salvagingArray(workerSchema),
     finishedTotal: z.number(),
-    failedTotal: z.number()
+    failedTotal: z.number(),
+    taskFolderWorkers: salvagedOptional(
+      'taskFolderWorkers',
+      z.object({
+        running: salvagingArray(taskFolderWorkerSchema),
+        finished: salvagingArray(taskFolderWorkerSchema),
+        finishedTotal: z.number()
+      })
+    )
   })
 )
 

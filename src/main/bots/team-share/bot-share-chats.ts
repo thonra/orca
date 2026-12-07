@@ -245,7 +245,12 @@ export function withBotChatPeople<T extends { chats: BotChatTreeChat[] }>(
     )
   }
   const sentDispatches = (chat: BotChatTreeChat) =>
-    [...chat.running, ...chat.finished].flatMap((worker) => worker.dispatchId ?? [])
+    [
+      ...chat.running,
+      ...chat.finished,
+      ...(chat.taskFolderWorkers?.running ?? []),
+      ...(chat.taskFolderWorkers?.finished ?? [])
+    ].flatMap((worker) => worker.dispatchId ?? [])
   const people = readWorkPeople(sources, {
     chats: read.chats.map((chat) => {
       const whoseHome = homeOf(hostIdOf(chat))
@@ -270,7 +275,7 @@ export function withBotChatPeople<T extends { chats: BotChatTreeChat[] }>(
         const run = people.dispatches.get(dispatchId)
         return run && !sameBotHome(run, person) ? run : null
       }
-      const workers = (list: BotChatTreeChat['running']) =>
+      const workers = <W extends BotChatTreeChat['running'][number]>(list: W[]) =>
         list.map((worker) => {
           const run = worker.dispatchId ? runOf(worker.dispatchId) : null
           return run ? { ...worker, whose: named(run) } : worker
@@ -288,7 +293,16 @@ export function withBotChatPeople<T extends { chats: BotChatTreeChat[] }>(
         ...(typeof whose === 'object' ? { person: whose } : {}),
         ...(others.size > 0 ? { workPeople: [...others.values()].map(named) } : {}),
         running: workers(chat.running),
-        finished: workers(chat.finished)
+        finished: workers(chat.finished),
+        ...(chat.taskFolderWorkers
+          ? {
+              taskFolderWorkers: {
+                ...chat.taskFolderWorkers,
+                running: workers(chat.taskFolderWorkers.running),
+                finished: workers(chat.taskFolderWorkers.finished)
+              }
+            }
+          : {})
       }
     })
   }
