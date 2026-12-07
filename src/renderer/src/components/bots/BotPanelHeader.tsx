@@ -269,7 +269,7 @@ function BotPanelHeaderActions({
         </TooltipContent>
       </Tooltip>
       <fieldset disabled={offline} className="contents">
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
