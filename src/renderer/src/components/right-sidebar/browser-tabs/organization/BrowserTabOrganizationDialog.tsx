@@ -10,6 +10,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { BrowserTabExclusions } from './BrowserTabExclusions'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserTabTreeActionScope } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
 import type { BrowserTabTreePinTarget } from '@/lib/browser/tab-tree/browser-tab-tree-model'
@@ -232,6 +233,12 @@ export function BrowserTabOrganizationDialog({
                   </div>
                 ))}
               </div>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'browser.organize.rules',
+                  'Closing requires verified input and page state. Grouping keeps tabs open and can use partial text.'
+                )}
+              </p>
               <div className="flex min-h-7 items-center gap-2">
                 <Checkbox
                   id={`${id}-load-unloaded`}
@@ -265,6 +272,8 @@ export function BrowserTabOrganizationDialog({
               plan={plan}
               showWorkspace={scope === 'tree'}
               headingRef={previewHeading}
+              onClose={onClose}
+              busy={pending !== null}
             />
           )}
           {result && (
@@ -283,15 +292,13 @@ export function BrowserTabOrganizationDialog({
                   })}
                 </p>
               )}
-              {result.skipped > 0 && (
-                <p className="text-muted-foreground">
-                  {t(
-                    'browser.organize.skippedCount',
-                    'Skipped {{count}} because the review could not be verified.',
-                    { count: result.skipped }
-                  )}
-                </p>
-              )}
+              <div className="scrollbar-sleek max-h-[48dvh] space-y-3 overflow-y-auto">
+                <BrowserTabExclusions
+                  entries={result.skipped}
+                  showWorkspace={scope === 'tree'}
+                  onClose={onClose}
+                />
+              </div>
             </div>
           )}
           {restored !== null && restored > 0 && (

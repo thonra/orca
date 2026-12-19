@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
@@ -19,6 +20,7 @@ export type BrowserTabTreeActionSnapshot = Omit<BrowserTabActionDocument, 'docum
   documentRevision: string | null
   pinned: boolean | null
   unloaded: boolean
+  permissionDenied?: boolean
 }
 
 function readPinned(state: AppState, candidate: BrowserTabTreePage): boolean | null {
@@ -102,6 +104,7 @@ export async function readBrowserTabTreeActionSnapshot(
     handle?.environmentId || getBrowserPageRuntimeEnvironmentId(page, owner.environmentId)
   let document: BrowserTabActionDocument | null = null
   let unloaded = false
+  let permissionDenied = false
   try {
     const localPage = page.remoteBrowserPageClientHosted === true
     const value = await callRuntimeRpc<unknown>(
@@ -120,8 +123,9 @@ export async function readBrowserTabTreeActionSnapshot(
     } else {
       document = result ?? null
     }
-  } catch {
-    // Disabled Browser Use or a page without a live document can only provide tab metadata.
+  } catch (error) {
+    permissionDenied =
+      error instanceof RuntimeRpcCallError && error.code === 'agent_browser_use_disabled'
   }
   const current = useAppStore.getState()
   const live = readBrowserTabTreePage(current, candidate)
@@ -146,6 +150,7 @@ export async function readBrowserTabTreeActionSnapshot(
     inputState: document?.inputState ?? 'unknown',
     partitionId: document?.partitionId ?? null,
     pinned: readPinned(current, candidate),
+    permissionDenied,
     unloaded
   }
 }

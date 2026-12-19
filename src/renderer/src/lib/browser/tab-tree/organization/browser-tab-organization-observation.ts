@@ -1,3 +1,4 @@
+import { organizationBlocks, type SkipReason } from './browser-tab-organization-protection'
 import {
   cachedBrowserGuestMetadata,
   readBrowserGuestId
@@ -5,8 +6,6 @@ import {
 import { webviewRegistry } from '@/components/browser-pane/host-guest/webview-registry'
 import { getBrowserPageRemoteOwnerEnvironmentId } from '@/runtime/browser/ownership/remote-browser-tab-ownership'
 import { useAppStore } from '@/store'
-import type { AppState } from '@/store/types'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import type { BrowserGuestOrganizationEvidence } from '../../../../../../shared/browser/guest-lifecycle/browser-guest-organization'
 import type { BrowserTabTreeActionScope } from '../browser-tab-tree-action-scope'
 import { readBrowserTabTreeActionSnapshot } from '../browser-tab-tree-action-snapshot'
@@ -19,7 +18,6 @@ import {
 import { readBrowserTabTreePage } from '../browser-tab-tree-page-actions'
 import { useBrowserTabTreeStore } from '../browser-tab-tree-preferences'
 import { readActiveBrowserTabTree, workspacePinTarget } from '../browser-tab-tree-projection'
-import { canRestoreBrowserOrganizationPage } from './browser-tab-organization-recovery'
 import type {
   BrowserTabObsoleteReason,
   BrowserTabOrganizationCandidate
@@ -30,6 +28,8 @@ export type BrowserTabOrganizationScope = {
   scope: BrowserTabTreeActionScope
 }
 export type BrowserTabOrganizationObservation = BrowserTabOrganizationCandidate & {
+  closeBlock?: SkipReason
+  groupBlock?: SkipReason
   createdAt: number
   preferences: Pick<
     ReturnType<typeof useBrowserTabTreeStore.getState>,
@@ -102,41 +102,32 @@ function obsoleteReason(
   return expired.test(`${text} `) ? 'expired-interstitial' : null
 }
 
-export function validLocalClose(state: AppState, page: BrowserTabTreePage): boolean {
-  const model = readBrowserTabTreePage(state, page)
-  const wrapper = state.unifiedTabsByWorktree[page.worktreeId]?.find(
-    (tab) => tab.entityId === page.workspaceId && tab.contentType === 'browser'
-  )
-  return Boolean(
-    model &&
-    !ORCA_LAYOUT_OWNER_IS_MAIN &&
-    !getBrowserPageRemoteOwnerEnvironmentId(state, model) &&
-    !model.remoteBrowserPageClientHosted &&
-    !state.browserAnnotationsByPageId[page.pageId]?.length &&
-    !state.browserCertificateFailuresByPageId[page.pageId] &&
-    wrapper &&
-    !wrapper.isPinned &&
-    canRestoreBrowserOrganizationPage(state, page)
-  )
-}
-
 export async function observePage(
   selection: BrowserTabOrganizationScope,
   page: BrowserTabTreePage,
   signal: AbortSignal
-): Promise<BrowserTabOrganizationObservation | 'unloaded' | null> {
+): Promise<BrowserTabOrganizationObservation | SkipReason> {
   const before = useAppStore.getState()
   const model = readBrowserTabTreePage(before, page)
-  if (!model || model.loading || model.loadError || signal.aborted) {
-    return null
+  if (!model || signal.aborted) {
+    return 'changed'
+  }
+  if (model.loading || model.loadError) {
+    return 'load'
   }
   const { positions, pinnedByWorkspace } = useBrowserTabTreeStore.getState()
   const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
   if (snapshot?.unloaded) {
     return 'unloaded'
   }
-  if (!snapshot?.documentRevision || !snapshot.partitionId || signal.aborted) {
-    return null
+  if (!snapshot || signal.aborted) {
+    return 'changed'
+  }
+  if (snapshot.permissionDenied) {
+    return 'permission'
+  }
+  if (!snapshot.documentRevision || !snapshot.partitionId) {
+    return 'unavailable'
   }
   const guest = webviewRegistry.get(page.pageId)
   const guestId = guest ? readBrowserGuestId(guest) : null
@@ -168,18 +159,21 @@ export async function observePage(
     live.loadError ||
     live.url !== snapshot.committedUrl
   ) {
-    return null
+    return 'changed'
   }
-  const canReorganize =
-    node.children.length === 0 &&
-    snapshot.pinned === false &&
-    !state.browserAnnotationsByPageId[page.pageId]?.length &&
-    !state.unifiedTabsByWorktree[page.worktreeId]?.some(
-      (tab) => tab.contentType === 'browser' && tab.entityId === page.workspaceId && tab.isPinned
-    )
   const position = positions[page.pageId]
   const positionParent = position?.parentId ?? position?.parentPageId
   const textComplete = snapshot.textCompleteness === 'complete'
+  const matchingGuest =
+    guestId !== null && evidence?.url === snapshot.committedUrl ? evidence : undefined
+  const { closeBlock, groupBlock } = organizationBlocks(
+    state,
+    node,
+    snapshot,
+    matchingGuest,
+    node.children.length > 0,
+    !!positionParent
+  )
   return {
     page: node,
     committedUrl: snapshot.committedUrl,
@@ -190,15 +184,10 @@ export async function observePage(
     text: snapshot.text,
     textComplete,
     navigationFingerprint: snapshot.navigationFingerprint,
-    canClose:
-      canReorganize &&
-      snapshot.inputState === 'clear' &&
-      evidence?.inputSafe === true &&
-      guestId !== null &&
-      evidence.url === snapshot.committedUrl &&
-      validLocalClose(state, page),
-    // Grouping only changes tree positions and does not discard the live page.
-    canGroup: canReorganize && snapshot.inputState !== 'present' && !positionParent,
+    closeBlock,
+    groupBlock,
+    canClose: !closeBlock,
+    canGroup: !groupBlock,
     obsoleteReason:
       textComplete && evidence?.url === snapshot.committedUrl
         ? obsoleteReason(evidence, snapshot.text)

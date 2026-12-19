@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { BrowserTabExclusions } from './BrowserTabExclusions'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserTabOrganizationPreview } from '@/lib/browser/tab-tree/organization/browser-tab-organization'
 import type { BrowserTabOrganizationCandidate } from '@/lib/browser/tab-tree/organization/browser-tab-organization-plan'
@@ -28,10 +29,14 @@ function PageLabel({
 export function BrowserTabOrganizationPreviewList({
   plan,
   showWorkspace,
-  headingRef
+  headingRef,
+  onClose,
+  busy
 }: {
   plan: BrowserTabOrganizationPreview
   showWorkspace: boolean
+  onClose: () => void
+  busy: boolean
   headingRef: RefObject<HTMLHeadingElement | null>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -107,30 +112,13 @@ export function BrowserTabOrganizationPreviewList({
             ))}
           </section>
         )}
+        <BrowserTabExclusions
+          entries={plan.exclusions}
+          showWorkspace={showWorkspace}
+          onClose={onClose}
+          busy={busy}
+        />
       </div>
-      {plan.unloaded > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t('browser.organize.unloadedCount', 'Unloaded · {{count}}', { count: plan.unloaded })}
-        </p>
-      )}
-      {plan.unavailable > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t('browser.organize.unavailableCount', 'Could not inspect · {{count}}', {
-            count: plan.unavailable
-          })}
-        </p>
-      )}
-      {plan.protectedPages > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'browser.organize.protectedActionsCount',
-            'Protected from selected actions · {{count}}',
-            {
-              count: plan.protectedPages
-            }
-          )}
-        </p>
-      )}
     </div>
   )
 }

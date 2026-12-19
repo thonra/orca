@@ -1,3 +1,4 @@
+import { localCloseBlock } from '@/lib/browser/tab-tree/organization/browser-tab-organization-protection'
 import { webviewRegistry } from '@/components/browser-pane/host-guest/webview-registry'
 import type { BrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-model'
 import { useAppStore } from '@/store'
@@ -11,7 +12,6 @@ import {
   observePage,
   sameBrowserOrganizationPagePlacement,
   sameObservation,
-  validLocalClose,
   type BrowserTabOrganizationObservation
 } from '@/lib/browser/tab-tree/organization/browser-tab-organization-observation'
 
@@ -49,7 +49,7 @@ export async function readInactiveBrowserCloseProof(
   const [page] = pages
   const state = useAppStore.getState()
   const model = state.browserPagesByWorkspace[tab.entityId]?.[0]
-  if (signal.aborted || !model || !validLocalClose(state, page)) {
+  if (signal.aborted || !model || localCloseBlock(state, page)) {
     return null
   }
   const selection = { owner, scope: 'workspace' } as const
@@ -61,7 +61,7 @@ export async function readInactiveBrowserCloseProof(
       return null
     }
     proof = { page, url: model.url, createdAt: model.createdAt, observation: null }
-  } else if (observation?.canClose) {
+  } else if (typeof observation !== 'string' && observation.canClose) {
     proof = { page, url: observation.committedUrl, createdAt: observation.createdAt, observation }
   } else {
     return null
@@ -72,7 +72,7 @@ export async function readInactiveBrowserCloseProof(
   return livePages.length === 1 &&
     record?.url === proof.url &&
     record.createdAt === proof.createdAt &&
-    validLocalClose(live, page) &&
+    !localCloseBlock(live, page) &&
     sameBrowserOrganizationPagePlacement(page, livePages[0]) &&
     (proof.observation
       ? isStillCurrent(selection, proof.observation)
