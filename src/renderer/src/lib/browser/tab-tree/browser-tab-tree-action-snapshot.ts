@@ -125,7 +125,8 @@ export async function readBrowserTabTreeActionSnapshot(
     }
   } catch (error) {
     permissionDenied =
-      error instanceof RuntimeRpcCallError && error.code === 'agent_browser_use_disabled'
+      error instanceof RuntimeRpcCallError &&
+      (error.code === 'agent_browser_use_disabled' || error.code === 'browser_use_disabled')
   }
   const current = useAppStore.getState()
   const live = readBrowserTabTreePage(current, candidate)
