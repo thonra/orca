@@ -157,7 +157,11 @@ export function BrowserTabCloseBelowDialog({
             </p>
           )}
           {!pending && preview && (
-            <BrowserTabExclusions entries={preview.skipped} onClose={onClose} />
+            <BrowserTabExclusions
+              entries={preview.skipped}
+              order={preview.order}
+              onClose={onClose}
+            />
           )}
         </div>
         {restoreFailed && (

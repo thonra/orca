@@ -9,13 +9,27 @@ import { readBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-
 import type { PageExclusion } from '@/lib/browser/tab-tree/organization/browser-tab-organization'
 import { useAppStore } from '@/store'
 
+// Page titles and URL paths can mirror an edit, even on a skipped tab.
+export function reviewLabel(
+  page: PageExclusion['page'],
+  order: ReadonlyMap<string, number>,
+  fallback: string
+): string {
+  const url = URL.parse(page.url)
+  const origin =
+    url && (url.protocol === 'http:' || url.protocol === 'https:') ? url.origin : fallback
+  return `#${order.get(browserTabTreeActionPageKey(page))} · ${origin}`
+}
+
 export function BrowserTabExclusions({
   entries,
+  order,
   onClose,
   showWorkspace = false,
   busy = false
 }: {
   entries: PageExclusion[]
+  order: ReadonlyMap<string, number>
   onClose: () => void
   showWorkspace?: boolean
   busy?: boolean
@@ -62,9 +76,7 @@ export function BrowserTabExclusions({
     below: t('browser.tabTree.closeBelow', 'Close tabs below')
   }
   const label = (page: PageExclusion['page']) =>
-    page.title && page.title !== page.url
-      ? page.title
-      : URL.parse(page.url)?.hostname || t('browser.organize.untitled', 'Untitled tab')
+    reviewLabel(page, order, t('browser.organize.untitled', 'Untitled tab'))
   const byAction = Map.groupBy(entries, (entry) => entry.action)
   return (
     <>

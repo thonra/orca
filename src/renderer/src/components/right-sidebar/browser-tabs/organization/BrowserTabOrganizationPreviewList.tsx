@@ -1,21 +1,26 @@
 import type { RefObject } from 'react'
-import { BrowserTabExclusions } from './BrowserTabExclusions'
+import { BrowserTabExclusions, reviewLabel } from './BrowserTabExclusions'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserTabOrganizationPreview } from '@/lib/browser/tab-tree/organization/browser-tab-organization'
 import type { BrowserTabOrganizationCandidate } from '@/lib/browser/tab-tree/organization/browser-tab-organization-plan'
 
 function PageLabel({
   candidate,
+  order,
   showWorkspace
 }: {
   candidate: BrowserTabOrganizationCandidate
+  order: BrowserTabOrganizationPreview['order']
   showWorkspace: boolean
 }): React.JSX.Element {
-  const { page, committedUrl } = candidate
+  const t = useTranslate()
+  const { page, committedUrl, canClose } = candidate
   return (
     <>
-      <div className="truncate text-sm" title={committedUrl}>
-        {page.title || committedUrl}
+      <div className="truncate text-sm" title={canClose ? committedUrl : undefined}>
+        {canClose
+          ? page.title || committedUrl
+          : reviewLabel(page, order, t('browser.organize.untitled', 'Untitled tab'))}
       </div>
       {showWorkspace && (
         <div className="truncate text-xs text-muted-foreground" title={page.workspaceName}>
@@ -68,12 +73,25 @@ export function BrowserTabOrganizationPreviewList({
             <ul className="divide-y divide-border">
               {plan.closes.map(({ candidate, reason, keep }) => (
                 <li key={candidate.page.pageId} className="min-w-0 py-2">
-                  <PageLabel candidate={candidate} showWorkspace={showWorkspace} />
+                  <PageLabel
+                    candidate={candidate}
+                    order={plan.order}
+                    showWorkspace={showWorkspace}
+                  />
                   <p className="text-xs text-muted-foreground">{reasons[reason]}</p>
                   {keep && (
-                    <p className="truncate text-xs text-muted-foreground" title={keep.committedUrl}>
+                    <p
+                      className="truncate text-xs text-muted-foreground"
+                      title={keep.canClose ? keep.committedUrl : undefined}
+                    >
                       {t('browser.organize.keep', 'Keep {{title}}', {
-                        title: keep.page.title || keep.committedUrl
+                        title: keep.canClose
+                          ? keep.page.title || keep.committedUrl
+                          : reviewLabel(
+                              keep.page,
+                              plan.order,
+                              t('browser.organize.untitled', 'Untitled tab')
+                            )
                       })}
                       {showWorkspace && ` · ${keep.page.workspaceName}`}
                     </p>
@@ -104,7 +122,11 @@ export function BrowserTabOrganizationPreviewList({
                 <ul className="border-s border-border ps-3">
                   {members.map((candidate) => (
                     <li key={candidate.page.pageId} className="py-0.5">
-                      <PageLabel candidate={candidate} showWorkspace={showWorkspace} />
+                      <PageLabel
+                        candidate={candidate}
+                        order={plan.order}
+                        showWorkspace={showWorkspace}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -114,6 +136,7 @@ export function BrowserTabOrganizationPreviewList({
         )}
         <BrowserTabExclusions
           entries={plan.exclusions}
+          order={plan.order}
           showWorkspace={showWorkspace}
           onClose={onClose}
           busy={busy}

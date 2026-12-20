@@ -276,7 +276,7 @@ export function BrowserTabOrganizationDialog({
               busy={pending !== null}
             />
           )}
-          {result && (
+          {plan && result && (
             <div role="status" className="space-y-1 text-sm">
               {result.closed.length > 0 && (
                 <p>
@@ -295,6 +295,7 @@ export function BrowserTabOrganizationDialog({
               <div className="scrollbar-sleek max-h-[48dvh] space-y-3 overflow-y-auto">
                 <BrowserTabExclusions
                   entries={result.skipped}
+                  order={plan.order}
                   showWorkspace={scope === 'tree'}
                   onClose={onClose}
                 />

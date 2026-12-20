@@ -10,7 +10,11 @@ import {
 } from '../browser-tab-tree-model'
 import { readBrowserTabTreePage } from '../browser-tab-tree-page-actions'
 import { readActiveBrowserTabTreeContext, workspacePinTarget } from '../browser-tab-tree-projection'
-import { closeBrowserOrganizationPage, type PageExclusion } from './browser-tab-organization'
+import {
+  closeBrowserOrganizationPage,
+  reviewOrder,
+  type PageExclusion
+} from './browser-tab-organization'
 import {
   isStillCurrent,
   observePage,
@@ -36,6 +40,7 @@ export type BrowserTabCloseBelowPreview = {
   target: CloseBelowTarget
   owner: BrowserTabTreePinTarget
   pages: ReviewedPage[]
+  order: ReadonlyMap<string, number>
   skipped: PageExclusion[]
 }
 
@@ -129,7 +134,9 @@ export async function previewBrowserTabCloseBelow(
       }
     })
   }
-  return signal.aborted ? null : { target, owner, pages: reviewed, skipped }
+  return signal.aborted
+    ? null
+    : { target, owner, pages: reviewed, skipped, order: reviewOrder(pages) }
 }
 
 export async function applyBrowserTabCloseBelow(

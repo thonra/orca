@@ -31,9 +31,14 @@ export type PageExclusion = {
   reason: SkipReason | 'noMatch'
 }
 
+export function reviewOrder(pages: PageExclusion['page'][]): ReadonlyMap<string, number> {
+  return new Map(pages.map((page, index) => [browserTabTreeActionPageKey(page), index + 1]))
+}
+
 export type BrowserTabOrganizationPreview = BrowserTabOrganizationPlan & {
   selection: BrowserTabOrganizationScope
   exclusions: PageExclusion[]
+  order: ReadonlyMap<string, number>
   observed: ReadonlyMap<string, BrowserTabOrganizationObservation>
 }
 
@@ -113,6 +118,7 @@ export async function previewBrowserTabOrganization(
     ...plan,
     selection,
     exclusions,
+    order: reviewOrder(pages),
     observed: new Map(
       candidates.map((candidate) => [browserTabTreeActionPageKey(candidate.page), candidate])
     )

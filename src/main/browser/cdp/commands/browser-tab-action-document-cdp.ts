@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
 import { redactBrowserMetadata } from '../../../../shared/browser/browser-metadata-redaction'
 import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
+import { sampleWithShadowCheck } from './browser-tab-action-shadow-check'
 import type { CdpCommandSender } from '../debugger/cdp-command-sender'
 
 const frameTree = lazyZodSchema(() =>
@@ -27,13 +28,9 @@ const world = lazyZodSchema(() => z.object({ executionContextId: z.number() }))
 const NAVIGATION_SAMPLE_LIMIT = 4_096
 const navigationFingerprintKey = randomBytes(32)
 const result = lazyZodSchema(() =>
-  z.object({
-    result: z.object({
-      value: browserTabActionDocumentSchema
-        .pick({ text: true, heading: true, textCompleteness: true, inputState: true })
-        .extend({ navigationSample: z.string().max(NAVIGATION_SAMPLE_LIMIT).optional() })
-    })
-  })
+  browserTabActionDocumentSchema
+    .pick({ text: true, heading: true, textCompleteness: true, inputState: true })
+    .extend({ navigationSample: z.string().max(NAVIGATION_SAMPLE_LIMIT).optional() })
 )
 
 const ARIA_WIDGET_ROLES = [
@@ -211,7 +208,12 @@ const DOCUMENT_SCRIPT = `(() => {
   const body = readText(document.body, ${BROWSER_TAB_ACTION_TEXT_LIMIT}, 8_000);
   const navigationSample = !body.truncated && inputState === 'clear' &&
     omitted.size > 0 && omitted.size <= 16 && omitted.size === navigationOmissions.size
-    ? JSON.stringify(Array.from(navigationOmissions, element => element.outerHTML))
+    ? JSON.stringify([
+        Array.from(navigationOmissions, element => element.outerHTML),
+        Array.from(controlledLinks, link => link.href),
+        document.querySelector('base[href]')?.href,
+        document.querySelector('base[target]')?.target
+      ])
     : undefined;
   let heading;
   let mainHeading;
@@ -249,13 +251,13 @@ export async function readCdpBrowserTabActionDocument(
       worldName: 'orca-tab-actions'
     })
   )
-  const { value } = result.parse(
-    await send('Runtime.evaluate', {
-      expression: DOCUMENT_SCRIPT,
-      contextId: executionContextId,
-      returnByValue: true
-    })
-  ).result
+  const { sample, clear } = await sampleWithShadowCheck(send, executionContextId, DOCUMENT_SCRIPT)
+  const value = result.parse(sample)
+  if (!clear && value.inputState === 'clear') {
+    value.inputState = 'unknown'
+    value.textCompleteness = 'unknown'
+    value.navigationSample = undefined
+  }
   const after = frameTree.parse(await send('Page.getFrameTree')).frameTree.frame
   const url = before.url + (before.urlFragment ?? '')
   if (
