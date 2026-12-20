@@ -86,9 +86,8 @@ export type ProfileStateDomainTransactionResult = ProfileStateDomainWriteResult 
 /** BEGIN IMMEDIATE fences stale writers; only this domain changes, and null deletes its row. */
 export function writeProfileStateDomain(
   db: Database.Database,
-  replacement: ProfileStateDomainReplacement
+  { expectedRevision, ...mutation }: ProfileStateDomainReplacement
 ): ProfileStateDomainWriteResult {
-  const { expectedRevision, ...mutation } = replacement
   const { changed, revision } = writeProfileStateDomains(db, {
     expectedRevision,
     replacements: [mutation]
@@ -222,7 +221,10 @@ export function writeProfileStateDomains(
 
     const nextRevision = actualRevision + 1
     for (const patch of partsUpdates) {
-      committed.set(patch.domain, patching!.writePatch(db, patch, nextRevision))
+      const nextCommitted = patching!.writePatch(db, patch, nextRevision)
+      if (nextCommitted) {
+        committed.set(patch.domain, nextCommitted)
+      }
     }
     for (const mutation of updates) {
       if (mutation.automationRuns) {

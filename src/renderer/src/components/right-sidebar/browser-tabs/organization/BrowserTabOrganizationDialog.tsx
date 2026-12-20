@@ -87,8 +87,13 @@ export function BrowserTabOrganizationDialog({
       : t('browser.organize.closeCount', 'Close {{count}}', { count: closes })
     : t('browser.organize.groupCount', 'Group {{count}}', { count: groups })
 
-  function restore(): void {
-    const remaining = restoreBrowserOrganizationPages(recoverable)
+  async function restore(): Promise<void> {
+    if (pending) {
+      return
+    }
+    setPending('apply')
+    const remaining = await restoreBrowserOrganizationPages(recoverable)
+    setPending(null)
     const count = recoverable.length - remaining.length
     setRecoverable(remaining)
     saveBrowserOrganizationBatch(owner, remaining)
@@ -330,7 +335,12 @@ export function BrowserTabOrganizationDialog({
             {result ? (
               <>
                 {recoverable.length > 0 && (
-                  <Button type="button" variant="secondary" onClick={restore}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={pending !== null}
+                    onClick={restore}
+                  >
                     {t('browser.organize.reopen', 'Reopen {{count}}', {
                       count: recoverable.length
                     })}

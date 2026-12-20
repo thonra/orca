@@ -1,8 +1,5 @@
 import { toast } from 'sonner'
-import {
-  buildFolderWorkspaceStartupPayload,
-  buildFolderWorkspaceHostStartupPayload
-} from './folder-workspace-startup-payload'
+import * as startupPayload from './folder-workspace-startup-payload'
 import { reviewSetupTrustMismatch } from '@/store/slices/worktrees/create/created-worktree-setup-trust'
 import { projectGroupHookTrustKey } from '../../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
@@ -13,6 +10,8 @@ import { seedNativeChatLaunchDraftForAgentTab } from '@/lib/agent-session/launch
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { buildAgentStartupPlan } from '../../../../../../shared/agent-launch/startup/tui-agent-startup'
 import { activateAndRevealFolderWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { claimCreatedWorkspaceInCurrentWindow } from '@/lib/workspace/ownership/claim-created-in-window'
+import { isWorkspaceWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import {
   resolveFolderWorkspaceName,
@@ -28,11 +27,7 @@ import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/
 import { useAppStore } from '@/store/index'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { resolveExecutionHostAgentStartupShell } from '@/runtime/hosts/platform/execution-host-facts'
-import {
-  buildFolderWorkspaceLinkedStartupPlan,
-  getFolderWorkspaceAgentLaunchFact,
-  resolveFolderWorkspaceLaunchDraft
-} from './folder-workspace-agent-startup'
+import * as folderStartup from './folder-workspace-agent-startup'
 
 import { translate } from '@/i18n/i18n'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -78,7 +73,7 @@ export async function submitFolderWorkspaceCreate({
     lastAutoName,
     linkedWorkItem
   })
-  const launchHost = getFolderWorkspaceAgentLaunchFact(
+  const launchHost = folderStartup.getFolderWorkspaceAgentLaunchFact(
     useAppStore.getState(),
     readRuntimeStatuses(),
     projectGroup
@@ -105,7 +100,7 @@ export async function submitFolderWorkspaceCreate({
     : settings
   const startupPlan =
     quickAgent && launchPlatform && linkedWorkItem
-      ? buildFolderWorkspaceLinkedStartupPlan({
+      ? folderStartup.buildFolderWorkspaceLinkedStartupPlan({
           agent: quickAgent,
           settings: effectiveSettings,
           linkedWorkItem,
@@ -136,7 +131,9 @@ export async function submitFolderWorkspaceCreate({
         : null
   // Argv prefill embeds the draft in launchCommand, so draftPrompt alone cannot detect it.
   const launchDraftPrompt =
-    quickAgent && linkedWorkItem ? resolveFolderWorkspaceLaunchDraft(linkedWorkItem, note) : null
+    quickAgent && linkedWorkItem
+      ? folderStartup.resolveFolderWorkspaceLaunchDraft(linkedWorkItem, note)
+      : null
   const launchRequest = quickAgent
     ? {
         requestId: createBrowserUuid(),
@@ -193,7 +190,7 @@ export async function submitFolderWorkspaceCreate({
     ...(setupSupported && structuredLaunch ? { agentLaunchMode: 'structured' as const } : {}),
     ...(hostStartsTerminal
       ? {
-          ...buildFolderWorkspaceHostStartupPayload({
+          ...startupPayload.buildFolderWorkspaceHostStartupPayload({
             quickAgent,
             note,
             launchDraftPrompt,
@@ -216,6 +213,12 @@ export async function submitFolderWorkspaceCreate({
     return null
   }
   const workspace = result.folderWorkspace
+  if (isWorkspaceWindow()) {
+    await claimCreatedWorkspaceInCurrentWindow({
+      hostId: getRepoExecutionHostId(projectGroup),
+      workspaceKey: folderWorkspaceKey(workspace.id)
+    })
+  }
   reviewSetupTrustMismatch(
     useAppStore.getState,
     projectGroupHookTrustKey(projectGroup),
@@ -227,7 +230,7 @@ export async function submitFolderWorkspaceCreate({
   )
   const launchFailed = isCancelled()
 
-  const startup = buildFolderWorkspaceStartupPayload({
+  const startup = startupPayload.buildFolderWorkspaceStartupPayload({
     quickAgent,
     startupPlan,
     launchInputs,

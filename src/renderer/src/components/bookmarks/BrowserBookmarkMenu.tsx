@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Bookmark, BookmarkPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -8,7 +9,6 @@ import {
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { webBookmarkUrl } from '../../../../shared/project/bookmarks/bookmark-contract'
 import type { BookmarkMutation } from '../../../../shared/project/bookmarks/bookmark-contract'
 import { changeBookmarkLibrary, openGlobalBookmarks } from './bookmark-state'
@@ -22,8 +22,8 @@ export function BrowserBookmarkMenu({
   deferUntilClose: (callback: () => void) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const page = useAppStore((state) =>
-    Object.values(state.browserPagesByWorkspace)
+  const page = useAppStoreKey('browserPagesByWorkspace', (value) =>
+    Object.values(value)
       .flat()
       .find((entry) => entry.id === browserPageId)
   )

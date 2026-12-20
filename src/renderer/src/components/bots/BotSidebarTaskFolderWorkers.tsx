@@ -1,5 +1,5 @@
-import { useAppStore } from '@/store'
-import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/workspace-host-target'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { getActivityThreadWorkspaceTitle } from '@/lib/workspace/activity/activity-thread-display'
 import { useTranslate } from '@/i18n/use-translate'
@@ -12,7 +12,10 @@ import {
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { shownRowCount } from '../../../../shared/list-overflow'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { composeWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
+import {
+  composeWorktreeHostIdentity,
+  hostWorktreeTarget
+} from '../../../../shared/worktree/host-qualified-identity'
 import { BotChatTreeWorkerRow } from './BotChatTreeWorkerRow'
 
 function taskFolderHost(bot: Bot, { taskWorkspace }: BotTaskFolderWorker): ExecutionHostId {
@@ -61,14 +64,20 @@ export function BotSidebarTaskFolderWorker({
   const t = useTranslate()
   const { worktreeId, name } = worker.taskWorkspace
   const hostId = taskFolderHost(bot, worker)
-  const workspace = useAppStore((state) => {
-    const scope = parseWorkspaceKey(worktreeId)
-    if (scope?.type === 'folder') {
-      return selectFolderWorkspaceOnHost(state, scope.folderWorkspaceId, hostId)?.name ?? null
+  const workspace = useAppStoreFields(
+    ['worktreesByRepo', 'folderWorkspaces', 'repos', 'projectGroups'],
+    (state) => {
+      const scope = parseWorkspaceKey(worktreeId)
+      if (scope?.type === 'folder') {
+        return selectFolderWorkspaceOnHost(state, scope.folderWorkspaceId, hostId)?.name ?? null
+      }
+      const worktree = selectWorkspaceByHostTarget(
+        state,
+        hostWorktreeTarget({ id: worktreeId, hostId })
+      )
+      return worktree ? getActivityThreadWorkspaceTitle(worktree) : null
     }
-    const worktree = findWorktreeById(state, worktreeId, hostId)
-    return worktree ? getActivityThreadWorkspaceTitle(worktree) : null
-  })
+  )
   return (
     <BotChatTreeWorkerRow
       bot={bot}

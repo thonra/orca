@@ -1,3 +1,9 @@
+import {
+  BROWSER_USE_ENABLED_MIGRATED_STORAGE_KEY,
+  BROWSER_USE_ENABLED_STORAGE_KEY
+} from '@/lib/browser/browser-use-setup-state'
+import { appStoreActions } from '@/store/actions'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type {
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
@@ -75,6 +81,7 @@ export type OnboardingFeatureSetupDeps = {
   setStorageItem: (key: string, value: string) => void
   removeStorageItem: (key: string) => void
   notifyOrchestrationStateChanged: () => void
+  setBrowserUseEnabled: (enabled: boolean) => Promise<void>
 }
 
 export function hasSelectedOnboardingFeatureSetup(
@@ -166,7 +173,9 @@ export function createOnboardingFeatureSetupDeps(): OnboardingFeatureSetupDeps {
     openComputerUsePermissionSetup: () => window.api.computerUsePermissions.openSetup(),
     setStorageItem: (key, value) => localStorage.setItem(key, value),
     removeStorageItem: (key) => localStorage.removeItem(key),
-    notifyOrchestrationStateChanged: notifyOrchestrationSetupStateChanged
+    notifyOrchestrationStateChanged: notifyOrchestrationSetupStateChanged,
+    setBrowserUseEnabled: (enabled) =>
+      appStoreActions.updateSettingsOrThrow({ agentBrowserUseEnabled: enabled })
   }
 }
 
@@ -190,6 +199,16 @@ export async function runOnboardingFeatureSetup(
   const skillNames = onboardingFeatureSetupSkillNames(selection)
   let computerUsePermissionsOpened = false
 
+  // Skill installation never grants browser access. Preserve an explicit opt-out across IPC failures.
+  if (!selection.browserUse) {
+    deps.setStorageItem(BROWSER_USE_ENABLED_STORAGE_KEY, '0')
+    try {
+      await deps.setBrowserUseEnabled(false)
+      deps.setStorageItem(BROWSER_USE_ENABLED_MIGRATED_STORAGE_KEY, '1')
+    } catch {
+      deps.removeStorageItem(BROWSER_USE_ENABLED_MIGRATED_STORAGE_KEY)
+    }
+  }
   deps.setStorageItem(ORCHESTRATION_ENABLED_STORAGE_KEY, selection.orchestration ? '1' : '0')
   if (selection.orchestration) {
     deps.removeStorageItem(ORCHESTRATION_SETUP_DISMISSED_STORAGE_KEY)
@@ -230,5 +249,5 @@ export async function runOnboardingFeatureSetup(
 }
 
 function formatFeatureSetupError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return readIpcErrorDetail(error) ?? String(error)
 }

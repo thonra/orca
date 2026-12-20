@@ -75,6 +75,7 @@ export default function AgentSettingsDialog({
   if (!settings) {
     return null
   }
+  // Why: no picker here; the pane scopes to the caller's host or the default host.
   const hostScope = resolveSettingsHostScope({
     choice: hostTarget ?? null,
     defaultEnvironmentId: settings.activeRuntimeEnvironmentId,

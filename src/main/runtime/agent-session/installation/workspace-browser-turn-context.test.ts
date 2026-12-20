@@ -16,7 +16,11 @@ it('owes the browser guidance until the same provider launch takes it', async ()
     plan: existing,
     launchUpdate: existing
   })
-  const planned = await context.launchUpdate?.(record.sessionId)
+  const planned = await context.launchUpdate?.(record.sessionId, {
+    kind: 'message',
+    role: 'user',
+    blocks: []
+  })
   expect(planned?.text).toContain('first use the Orca built-in browser')
   expect(planned?.instructionsKey).toBe('bot-key')
 
@@ -30,5 +34,8 @@ it('owes the browser guidance until the same provider launch takes it', async ()
   })
   expect(retry?.text).toContain('first use the Orca built-in browser')
   retry?.given({ instructionsRecorded: true })
-  expect((await context.launchUpdate?.(record.sessionId))?.text).toBe('Existing instructions')
+  expect(
+    (await context.launchUpdate?.(record.sessionId, { kind: 'message', role: 'user', blocks: [] }))
+      ?.text
+  ).toBe('Existing instructions')
 })

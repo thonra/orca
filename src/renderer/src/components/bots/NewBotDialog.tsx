@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 // @protected-copy scope=file
 // Its copy is fixed: a bot from someone else's link is made here, on the security surface.
 import React, { useRef, useState } from 'react'
@@ -40,16 +41,7 @@ import { NewBotSmartStatus, NewBotSmartTrigger } from './NewBotSmartStatus'
 import { useNewBotSmartCreation } from './use-new-bot-smart-creation'
 import { NewBotTakesOver } from './NewBotProposalFields'
 import { openBotTemplates } from './templates/bot-templates-open'
-import {
-  canonicalDraft,
-  draftOf,
-  editedProposal,
-  hasUnsavedNewBotDraft,
-  identityTooLong,
-  newBotProposalParams,
-  shownDraft,
-  shownTemplateIdentity
-} from './new-bot-draft'
+import * as botDraft from './new-bot-draft'
 import { botShareErrorMessage } from './sharing/bot-share-error-copy'
 import {
   createNewBotFromShare,
@@ -68,6 +60,7 @@ export function NewBotDialog({
   initialName,
   initialPurpose,
   initialAgent,
+  initialSetup,
   agentAskedBy,
   takingOver,
   proposal,
@@ -89,8 +82,8 @@ export function NewBotDialog({
     fromShare ? null : (proposal?.name ?? initialName ?? '')
   )
   const [addHostMode, setAddHostMode] = useState<AddRemoteHostMode | null>(null)
-  const [draft, setDraft] = useState(() => draftOf(proposal, initialPurpose))
-  const shown = shownDraft(proposal, draft, t)
+  const [draft, setDraft] = useState(() => botDraft.draftOf(proposal, initialPurpose))
+  const shown = botDraft.shownDraft(proposal, draft, t)
   const offer = useBotOfferHostChoice(open, hosts, offerHostId, offerAcceptance, proposal)
   const { hostChoice, create } = offer
   const { hostId, blocked, label } = hostChoice.host
@@ -99,7 +92,13 @@ export function NewBotDialog({
   const menu = useNewBotAgentMenu(hostId, open)
   // A bot from someone else's link starts on Ask, whatever the owner's chats do.
   const runnable = agentAskedBy ? botAgentChoices(menu.model, undefined, true) : undefined
-  const agentSetup = useBotAgentSetup(menu, hostId, initialAgent, fromShare && 'ask', runnable)
+  const agentSetup = useBotAgentSetup(
+    menu,
+    hostId,
+    initialSetup ?? (initialAgent ? { agent: initialAgent } : undefined),
+    fromShare && 'ask',
+    runnable
+  )
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
@@ -115,10 +114,10 @@ export function NewBotDialog({
     fromShare && sharedLook(fromShare.review)
   )
   const { intake, face } = useNewBotDialogPicture(picture, creating)
-  const shownIdentity = shownTemplateIdentity(proposal, t)
-  const purposeTooLong = identityTooLong(proposal, draft, t)
+  const shownIdentity = botDraft.shownTemplateIdentity(proposal, t)
+  const purposeTooLong = botDraft.identityTooLong(proposal, draft, t)
   // From Bot templates itself (Blank bot), the row would only lead back to it.
-  const fromTemplates = useAppStore((state) => state.activeModal === 'bot-templates')
+  const fromTemplates = useAppStoreKey('activeModal', (value) => value === 'bot-templates')
   // From a template: what it comes with, its skills kept unless switched off; an older host takes the seed only.
   const template = botTemplate(proposal?.templateId)
   const templatePackages = useBotHostHas(hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY)
@@ -139,13 +138,13 @@ export function NewBotDialog({
   const smartOpen = smart.conversation.open
   const editDraft = (next: typeof draft) => {
     smart.conversation.edited()
-    setDraft(canonicalDraft(proposal, next, t))
+    setDraft(botDraft.canonicalDraft(proposal, next, t))
   }
   const hasUnsavedDraft =
     smartOpen ||
     smart.active ||
     projectGroup !== (initialProjectGroup ?? null) ||
-    hasUnsavedNewBotDraft(
+    botDraft.hasUnsavedNewBotDraft(
       { typedName, draft, setupDirty: picture.dirty || agentSetup.dirty, skills: kept },
       { proposal, fromShare: fromShare !== undefined, initialName, initialPurpose }
     )
@@ -156,7 +155,7 @@ export function NewBotDialog({
     setProjectGroup(initialProjectGroup ?? null)
     setName(fromShare ? null : (proposal?.name ?? ''))
     setAddHostMode(null)
-    setDraft(draftOf(proposal, initialPurpose))
+    setDraft(botDraft.draftOf(proposal, initialPurpose))
     agentSetup.reset()
     picture.reset()
     intake.dismiss()
@@ -202,7 +201,7 @@ export function NewBotDialog({
     const follow = followedByPicture(face, { hostId, name: trimmedName })
     const made = fromShare
       ? null
-      : (smart.proposal ?? editedProposal(proposal, draft, trimmedName, t))
+      : (smart.proposal ?? botDraft.editedProposal(proposal, draft, trimmedName, t))
     let bot: Bot | null
     let selectedGroup = projectGroup
     try {
@@ -224,7 +223,7 @@ export function NewBotDialog({
         bot = await follow(
           create(hostId, {
             ...(made
-              ? newBotProposalParams(made, agentSetup.setup.agent, offer.here, target, t)
+              ? botDraft.newBotProposalParams(made, agentSetup.setup.agent, offer.here, target, t)
               : { name: trimmedName }),
             ...agentSetup.setup,
             projectGroupScope,
@@ -339,7 +338,8 @@ export function NewBotDialog({
                         prefilled: shownIdentity,
                         tooLong: submitted && purposeTooLong,
                         sentLength:
-                          editedProposal(proposal, draft, trimmedName, t)?.purpose.length ?? 0,
+                          botDraft.editedProposal(proposal, draft, trimmedName, t)?.purpose
+                            .length ?? 0,
                         onChange: (purpose) => editDraft({ ...draft, purpose })
                       }
                 }

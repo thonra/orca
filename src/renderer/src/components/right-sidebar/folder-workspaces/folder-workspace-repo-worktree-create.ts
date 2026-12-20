@@ -4,6 +4,9 @@ import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
 import { readFolderChildStartupAgent } from '@/lib/workspace/creation/folder-child-startup-agent'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { confirmWorkspaceSetupDecision } from '@/lib/workspace/creation/setup/workspace-setup-trust'
+import { pickApprovedSetupHashes } from '../../../../../shared/worktree/creation/approved-setup-hashes'
+import { setupHooksCreateSource } from '../../../../../shared/worktree/setup-hooks-create-source'
 import { runtimeTargetSupportsCapability } from '@/runtime/rpc/compatibility/runtime-target-capability'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
@@ -122,6 +125,18 @@ async function createWhileStillInFolder(
     openComposer()
     return
   }
+  const confirmedSetup = await confirmWorkspaceSetupDecision(
+    useAppStore.getState,
+    repo.id,
+    'inherit',
+    hostId,
+    () => !stillInFolder(),
+    undefined,
+    setupHooksCreateSource({})
+  )
+  if (confirmedSetup === 'cancelled' || !stillInFolder()) {
+    return
+  }
   try {
     const guardedFolderCreate =
       target &&
@@ -141,7 +156,7 @@ async function createWhileStillInFolder(
       repo.id,
       name,
       undefined,
-      'inherit',
+      confirmedSetup.setupDecision,
       undefined,
       'sidebar',
       undefined,
@@ -175,7 +190,8 @@ async function createWhileStillInFolder(
             repoPath: repo.path,
             requestId: createNonSecureContextUuid()
           }
-        })
+        }),
+        ...pickApprovedSetupHashes(confirmedSetup)
       }
     )
     toast.success(
@@ -196,13 +212,12 @@ async function createWhileStillInFolder(
       return
     }
     toast.error(
-      error instanceof Error && error.message
-        ? error.message
-        : translate(
-            'auto.components.rightSidebar.FolderWorkspaceEmptyState.createFailed',
-            'Could not create a worktree in {{repo}}.',
-            { repo: repo.displayName }
-          )
+      readIpcErrorDetail(error) ||
+        translate(
+          'auto.components.rightSidebar.FolderWorkspaceEmptyState.createFailed',
+          'Could not create a worktree in {{repo}}.',
+          { repo: repo.displayName }
+        )
     )
   }
 }

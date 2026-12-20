@@ -17,6 +17,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 import { startMembers, closeSessions } from './bot-group-member-sessions'
+import { removeBotGroupHome } from './bot-home-workspace'
 import { retireMembers } from './bot-group-member-retirement'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
@@ -104,7 +105,7 @@ export async function createBotGroup(
     if (!deployment) {
       await closeSessions(groups, members)
       if (home) {
-        await groups.runtime.deleteFolderWorkspace(home.folderWorkspaceId)
+        await removeBotGroupHome(groups.runtime, home).catch(() => undefined)
       }
     }
     throw error
@@ -199,7 +200,7 @@ export async function updateBotGroup(
 /** A deleted bot leaves every room as a membership removal would. */
 export async function removeBotFromGroups(groups: BotGroupRuntime, botId: string): Promise<void> {
   const staying = (member: BotGroupMember) => member.botId !== botId
-  for (const { id } of groups.store.list()) {
+  for (const { id } of groups.store.list({ strict: true })) {
     await runKeyedSerializedOperation(groups.queues, id, async () => {
       const previous = groups.store.get(id)
       if (!previous.members.every(staying)) {
@@ -260,6 +261,6 @@ export function deleteBotGroup(groups: BotGroupRuntime, groupId: string): Promis
     publishMembershipRevocation(botGroupRoomMembers(group).flat())
     groups.changed()
     await closeSessions(groups, botGroupRoomMembers(group).flat())
-    await groups.runtime.deleteFolderWorkspace(group.folderWorkspaceId)
+    await removeBotGroupHome(groups.runtime, group)
   })
 }

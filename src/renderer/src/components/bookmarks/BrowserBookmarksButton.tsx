@@ -1,3 +1,4 @@
+import { bookmarkWorkspaceKeys } from './bookmark-workspace-context'
 import { useRef, useState, type RefObject } from 'react'
 import { Bookmark, ChevronRight, Folder } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -5,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import type { BookmarkPage } from '../../../../shared/project/bookmarks/bookmark-contract'
 import {
   bookmarkMatchesSearch,
@@ -119,7 +120,9 @@ function BrowserBookmarks({
   const t = useTranslate()
   const library = useBookmarkState((state) => state.library)
   const error = useBookmarkState((state) => state.error)
-  const scopesKey = useAppStore((state) => JSON.stringify(browserBookmarkScopes(state)))
+  const scopesKey = useAppStoreFields(bookmarkWorkspaceKeys, (state) =>
+    JSON.stringify(browserBookmarkScopes(state))
+  )
   const scopes: BookmarkSource[] = JSON.parse(scopesKey)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)

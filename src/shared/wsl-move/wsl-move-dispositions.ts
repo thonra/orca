@@ -109,6 +109,7 @@ export const PERSISTED_STATE_DISPOSITIONS = {
   ),
   botsNewerAgents: notApplicableDisposition(62, 'Bots on newer agents; same as bots.'),
   botTeamPresets: notApplicableDisposition(62, 'Reusable Bot configurations stay in the profile.'),
+  botsUnreadable: notApplicableDisposition(62, 'Unreadable bot records stay with their host.'),
   botOrder: notApplicableDisposition(62, 'Bot order; same as bots.'),
   botShares: notApplicableDisposition(62, "Each bot's shares; same as bots."),
   botOfferDrafts: notApplicableDisposition(

@@ -1,3 +1,4 @@
+import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import React, { useCallback, useId, useRef, useState } from 'react'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -7,8 +8,11 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { getFolderWorkspacePathErrorCopy } from '@/lib/workspace/paths/folder-workspace-path-status'
-import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
-import { useAppStore } from '@/store'
+import {
+  selectExecutionHostDisplayLabel,
+  hostDisplayLabelKeys
+} from '@/runtime/hosts/display/execution-host-display-label'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { ProjectGroupDraftTriggerSlot } from '../../chrome/project-group-draft-slots'
 import { ProjectGroupNameDialogSurface } from './ProjectGroupNameDialogSurface'
 import {
@@ -59,9 +63,14 @@ export function ProjectGroupNameDialog({
   const [error, setError] = useState<{ text: string; field?: 'directory' } | null>(null)
   const canBrowse =
     workingDirectory?.hostId === LOCAL_EXECUTION_HOST_ID && !isPairedWebClientWindow()
-  const hostLabel = useAppStore((state) =>
+  const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
+  const hostLabel = useAppStoreFields(hostDisplayLabelKeys, (state) =>
     workingDirectory && workingDirectory.hostId !== LOCAL_EXECUTION_HOST_ID
-      ? selectExecutionHostDisplayLabel(state, workingDirectory.hostId, { t })
+      ? selectExecutionHostDisplayLabel(
+          { ...state, runtimeStatusByEnvironmentId },
+          workingDirectory.hostId,
+          { t }
+        )
       : null
   )
   const [name, setName] = useState(initialName)

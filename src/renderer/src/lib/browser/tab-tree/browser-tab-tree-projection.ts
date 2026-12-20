@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { shallow } from 'zustand/shallow'
+import { useShallow } from '@/store/shallow'
 import {
   composeWorktreeHostIdentity,
   getExecutionHostIdFromWorktreeHostIdentity,
@@ -8,17 +8,14 @@ import {
 } from '../../../../../shared/worktree/host-qualified-identity'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { useAppStore } from '@/store/index'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
+import * as records from '@/store/workspaces/catalog/workspace-record-fields'
 import type { AppState } from '@/store/types'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import {
   readRuntimeStatuses,
   type RuntimeStatuses
 } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-app-store-with-host-statuses'
+import { useBrowserWorkspaceValue } from '../workspace/use-browser-workspace-value'
 import {
   findAmbiguousWorktreeIds,
   getPaletteOwnershipWorktreeIds,
@@ -57,8 +54,8 @@ function selectTreeInputs(state: AppState, statuses: RuntimeStatuses, includeSel
       active && selectBotsEnabled(state) && findBotGroupBrowserHome(active.id, active.hostId)
     ),
     children: selectSidebarChildrenByParentIdentity(state, statuses),
-    worktreesByRepo: selectWorktreesByRepo(state),
-    folderWorkspaces: selectFolderWorkspaces(state),
+    worktreesByRepo: records.selectWorktreesByRepo(state),
+    folderWorkspaces: records.selectFolderWorkspaces(state),
     tabs: state.browserTabsByWorktree,
     pages: state.browserPagesByWorkspace,
     unified: state.unifiedTabsByWorktree,
@@ -66,6 +63,13 @@ function selectTreeInputs(state: AppState, statuses: RuntimeStatuses, includeSel
     activeView: includeSelection ? state.activeTabType : null,
     getWorktree: state.getKnownWorktreeById
   }
+}
+
+function useTreeInputs(includeSelection: boolean) {
+  return useBrowserWorkspaceValue(
+    'tree',
+    useShallow((state) => selectTreeInputs(state, readRuntimeStatuses(), includeSelection))
+  )
 }
 
 function getWorkspaceFamily(
@@ -229,7 +233,7 @@ function projectTreeContext(
 export function useBrowserTabTreeContext(
   scope?: BrowserTabTreePinTarget | null
 ): BrowserTabTreeContext {
-  const inputs = useAppStoreWithHostStatuses(selectTreeInputs, shallow)
+  const inputs = useTreeInputs(true)
   const positions = useBrowserTabTreeStore((state) => state.positions)
   const groupsById = useBrowserTabTreeStore((state) => state.groupsById)
   return useMemo(
@@ -266,10 +270,7 @@ export function useWorkspacePinnedBrowserBranches(
   { worktreeId, executionHostId, worktreeInstanceId }: BrowserTabTreePinTarget,
   pins: readonly PinnedBrowserTabBranch[]
 ): PinnedBrowserTabBranch[] {
-  const inputs = useAppStoreWithHostStatuses(
-    (state, statuses) => selectTreeInputs(state, statuses, false),
-    shallow
-  )
+  const inputs = useTreeInputs(false)
   const positions = useBrowserTabTreeStore((state) => state.positions)
   const groupsById = useBrowserTabTreeStore((state) => state.groupsById)
   return useMemo(() => {

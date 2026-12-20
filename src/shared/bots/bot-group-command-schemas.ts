@@ -24,7 +24,8 @@ export const BotGroupCreate = lazyZodSchema(() =>
     name: BotNameSchema,
     botIds: z.array(z.string().min(1)).min(1).max(BOT_GROUP_MAX_MEMBERS),
     remoteBots: RemoteBots.optional(),
-    projectGroup: ProjectPlacement.optional()
+    projectGroup: ProjectPlacement.optional(),
+    openTab: z.boolean().optional()
   })
 )
 
@@ -50,6 +51,8 @@ export const BotGroupRead = lazyZodSchema(() =>
   })
 )
 
+export const BotGroupTurnRows = lazyZodSchema(() => Room.extend({ operationId: z.string().min(1) }))
+
 export const BotGroupUpdate = lazyZodSchema(() =>
   Revision.extend({
     name: BotNameSchema.optional(),
@@ -57,7 +60,8 @@ export const BotGroupUpdate = lazyZodSchema(() =>
     /** The whole remote roster when present; absent keeps it. */
     remoteBots: RemoteBots.optional(),
     replyMode: BotGroupReplyMode.optional(),
-    projectGroup: ProjectPlacement.optional()
+    projectGroup: ProjectPlacement.optional(),
+    openTab: z.boolean().optional()
   })
 )
 
@@ -69,6 +73,7 @@ export const BotGroupSend = lazyZodSchema(() =>
   Revision.extend({
     threadId: Room.shape.threadId,
     messageId: z.string().uuid(),
+    followUps: z.enum(['steer', 'queue']).optional(),
     text: z.string().trim().max(100_000),
     images: z
       .array(z.string().min(1).max(4096))
@@ -93,7 +98,9 @@ export const BotGroupAnswerAsyncQuestion = lazyZodSchema(() =>
   })
 )
 
-export const BotGroupNewThread = lazyZodSchema(() => GroupId.extend({}))
+export const BotGroupNewThread = lazyZodSchema(() =>
+  GroupId.extend({ openTab: z.boolean().optional() })
+)
 
 /** A thread named by hand. */
 export const BotGroupRenameThread = lazyZodSchema(() =>

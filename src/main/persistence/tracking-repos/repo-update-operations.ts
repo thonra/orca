@@ -16,14 +16,14 @@ import type { GhAccountBinding } from '../../../shared/github/accounts/account-b
 import { invalidateGhAccountTokenCache } from '../../github/accounts/gh-account-token'
 import { sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
-import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
+import { assertKindChangeKeepsFolderWorkspaces } from './repo-kind-change'
 
 export type RepoUpdateMutationOperations = {
   state: Pick<PersistedState, 'repos' | 'projectGroups' | 'worktreeMeta'> &
     Partial<Pick<PersistedState, 'settings'>>
   bumpLocalWorktreeScanGeneration: (repoId: string) => void
   syncProjectHostSetupCompatibilityState: (registrationMove?: ProjectRegistrationMove) => void
-  scheduleSave: () => void
+  scheduleSave: (options?: { preservesRoutingCatalog?: boolean }) => void
   hydrateRepo: (repo: Repo) => Repo
 }
 
@@ -50,23 +50,6 @@ export function findRepoRowForHostScopedWrite(
   return undefined
 }
 
-/** Switching to git-only listing must not hide folder workspaces and trigger saved-tab purging. */
-function assertKindChangeKeepsFolderWorkspaces(
-  repo: Repo,
-  nextKind: Repo['kind'] | undefined,
-  worktreeMeta: PersistedState['worktreeMeta']
-): void {
-  if (nextKind !== 'git' || !isFolderRepo(repo)) {
-    return
-  }
-  const count = findExtraFolderWorkspaceIds(repo, worktreeMeta).length
-  if (count > 0) {
-    throw new Error(
-      `This folder project has ${count} other workspace${count === 1 ? '' : 's'} that a Git project can't show, so its type was not changed. Delete ${count === 1 ? 'that workspace' : 'those workspaces'} first, or keep it as a folder project.`
-    )
-  }
-}
-
 export class RepoUpdatePersistenceOperations {
   constructor(private readonly operations: RepoUpdateMutationOperations) {}
 
@@ -78,8 +61,8 @@ export class RepoUpdatePersistenceOperations {
     this.operations.bumpLocalWorktreeScanGeneration(repoId)
   }
 
-  private scheduleSave(): void {
-    this.operations.scheduleSave()
+  private scheduleSave(options?: { preservesRoutingCatalog?: boolean }): void {
+    this.operations.scheduleSave(options)
   }
 
   private hydrateRepo(repo: Repo): Repo {
@@ -116,6 +99,7 @@ export class RepoUpdatePersistenceOperations {
         | 'worktreeVisibilitySourcePreferences'
         | 'projectGroupId'
         | 'projectHostSetupMethod'
+        | 'linkedFolderProjectId'
       >
     > & {
       projectGroupOrder?: number | null
@@ -138,11 +122,17 @@ export class RepoUpdatePersistenceOperations {
     if (!repo) {
       return null
     }
+    const bound = repo.linkedFolderProjectId
+    if (bound && 'linkedFolderProjectId' in updates && updates.linkedFolderProjectId !== bound) {
+      throw new Error('This folder is already linked to another project.')
+    }
     assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
     if (updates.kind === 'folder' && !isFolderRepo(repo)) {
       repo.hadGitWorktreeCatalog = true
     }
     const previousGhAccount = repo.ghAccount
+    const previousExecutionHostId = getRepoExecutionHostId(repo)
+    const previousKind = repo.kind
     const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
     const previousProjectId =
       'projectRemoteIdentity' in sanitizedUpdates ? getProjectIdentityKey(repo) : undefined
@@ -301,13 +291,15 @@ export class RepoUpdatePersistenceOperations {
       }
     }
     Object.assign(repo, sanitizedUpdates)
+    const preservesRoutingCatalog =
+      getRepoExecutionHostId(repo) === previousExecutionHostId && repo.kind === previousKind
     this.bumpLocalWorktreeScanGeneration(repo.id)
     this.operations.syncProjectHostSetupCompatibilityState(
       previousProjectId && previousProjectId !== getProjectIdentityKey(repo)
         ? { previousProjectId, repoId: repo.id }
         : undefined
     )
-    this.scheduleSave()
+    this.scheduleSave(preservesRoutingCatalog ? { preservesRoutingCatalog: true } : undefined)
     return this.hydrateRepo(repo)
   }
 }

@@ -48,6 +48,7 @@ import type {
 import type { WorktreeRemovalTarget } from '../../../../../shared/worktree/removal/removal'
 import type { TerminalGitHubPRLink } from '../../../../../shared/terminal/links/terminal-github-pr-link-detector'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { PreservedBranchForceDeleteFailure } from '../../../../../shared/git/branches/preserved-branch-force-delete-refusal'
 import type { TerminalPaneRecoveryOutcome } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type {
   TerminalRecoveryRemountRequest,
@@ -203,6 +204,7 @@ export type WorktreeSlice = {
       loaderVisible?: boolean
       request?: PendingWorktreeCreation['request']
       chatSessionOptions?: Readonly<Record<string, string>>
+      chatLaunchPick?: PendingWorktreeCreation['chatLaunchPick']
       provisioningLog?: string
       environmentCheck?: PendingWorktreeCreation['environmentCheck']
       checkoutProgress?: PendingWorktreeCreation['checkoutProgress']
@@ -240,7 +242,7 @@ export type WorktreeSlice = {
       hostId?: ExecutionHostId
       runtimeEnvironmentId?: string
     }
-  ) => Promise<({ ok: true } & ForceDeleteWorktreeBranchResult) | { ok: false; error: string }>
+  ) => Promise<({ ok: true } & ForceDeleteWorktreeBranchResult) | PreservedBranchForceDeleteFailure>
   clearWorktreeDeleteState: (worktreeId: string, executionHostId?: ExecutionHostId) => void
   /** Never rejects — most callers fire-and-forget. Callers that own a surface
    *  the user is waiting on should read the result and say what went wrong. */
@@ -280,6 +282,8 @@ export type WorktreeSlice = {
       stateTransition?: ActiveWorktreeStateTransition
       /** Tabs the caller just created there: their first spawn is new work, not a wake. */
       createdTabIds?: readonly string[]
+      /** Set when main already resolved and delivered this activation to the owning window (F7). */
+      fromOwnerRouting?: boolean
       /** Restoring the previous workspace on exit from a teammate view must not respawn tabs. */
       skipActivationSpawn?: boolean
     }
@@ -296,7 +300,11 @@ export type WorktreeSlice = {
     generation: number,
     outcome: Exclude<TerminalPaneRecoveryOutcome, 'pending'>
   ) => void
-  setActiveFolderWorkspace: (folderWorkspaceId: string, executionHostId?: ExecutionHostId) => void
+  setActiveFolderWorkspace: (
+    folderWorkspaceId: string,
+    executionHostId?: ExecutionHostId,
+    options?: { fromOwnerRouting?: boolean }
+  ) => boolean
   setRenamingWorktreeId: (request: string | WorktreeRenameRequest | null) => void
   allWorktrees: () => Worktree[]
   getKnownWorktreeById: (

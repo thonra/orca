@@ -39,6 +39,10 @@ function launchFixture({ pauseBeforeSpawn = false, pauseBeforePrompt = false } =
       terminals.push(selector)
       return { handle: terminalId }
     },
+    answerLayoutWrite: async <T>(run: () => Promise<T>): Promise<T & { frameSeq: number }> => ({
+      ...(await run()),
+      frameSeq: 1
+    }),
     tabListHolderOf: async () => undefined,
     teammateChatList: () => undefined,
     bots: { list: () => [] },

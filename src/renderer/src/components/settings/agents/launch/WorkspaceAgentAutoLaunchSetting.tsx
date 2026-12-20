@@ -1,5 +1,5 @@
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
@@ -23,7 +23,7 @@ export function WorkspaceAgentAutoLaunchSetting({
 }): React.JSX.Element {
   const t = useTranslate()
   const host = useSettingsHostLabel(hostScope.target)
-  const updateSettings = useAppStore((s) => s.updateSettingsOrThrow)
+  const updateSettings = appStoreActions.updateSettingsOrThrow
   const { setting, update } = useHostSetting({
     owner: hostScope.target,
     settingKey: 'autoLaunchAgentOnWorkspaceCreate',

@@ -8,7 +8,8 @@ import {
   workspaceBrowserLinkDestination,
   createClientBrowserTab,
   prepareRuntimeBrowserLink,
-  browserTabMaterializedCallback
+  browserTabMaterializedCallback,
+  resolveRuntimeBrowserLinkProfileId
 } from './workspace-browser-link-open'
 import { createWebRuntimeSessionBrowserTab } from '@/runtime/browser/creation/web-runtime-browser-creation'
 import type { WebRuntimeBrowserCreationFailureInfo } from '@/runtime/browser/creation/web-runtime-browser-creation-context'
@@ -169,10 +170,11 @@ export async function openWorkspaceBrowserTab(
   }
   // Preserve desktop-provider behavior only for opted-in sources and SSH-deployed servers.
   if (
-    (expectedEnvironmentId === null ||
+    (request.browseFromThisDevice && expectedEnvironmentId === null && host?.kind === 'runtime') ||
+    ((expectedEnvironmentId === null ||
       sshDeploymentClientRoute ||
       (request.allowClientBrowserFallback && runtimeOwnerRoute)) &&
-    availability.provider === 'local-client'
+      availability.provider === 'local-client')
   ) {
     const localHostId = host && host.kind !== 'runtime' ? host.id : LOCAL_EXECUTION_HOST_ID
     const ownerHostId =
@@ -208,9 +210,8 @@ export async function openWorkspaceBrowserTab(
         { ...request, targetGroupId, ...(destination ? { split: placement.split } : {}) },
         environmentId
       ),
-      initialNavigationSignal: request.linkContext?.initialNavigationSignal,
       ...(destination
-        ? { profileId: destination.sessionProfileId }
+        ? { profileId: resolveRuntimeBrowserLinkProfileId(state, request.workspaceId, destination) }
         : request.botGroupOwner
           ? {
               profileId: resolveNewBrowserTabProfile(

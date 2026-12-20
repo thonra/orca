@@ -1,3 +1,4 @@
+import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { localCloseBlock, type SkipReason } from './browser-tab-organization-protection'
 import { useAppStore } from '@/store'
 import {
@@ -125,23 +126,24 @@ export async function previewBrowserTabOrganization(
   }
 }
 
-function closeReviewedPage(
+async function closeReviewedPage(
   selection: BrowserTabOrganizationScope,
   verified: BrowserTabOrganizationObservation
-): ClosedOrganizationPage | null {
+): Promise<ClosedOrganizationPage | null> {
   return isStillCurrent(selection, verified)
     ? closeBrowserOrganizationPage(verified.page, verified.committedUrl)
     : null
 }
 
-export function closeBrowserOrganizationPage(
+export async function closeBrowserOrganizationPage(
   page: BrowserTabOrganizationObservation['page'],
   committedUrl: string
-): ClosedOrganizationPage | null {
+): Promise<ClosedOrganizationPage | null> {
   const state = useAppStore.getState()
   if (localCloseBlock(state, page)) {
     return null
   }
+  const position = useBrowserTabTreeStore.getState().positions[page.pageId]
   const pages = state.browserPagesByWorkspace[page.workspaceId]
   const item = pages?.find((entry) => entry.id === page.pageId)
   if (
@@ -163,6 +165,9 @@ export function closeBrowserOrganizationPage(
   } catch {
     // Some close paths can throw after removing the page. Keep the receipt if it is already closed.
   }
+  await new Promise<void>((resolve) =>
+    afterPendingEntityTabs(page.worktreeId, page.workspaceId, resolve)
+  )
   const current = useAppStore.getState()
   return current.browserPagesByWorkspace[page.workspaceId]?.some(
     (entry) => entry.id === page.pageId
@@ -172,7 +177,7 @@ export function closeBrowserOrganizationPage(
         page,
         committedUrl,
         title: item.title,
-        position: useBrowserTabTreeStore.getState().positions[page.pageId]
+        position
       }
 }
 
@@ -223,7 +228,7 @@ export async function applyBrowserTabOrganization(
         isStillCurrent(plan.selection, keep) &&
         browserTabDuplicateReason(candidate, keep) === action.reason
       : candidate.obsoleteReason === action.reason
-    const receipt = approved && closeReviewedPage(plan.selection, candidate)
+    const receipt = approved && (await closeReviewedPage(plan.selection, candidate))
     if (receipt) {
       closed.push(receipt)
     } else {

@@ -1,17 +1,17 @@
-import type { AppState } from '@/store/types'
 import { catalogOwnsHost } from '@/store/project-groups/project-group-owner-routing'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
 import { hasProjectGroup } from '../../../../shared/project/groups/project-group-membership'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import {
+  type BookmarkWorkspaceState,
   bookmarkProjectForRepoRow,
   bookmarkSourcesForWorkspace
 } from './bookmark-workspace-context'
 
 type BookmarkSource = ReturnType<typeof bookmarkSourcesForWorkspace>[number]
 
-export function browserBookmarkScopes(state: AppState): BookmarkSource[] {
+export function browserBookmarkScopes(state: BookmarkWorkspaceState): BookmarkSource[] {
   const workspaceId = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
   if (!workspaceId) {
     return []

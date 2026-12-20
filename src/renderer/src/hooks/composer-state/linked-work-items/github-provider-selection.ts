@@ -50,6 +50,7 @@ import {
   getFolderGitHubItemSourceContext,
   type SmartGitHubPrStartPointSelection
 } from './source-selection-decisions'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
 export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) {
   const {
@@ -172,9 +173,8 @@ export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) 
           setCompareBaseRef(undefined)
           setPushTarget(undefined)
           toast.error(
-            error instanceof Error
-              ? error.message
-              : translate('auto.hooks.useComposerState.b2ead86962', 'Failed to resolve PR base.')
+            readIpcErrorDetail(error) ??
+              translate('auto.hooks.useComposerState.b2ead86962', 'Failed to resolve PR base.')
           )
         })
     },

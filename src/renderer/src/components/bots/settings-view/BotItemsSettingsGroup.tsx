@@ -57,7 +57,6 @@ function BotItemsStaleRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const value = bot.itemsStale ?? BOT_ITEM_DEFAULT_STALE_DAYS
-  const title = t('bots.settingsView.itemsStale.shortTitle', 'Stale after')
   const choiceLabel = t('bots.settingsView.itemsStale.title', 'Mark items stale after')
   const label = (choice: BotItemsStale): string =>
     choice === 'never'
@@ -66,7 +65,8 @@ function BotItemsStaleRow({
   return (
     <SettingsInsetRow
       icon={<Hourglass />}
-      title={title}
+      title={choiceLabel}
+      wrapEnd="select"
       end={
         <Select
           value={String(value)}

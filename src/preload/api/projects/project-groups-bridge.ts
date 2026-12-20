@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { subscribeToIpc } from '../subscribe-to-ipc'
 import type { NestedRepoScanResult } from '../../../shared/project/groups/project-group-types'
 import type { PreloadApi } from '../../api-types'
 
@@ -22,8 +23,7 @@ export const projectGroupsApi = {
       _event: Electron.IpcRendererEvent,
       data: { scanId: string; scan: NestedRepoScanResult }
     ) => callback(data)
-    ipcRenderer.on('projectGroups:scanNestedProgress', listener)
-    return () => ipcRenderer.removeListener('projectGroups:scanNestedProgress', listener)
+    return subscribeToIpc('projectGroups:scanNestedProgress', listener)
   },
   importNested: (args) => ipcRenderer.invoke('projectGroups:importNested', args)
 } satisfies PreloadApi['projectGroups']

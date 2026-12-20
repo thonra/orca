@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { BrowserBookmarksButton } from '@/components/bookmarks/BrowserBookmarksButton'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useBrowserWorkspaceValue } from '@/lib/browser/workspace/use-browser-workspace-value'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { discoverBrowserTabTreeActionPages } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
 import {
@@ -114,7 +114,8 @@ function WorkspaceTabRename({
   onClose: () => void
   triggerRef: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element {
-  const tabCounts = useAppStore(
+  const tabCounts = useBrowserWorkspaceValue(
+    'rename',
     useShallow((state) => {
       const tabs = discoverWorkspaceNamingCandidates(state, owner)
       return {

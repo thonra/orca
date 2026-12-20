@@ -5,8 +5,6 @@ import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import type { PickerOption } from '../../components/sheets/PickerModal'
 import {
   type WorkspaceAgentChoice,
-  filterWorkspaceAgents,
-  isWorkspaceAgentEnabled,
   workspaceAgentLabel
 } from '../../new-workspace/creation/workspace-agent-selection'
 import { deriveWorkspaceSshGate } from '../../new-workspace/creation/workspace-ssh-gate'
@@ -14,8 +12,7 @@ import { parseSparsePresetDirectories } from '../../new-workspace/creation/spars
 import { readSparsePresetNameProblem } from '../../../../src/shared/worktree/creation/sparse-preset-draft-rules'
 import { resolveComposerBranchSelection } from '../../new-workspace/source-selection/mobile-composer-branch-selection'
 import { useCallback, useMemo } from 'react'
-import { TUI_AGENT_AUTO_PICK_ORDER as MOBILE_TUI_AGENT_AUTO_PICK_ORDER } from '../../../../src/shared/agent-launch/catalog/tui-agent-selection'
-import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
+import { listedAgentIds } from '../../../../src/shared/agent-launch/picker/agent-launch-picker-listing'
 import {
   type ActionableTaskItem,
   workspaceAgentIconId
@@ -112,7 +109,9 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
       workspaceCreateDraft?.item.provider === 'jira') &&
     workspaceRepos.length > 1
   const workspaceSparseCheckoutAvailable =
-    workspaceCreateTargetRepo != null && !workspaceCreateTargetRepo.connectionId
+    workspaceCreateTargetRepo != null &&
+    workspaceCreateTargetRepo.kind !== 'folder' &&
+    !workspaceCreateTargetRepo.connectionId
   const workspaceSparseDraftParsed = useMemo(
     () =>
       workspaceSparseDraft
@@ -149,23 +148,12 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
     workspaceSparseDraftParsed !== null
 
   const workspaceAgentOptions = useMemo<PickerOption<WorkspaceAgentChoice>[]>(() => {
-    const enabledAgents = filterWorkspaceAgents(
-      MOBILE_TUI_AGENT_AUTO_PICK_ORDER,
-      workspaceAgentSettings.disabledTuiAgents
-    )
-    const availableAgents =
-      workspaceDetectedAgentIds === null
-        ? new Set<TuiAgent>(enabledAgents)
-        : new Set<TuiAgent>(enabledAgents.filter((agent) => workspaceDetectedAgentIds.has(agent)))
-    if (
-      workspaceAgent &&
-      workspaceAgent !== 'blank' &&
-      isWorkspaceAgentEnabled(workspaceAgent, workspaceAgentSettings.disabledTuiAgents) &&
-      (workspaceDetectedAgentIds === null || workspaceDetectedAgentIds.has(workspaceAgent))
-    ) {
-      availableAgents.add(workspaceAgent)
-    }
-    const agents = MOBILE_TUI_AGENT_AUTO_PICK_ORDER.filter((agent) => availableAgents.has(agent))
+    const kept = workspaceAgent && workspaceAgent !== 'blank' ? workspaceAgent : null
+    const agents = listedAgentIds({
+      detected: workspaceDetectedAgentIds,
+      disabled: workspaceAgentSettings.disabledTuiAgents,
+      kept
+    })
     return [
       ...agents.map((agent) => ({
         value: agent,

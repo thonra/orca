@@ -1,3 +1,4 @@
+import type { BotAgentSetup } from '../../../../shared/bots/bot-agent-setup'
 import type { BotOfferDialogAcceptance } from './use-bot-offer-host-choice'
 import type { RefObject } from 'react'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
@@ -18,6 +19,7 @@ export type NewBotDialogProps = {
   initialPurpose?: string
   /** The agent picked at first, when this computer has it. */
   initialAgent?: BotAgent
+  initialSetup?: BotAgentSetup
   /** Bot whose card asked for the initial agent, shown until the owner chooses one. */
   agentAskedBy?: string
   /** Made in Hand to bot: `onCreated` sends its first turn, once the workspace moved, even when its

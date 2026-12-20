@@ -62,7 +62,13 @@ export function createSmartBot(
       }))
     await packagePlan?.finish(bot)
     if (bot.smartSkills?.length) {
-      await linkedSkillProjects(bot, runtime.listRepos(), botLinkedSkillsFolder(bot.id), true)
+      await linkedSkillProjects(
+        bot,
+        runtime.listRepos(),
+        botLinkedSkillsFolder(bot.id),
+        undefined,
+        true
+      )
     }
     const ready = await confirmSmartCreation(runtime, bot)
     startSmartKickoff(runtime, ready)

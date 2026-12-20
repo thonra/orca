@@ -1,3 +1,4 @@
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import type { AddRepoDialogHostedController } from '@/components/sidebar/project-admission/host-selection/use-add-repo-hosted-controller'
@@ -9,11 +10,13 @@ type AddProjectAttempt = { entryRequest: AddRepoDialogEntryRequest | null }
 export function useComposerHostedAddProject({
   nameInputRef,
   keepFolderWorkspaceTarget,
+  defaultHostId,
   selectAddedProjectRepo,
   selectAddedProjectGroup
 }: {
   nameInputRef?: RefObject<HTMLInputElement | null>
-  keepFolderWorkspaceTarget: boolean
+  keepFolderWorkspaceTarget?: boolean
+  defaultHostId?: ExecutionHostId | null
   selectAddedProjectRepo: (repoId: string) => void
   selectAddedProjectGroup: (projectGroupId: string) => boolean | Promise<boolean>
 }): {
@@ -75,6 +78,7 @@ export function useComposerHostedAddProject({
     () => ({
       open: addProjectOpen,
       onOpenChange: setAddProjectOpen,
+      defaultHostId,
       entryRequest: addProjectAttempt?.entryRequest ?? null,
       onProjectAdded: (repoId) => {
         getAutoSelectActions(addProjectAttempt)?.selectAddedProjectRepo(repoId)
@@ -89,6 +93,7 @@ export function useComposerHostedAddProject({
       addProjectAttempt,
       addProjectOpen,
       getAutoSelectActions,
+      defaultHostId,
       handleAddProjectCloseAutoFocus,
       nameInputRef
     ]

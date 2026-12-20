@@ -1,5 +1,5 @@
 import { PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION } from './profile-state-database-schema'
-import { ProfileStateRecoveryCommandError } from '../../../../shared/orca-profiles/profile-state-recovery-command'
+import { ProfileStateRecoveryCommandError } from '../../../../shared/orca-profiles/profile-state-recovery-error'
 
 export function hasReplyOnlyBots(domain: string, value: unknown): boolean {
   return (

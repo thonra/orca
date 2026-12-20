@@ -1,5 +1,5 @@
 import { Bookmark } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -21,7 +21,7 @@ import {
   openGlobalBookmarks,
   useBookmarkState
 } from './bookmark-state'
-import { bookmarkSourcesForWorkspace } from './bookmark-workspace-context'
+import { bookmarkWorkspaceKeys, bookmarkSourcesForWorkspace } from './bookmark-workspace-context'
 import { cancelActiveBookmarkEditor } from './BookmarkForms'
 import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 
@@ -119,7 +119,7 @@ export function BookmarkPanelHost(): React.JSX.Element | null {
 function BookmarkContextPreview(): React.JSX.Element | null {
   const t = useTranslate()
   const library = useBookmarkState(bookmarkLibraryForContext)
-  const context = useAppStore((state) => {
+  const context = useAppStoreFields(bookmarkWorkspaceKeys, (state) => {
     const worktree = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
     if (!worktree) {
       return null
@@ -135,7 +135,7 @@ function BookmarkContextPreview(): React.JSX.Element | null {
         )
       : ''
   })
-  const workspaceName = useAppStore((state) => {
+  const workspaceName = useAppStoreFields(bookmarkWorkspaceKeys, (state) => {
     const worktree = getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
     return worktree
       ? findKnownWorktreeById(state, worktree, state.activeWorkspaceExecutionHostId ?? undefined)

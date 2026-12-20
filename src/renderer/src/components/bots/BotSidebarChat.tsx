@@ -41,6 +41,7 @@ function trailingText(
 export function BotSidebarChat({
   bot,
   view,
+  active,
   taskWorkers,
   folded,
   onOlderFocus,
@@ -52,6 +53,7 @@ export function BotSidebarChat({
 }: {
   bot: Bot
   view: BotSidebarChatView<Worktree>
+  active: boolean
   taskWorkers: SidebarTaskFolderWorkers
   /** Listed under "Hide older". */
   folded: boolean
@@ -66,7 +68,7 @@ export function BotSidebarChat({
   const intlLocale = useIntlLocale()
   const t = useTranslate()
   const { chat, foldable, open, lines, paging, steps } = view
-  const { active, toggle, highlight } = useBotChatPress(bot, chat.chatId)
+  const { toggle, highlight } = useBotChatPress(bot, chat.chatId)
   const title = chatTitle(t, chat)
   const label = useBotChatLabel(chat, title)
   const trailing = trailingText(t, view.trailing, intlLocale)

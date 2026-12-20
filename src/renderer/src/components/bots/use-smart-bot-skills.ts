@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect, useState } from 'react'
-import { useAppStore } from '@/store'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import type { BotAgent } from '../../../../shared/bot-types'
 import { BOTS_SMART_SKILLS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
@@ -33,14 +33,12 @@ type Selection = {
 const EMPTY_KEYS: ReadonlySet<string> = new Set()
 
 export function useSmartBotSkills(hostId: ExecutionHostId, agent: BotAgent, edited: () => void) {
-  const pool = useAppStore((state) => state.settings?.smartSkillPool ?? EMPTY_POOL)
+  const pool = useAppStoreKey('settings', (value) => value?.smartSkillPool ?? EMPTY_POOL)
   const supported = useBotHostHas(hostId, BOTS_SMART_SKILLS_RUNTIME_CAPABILITY)
   const target = parseRoutableExecutionHostId(hostId)
-  const pairingRevision = useAppStore((state) => {
+  const pairingRevision = useAppStoreKey('runtimeEnvironments', (value) => {
     const environment =
-      target?.kind === 'runtime'
-        ? state.runtimeEnvironments.find(({ id }) => id === target.environmentId)
-        : undefined
+      target?.kind === 'runtime' ? value.find(({ id }) => id === target.environmentId) : undefined
     return environment?.pairingRevision ?? environment?.createdAt
   })
   const scope = JSON.stringify([hostId, pairingRevision, agent])

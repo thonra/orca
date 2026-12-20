@@ -6,7 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroupRemoteMember } from '../../../../shared/bots/bot-group'
@@ -102,7 +102,9 @@ function ListedMemberRow({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const home = useAppStore((s) => selectFolderWorkspaceOnHost(s, bot.folderWorkspaceId, bot.hostId))
+  const home = useAppStoreFields(['folderWorkspaces', 'repos', 'projectGroups'], (s) =>
+    selectFolderWorkspaceOnHost(s, bot.folderWorkspaceId, bot.hostId)
+  )
   const offline = useBotHostOffline(bot.hostId)
   const hostLabel = useBotHostLabel(bot.hostId) ?? computer
   const activity = useWorktreeActivityStatus(folderWorkspaceKey(bot.folderWorkspaceId))

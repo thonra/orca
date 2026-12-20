@@ -57,7 +57,7 @@ export const commandInputVariants = cva('flex items-center bg-muted/30 px-3 py-1
       default: 'border-b border-border',
       framed: 'rounded-md border border-input',
       menu: 'h-8 border-b border-menu-separator bg-transparent px-2.5 py-0',
-      pill: 'h-7 rounded-md border border-transparent bg-muted/70 px-2 py-0 transition-[background-color,border-color] focus-within:border-border focus-within:bg-background',
+      pill: 'h-9 rounded-md border border-transparent bg-muted/70 px-2.5 py-0 transition-[background-color,border-color] focus-within:border-border focus-within:bg-background',
       // 36px search over `picker` rows; px-2.5 puts the icon on the rows' check column.
       picker: 'h-9 border-b border-border px-2.5 py-0',
       palette:
@@ -86,6 +86,9 @@ export const commandVariants = cva(
           '[&_[cmdk-group]]:p-1',
           '[&_[cmdk-item]]:h-8 [&_[cmdk-item]]:rounded-md [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px]'
         ],
+        // Why: the in-chat switcher's full-bleed 36px square rows matching the approved mock.
+        switcher:
+          'rounded-none [&_[cmdk-group]]:p-0 [&_[cmdk-item]]:h-9 [&_[cmdk-item]]:cursor-pointer [&_[cmdk-item]]:gap-2 [&_[cmdk-item]]:rounded-none [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px] [&_[cmdk-item]]:leading-[18.57px]',
         // Why: a flat launcher card (split-pane landing): field on a divider over a fixed-height list of 36px rows.
         card: [
           'rounded-[12px] border border-border',

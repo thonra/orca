@@ -6,7 +6,7 @@ import type { TabNamingOwner } from '../workspace-tab-naming-candidates'
 import {
   collectTabPtyIds,
   RUNNING_CLOSE_PROBE_TIMEOUT_MS
-} from '@/components/terminal/tab-lifecycle/running-terminal-close-guard'
+} from '@/components/terminal/tab-lifecycle/terminal-close-ptys'
 import { checkResourcePtysRunningWork } from '@/components/status-bar/resources/pty/resource-pty-running-work'
 import { waitForPromiseWithSignal } from '../../../../../../shared/concurrency/abort-signal-reason'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'

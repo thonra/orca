@@ -1,3 +1,4 @@
+import type { ExecutionHostId } from '../../../../../src/shared/execution-host/execution-host'
 import type { TuiAgent } from '../../../../../src/shared/agent-launch/catalog/tui-agent'
 import { MOBILE_AGENT_CATALOG } from '../../../agents/mobile-agent-catalog'
 import {
@@ -7,7 +8,10 @@ import {
   type WorkspaceAgentSettings
 } from '../workspace-agent-selection'
 
-export type NewWorktreeRuntimeSettings = WorkspaceAgentSettings & { disabledTuiAgents?: TuiAgent[] }
+export type NewWorktreeRuntimeSettings = WorkspaceAgentSettings & {
+  defaultWorktreeHostId?: ExecutionHostId | null
+  disabledTuiAgents?: TuiAgent[]
+}
 
 export type NewWorktreeAgentOption = {
   id: TuiAgent | '__blank__'

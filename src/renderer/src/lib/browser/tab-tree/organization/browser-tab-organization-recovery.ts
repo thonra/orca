@@ -1,3 +1,4 @@
+import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
@@ -35,9 +36,9 @@ export function canRestoreBrowserOrganizationPage(
   return !!profile && (!page.sessionPartition || profile.partition === page.sessionPartition)
 }
 
-export function restoreBrowserOrganizationPages(
+export async function restoreBrowserOrganizationPages(
   closed: readonly ClosedOrganizationPage[]
-): ClosedOrganizationPage[] {
+): Promise<ClosedOrganizationPage[]> {
   const remaining: ClosedOrganizationPage[] = []
   const restoredTabs = new Map<string, string>()
   for (const entry of closed) {
@@ -79,7 +80,16 @@ export function restoreBrowserOrganizationPages(
     } catch {
       // Keep the receipt available for retry if its workspace cannot accept new browser tabs.
     }
-    if (!pageId) {
+    const restoredWorkspaceId = restoredTabs.get(page.workspaceId) ?? workspaceId
+    await new Promise<void>((resolve) =>
+      afterPendingEntityTabs(page.worktreeId, restoredWorkspaceId, resolve)
+    )
+    if (
+      !pageId ||
+      !useAppStore
+        .getState()
+        .browserPagesByWorkspace[restoredWorkspaceId]?.some((item) => item.id === pageId)
+    ) {
       remaining.push(entry)
     } else if (position) {
       const id = pageId

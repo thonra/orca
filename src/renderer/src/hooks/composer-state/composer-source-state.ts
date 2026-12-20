@@ -85,10 +85,13 @@ export function useComposerSourceState(
     setSparseEnabled: target.asyncComposerState.setSparseEnabled,
     setSparseSelectedPresetId: target.asyncComposerState.setSparseSelectedPresetId,
     setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
+    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef,
+    userSelectedHostRef: target.initialTargetState.userSelectedHostRef
   })
   const projectTargetActions = useProjectTargetActions({
     actionableHostIds: target.composerTargetStore.actionableHostIds,
+    defaultWorktreeHostId: target.composerTargetStore.defaultWorktreeHostId,
+    eligibleRepos: target.composerTargetStore.eligibleRepos,
     handleRepoChange: targetChangeActions.handleRepoChange,
     initialProjectGroupAppliedRef: target.initialTargetState.initialProjectGroupAppliedRef,
     isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
@@ -126,6 +129,7 @@ export function useComposerSourceState(
     setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
     smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef,
     selectedWorkspaceTarget: target.runtimeTargetSelection.selectedWorkspaceTarget,
+    userSelectedHostRef: target.initialTargetState.userSelectedHostRef,
     workspaceHostScope: target.composerTargetStore.workspaceHostScope
   })
   const branchStartPointActions = useBranchStartPointActions({

@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   getRepoExecutionHostId,
@@ -41,10 +41,11 @@ export function useSmartDraftSelection({
     model,
     kind === 'workspace' && workspace ? draftWorkspaceSelector(workspace) : null
   ])
-  const groupPresent = useAppStore(
-    (state) =>
+  const groupPresent = useAppStoreKey(
+    'projectGroups',
+    (value) =>
       !group ||
-      state.projectGroups.filter(
+      value.filter(
         (row) => row.id === group.groupId && getRepoExecutionHostId(row) === group.executionHostId
       ).length === 1
   )

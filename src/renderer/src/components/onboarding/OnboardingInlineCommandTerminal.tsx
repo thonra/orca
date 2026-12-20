@@ -1,16 +1,18 @@
 // COMPAT(wsl-bridge): removed when WSL runs as an orcad host.
+import { scheduleWindowTimeout } from '@/lib/window-activity/window-timers'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Loader2 } from 'lucide-react'
 import TerminalPane from '@/components/terminal-pane/TerminalPane'
+import { primeTerminalWebglAddon } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-addon-loader'
 import { PASTE_TERMINAL_TEXT_EVENT, type PasteTerminalTextDetail } from '@/constants/terminal'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import {
   ORCA_TERMINAL_COMMAND_FINISHED_EVENT,
   type TerminalCommandFinishedEventDetail
 } from '@/lib/terminal/output/terminal-command-finished-event'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { brandEphemeralSetupTerminalWorktreeId } from '../../../../shared/workspace-setup/ephemeral-setup-terminal-worktree-id'
+import { appStoreActions } from '@/store/actions'
 
 const ONBOARDING_INLINE_TERMINAL_WORKTREE_ID = 'onboarding-inline-terminal'
 const AUTO_INSERT_DELAY_MS = 250
@@ -64,10 +66,10 @@ export function OnboardingInlineCommandTerminal({
     () => brandEphemeralSetupTerminalWorktreeId(worktreeIdProp),
     [worktreeIdProp]
   )
-  const createTab = useAppStore((s) => s.createTab)
-  const closeTab = useAppStore((s) => s.closeTab)
-  const setActiveTabForWorktree = useAppStore((s) => s.setActiveTabForWorktree)
-  const setTabCustomTitle = useAppStore((s) => s.setTabCustomTitle)
+  const createTab = appStoreActions.createTab
+  const closeTab = appStoreActions.closeTab
+  const setActiveTabForWorktree = appStoreActions.setActiveTabForWorktree
+  const setTabCustomTitle = appStoreActions.setTabCustomTitle
   const prefersReducedMotion = useMemo(
     () =>
       typeof window !== 'undefined' &&
@@ -109,6 +111,8 @@ export function OnboardingInlineCommandTerminal({
 
   useEffect(() => {
     let cancelled = false
+    // Overlap the WebGL addon load with the cwd IPC so the pane attaches WebGL on first paint.
+    void primeTerminalWebglAddon()
     void window.api.app.getFloatingTerminalCwd({ path: '~' }).then((nextCwd) => {
       if (!cancelled) {
         setCwd(nextCwd)
@@ -231,15 +235,15 @@ export function OnboardingInlineCommandTerminal({
       return
     }
     let canceled = false
-    let insertionTimer: number | null = null
-    let retryTimer: number | null = null
+    let cancelInsertion: (() => void) | undefined
+    let cancelRetry: (() => void) | undefined
     let ptyFirstSeenAt: number | null = null
 
     const scheduleInsert = (): void => {
-      if (insertionTimer !== null) {
+      if (cancelInsertion) {
         return
       }
-      insertionTimer = window.setTimeout(() => {
+      cancelInsertion = scheduleWindowTimeout(() => {
         if (!canceled) {
           insertCommand()
         }
@@ -250,13 +254,14 @@ export function OnboardingInlineCommandTerminal({
       if (canceled) {
         return
       }
-      const terminalElement = findTerminalTabElement(tabId)
-      const hasPty = Boolean(terminalElement?.querySelector('[data-pty-id]'))
-      if (terminalReadyForCommand(terminalElement)) {
-        scheduleInsert()
-        return
-      }
-      if (hasPty) {
+      const terminal =
+        terminalSectionRef.current?.querySelector<HTMLElement>('[data-terminal-tab-id]')
+      if (terminal?.dataset.terminalTabId === tabId && terminal.querySelector('[data-pty-id]')) {
+        // Wait for prompt text to avoid double-echoing pasted drafts before the login shell is ready.
+        if (terminal.querySelector('.xterm-rows')?.textContent?.trim()) {
+          scheduleInsert()
+          return
+        }
         if (ptyFirstSeenAt == null) {
           ptyFirstSeenAt = Date.now()
         }
@@ -270,19 +275,15 @@ export function OnboardingInlineCommandTerminal({
       }
       const nextAttempt = getNextTerminalReadyRetryAttempt(attempt)
       if (nextAttempt !== null) {
-        retryTimer = window.setTimeout(() => waitForTerminal(nextAttempt), READY_RETRY_MS)
+        cancelRetry = scheduleWindowTimeout(() => waitForTerminal(nextAttempt), READY_RETRY_MS)
       }
     }
 
     waitForTerminal(0)
     return () => {
       canceled = true
-      if (retryTimer !== null) {
-        window.clearTimeout(retryTimer)
-      }
-      if (insertionTimer !== null) {
-        window.clearTimeout(insertionTimer)
-      }
+      cancelRetry?.()
+      cancelInsertion?.()
     }
   }, [cwd, insertCommand, tabId])
 
@@ -342,24 +343,6 @@ export function OnboardingInlineCommandTerminal({
   )
 }
 
-function findTerminalTabElement(tabId: string): HTMLElement | null {
-  for (const element of document.querySelectorAll<HTMLElement>('[data-terminal-tab-id]')) {
-    if (element.dataset.terminalTabId === tabId) {
-      return element
-    }
-  }
-  return null
-}
-
 export function getNextTerminalReadyRetryAttempt(attempt: number): number | null {
   return attempt < READY_MAX_ATTEMPTS ? attempt + 1 : null
-}
-
-function terminalReadyForCommand(element: HTMLElement | null): boolean {
-  if (!element?.querySelector('[data-pty-id]')) {
-    return false
-  }
-  // Wait for prompt text to avoid double-echoing pasted drafts before the login shell is ready.
-  const renderedText = element.querySelector('.xterm-rows')?.textContent?.trim() ?? ''
-  return renderedText.length > 0
 }

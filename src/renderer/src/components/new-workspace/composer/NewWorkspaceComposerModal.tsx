@@ -1,3 +1,5 @@
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { FolderSmartComposerControl } from '../folder-smart/FolderSmartComposerControl'
 import { useComposerScreenSubmit } from './use-composer-screen-submit'
 import { dismissVisibleSparsePresetEditor } from '@/components/sparse/sparse-preset-draft'
@@ -8,7 +10,6 @@ import {
   useManageHostsSettingsAction,
   useManageProjectsSettingsAction
 } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
-import { useAppStore } from '@/store/index'
 import {
   AgentSettingsDialog,
   DirectWorkItemSetupDialog,
@@ -33,9 +34,9 @@ import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/works
 import { useWorkspaceComposerAgent } from './use-workspace-composer-agent'
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
-  const visible = useAppStore((s) => s.activeModal === 'new-workspace-composer')
-  const modalData = useAppStore((s) => s.modalData as ComposerModalData | undefined)
-  const closeModal = useAppStore((s) => s.closeModal)
+  const visible = useAppStoreKey('activeModal', (value) => value === 'new-workspace-composer')
+  const modalData: ComposerModalData | undefined = useAppStoreKey('modalData')
+  const closeModal = appStoreActions.closeModal
 
   if (!visible) {
     return null
@@ -280,6 +281,7 @@ function QuickTabBody({
         }
         onQuickAgentChange={agent.onPick}
         {...cardProps}
+        {...agent.agentPreferences}
         folderWorkspaceEntry={folderWorkspaceEntry}
         folderChildren={folderChildren}
         onProjectChange={preserveTargetOnChange(cardProps.onProjectChange)}

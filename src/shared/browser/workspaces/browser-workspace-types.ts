@@ -145,6 +145,7 @@ export type BrowserSessionProfileSource = {
   browserFamily:
     | 'chrome'
     | 'chromium'
+    | 'brave'
     | 'arc'
     | 'edge'
     | 'firefox'
@@ -167,12 +168,19 @@ export type BrowserSessionProfile = {
   owner?: ManagedBrowserProfileOwner
 }
 
+export type BrowserProfileSetDefaultResult = {
+  defaultProfileId: string | null
+  profileId: string
+  profileLabel: string
+}
+
 export type LinuxCookieKeyFailure = 'secret-tool-missing' | 'keyring-locked' | 'key-unavailable'
 
 export type BrowserCookieImportSummary = {
   totalCookies: number
   importedCookies: number
   skippedCookies: number
+  writeRejectedCookies?: number
   googleCookiesSkipped?: number
   // Includes readable cookies withheld to preserve a site with an unreadable partition.
   partitionSkippedCookies?: number
@@ -182,6 +190,13 @@ export type BrowserCookieImportSummary = {
     preservedRelatedCookies: number
   }
   domains: string[]
+  /** Set by a refresh: which recorded sites changed, were already current, or were kept. */
+  refresh?: {
+    refreshedSites: string[]
+    upToDateSites: string[]
+    /** Changed in Orca since the import (a sign-out, another account); left alone. */
+    keptChangedSites: string[]
+  }
   warning?: {
     // Capture decrypt failure cause before null merges unreadable and corrupt rows, preventing false successful-empty imports.
     code: 'cookies-undecryptable'

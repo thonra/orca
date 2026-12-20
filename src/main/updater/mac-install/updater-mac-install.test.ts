@@ -1,10 +1,11 @@
+import type { UpdateInfo } from 'electron-updater'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { app, autoUpdater, powerMonitor } from 'electron'
-import type { UpdateInfo } from 'electron-updater'
+
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { UpdaterSetup } from '../lifecycle/updater-setup'
 import { MAC_DEFERRED_STAGING_TIMEOUT_MS } from '../lifecycle/updater-state'
@@ -30,6 +31,7 @@ vi.mock('electron', async () => {
 })
 vi.mock('./shipit-leftover-recovery', () => ({ prepareThisProcessShipItStaging: () => null }))
 vi.mock('./macos-shipit-scheduling', () => ({ configureMacShipItScheduling: () => {} }))
+vi.mock('../lifecycle/electron-updater-proxy-session')
 vi.mock('../electron-updater-loader', () => ({
   loadElectronAutoUpdater: () => jsUpdater,
   pinForkMacUpdate: (_updater: unknown, _tag: string, manifest: UpdateInfo) => {

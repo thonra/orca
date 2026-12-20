@@ -15,7 +15,7 @@ export function codexAppServerInitializeResponse(connection: CodexAppServerConne
 export async function initializeCodexAppServerConnection(
   connection: CodexAppServerConnection,
   timeoutMs: number | null
-): Promise<boolean> {
+): Promise<unknown> {
   const result = await connection.request(
     'initialize',
     {
@@ -32,7 +32,7 @@ export async function initializeCodexAppServerConnection(
   )
   initializeResponses.set(connection, result)
   connection.notify('initialized')
-  return codexSupportsApplicationContext(result)
+  return result
 }
 
 export function codexSupportsApplicationContext(initialize: unknown): boolean {

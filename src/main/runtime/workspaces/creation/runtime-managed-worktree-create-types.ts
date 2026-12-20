@@ -7,6 +7,8 @@ import type {
   AutomationWorkspaceProvenance,
   CliWorkspaceProvenance,
   GitPushTarget,
+  OrchestrationWorkspaceProvenance,
+  WorkspaceBotOwner,
   WorkspaceLinkedItem,
   WorkspaceAttachment,
   Worktree
@@ -28,12 +30,15 @@ export type RuntimeManagedWorktreeCreateArgs = {
   signal?: AbortSignal
   /** A create someone asked for (UI, CLI, agent or paired client): its terminals may start a stopped WSL distro. */
   wslUserAct?: true
+  /** Local desktop window that initiated the create; absent for CLI, agent, and remote callers. */
+  creatorWindowKey?: string
   repoSelector: RuntimeRepoSelector
   name: string
   nameWasGenerated?: boolean
   navigation?: RuntimeNavigationTarget
   baseBranch?: string
   memberBaseBranches?: Record<string, string>
+  selectedGitMemberIds?: string[]
   compareBaseRef?: string
   branchNameOverride?: string
   branchIntent?: CreateWorktreeArgs['branchIntent']
@@ -110,7 +115,9 @@ export type RuntimeManagedWorktreeCreateArgs = {
   /** Host-only opt-in for user-initiated offline creates to use the remote base's named local branch; never sent over wire. */
   allowLocalBaseFallback?: boolean
   cliProvenance?: CliWorkspaceProvenance
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
   creatorProvenance?: Worktree['creatorProvenance']
+  botOwner?: WorkspaceBotOwner
   startup?: WorktreeStartupLaunch
   startupDraft?: string
   /** Reuse the launch-selected draft agent without changing caller-requested createdWithAgent. */

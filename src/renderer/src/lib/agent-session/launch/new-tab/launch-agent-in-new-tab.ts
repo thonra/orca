@@ -10,7 +10,7 @@ import { useAppStore } from '@/store/index'
 import { toast } from 'sonner'
 import { invalidTerminalArgsMessage } from '../../../workspace/creation/work-item/launch-work-item-direct-messages'
 import {
-  agentLaunchCheckSettingsMessage,
+  agentLaunchCheckSettingsMessage as launchError,
   notifyAgentLaunchFailure
 } from '@/lib/agent-session/launch/failure/agent-launch-failure'
 import { planLaunchAgentStartupPrompt } from '@/lib/agent-session/launch/prompt/launch-agent-startup-prompt-plan'
@@ -26,10 +26,7 @@ import { launchAgentInWebHostTab } from '@/lib/agent-session/launch/new-tab/laun
 import { resolveAgentStartupPlanInputs } from '../../../../../../shared/agent-launch/startup/agent-startup-plan-inputs'
 import { readAgentLaunchPreferencesForWorktree } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import { TUI_AGENT_CONFIG } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import {
-  agentTabLaunchStore,
-  resolveAgentLaunchExecutionContext
-} from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
+import * as launchContext from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
 import { launchStructuredAgentFromNewTab } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-structured-route'
 import '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
@@ -54,7 +51,7 @@ export function launchAgentInNewTabWithOutcome(
   try {
     return openAgentInNewTab(args, notifyFailure, notify)
   } catch {
-    return refuseAgentTabLaunch(args, agentLaunchCheckSettingsMessage(), notify, notifyFailure)
+    return refuseAgentTabLaunch(args, launchError(), notify, notifyFailure)
   }
 }
 
@@ -83,7 +80,7 @@ function openAgentInNewTab(
     beforeSurfaceOpen,
     activate
   } = args
-  const store = agentTabLaunchStore(useAppStore.getState(), args)
+  const store = launchContext.agentTabLaunchStore(useAppStore.getState(), args)
   const submittedPrompt = prompt?.trim() ?? ''
   const isFollowupPath = TUI_AGENT_CONFIG[agent].promptInjectionMode === 'stdin-after-start'
   // Why: a followup-path agent gets its prompt pasted unsubmitted after start, so route it as a draft.
@@ -156,7 +153,7 @@ function openAgentInNewTab(
       : readWorkspaceBookmarkContext(store, worktreeId, args.workspaceExecutionHostId)
   const trimmedPrompt = combineBookmarkContext(submittedPrompt, scopedContext)
   const promptDelivery = !submittedPrompt && scopedContext ? 'draft' : requestedPromptDelivery
-  const executionContext = resolveAgentLaunchExecutionContext(store, {
+  const executionContext = launchContext.resolveAgentLaunchExecutionContext(store, {
     worktreeId,
     launchPlatform,
     workspaceExecutionHostId: args.workspaceExecutionHostId
@@ -211,7 +208,8 @@ function openAgentInNewTab(
       launchShell: queuedShell,
       viewMode: 'terminal',
       ...(activate === false ? { activate } : {}),
-      onPromptDelivered
+      onPromptDelivered,
+      onPromptDeliveryUnconfirmed
     })
     return {
       surface: { kind: 'host-published' },
@@ -224,7 +222,7 @@ function openAgentInNewTab(
   const { startupPlan, pasteDraftAfterLaunch, submitPastedPrompt } = buildStartup()
   let promptDeliveryResult: Promise<{ delivered: boolean; failureNotified: boolean }> | undefined
   if (!startupPlan) {
-    return refuseAgentTabLaunch(args, agentLaunchCheckSettingsMessage(), notify, notifyFailure)
+    return refuseAgentTabLaunch(args, launchError(), notify, notifyFailure)
   }
 
   if (beforeSurfaceOpen?.({ kind: 'local-terminal' }) === false) {
@@ -271,6 +269,7 @@ function openAgentInNewTab(
       ...(startupPlan.env ? { env: startupPlan.env } : {}),
       launchConfig: startupPlan.launchConfig,
       launchAgent: agent,
+      ...(startupPlan.sessionOptions ? { launchSessionOptions: startupPlan.sessionOptions } : {}),
       ...(agentArgs !== undefined ? { agentArgsOverride: agentArgs } : {}),
       ...(startupPlan.startupCommandDelivery
         ? { startupCommandDelivery: startupPlan.startupCommandDelivery }

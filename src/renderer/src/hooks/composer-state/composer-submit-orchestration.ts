@@ -10,6 +10,18 @@ import { useQuickCreationExecution } from './submission/quick-creation-execution
 import { useQuickSubmitAction } from './submission/quick-submit-action'
 import type { FolderChildrenController } from './folder-children/use-folder-children'
 import type { ComposerModalData } from '@/components/new-workspace/composer/composer-modal-data'
+import { useEffect } from 'react'
+import { preloadWorktreeCreationExecute } from '@/lib/workspace/creation/worktree-creation-flow'
+
+// Top-level so React Compiler compiles the hook without dynamic-import bailouts.
+const preloadComposerSubmitPipeline = (): void => {
+  preloadWorktreeCreationExecute()
+  void import('./submission/quick-startup-plan').catch(() => undefined)
+  void import('@/components/sidebar/workspace-creation/folder/folder-workspace-composer-submit').catch(
+    () => undefined
+  )
+  void import('@/lib/workspace/creation/setup/workspace-setup-trust').catch(() => undefined)
+}
 
 export function useComposerSubmitOrchestration(
   target: ComposerTargetState,
@@ -18,6 +30,8 @@ export function useComposerSubmitOrchestration(
   folderChildren: FolderChildrenController,
   initialProjectGroupScope?: ComposerModalData['initialProjectGroupScope']
 ): ComposerSubmitState {
+  // Warm the create pipeline while the composer is open so Create starts without a chunk load.
+  useEffect(preloadComposerSubmitPipeline, [])
   const folderSubmitOrchestration = useFolderSubmitOrchestration({
     folderChildren,
     groupSetup: target.derivedComposerState.groupSetup,

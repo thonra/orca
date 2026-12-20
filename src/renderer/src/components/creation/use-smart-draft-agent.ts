@@ -1,4 +1,5 @@
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
 import { readNativeDetectedAgents } from '@/store/slices/agent-inventory/local-detected-agent-store-state'
 import {
   DRAFT_AGENTS,
@@ -6,11 +7,11 @@ import {
 } from '../../../../shared/text-generation/draft-generation'
 
 export function useSmartDraftAgent() {
-  const detected = useAppStore(readNativeDetectedAgents)
-  const ensureAgents = useAppStore((state) => state.ensureNativeDetectedAgents)
-  const saved = useAppStore((state) => state.settings?.smartDraftAgent)
-  const defaultAgent = useAppStore((state) => state.settings?.defaultTuiAgent)
-  const disabled = useAppStore((state) => state.settings?.disabledTuiAgents)
+  const detected = useAppStoreFields(['localDetectedAgentIdsByContext'], readNativeDetectedAgents)
+  const ensureAgents = appStoreActions.ensureNativeDetectedAgents
+  const saved = useAppStoreKey('settings', (value) => value?.smartDraftAgent)
+  const defaultAgent = useAppStoreKey('settings', (value) => value?.defaultTuiAgent)
+  const disabled = useAppStoreKey('settings', (value) => value?.disabledTuiAgents)
   const agents = DRAFT_AGENTS.filter(
     (agent) => detected?.includes(agent) && !disabled?.includes(agent)
   )

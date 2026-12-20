@@ -24,6 +24,10 @@ import {
   type ManagedAgentHookInstaller,
   type ManagedAgentHookInstallOptions
 } from './managed-agent-hook-registry'
+import {
+  clearManagedAgentHookOutcomes,
+  recordManagedAgentHookOutcomes
+} from './managed-agent-hook-status-report'
 
 type ManagedHookSettings =
   | (Partial<
@@ -48,6 +52,8 @@ type ApplyOptions = InstallOptions & {
 
 type RemoveOptions = {
   agents?: readonly AgentHookTarget[]
+  /** Removes the copies installs made where these launch settings run an agent, too. */
+  launchSettings?: AgentLaunchProfileSettings
 }
 
 export type StartupManagedHookAction = 'install' | 'skip'
@@ -153,11 +159,13 @@ export async function installManagedAgentHooks(
     })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    return installers.map(([agent]) =>
+    const skipped = installers.map(([agent]) =>
       disabled.has(agent)
         ? skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.')
         : skippedStatus(agent, 'cli_presence_unknown', detail)
     )
+    recordManagedAgentHookOutcomes(skipped)
+    return skipped
   }
 
   const { shouldContinue } = options
@@ -202,12 +210,14 @@ export async function installManagedAgentHooks(
       })
     )
   }
+  recordManagedAgentHookOutcomes(results)
   return results
 }
 
 export async function removeManagedAgentHooks(
   options: RemoveOptions = {}
 ): Promise<AgentHookInstallStatus[]> {
+  clearManagedAgentHookOutcomes(options.agents)
   const allowed = options.agents ? new Set(options.agents) : null
   const results: AgentHookInstallStatus[] = []
   for (const [agent, remove] of MANAGED_AGENT_HOOK_REMOVERS) {
@@ -215,7 +225,7 @@ export async function removeManagedAgentHooks(
       continue
     }
     try {
-      results.push(await remove())
+      results.push(await remove({ launchSettings: options.launchSettings }))
     } catch (error) {
       results.push(errorStatus(agent, error))
     }
@@ -240,14 +250,16 @@ export async function removeManagedAgentHooksAsync(
   )
 }
 
-export function getManagedAgentHookStatuses(): AgentHookInstallStatus[] {
-  return MANAGED_AGENT_HOOK_STATUS_READERS.map(([agent, getStatus]) => {
-    try {
-      return getStatus()
-    } catch (error) {
-      return errorStatus(agent, error)
-    }
-  })
+export async function getManagedAgentHookStatuses(): Promise<AgentHookInstallStatus[]> {
+  return await Promise.all(
+    MANAGED_AGENT_HOOK_STATUS_READERS.map(async ([agent, getStatus]) => {
+      try {
+        return await getStatus()
+      } catch (error) {
+        return errorStatus(agent, error)
+      }
+    })
+  )
 }
 
 export async function applyAgentStatusHooksEnabled(
@@ -257,8 +269,11 @@ export async function applyAgentStatusHooksEnabled(
 ): Promise<AgentHookInstallStatus[]> {
   if (!enabled) {
     return options.keepSharedEntries
-      ? getManagedAgentHookStatuses()
-      : await removeManagedAgentHooks({ agents: options.agents })
+      ? await getManagedAgentHookStatuses()
+      : await removeManagedAgentHooks({
+          agents: options.agents,
+          launchSettings: settings ?? undefined
+        })
   }
   const disabled = normalizeDisabledTuiAgents(settings?.disabledTuiAgents)
     .filter(isManagedAgentHookTarget)
@@ -271,10 +286,12 @@ export async function applyAgentStatusHooksEnabled(
     return installed
   }
   const removed = new Map(
-    (await removeManagedAgentHooks({ agents: disabledToRemove })).map((status) => [
-      status.agent,
-      status
-    ])
+    (
+      await removeManagedAgentHooks({
+        agents: disabledToRemove,
+        launchSettings: settings ?? undefined
+      })
+    ).map((status) => [status.agent, status])
   )
   return installed.map((status) => removed.get(status.agent) ?? status)
 }

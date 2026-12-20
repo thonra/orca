@@ -21,13 +21,32 @@ import {
 import { lineageStoreKeyOfRow } from '../../../../shared/worktree/lineage/cross-store-lineage-resolution'
 import { bookmarkLibraryForContext, useBookmarkState } from './bookmark-state'
 
-export function bookmarkProjectForRepoRow(state: AppState, repo: Repo) {
+export const bookmarkWorkspaceKeys = [
+  'activeWorktreeId',
+  'activeWorkspaceKey',
+  'activeWorkspaceExecutionHostId',
+  'worktreesByRepo',
+  'folderWorkspaces',
+  'detectedWorktreesByRepo',
+  'floatingWorkspacePath',
+  'repos',
+  'projectGroups',
+  'projects',
+  'projectHostSetups',
+  'settings',
+  'runtimeEnvironments',
+  'crossStoreLineageByStoreKey',
+  'workspaceLineageByChildKey'
+] as const
+export type BookmarkWorkspaceState = Pick<AppState, (typeof bookmarkWorkspaceKeys)[number]>
+
+export function bookmarkProjectForRepoRow(state: BookmarkWorkspaceState, repo: Repo) {
   const { projects, setups } = getProjectHostSetupProjectionFromState(state)
   return bookmarkProjectForRepo(repo, projects, setups)
 }
 
 export function bookmarkSourcesForWorkspace(
-  state: AppState,
+  state: BookmarkWorkspaceState,
   worktreeId: string,
   hostId?: ExecutionHostId
 ) {
@@ -76,7 +95,7 @@ export function bookmarkSourcesForWorkspace(
 }
 
 export function readWorkspaceBookmarkContext(
-  state: AppState,
+  state: BookmarkWorkspaceState,
   worktreeId: string,
   hostId?: ExecutionHostId
 ): string {

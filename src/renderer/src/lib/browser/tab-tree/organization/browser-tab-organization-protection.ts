@@ -1,6 +1,5 @@
 import { getBrowserPageRemoteOwnerEnvironmentId } from '@/runtime/browser/ownership/remote-browser-tab-ownership'
 import type { AppState } from '@/store/types'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { readBrowserTabTreePage } from '../browser-tab-tree-page-actions'
 import { canRestoreBrowserOrganizationPage } from './browser-tab-organization-recovery'
 import type {
@@ -38,7 +37,6 @@ export function localCloseBlock(state: AppState, page: BrowserTabTreePage): Skip
   if (
     !model ||
     !wrapper ||
-    ORCA_LAYOUT_OWNER_IS_MAIN ||
     getBrowserPageRemoteOwnerEnvironmentId(state, model) ||
     model.remoteBrowserPageClientHosted ||
     !canRestoreBrowserOrganizationPage(state, page)

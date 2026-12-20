@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useId, useState } from 'react'
 import { RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -31,8 +32,8 @@ export function SmartSkillPoolSettings({
 } = {}) {
   const t = useTranslate()
   const hostLabel = useId()
-  const pool = useAppStore((state) => state.settings?.smartSkillPool ?? EMPTY_POOL)
-  const environments = useAppStore((state) => state.runtimeEnvironments)
+  const pool = useAppStoreKey('settings', (value) => value?.smartSkillPool ?? EMPTY_POOL)
+  const environments = useAppStoreKey('runtimeEnvironments')
   const [hostId, setHostId] = useState<ExecutionHostId>(initialHostId)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)

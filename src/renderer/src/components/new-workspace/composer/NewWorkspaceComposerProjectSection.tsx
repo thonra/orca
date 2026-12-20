@@ -6,6 +6,8 @@ import { AddProjectMenu } from '@/components/sidebar/project-admission/menu/AddP
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import ProjectCombobox from '@/components/new-workspace/project-selection/ProjectCombobox'
+import { ProjectOptionMark } from '../project-selection/ProjectComboboxRow'
+import { COMBOBOX_FIELD_SHELL } from '../type-ahead/type-ahead-combobox-styles'
 import type { ProjectComboboxAddProjectMenu } from '../project-selection/ProjectComboboxAddProjectOption'
 import WorkspaceRunTargetCombobox from '../run-target/WorkspaceRunTargetCombobox'
 import {
@@ -28,6 +30,7 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   | 'onProjectChange'
   | 'projectError'
   | 'showAddProjectButton'
+  | 'projectLocked'
   | 'projectLabel'
   | 'projectPlaceholder'
   | 'emptyProjectMessage'
@@ -76,6 +79,7 @@ export function NewWorkspaceComposerProjectSection({
   onProjectChange,
   projectError,
   showAddProjectButton = true,
+  projectLocked = false,
   projectLabel,
   projectPlaceholder,
   emptyProjectMessage,
@@ -194,6 +198,16 @@ export function NewWorkspaceComposerProjectSection({
         : undefined,
     [defaultAddProjectHostId, handleOpenRemoteHostDialog, onAddProjectEntryRequest]
   )
+  const selectedProjectOptionId = getSelectedNewWorkspaceProjectOptionId(
+    projectOptions,
+    selectedProjectId,
+    selectedProjectHostSetupId,
+    selectedRepoExecutionHostId
+  )
+  const selectedProjectOption = useMemo(
+    () => projectOptions.find((option) => option.id === selectedProjectOptionId) ?? null,
+    [projectOptions, selectedProjectOptionId]
+  )
   return (
     <fieldset disabled={projectSectionDisabled} className="space-y-1">
       {folderGroup ? (
@@ -211,7 +225,7 @@ export function NewWorkspaceComposerProjectSection({
                 projectLabel ??
                 t('auto.components.NewWorkspaceComposerCard.969a8bff66', 'Project')}
             </label>
-            {showAddProjectButton ? (
+            {showAddProjectButton && !projectLocked ? (
               onAddProjectEntryRequest ? (
                 <AddProjectMenu
                   side="bottom"
@@ -254,52 +268,50 @@ export function NewWorkspaceComposerProjectSection({
             ) : null}
           </div>
           <div className="space-y-1" data-contextual-tour-target="workspace-creation-project">
-            <ProjectCombobox
-              options={pickerOptions}
-              value={
-                folderTaskSource
-                  ? folderTaskSource.repoId || null
-                  : getSelectedNewWorkspaceProjectOptionId(
-                      projectOptions,
-                      selectedProjectId,
-                      selectedProjectHostSetupId,
-                      selectedRepoExecutionHostId
-                    )
-              }
-              onValueChange={handlePickerChange}
-              onValueSelected={focusNameInput}
-              onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
-              onManageProjects={() => {
-                const selectedOption = projectOptions.find(
-                  (option) =>
-                    option.id ===
-                    getSelectedNewWorkspaceProjectOptionId(
-                      projectOptions,
-                      selectedProjectId,
-                      selectedProjectHostSetupId,
-                      selectedRepoExecutionHostId
-                    )
-                )
-                onManageProjects(
-                  selectedOption?.kind === 'project' ? (selectedOption.repo?.id ?? null) : null
-                )
-              }}
-              addProjectMenu={comboboxAddProjectMenu}
-              placeholder={
-                folderWorkspaceEntry
-                  ? t(
-                      'auto.components.task.project.source.combobox.chooseSource',
-                      'Choose task source'
-                    )
-                  : (projectPlaceholder ??
-                    t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project'))
-              }
-              ariaLabel={folderTaskSourceLabel}
-              disabled={projectSectionDisabled}
-              triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
-              invalid={Boolean(pickerError)}
-              describedBy={pickerDescription ? projectDescriptionId : undefined}
-            />
+            {projectLocked ? (
+              <div
+                data-project-combobox-locked="true"
+                aria-disabled="true"
+                aria-describedby={projectDescriptionId}
+                className={cn(
+                  COMBOBOX_FIELD_SHELL,
+                  'h-9 w-full cursor-default border-input bg-muted/40 text-sm text-foreground/90 opacity-90'
+                )}
+              >
+                {selectedProjectOption ? (
+                  <ProjectOptionMark option={selectedProjectOption} />
+                ) : null}
+                <span className="min-w-0 flex-1 truncate">
+                  {selectedProjectOption?.displayName ??
+                    selectedProjectName ??
+                    projectPlaceholder ??
+                    t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')}
+                </span>
+              </div>
+            ) : (
+              <ProjectCombobox
+                options={pickerOptions}
+                value={folderTaskSource ? folderTaskSource.repoId || null : selectedProjectOptionId}
+                onValueChange={handlePickerChange}
+                onValueSelected={focusNameInput}
+                onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
+                onManageProjects={() => {
+                  onManageProjects(
+                    selectedProjectOption?.kind === 'project'
+                      ? (selectedProjectOption.repo?.id ?? null)
+                      : null
+                  )
+                }}
+                addProjectMenu={comboboxAddProjectMenu}
+                placeholder={
+                  projectPlaceholder ??
+                  t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')
+                }
+                triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
+                invalid={Boolean(pickerError)}
+                describedBy={projectDescriptionId}
+              />
+            )}
             {pickerDescription ? (
               <p
                 id={projectDescriptionId}

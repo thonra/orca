@@ -88,7 +88,8 @@ export function applyJournalSqlAutomaticSubmissionCommand(
   }
   const effectiveCardOptions = card
     ? queuedCardTurnOptions(card, selection.cardPicksApply === true, {
-        providerSwitchedAt: selection.ignoreCardOptionsBefore
+        provider: selection.provider ?? selection.picks?.owner,
+        providerSwitchedAtFence: selection.providerSwitchedAtFence
       })
     : undefined
   if (
@@ -138,7 +139,10 @@ export function applyJournalSqlAutomaticSubmissionCommand(
           ...(card.body.from?.kind === 'agent' ? { source: { kind: 'agent' as const } } : {}),
           body: card.body,
           payloadFingerprint: card.fingerprint,
-          ...(effectiveCardOptions !== undefined ? { options: effectiveCardOptions } : {})
+          ...(effectiveCardOptions !== undefined ? { options: effectiveCardOptions } : {}),
+          ...(selection.cardPicksApply && card.targetSelection
+            ? { targetSelection: card.targetSelection }
+            : {})
         }
       },
       facts,

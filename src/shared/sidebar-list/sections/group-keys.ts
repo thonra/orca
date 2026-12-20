@@ -34,10 +34,12 @@ export function isProjectSectionGroupKey(key: string): boolean {
 }
 
 export function isProjectOrPinnedSectionGroupKey(key: string): boolean {
-  return key === PINNED_GROUP_KEY || isProjectSectionGroupKey(key)
+  return /^pinned(?:$|:host:)/.test(key) || isProjectSectionGroupKey(key)
 }
 
 export const ALL_GROUP_KEY = 'all'
+
+export const OTHER_WINDOWS_GROUP_KEY = 'other-windows'
 
 export const LINEAGE_GROUP_PREFIX = 'lineage:'
 

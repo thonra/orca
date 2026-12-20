@@ -18,13 +18,13 @@ import {
 } from '../../runtime/agent-session/lifecycle/structured-agent-session-tab-authority.test-support'
 import { chatTabCommandsSettled } from '../../runtime/terminal/layout/session-layout-apply.test-fixture'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
-import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
+import { DEFAULT_RPC_DISPATCH_CONFIG } from '../../runtime/rpc/methods/eager-rpc-method-registry'
 import type { BotShareDevices } from './bot-share-access'
 import { teammateTabListKey, type TabListPerson } from './teammate-rules'
 import { createSessionTabsTabDeltaDecoder } from '../../../shared/remote-runtime/session-graph/session-tabs-tab-delta'
 import { botShareAsker } from './bot-share-chats'
 import type { BotShareCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
-import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
+import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES as CAPABILITIES } from '../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { remoteRuntimeClientCapabilities } from '../../../shared/remote-runtime/remote-runtime-client-capabilities'
 import { makeTestBot } from '../bot.test-fixture'
 import { createChatAs } from './teammate-chat-create.test-support'
@@ -34,6 +34,8 @@ import { botHome } from '../../../shared/bots/bot-home-of'
 import { personWorkspaceKey } from '../../../shared/workspace/identity/person-workspace-key'
 import { TEAMMATE_HOMES_SESSION_PARTITION } from '../../../shared/workspace-session/teammate-homes-session-partition'
 import { teammateHomeFirstSettled } from './teammate-home-first'
+import { loadOrchestrationDbClass } from '../../runtime/orchestration/db/orchestration-db-class'
+import { loadBotSubsystems } from '../../runtime/construction/bot-subsystems-slot'
 
 export { B, C }
 
@@ -107,8 +109,7 @@ function shareDevices(): BotShareDevices {
     revokeBotSharePhone: vi.fn(),
     getE2EEPublicKey: () => null,
     reachedAccounts: () => new Map(),
-    deliverBotShareHeldMessage: vi.fn(),
-    syncBotShareDeviceNames: vi.fn()
+    deliverBotShareHeldMessage: vi.fn()
   }
 }
 
@@ -131,6 +132,8 @@ export async function rig(
   } = {}
 ) {
   const chats = options.chats ?? {}
+  // A profile with a saved agent loads the bot subsystems and database before its runtime.
+  await Promise.all([loadBotSubsystems(), loadOrchestrationDbClass()])
   // A first tab-list call opens that teammate's Home, whose agent home is made under the app's data folder.
   stubUserData()
   const opened =
@@ -165,26 +168,23 @@ export async function rig(
         TEAMMATE_HOMES_SESSION_PARTITION
       )
     }
+    const db = opened.runtime.getOrchestrationDb()
     for (const sessionId of [B, C, ...Object.keys(chats)]) {
-      opened.runtime
-        .getOrchestrationDb()
-        .recordBotConversationActsFor(sessionId, { actsFor: [botShareAsker(SHARED, SCOPE)] })
+      db.recordBotConversationActsFor(sessionId, { actsFor: [botShareAsker(SHARED, SCOPE)] })
     }
   }
   profile = opened.profile
   // Exercise teammate scope on a host whose owner enabled agent browser use.
-  opened.profile.updateSettings({ agentBrowserUseEnabled: true })
+  profile.updateSettings({ agentBrowserUseEnabled: true })
   opened.runtime.botShareDevices = shareDevices()
-  const dispatcher = new RpcDispatcher({ runtime: opened.runtime, methods: ALL_RPC_METHODS })
+  const dispatcher = new RpcDispatcher({ runtime: opened.runtime, ...DEFAULT_RPC_DISPATCH_CONFIG })
   /** `clientKind`: a desktop's by default; `mobile` as a phone's app calls. */
   const context = (deviceId: string, clientKind: 'runtime' | 'mobile' = 'runtime') => ({
     pairedDeviceId: deviceId,
     connectionId: `socket-${deviceId}`,
     clientKind,
     // As a desktop's handshake sends them.
-    clientCapabilities: remoteRuntimeClientCapabilities(
-      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
-    ),
+    clientCapabilities: remoteRuntimeClientCapabilities(CAPABILITIES),
     callerScope: deviceId.startsWith('mate-')
       ? SCOPE
       : deviceId.startsWith('other-')

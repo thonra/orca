@@ -1,5 +1,7 @@
+import { homedir } from 'node:os'
 import type { ClaudeManagedHookPlan } from '../claude/hooks/claude-managed-hook-events'
 import { ClaudeHookService } from '../claude/hook-service'
+import { qoderUserConfigDir } from './qoder-config-dir'
 
 // Qoder documents Claude-shaped hooks at https://docs.qoder.com/cli/hooks.
 export const QODER_HOOK_EVENTS = [
@@ -32,7 +34,8 @@ export const qoderHookService = new ClaudeHookService({
     scriptBaseName: 'qoder-hook',
     usesWindowsCompatLauncher: true,
     windowsHookShell: 'powershell',
-    workspaceBrowserContext: true
+    workspaceBrowserContext: true,
+    defaultConfigDir: () => qoderUserConfigDir(process.env, homedir(), '.qoder')
   },
   hookPlan: QODER_MANAGED_HOOK_PLAN
 })
@@ -46,7 +49,8 @@ export const qoderCnHookService = new ClaudeHookService({
     scriptBaseName: 'qoder-cn-hook',
     usesWindowsCompatLauncher: true,
     windowsHookShell: 'powershell',
-    workspaceBrowserContext: true
+    workspaceBrowserContext: true,
+    defaultConfigDir: () => qoderUserConfigDir(process.env, homedir(), '.qoder-cn')
   },
   hookPlan: QODER_MANAGED_HOOK_PLAN
 })
