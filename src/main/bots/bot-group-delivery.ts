@@ -1,14 +1,12 @@
+import { deliverTurn as deliverAnswerTurn } from './bot-group-turn-delivery'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { z } from 'zod'
 import type { BotGroupMessage, BotGroupSend } from '../../shared/bots/bot-group'
 import { botGroupAudience } from '../../shared/bots/bot-group-mentions'
-import { cutBotGroupThreadTitle } from '../../shared/bots/bot-group-schema'
+import { titleThread } from './bot-group-thread-rename'
 import { stripSentImagePromptMarkers } from '../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import {
-  getAgentSessionAttachmentClaimer,
-  getAgentSessionAttachmentStore
-} from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
+import * as attachments from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { hasAttachmentStoreReference } from './bot-attachment-images'
 import { admitBotGroupMessageAttachments, botGroupMessageSummary } from './bot-group-attachments'
 import { requireStructuredHost } from './bot-chat-session'
@@ -19,9 +17,10 @@ import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { deliverRemoteAsks } from './bot-group-remote'
 import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
 import { remoteAsksFor } from './bot-group-remote-question'
-import { assertGroupQueuedMessageAllowed, deliverTurn } from './bot-group-turn-delivery'
+import { presentBotGroupPageMessage } from './bot-group-turn-rows'
+import { deliverTurn } from './bot-group-message-delivery'
 
-export { assertGroupQueuedMessageAllowed, deliverTurn }
+export { deliverTurn } from './bot-group-message-delivery'
 
 export type SendBotGroupMessageOptions = {
   /** This host's own window sent: local dropped images are copied into the store. */
@@ -93,9 +92,9 @@ export async function sendBotGroupMessage(
     }
     const images = await admitBotGroupMessageAttachments(
       {
-        store: getAgentSessionAttachmentStore(),
+        store: attachments.getAgentSessionAttachmentStore(),
         local: options.local === true,
-        claim: getAgentSessionAttachmentClaimer(),
+        claim: attachments.getAgentSessionAttachmentClaimer(),
         memberSessionIds: group.members.map((member) => member.sessionId)
       },
       input.text,
@@ -123,6 +122,7 @@ export async function sendBotGroupMessage(
         ...(input.threadId ? { threadId: input.threadId } : {}),
         author: { kind: 'owner' },
         text: input.text,
+        ...(input.followUps ? { followUps: input.followUps } : {}),
         ...(images.length > 0 ? { images } : {}),
         createdAt: Date.now(),
         turns: asyncQuestion
@@ -130,7 +130,8 @@ export async function sendBotGroupMessage(
           : turns,
         ...(remote ? { remoteAsks: remote.asks } : {})
       },
-      contexts
+      contexts,
+      botGroupMessageSummary
     )
     if (asyncQuestion) {
       return deliverAsyncAnswer(groups, stored)
@@ -151,6 +152,40 @@ export async function sendBotGroupMessage(
   return message
 }
 
+// Why: a page rides in one 4 MiB remote reply with the group record; the same scale as a replies batch.
+const BOT_GROUP_PAGE_BUDGET = 1024 * 1024
+
+/** One room's latest page: its newest posts that fit the page budget, at least one. Its `group`
+ *  carries that room's member sessions. */
+export function readBotGroup(
+  groups: BotGroupRuntime,
+  groupId: string,
+  beforeSequence?: number,
+  threadId?: string
+) {
+  const group = groups.store.room(groupId, threadId)
+  const messages = collectRemoteAnswers(
+    groups,
+    groups.store.roomMessages(groupId, threadId, 40, beforeSequence)
+  )
+  settleDeadGroupMailTurns(groups, messages)
+  const page = presentPageAnswers(messages).map(presentBotGroupPageMessage)
+  let start = page.length
+  for (let bytes = 0; start > 0; start -= 1) {
+    bytes += Buffer.byteLength(JSON.stringify(page[start - 1])) + 1
+    if (bytes > BOT_GROUP_PAGE_BUDGET && start < page.length) {
+      break
+    }
+  }
+  return {
+    group,
+    messages: page.slice(start),
+    hasEarlier:
+      start > 0 ||
+      (messages.length > 0 &&
+        groups.store.roomMessages(groupId, threadId, 1, messages[0].sequence).length > 0)
+  }
+}
 async function groupAsyncQuestionIsOpen(
   groups: BotGroupRuntime,
   { sessionId, itemId }: GroupAsyncQuestion
@@ -167,7 +202,7 @@ async function deliverAsyncAnswer(
 ): Promise<BotGroupMessage | null> {
   const turn = message.turns[0]
   if (turn && groups.store.pendingContext(turn.operationId) !== null) {
-    await deliverTurn(groups, message, turn)
+    await deliverAnswerTurn(groups, message, turn)
     const admitted = groups.store.message(message.id)
     if (!admitted) {
       return null
@@ -190,68 +225,5 @@ function publishGroupPost(groups: BotGroupRuntime, message: BotGroupMessage): vo
   )
   if (message.threadId) {
     titleThread(groups, message.threadId, message)
-  }
-}
-
-/** A thread is named by its first post, cut to one line, unless its owner named it first. */
-function titleThread(groups: BotGroupRuntime, threadId: string, message: BotGroupMessage): void {
-  const group = groups.store.get(message.groupId)
-  if (group.threads?.find((thread) => thread.id === threadId)?.title) {
-    return
-  }
-  const title = cutBotGroupThreadTitle(botGroupMessageSummary(message))
-  const titled = {
-    ...group,
-    threads: group.threads?.map((thread) =>
-      thread.id === threadId ? { ...thread, title } : thread
-    )
-  }
-  groups.store.put(titled)
-  groups.named(titled)
-}
-
-/** At startup: a crash between reservation and native admission replays the same operation,
- *  never a fresh turn. */
-export function resumePendingGroupDeliveries(groups: BotGroupRuntime): void {
-  if (!groups.runtime.bots.enabled()) {
-    return
-  }
-  for (const { message, turn } of groups.store.pending()) {
-    if (turn.asyncQuestionItemId) {
-      void runKeyedSerializedOperation(groups.queues, message.groupId, async () => {
-        const current = groups.store.message(message.id)
-        if (current) {
-          await deliverAsyncAnswer(groups, current)
-        }
-      }).catch((error: unknown) => console.warn('[bot-groups] could not resume answer', error))
-    } else {
-      void deliverTurn(groups, message, turn)
-    }
-  }
-}
-
-/** One room's latest page; its `group` carries that room's member sessions. */
-export function readBotGroup(
-  groups: BotGroupRuntime,
-  groupId: string,
-  beforeSequence?: number,
-  threadId?: string
-) {
-  const group = groups.store.room(groupId, threadId)
-  const messages = collectRemoteAnswers(
-    groups,
-    groups.store.roomMessages(groupId, threadId, 40, beforeSequence)
-  )
-  settleDeadGroupMailTurns(groups, messages)
-  return {
-    group,
-    // Saved replies feed later posts' context only; the room renders each turn from its chat.
-    messages: presentPageAnswers(messages).map(({ mailFollowUp: _mailFollowUp, ...message }) => ({
-      ...message,
-      turns: message.turns.map(({ reply: _reply, ...turn }) => turn)
-    })),
-    hasEarlier:
-      messages.length > 0 &&
-      groups.store.roomMessages(groupId, threadId, 1, messages[0].sequence).length > 0
   }
 }

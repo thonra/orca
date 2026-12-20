@@ -179,7 +179,7 @@ export async function applyBrowserTabCloseBelow(
       skip('changed')
       continue
     }
-    const record = closeBrowserOrganizationPage(after.page, after.url)
+    const record = await closeBrowserOrganizationPage(after.page, after.url)
     if (record) {
       closed.push(record)
     } else {

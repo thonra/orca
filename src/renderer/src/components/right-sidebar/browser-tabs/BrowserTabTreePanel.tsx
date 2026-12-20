@@ -21,7 +21,7 @@ import {
   type BrowserTabTreePinTarget
 } from '@/lib/browser/tab-tree/browser-tab-tree-state'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store/index'
+import { useBrowserWorkspaceValue } from '@/lib/browser/workspace/use-browser-workspace-value'
 import { BrowserTabTreeGroupActions } from './browser-tab-tree-group-controls'
 import { BrowserTabTreeToolbar } from './BrowserTabTreeToolbar'
 import { BrowserTabTreePageMenu } from './BrowserTabTreePageMenu'
@@ -31,7 +31,7 @@ import {
   getBotGroupBrowserHome,
   resolveBotGroupBrowserRoute
 } from '@/lib/browser/workspace/bot-group-browser-owner'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-app-store-with-host-statuses'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 
 type DropPosition = 'before' | 'inside' | 'after'
@@ -55,7 +55,7 @@ export default function BrowserTabTreePanel({
   botGroup: BotGroup | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const home = useAppStore((state) =>
+  const home = useBrowserWorkspaceValue('home', (state) =>
     botGroup ? getBotGroupBrowserHome(state, botGroup) : undefined
   )
   const scope = useMemo(
@@ -67,8 +67,12 @@ export default function BrowserTabTreePanel({
     botGroup && home
       ? { groupId: botGroup.id, hostId: botGroup.hostId, instanceId: home.instanceId }
       : null
-  const canOpenGroupPage = useAppStoreWithHostStatuses((state, statuses) =>
-    Boolean(home && groupOwner && resolveBotGroupBrowserRoute(state, home.id, groupOwner, statuses))
+  const canOpenGroupPage = useBrowserWorkspaceValue('route', (state) =>
+    Boolean(
+      home &&
+      groupOwner &&
+      resolveBotGroupBrowserRoute(state, home.id, groupOwner, readRuntimeStatuses())
+    )
   )
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null)
 

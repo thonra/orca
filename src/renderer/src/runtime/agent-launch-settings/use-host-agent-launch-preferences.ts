@@ -1,6 +1,7 @@
-import { useAppStateValue, useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
 import { useCallback, useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { lastVerifiedRuntimeStatus } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
@@ -174,8 +175,9 @@ export function useHostAgentMenuSettings(
   active: boolean,
   open: boolean
 ) {
-  const localAutoLaunch = useAppStateValue(
-    (state) => state.settings?.autoLaunchAgentOnWorkspaceCreate
+  const localAutoLaunch = useAppStoreKey(
+    'settings',
+    (settings) => settings?.autoLaunchAgentOnWorkspaceCreate
   )
   const host = parseExecutionHostId(owner?.executionHostId)
   const environmentId = host?.kind === 'runtime' ? host.environmentId : undefined

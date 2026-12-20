@@ -1,5 +1,6 @@
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import { useBotGroups } from '@/lib/bot-group-list'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -10,8 +11,16 @@ export function useBotGroupRoomPlace(
   executionHostId?: ExecutionHostId
 ) {
   const groups = useBotGroups()
-  const roomHostId = useAppStore(
-    (state) => executionHostId ?? state.getKnownWorktreeById(worktreeId)?.hostId
+  const roomHostId = useAppStoreFields(
+    [
+      'worktreesByRepo',
+      'folderWorkspaces',
+      'detectedWorktreesByRepo',
+      'floatingWorkspacePath',
+      'repos',
+      'projectGroups'
+    ],
+    (state) => executionHostId ?? findKnownWorktreeById(state, worktreeId)?.hostId
   )
   return findBotGroupRoom(
     groups.filter(

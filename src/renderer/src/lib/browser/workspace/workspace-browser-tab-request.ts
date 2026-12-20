@@ -36,5 +36,6 @@ export type OpenWorkspaceBrowserTabRequest = {
   /** Let an SSH-owned link open a desktop tab when its host browses from this device. */
   allowSshDeviceBrowser?: boolean
   /** Override placement for links whose pane explicitly requires server ownership. */
+  browseFromThisDevice?: boolean
   placementPreference?: BrowserClientHostPlacementPreference
 }

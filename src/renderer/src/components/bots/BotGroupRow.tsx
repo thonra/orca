@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useId, useMemo, useState } from 'react'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { botRefKey, callBotRpc } from '@/lib/bot-hosts'
@@ -24,7 +25,8 @@ import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActiv
 import type { BotRowLine } from './bot-row-activity-line'
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
 import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
-import { BotSidebarRow } from './BotSidebarRow'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
+import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
 import { BotSidebarFoldToggle } from './BotSidebarFoldToggle'
 import { BotGroupMembersTree, type BotGroupTreeMember } from './BotGroupMembersTree'
 import { botErrorMessage } from './bot-presentation'
@@ -50,6 +52,9 @@ export function BotGroupRow({
   onManageMembers,
   onSavePreset,
   onDelete,
+  beginRename,
+  onBeginRenameConsumed,
+  selection,
   dragHandle = false
 }: {
   group: BotGroup
@@ -64,6 +69,9 @@ export function BotGroupRow({
   onManageMembers: () => void
   onSavePreset?: () => void
   onDelete: () => void
+  beginRename?: boolean
+  onBeginRenameConsumed?: () => void
+  selection?: BotSidebarRowSelection
   dragHandle?: boolean
 }): React.JSX.Element {
   const intlLocale = useIntlLocale()
@@ -71,7 +79,7 @@ export function BotGroupRow({
   const treeId = useId()
   const workspaceId = folderWorkspaceKey(home.id)
   const now = useNow(60_000)
-  const hidePaused = useAppStore((state) => state.botSidebarView.hidePausedBots)
+  const hidePaused = useAppStoreKey('botSidebarView', (value) => value.hidePausedBots)
   const roster = useMemo(() => getGroupTreeMembers(group, botsByRef), [group, botsByRef])
   const visibleMembers = hidePaused ? roster.filter(({ bot }) => !bot?.paused) : roster
   const members = roster.flatMap(({ bot }) => bot ?? [])
@@ -90,6 +98,10 @@ export function BotGroupRow({
   return (
     <>
       <BotSidebarRow
+        entryKey={botSidebarEntryKey(group)}
+        beginRename={beginRename}
+        onBeginRenameConsumed={onBeginRenameConsumed}
+        selection={selection}
         avatar={
           members.length >= 2 ? (
             <BotGroupFaces faces={botGroupFaces(members, botRefKey)} className="size-8" slot={32} />

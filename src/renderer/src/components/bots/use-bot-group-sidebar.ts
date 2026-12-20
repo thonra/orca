@@ -1,15 +1,25 @@
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
 import { useMemo, useState } from 'react'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
 import { botRefKey } from '@/lib/bot-hosts'
-import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 
 export function useBotGroupSidebar(bots: readonly Bot[], groups: readonly BotGroup[]) {
   const botsByRef = useMemo(() => new Map(bots.map((bot) => [botRefKey(bot), bot])), [bots])
-  const activeHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId ?? null)
-  const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
+  const activeHostId = useAppStoreKey('activeWorkspaceExecutionHostId', (value) => value ?? null)
+  const activeRoomId = useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    selectActiveBotGroupRoomId
+  )
   const activeGroup = activeRoomId
     ? findBotGroupRoom(
         activeHostId ? groups.filter((group) => group.hostId === activeHostId) : groups,

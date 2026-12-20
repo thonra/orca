@@ -77,6 +77,7 @@ function Elapsed({
   look: SessionWorkerLook
   coordinator: string
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const open = sessionWorkerIsRunning(worker)
   const counting = open && look.group === 'working'
   const now = useNow(1_000, counting)
@@ -86,7 +87,7 @@ function Elapsed({
   // An end the host never recorded (the process just exited) has no honest duration.
   const end = counting ? now : worker.settledAt
   return end === null ? null : (
-    <>{formatNativeChatDuration(Math.max(0, (end - worker.startedAt) / 1000))}</>
+    <>{formatNativeChatDuration(Math.max(0, (end - worker.startedAt) / 1000), t)}</>
   )
 }
 

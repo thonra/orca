@@ -73,6 +73,7 @@ export function newBotRecord(
     avatar: input.avatar === undefined ? randomMascotAvatar(null) : input.avatar,
     ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),
+    ...(input.projectId ? { projectId: input.projectId } : {}),
     paused: false,
     ...(input.projectGroupScope !== undefined
       ? { projectGroupScope: input.projectGroupScope }

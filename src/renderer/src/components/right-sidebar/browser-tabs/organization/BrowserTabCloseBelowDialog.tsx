@@ -192,8 +192,11 @@ export function BrowserTabCloseBelowDialog({
           {preview && closed.length > 0 && (
             <Button
               variant="secondary"
-              onClick={() => {
-                const remaining = restoreBrowserOrganizationPages(closed)
+              disabled={pending !== null}
+              onClick={async () => {
+                setPending('close')
+                const remaining = await restoreBrowserOrganizationPages(closed)
+                setPending(null)
                 setClosed(remaining)
                 setRestoreFailed(remaining.length > 0)
                 saveBrowserOrganizationBatch(preview.owner, remaining)

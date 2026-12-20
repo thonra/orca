@@ -1,3 +1,5 @@
+import { refuseLiveInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
+import { peekMcpAppModelContext } from '../../../native-chat/mcp-apps/mcp-app-model-context'
 import type { CodexTurnHost, CodexTurnInput } from './codex-structured-turn-contract'
 import { captureCodexMessageCompilerInputs } from '../catalog/codex-structured-service-tier'
 import {
@@ -10,10 +12,7 @@ import { StructuredAgentSessionInputNotAdmitted } from '../../../native-chat/age
 import { turnInputFor } from './codex-structured-message-options'
 import { reportedCodexPermissionMode } from '../threads/codex-structured-thread-open'
 import { admitCodexTurnPermission } from './codex-structured-turn-permission'
-import {
-  agentSessionFailureFact,
-  providerDiagnosticOf
-} from '../../../../shared/agent-session/failures/agent-session-failure'
+import * as failure from '../../../../shared/agent-session/failures/agent-session-failure'
 import type { AgentJournalTurnJoin } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionDispatchOutcome } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { isCodexAppServerRequestError } from '../../app-server/codex-app-server-request-error'
@@ -25,10 +24,12 @@ import { codexProjectGroupContextParams } from './codex-project-group-context'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { PreparedHostTurnContext } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 
+type TargetedTurnInput = CodexTurnInput & { liveTurnId?: string }
+
 /** false means correlation capacity refused the send before writing; null turnId means an unnamed answer. */
 export async function startCodexTurn(
   host: CodexTurnHost,
-  input: CodexTurnInput & {
+  input: TargetedTurnInput & {
     timeoutMs?: number
     onReply?: () => void
   }
@@ -43,10 +44,21 @@ export async function startCodexTurn(
   let runningTurnId: string | null
   let hostContext: PreparedHostTurnContext | null = null
   try {
-    runningTurnId = await codexRunningOrOpeningTurn(host, input.signal)
     if (host.supportsApplicationContext && input.prepareHostContext) {
       hostContext = await waitForPromiseWithSignal(input.prepareHostContext(), input.signal)
     }
+    if (input.liveTurnId !== undefined) {
+      const id = input.liveTurnId
+      if (host.activeTurnIds?.has(id) && steerable(id)) {
+        const steered = await steerCodexTurn(host, id, input, hostContext)
+        if (steered) {
+          return steered
+        }
+      }
+      host.dispatchEchoes.disarm(input.clientMessageId)
+      refuseLiveInput()
+    }
+    runningTurnId = await codexRunningOrOpeningTurn(host, input.signal)
   } catch (error) {
     host.dispatchEchoes.disarm(input.clientMessageId)
     checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
@@ -156,7 +168,7 @@ export async function startCodexTurn(
           {
             threadId: host.threadId,
             clientUserMessageId: input.clientMessageId,
-            input: turnInputFor(host, body),
+            input: turnInputFor(host, body, input.mcpAppContext),
             ...scope,
             ...permission,
             ...nativeOptions,
@@ -234,7 +246,7 @@ export async function startCodexTurn(
 /** Replies establish admission; exact echoes establish identity. Timeouts cannot disprove delivery. */
 export async function dispatchCodexTurn(
   session: CodexTurnHost,
-  input: CodexTurnInput & { sessionId: string },
+  input: TargetedTurnInput & { sessionId: string },
   timeoutMs: number | undefined
 ): Promise<AgentSessionDispatchOutcome> {
   let answer: { turnId: string | null; via: AgentJournalTurnJoin } | false
@@ -243,8 +255,15 @@ export async function dispatchCodexTurn(
   const onReply = (): void => {
     answeredAt = session.dispatchEchoes.tick()
   }
+  // Taken only once the write may have reached Codex; a send admitted again carries it then.
+  const context = peekMcpAppModelContext(input.sessionId)
   try {
-    answer = await startCodexTurn(session, { ...input, timeoutMs, onReply })
+    answer = await startCodexTurn(session, {
+      ...input,
+      ...(context ? { mcpAppContext: context.text } : {}),
+      timeoutMs,
+      onReply
+    })
   } catch (error) {
     if (error instanceof StructuredAgentSessionInputNotAdmitted) {
       throw error
@@ -256,14 +275,15 @@ export async function dispatchCodexTurn(
       return {
         state: 'rejected',
         ...codexDispatchRejection(
-          agentSessionFailureFact('providerRejected', {
-            detail: providerDiagnosticOf(error),
+          failure.agentSessionFailureFact('providerRejected', {
+            detail: failure.providerDiagnosticOf(error),
             neverReachedAgent: true
           })
         )
       }
     }
     // Transport failure may follow a successful write; keep correlation for a later echo.
+    context?.delivered()
     session.dispatchEchoes.answered(
       input.clientMessageId,
       answeredAt ?? session.dispatchEchoes.tick()
@@ -271,8 +291,12 @@ export async function dispatchCodexTurn(
     throw error
   }
   if (!answer) {
-    return { state: 'rejected', ...codexDispatchRejection(agentSessionFailureFact('queueFull')) }
+    return {
+      state: 'rejected',
+      ...codexDispatchRejection(failure.agentSessionFailureFact('queueFull'))
+    }
   }
+  context?.delivered()
   // An answer read after the turn it names already ended is settled by that end.
   if (answer.turnId) {
     session.dispatchEchoes.bindTurn(

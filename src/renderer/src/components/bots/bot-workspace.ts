@@ -1,3 +1,5 @@
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import type { NativeChatVisualOwner } from '../native-chat/media/visuals/native-chat-visual-owner'
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 // An agent's page is its home folder workspace; these resolve the agent behind a workspace or tab.
 import { readBots, readBotsEnabled, useBots, useBotsEnabled } from '@/lib/bot-catalog'
@@ -79,6 +81,28 @@ export function useBotForWorkspace(
   hostId?: ExecutionHostId
 ): Bot | null {
   return useWorkspaceAgent(workspaceId, hostId)?.agent ?? null
+}
+
+/** A chat's home workspace and the host it runs on. */
+export type BotChatHome = Pick<NativeChatVisualOwner, 'worktreeId' | 'target'>
+
+/** The bot on the chat's own host, since another host's bot can share its home id; outside a chat,
+ *  `workspaceId`'s on any host. */
+export function findBotForChat(
+  bots: readonly Bot[],
+  owner: BotChatHome | null,
+  workspaceId: string | null = null
+): Bot | null {
+  return owner
+    ? findBotByWorkspace(bots, owner.worktreeId, getRuntimeTargetHostId(owner.target))
+    : findBotByWorkspace(bots, workspaceId)
+}
+
+export function useBotForChat(
+  owner: BotChatHome | null,
+  workspaceId: string | null = null
+): Bot | null {
+  return findBotForChat(useWorkspaceAgents(owner?.worktreeId ?? workspaceId), owner, workspaceId)
 }
 
 const NO_BOTS: readonly Bot[] = []

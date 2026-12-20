@@ -76,7 +76,7 @@ export function buildSidebarOccurrenceSections(args: {
     groupBy === 'repo'
       ? folders.boundRowsByGroupId(natural, displayRootByIdentity, lineageChildren)
       : null
-  const projectRows = folders.projectRows(natural, groupBy === 'repo')
+  const projectRows = folders.projectRows(natural, folderBound?.bound)
   // A folder already gives these rows a place in the sidebar. Keep project headers for tasks outside it.
   const naturalWorktrees =
     args.hideStandaloneGitProjects && folderBound?.bound.size

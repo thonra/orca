@@ -1,3 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useComposerAgentPreferences } from './use-composer-agent-preferences'
 import { useCallback, useState } from 'react'
 import type { UseComposerStateResult } from '@/hooks/useComposerState'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
@@ -42,9 +44,10 @@ export function useWorkspaceComposerAgent(
   const observation = useAgentMenuObservation(
     cardProps.agentRows?.target ?? null,
     Boolean(cardProps.agentRows) && !agentSettingsOpen,
-    cardProps.agentRows?.detectionTarget,
-    { wakeOnOpen: true }
+    cardProps.agentRows?.detectionTarget
   )
+  const settings = useAppStoreKey('settings')
+  const agentPreferences = useComposerAgentPreferences(observation, settings)
   const { preferences, contextKey, selectionFor } = observation
   const { disabledTuiAgents } = preferences
   const preferred = pickQuickWorkspaceAgent(
@@ -127,6 +130,7 @@ export function useWorkspaceComposerAgent(
     selection,
     onPick,
     unselected: validOverride === undefined && !savedBlank,
+    agentPreferences,
     model: observation.model,
     contextKey,
     readSubmissionSelection,

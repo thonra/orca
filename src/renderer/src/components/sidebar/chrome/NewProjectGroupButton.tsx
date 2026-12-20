@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type React from 'react'
 import { Suspense, useState } from 'react'
 import { FolderTree } from 'lucide-react'
@@ -27,8 +28,8 @@ export function NewProjectGroupButton(): React.JSX.Element {
   const t = useTranslate()
   const [hostId, setHostId] = useState<ExecutionHostId | null>(null)
   const isWebClient = isWebClientLocation()
-  const pairedEnvironmentId = useAppStore((s) =>
-    isWebClient ? s.runtimeEnvironments[0]?.id : undefined
+  const pairedEnvironmentId = useAppStoreKey('runtimeEnvironments', (value) =>
+    isWebClient ? value[0]?.id : undefined
   )
   const label = t('auto.components.sidebar.SidebarHeader.newGroup', 'New Group…')
 

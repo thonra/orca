@@ -47,9 +47,14 @@ export function worktreePassesSidebarFilters(
     !options?.ignoreStandaloneGitProjects &&
     worktrees.some((row) => row.isMainWorktree && matches(row))
   ) {
-    return computeRenderedSidebarRows(state, statuses, worktrees, UNCOLLAPSED_GROUPS).some(
-      (row) => row.type === 'item' && matches(row.worktree)
-    )
+    return computeRenderedSidebarRows(
+      state,
+      statuses,
+      worktrees,
+      undefined,
+      undefined,
+      UNCOLLAPSED_GROUPS
+    ).some((row) => row.type === 'item' && matches(row.worktree))
   }
   return worktrees.some(matches)
 }

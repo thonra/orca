@@ -1,3 +1,4 @@
+import { replaceWindowTimeout } from '@/lib/window-activity/window-timers'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
@@ -12,6 +13,7 @@ import type { DirCache } from '../tree/file-explorer-types'
 import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { fileExplorerRevealDirToReadOn } from '../tree/file-explorer-dir-pages'
 import { createRevealGenerations } from './file-explorer-reveal-generations'
+import { useRevealTargetRead } from './use-reveal-target-read'
 
 type UseFileExplorerRevealParams = {
   onRevealOutsideRoot?: () => void
@@ -68,6 +70,7 @@ export function useFileExplorerReveal({
   }, [])
 
   const [gens] = useState(createRevealGenerations)
+  const ensureTargetRead = useRevealTargetRead(gens, { dirCache, loadDir, worktreePath })
   // Layout effects run before the passive effects below, so a new context or request bumps first.
   useLayoutEffect(() => {
     gens.onContextChange()
@@ -212,8 +215,6 @@ export function useFileExplorerReveal({
       parentDirPath === (displayRootPath ?? worktreePath)
         ? rootStillLoading
         : !parentDirCache || loadingDirPaths.has(parentDirPath)
-    const parentDirKnown =
-      parentDirPath === (displayRootPath ?? worktreePath) ? !!rootCache : !!parentDirCache
 
     if (
       !rootStillLoading &&
@@ -240,17 +241,18 @@ export function useFileExplorerReveal({
         return
       }
     }
-    if (
-      rootStillLoading ||
-      missingExpandedAncestor ||
-      missingAncestor ||
-      parentDirStillLoading ||
-      !parentDirKnown
-    ) {
+    if (rootStillLoading || missingExpandedAncestor || missingAncestor || parentDirStillLoading) {
       return
     }
 
     const targetRow = rowProjection.getRowByPath(targetPath)
+    if (
+      !targetRow &&
+      pendingExplorerReveal.flash === false &&
+      !ensureTargetRead(parentDirPath, targetPath)
+    ) {
+      return
+    }
     const fallbackPath = rowProjection.hasPath(parentDirPath) ? parentDirPath : null
     const revealPath = targetRow ? targetPath : fallbackPath
     if (!revealPath) {
@@ -273,13 +275,9 @@ export function useFileExplorerReveal({
     // Manual reveals flash; automatic tab-switch reveals stay quiet.
     if (pendingExplorerReveal.flash !== false) {
       setFlashingPath(revealPath)
-      if (flashTimeoutRef.current !== null) {
-        window.clearTimeout(flashTimeoutRef.current)
-      }
-      flashTimeoutRef.current = window.setTimeout(() => {
+      replaceWindowTimeout(flashTimeoutRef, 2000, () => {
         setFlashingPath((current) => (current === revealPath ? null : current))
-        flashTimeoutRef.current = null
-      }, 2000)
+      })
     }
 
     cancelRevealScroll()
@@ -290,8 +288,7 @@ export function useFileExplorerReveal({
       if (!gens.isScrollCurrent(scrollToken)) {
         return
       }
-      revealScrollTimeoutRef.current = window.setTimeout(() => {
-        revealScrollTimeoutRef.current = null
+      replaceWindowTimeout(revealScrollTimeoutRef, 0, () => {
         if (!gens.isScrollCurrent(scrollToken)) {
           return
         }
@@ -299,13 +296,14 @@ export function useFileExplorerReveal({
         if (targetIndex !== null) {
           virtualizer.scrollToIndex(targetIndex, { align: 'center' })
         }
-      }, 0)
+      })
     })
   }, [
     activeWorktreeId,
     cancelRevealScroll,
     clearPendingExplorerReveal,
     dirCache,
+    ensureTargetRead,
     expanded,
     gens,
     loadMoreDir,

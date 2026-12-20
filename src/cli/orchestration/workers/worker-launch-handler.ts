@@ -1,7 +1,11 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
 import { printResult } from '../../output/command-result-output'
 import { withReceiptNext } from '../receipt-next-text'
-import { getOptionalStringFlag, getPresentStringFlag } from '../../arguments/flags'
+import {
+  getOptionalStringFlag,
+  getPresentNonBlankStringFlag,
+  getPresentStringFlag
+} from '../../arguments/flags'
 import { RuntimeClientError } from '../../runtime/connection/types'
 import type { RuntimeClient } from '../../runtime/client'
 import type { RuntimeStatus } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -29,6 +33,7 @@ import {
 import { explainOlderRuntimeRunRequired } from '../recovery/older-runtime-run-binding'
 import { withResolvedNextCommands } from '../recovery/orchestration-mutation-recovery'
 import { readTextOrFileFlag } from '../../arguments/command-body-input'
+import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
 import { refuseAgentServerRoute } from '../identity/agent-server-route'
 import { readWorkerStartWakeNote } from './worker-start-wake-note'
 import { formatTaskWorkspacePlan, readWorkerTaskWorkspace } from './worker-task-workspace'
@@ -56,7 +61,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
     // it came from.
     const wakeNote = await readWorkerStartWakeNote(client)
     await refuseAgentServerRoute('worker-start', ctx)
-    const terminal = getPresentStringFlag(flags, 'terminal')
+    const terminalFlag = getPresentStringFlag(flags, 'terminal')
     const model = getOptionalStringFlag(flags, 'model')
     const effort = getOptionalStringFlag(flags, 'effort')
     if (model || effort || taskWorkspace) {
@@ -82,13 +87,22 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
         )
       }
     }
-    const task = getOptionalStringFlag(flags, 'task')
+    const task = getPresentNonBlankStringFlag(flags, 'task')
     const spec = await readTextOrFileFlag(flags, cwd, 'spec', false)
     const taskTitle = getOptionalStringFlag(flags, 'task-title')
-    const deps = getOptionalStringFlag(flags, 'deps')
-    const parent = getOptionalStringFlag(flags, 'parent')
+    const deps = getPresentNonBlankStringFlag(flags, 'deps')
+    // An empty --parent must fail: a dropped parent silently starts a root worker.
+    const parent = getPresentStringFlag(flags, 'parent')
     const item = getOptionalStringFlag(flags, 'item')
     const forQuestion = getOptionalStringFlag(flags, 'for')
+    const on = getPresentStringFlag(flags, 'on')
+    // With --on the terminal lives on that server, so this Orca's tabs cannot name it.
+    const terminal = terminalFlag
+      ? await resolveRecipientReference(client, terminalFlag, {
+          remote: Boolean(on),
+          flag: '--terminal'
+        })
+      : terminalFlag
     const params = {
       task,
       ...(spec ? { spec } : {}),
@@ -98,12 +112,13 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       // The host checks the caller is a bot's own chat and the item is open, then records it.
       ...(item ? { origin: `bot-item:${item}` } : {}),
       ...(forQuestion ? { forQuestion } : {}),
-      on: getOptionalStringFlag(flags, 'on'),
-      worktree: getOptionalStringFlag(flags, 'worktree'),
+      // An empty --on/--worktree/--repo must fail: a dropped selector silently places the worker here.
+      on,
+      worktree: getPresentStringFlag(flags, 'worktree'),
       name: getOptionalStringFlag(flags, 'name'),
-      repo: getOptionalStringFlag(flags, 'repo'),
+      repo: getPresentStringFlag(flags, 'repo'),
+      baseBranch: getPresentNonBlankStringFlag(flags, 'base-branch'),
       ...(taskWorkspace ? { taskWorkspace } : {}),
-      baseBranch: getOptionalStringFlag(flags, 'base-branch'),
       displayName: getOptionalStringFlag(flags, 'display-name'),
       comment: getOptionalStringFlag(flags, 'comment'),
       setup: getOptionalStringFlag(flags, 'setup'),
@@ -113,7 +128,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       terminal,
       retryOf: getOptionalStringFlag(flags, 'retry-of'),
       timeoutMs: getOptionalPositiveIntegerValueFlag(flags, 'timeout-ms'),
-      run: getOptionalStringFlag(flags, 'run'),
+      run: getPresentNonBlankStringFlag(flags, 'run'),
       from: await resolveCoordinatorTerminalHandle(flags, cwd, client),
       devMode: isDevCliInvocation()
     }

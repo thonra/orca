@@ -4,7 +4,8 @@ import { FolderOpen, Info, Layers, Pencil, RefreshCw } from 'lucide-react'
 import { ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu'
 import { toast } from 'sonner'
 import { DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { useAppStore } from '@/store'
+import { applyMultiRepoProjectUpgradeResult } from '@/lib/workspace/project-group-upgrade'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useTranslate } from '@/i18n/use-translate'
 import { getProjectGroupDefaultWorkingDirectory } from '../../../../../../shared/project/groups/project-groups'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
@@ -56,25 +57,28 @@ export function ProjectGroupHeaderMenuContent({
       .upgradeToMultiRepoProject({ groupId: group.id })
       .then(async (result) => {
         if (result.upgraded) {
-          const appState = useAppStore.getState()
-          await Promise.all([
-            appState.fetchReposForAllHosts(),
-            appState.fetchProjectGroupsForAllHosts(),
-            appState.fetchFolderWorkspacesForAllHosts()
-          ])
-          toast.success(
-            t(
-              'settings.projectGroup.upgradedToMultiRepo',
-              'Upgraded "{{name}}" to a Multi-Repo Project',
-              {
-                name: group.name
-              }
+          await applyMultiRepoProjectUpgradeResult(result)
+          if (result.sessionRekeyFailed) {
+            toast.warning(
+              t(
+                'settings.projectGroup.upgradedToMultiRepoSessionRekeyWarning',
+                'Upgraded "{{name}}" to a Multi-Repo Project, but existing chats could not be re-linked yet. Restart Orca to finish linking them.',
+                { name: group.name }
+              )
             )
-          )
+          } else {
+            toast.success(
+              t(
+                'settings.projectGroup.upgradedToMultiRepo',
+                'Upgraded "{{name}}" to a Multi-Repo Project',
+                { name: group.name }
+              )
+            )
+          }
         }
       })
       .catch((error: unknown) => {
-        toast.error(error instanceof Error ? error.message : String(error))
+        toast.error(readIpcErrorDetail(error) ?? String(error))
       })
   }
   const items = (

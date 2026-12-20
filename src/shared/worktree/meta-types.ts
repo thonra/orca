@@ -5,6 +5,8 @@ import type {
   AutomationWorkspaceProvenance,
   CliWorkspaceProvenance,
   GitPushTarget,
+  OrchestrationWorkspaceProvenance,
+  WorkspaceBotOwner,
   WorkspaceCreatorProvenance,
   WorkspaceLinkedItem,
   WorkspaceAttachment,
@@ -121,6 +123,11 @@ export type WorktreeMeta = {
   automationProvenance?: AutomationWorkspaceProvenance
   /** System-owned provenance for workspaces created via `orca worktree create`. */
   cliProvenance?: CliWorkspaceProvenance
+  /** System-owned provenance for workspaces created by an orchestration worker dispatch. */
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
+  /** System-owned bot ownership stamped at create or Hand to bot. */
+  botTaskItemId?: string
+  botOwner?: WorkspaceBotOwner
   /** System-owned connector threads whose agents run here; never published on `Worktree`. */
   externalConversations?: ExternalConversationLink[]
 }

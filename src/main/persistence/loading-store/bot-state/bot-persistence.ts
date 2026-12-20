@@ -12,6 +12,7 @@ import {
   orderBotsBySavedOrder
 } from '../../../../shared/bots/bot-lookup-index'
 import type { StoreRuntimeState } from '../store-runtime-state'
+import { isRecord } from '../../../../shared/orcad-migration/orcad-migration-manifest-fields'
 import type { WriteSchedulingOperations } from '../profile-writing/write-scheduling'
 import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
@@ -33,6 +34,7 @@ type BotRuntime = Pick<
 const BOT_SAVE_DOMAINS = [
   'bots',
   'botsNewerAgents',
+  'botsUnreadable',
   'botOrder',
   'botShares',
   'botsPermissionDefaultMigrated'
@@ -265,18 +267,23 @@ export class BotPersistence {
     }
   }
 
-  /** Replaces by id in place, or appends: the cloud's older hello takes the first bots in this order. */
-  saveBot(bot: Bot): void {
-    revokeAgentSessionPublicationFences([JSON.stringify(['bot', bot.id])])
-    const context = this[botPersistenceContext]
-    const { runtime, scheduling } = context
-    const bots = this.getBots()
-    const exists = bots.some((entry) => entry.id === bot.id)
-    if (!exists && bot.presetTeam) {
-      // scheduleSave gives this new row the next generation, which a recovery view must see committed.
-      pendingPresetBirths(context).set(bot.id, runtime.writeGeneration + 1)
+  /** Replaces each by id in place, or appends, in one write: the cloud's older hello takes the
+   *  first bots in this order. */
+  saveBot(...saved: Bot[]): void {
+    revokeAgentSessionPublicationFences(saved.map((bot) => JSON.stringify(['bot', bot.id])))
+    const { runtime, scheduling } = this[botPersistenceContext]
+    const byId = new Map(saved.map((bot) => [bot.id, bot]))
+    const added = new Map(byId)
+    const bots = this.getBots().map((entry) => {
+      added.delete(entry.id)
+      return byId.get(entry.id) ?? entry
+    })
+    for (const bot of added.values()) {
+      if (bot.presetTeam) {
+        pendingPresetBirths(this[botPersistenceContext]).set(bot.id, runtime.writeGeneration + 1)
+      }
     }
-    this.setBots(exists ? bots.map((entry) => (entry.id === bot.id ? bot : entry)) : [...bots, bot])
+    this.setBots(added.size > 0 ? [...bots, ...added.values()] : bots)
     runtime.state.botsPermissionDefaultMigrated = true
     scheduleSave(scheduling, BOT_SAVE_DOMAINS)
   }
@@ -291,6 +298,17 @@ export class BotPersistence {
     revokeAgentSessionPublicationFences([JSON.stringify(['bot', bot.id])])
     pendingPresetBots.delete(bot.id)
     const { state } = this[botPersistenceContext].runtime
+    if (Array.isArray(state.botsUnreadable)) {
+      // A later build that can read the rejected copy must not resurrect a deleted bot.
+      const kept = state.botsUnreadable.filter(
+        (raw) => !(isRecord(raw) && raw.id === bot.id && raw.hostId === bot.hostId)
+      )
+      if (kept.length > 0) {
+        state.botsUnreadable = kept
+      } else {
+        delete state.botsUnreadable
+      }
+    }
     if (!remaining.some((entry) => entry.id === bot.id)) {
       const botShares = removeBotShares(state.botShares, bot.id)
       if (botShares === undefined) {

@@ -12,20 +12,17 @@ import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentDefinition } from '../../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
-import {
-  createNativeChatVisualsDelivery,
-  type NativeChatVisualsLaunch,
-  type PrepareNativeChatVisuals
-} from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
+import * as visuals from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
 import { admittedRecord } from './structured-agent-launch-record-admission'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
-  sealStructuredSessionChildAsync,
+  sealStructuredLaunchChildAsync,
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../environment/structured-session-child-env'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
+import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 
 /** Where a launch's shared inputs come from. */
 export type StructuredAgentLaunchSources = {
@@ -39,8 +36,11 @@ export type StructuredAgentLaunchSources = {
   resolveAgentEnvironment: (agent: string) => Promise<Record<string, string>>
   resolveAgentLaunchEnv?: (agent: string) => Record<string, string>
   resolveSessionEnv?: (record: AgentSessionRecord) => Promise<Record<string, string>>
+  /** Selected managed Codex account home for non-Codex chat spawns; null leaves CODEX_HOME untouched. */
+  prepareSelectedCodexHomeForChat?: () => Promise<string | null>
+  logger?: Pick<StructuredAgentSessionLogger, 'warn'>
   resolveCommandSettings?: () => StructuredAgentCommandSettings
-  prepareVisuals?: PrepareNativeChatVisuals
+  prepareVisuals?: visuals.PrepareNativeChatVisuals
   /** Standing instructions the agent's own system prompt carries for this session; null adds none. */
   resolveInstructions?: (
     record: AgentSessionRecord,
@@ -78,6 +78,7 @@ export type StructuredAgentLaunchSources = {
 export type StructuredAgentLaunchBasis = {
   /** Exists, belongs to this agent, runs on this host, and pins what this agent drives. */
   record: AgentSessionRecord
+  start?: StructuredLaunchRequest['start']
   launchDirectory(): Promise<string>
   baseEnvironment(): Promise<Record<string, string>>
   /** The user's overlay for this agent; empty when none. */
@@ -85,7 +86,7 @@ export type StructuredAgentLaunchBasis = {
   /** The base environment with the user's overlay laid over it. */
   environment(): Promise<Record<string, string>>
   /** Null when the chat gets no visuals. */
-  visuals(): Promise<NativeChatVisualsLaunch | null>
+  visuals(): Promise<visuals.NativeChatVisualsLaunch | null>
   /** Null when there are none. A resumed conversation keeps the ones it started with, in both agents. */
   instructions(linkedSkills?: string | null): Promise<string | null>
   /** The MCP servers Orca adds (a bot's own and the host's list); none for a read-only session.
@@ -113,6 +114,7 @@ export type StructuredLaunchRequest = {
   identity: AgentSessionJournalIdentity
   /** The reservation's token, which the seal hands the child. */
   spawnToken: string
+  start?: { startedFor: string | undefined; passive: boolean; current: () => boolean }
   permissionMode?: AgentChatPermissionChoice
 }
 
@@ -165,12 +167,13 @@ async function composedPart<L>(
   definition: StructuredAgentDefinition,
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>,
-  identity: AgentSessionJournalIdentity,
-  permissionMode: AgentChatPermissionChoice | undefined,
-  /** The launch attempt, whose front pin is its own; absent for a read of the launch (a
-   *  conversation copy): no front, and the chat's own launch's pin stays. */
-  spawnToken: string | undefined
-): Promise<StructuredAgentLaunchPart<L> & { cwd: string }> {
+  input: Pick<StructuredLaunchRequest, 'identity' | 'permissionMode' | 'start'> & {
+    spawnToken?: string
+  }
+): Promise<
+  StructuredAgentLaunchPart<L> & { cwd: string; explicitLaunchEnv: Record<string, string> }
+> {
+  const { identity, permissionMode, spawnToken, start } = input
   const read = spawnToken === undefined
   const record = admittedRecord(definition, sources.store, identity.sessionId)
   const launchEnv = once(() => sources.resolveAgentLaunchEnv?.(definition.agent) ?? {})
@@ -193,6 +196,7 @@ async function composedPart<L>(
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
+    start,
     launchDirectory,
     baseEnvironment: () => environments.base(),
     launchEnv,
@@ -258,7 +262,8 @@ async function composedPart<L>(
     ...composed,
     // Why: applied once here so no agent can opt out of stripping the launching pane's identity.
     inheritedEnvToDelete: [...STRUCTURED_CHILD_ENV_TO_DELETE, ...composed.inheritedEnvToDelete],
-    cwd: await basis.launchDirectory()
+    cwd: await basis.launchDirectory(),
+    explicitLaunchEnv: launchEnv()
   }
 }
 
@@ -267,25 +272,30 @@ export function composeStructuredLaunch<L>(
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>
 ): StructuredAgentLaunchResolver<L> {
-  return async ({ identity, spawnToken, permissionMode }) => {
-    const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv } =
-      await composedPart(definition, sources, part, identity, permissionMode, spawnToken)
+  return async (input) => {
+    const { identity, spawnToken } = input
+    const resolved = await composedPart(definition, sources, part, input)
     const record = admittedRecord(definition, sources.store, identity.sessionId)
     const sessionEnv = sources.resolveSessionEnv ? await sources.resolveSessionEnv(record) : null
-    const child = await sealStructuredSessionChildAsync({
+    const child = await sealStructuredLaunchChildAsync({
+      agent: definition.agent,
       sessionId: identity.sessionId,
       spawnToken,
-      env: sessionEnv && Object.keys(sessionEnv).length > 0 ? { ...sessionEnv, ...env } : env,
-      inheritedEnvToDelete,
-      ...(cliRuntimeCommand ? { cliRuntimeCommand } : {})
+      env: resolved.env,
+      inheritedEnvToDelete: resolved.inheritedEnvToDelete,
+      explicitLaunchEnv: resolved.explicitLaunchEnv,
+      sessionEnv,
+      cliRuntimeCommand: resolved.cliRuntimeCommand,
+      prepareSelectedCodexHomeForChat: sources.prepareSelectedCodexHomeForChat,
+      logger: sources.logger
     })
     admittedRecord(definition, sources.store, identity.sessionId)
     return {
-      ...launch,
-      cwd,
+      ...resolved.launch,
+      cwd: resolved.cwd,
       env: child.env,
       envToDelete: child.envToDelete,
-      commandEnv: { ...commandEnv, ...child.commandEnv }
+      commandEnv: { ...resolved.commandEnv, ...child.commandEnv }
     }
   }
 }
@@ -300,9 +310,7 @@ export function composeStructuredLaunchRead<L>(
       definition,
       sources,
       part,
-      identity,
-      undefined,
-      undefined
+      { identity }
     )
     admittedRecord(definition, sources.store, identity.sessionId)
     return { ...launch, cwd, env, envToDelete: [...inheritedEnvToDelete] }
@@ -322,6 +330,10 @@ export function structuredAgentLaunchSources(
     refreshAfterMissingProgram: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveAgentLaunchEnv ? { resolveAgentLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
     ...(deps.resolveSessionEnv ? { resolveSessionEnv: deps.resolveSessionEnv } : {}),
+    ...(deps.prepareSelectedCodexHomeForChat
+      ? { prepareSelectedCodexHomeForChat: deps.prepareSelectedCodexHomeForChat }
+      : {}),
+    logger: deps.logger,
     ...(deps.resolveAgentCommandSettings
       ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
       : {}),
@@ -344,7 +356,7 @@ export function structuredAgentLaunchSources(
     // Wired by the real hosts only, so a test runtime never loads the bundled skill.
     ...(deps.nativeChatVisuals
       ? {
-          prepareVisuals: createNativeChatVisualsDelivery({
+          prepareVisuals: visuals.createNativeChatVisualsDelivery({
             stateDirectory: deps.stateDirectory,
             logger: deps.logger,
             isEnabled: deps.nativeChatVisuals.isEnabled

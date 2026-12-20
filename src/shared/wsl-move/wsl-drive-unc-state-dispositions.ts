@@ -64,6 +64,7 @@ export const WSL_DRIVE_UNC_STATE_DISPOSITIONS = {
   bots: 'keep',
   botTeamPresets: 'keep',
   botsNewerAgents: 'keep',
+  botsUnreadable: 'keep',
   botOrder: 'keep',
   botShares: 'keep',
   botOfferDrafts: 'keep',

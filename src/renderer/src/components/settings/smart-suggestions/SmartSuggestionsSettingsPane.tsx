@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SmartSkillPoolSettings } from './SmartSkillPoolSettings'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -22,8 +23,11 @@ function DraftInstructionsRow({
 }) {
   const t = useTranslate()
   const id = useId()
-  const saved = useAppStore((state) => state.settings?.smartDraftInstructions?.[operation] ?? '')
-  const settingsReady = useAppStore((state) => state.settings !== null)
+  const saved = useAppStoreKey(
+    'settings',
+    (value) => value?.smartDraftInstructions?.[operation] ?? ''
+  )
+  const settingsReady = useAppStoreKey('settings', (value) => value !== null)
   const [edit, setEdit] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)

@@ -1,4 +1,3 @@
-import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import {
   JOURNAL_ASYNC_QUESTION_ROWS,
   JOURNAL_PERSON_PROMPT_ROWS,
@@ -6,15 +5,11 @@ import {
 } from './database/journal-async-question-index'
 import { hasJournalLookupIndex } from './journal-sql-index-presence'
 import { AGENT_SESSION_REPLY_BOUNDARY_FRAME } from '../../../shared/agent-session/journal/agent-session-reply-boundary'
-import { AGENT_SESSION_ITEM_WIRE_VERSION } from '../agent-session-wire/publication/history/agent-session-item-presentation-contract'
-import {
-  readJournalDomainStopStates,
-  resolveJournalDomainDisplay,
-  journalDomainDisplayTurnState
-} from './journal-domain-item-display'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { JournalSqlScope } from './journal-sql-scope'
 import type { JournalStatusItem, JournalStatusItemSelection } from './journal-status-items'
+
+export { sqlJournalStatusItem } from './journal-sql-status-item'
 
 const PAGE = 128
 
@@ -25,7 +20,8 @@ export function* sqlJournalStatusItems(
   selection: JournalStatusItemSelection
 ): Iterable<JournalStatusItem> {
   const raw = selection.kind === 'boundary' && selection.raw
-  const predicates = ['session_id=?', 'epoch=?', ...(raw ? [] : ['hidden=0'])]
+  // Unary + on a parameter preserves the value and keeps SQLite from recompiling each ordered read.
+  const predicates = ['session_id=+?', 'epoch=+?', ...(raw ? [] : ['hidden=0'])]
   const params: (string | number)[] = [...scope.prefix]
   let ascending = false
   let single = false
@@ -35,10 +31,18 @@ export function* sqlJournalStatusItems(
   switch (selection.kind) {
     case 'clear':
       predicates.push('context_clear=1')
+      // The visible-position index walks the whole chat when it has never been cleared.
+      if (hasJournalLookupIndex(scope.db, 'journal_items_context_clear')) {
+        indexedBy = 'INDEXED BY journal_items_context_clear'
+      }
       single = true
       break
     case 'boundary':
       predicates.push('turn_marker=1')
+      // The visible-position index scans every tool and text update after the last marker.
+      indexedBy = raw
+        ? 'INDEXED BY journal_items_raw_turn_marker'
+        : 'INDEXED BY journal_items_turn_marker'
       single = true
       break
     case 'next-execution-turn':
@@ -94,8 +98,6 @@ export function* sqlJournalStatusItems(
             selection.after.ordinal
           )
           ascending = true
-          // The walk usually stops at the first row, so its pages start small.
-          limit = selection.roomQuote ? PAGE : 1
         }
         if (selection.before) {
           predicates.push('(sequence,sequence_index,ordinal)<(?,?,?)')
@@ -213,8 +215,13 @@ export function* sqlJournalStatusItems(
   if (maxRows === 0) {
     return
   }
-  if (maxRows !== undefined) {
-    limit = Math.min(1, maxRows)
+  // Status usually takes only the newest candidate. Grow pages when it walks further back.
+  if (
+    selection.kind === 'turns' ||
+    selection.kind === 'users' ||
+    selection.kind === 'assistant-prose'
+  ) {
+    limit = 1
   }
   const columns =
     selection.kind === 'reply-boundaries'
@@ -241,7 +248,7 @@ export function* sqlJournalStatusItems(
       .prepare(`SELECT item_id,sequence,sequence_index,ordinal
       FROM journal_items ${indexedBy}
       WHERE ${predicates.join(' AND ')}${cursor}
-      ${unordered ? '' : `ORDER BY ${order}`} LIMIT ?`)
+      ${unordered ? '' : `ORDER BY ${order}`} LIMIT +?`)
       .all(...params, ...(after ?? []), pageLimit)
     fetched += rows.length
     for (const row of rows) {
@@ -272,25 +279,4 @@ export function* sqlJournalStatusItems(
     limit = Math.min(limit * 8, PAGE)
     after = columns.map((column) => Number(last[column]))
   }
-}
-
-export function sqlJournalStatusItem(
-  scope: JournalSqlScope,
-  row: SqliteRow,
-  id: string,
-  states?: ReturnType<typeof readJournalDomainStopStates>
-) {
-  scope.examined(row)
-  const item = scope.decode<AgentJournalRenderItem>(row.payload_json)
-  const stopStates =
-    row.wire_version === AGENT_SESSION_ITEM_WIRE_VERSION
-      ? undefined
-      : (states ?? readJournalDomainStopStates(scope.db, scope, [id]))
-  const displayed = resolveJournalDomainDisplay(
-    item,
-    row.wire_version,
-    row.wire_json,
-    stopStates && journalDomainDisplayTurnState(item, stopStates)
-  )
-  return { item, displayed, hidden: Boolean(row.hidden), fence: Number(row.fence) }
 }

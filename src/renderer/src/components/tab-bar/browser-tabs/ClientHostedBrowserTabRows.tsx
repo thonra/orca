@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '../../../store/index'
 import type { ClientHostedBrowserRow } from '../../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 import {
   selectClientHostedBrowserRow,
@@ -8,6 +7,7 @@ import {
 } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { closeClientHostedBrowserRow } from '../../../runtime/browser/closing/client-hosted-browser-row-close'
 import ClientHostedBrowserTab from './ClientHostedBrowserTab'
+import { appStoreActions } from '@/store/actions'
 
 export function activateClientHostedBrowserTab(
   worktreeId: string,
@@ -15,7 +15,7 @@ export function activateClientHostedBrowserTab(
   groupActiveTabId: string | null,
   browserPageId: string
 ): void {
-  useAppStore.getState().focusGroup(worktreeId, groupId)
+  appStoreActions.focusGroup(worktreeId, groupId)
   selectClientHostedBrowserRow({
     worktreeId,
     browserPageId,

@@ -1,6 +1,7 @@
 import { getCreationWorkspaceSelection } from '../workspace-selection/creation-workspace-selector'
 import type { RuntimeTerminalCreate } from '../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { readReachableCliStatus } from '../runtime/status/reachable-cli-status'
+import { readCallerPaneKey } from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import type {
   RuntimeTerminalFocus,
   RuntimeTerminalListResult,
@@ -46,10 +47,7 @@ import {
   TERMINAL_CREATE_SHELL_SELECTION_RUNTIME_CAPABILITY,
   TERMINAL_SPLIT_RETRY_RUNTIME_CAPABILITY
 } from '../../shared/terminal/runtime-policy/terminal-runtime-capabilities'
-import {
-  getOptionalWorktreeSelector,
-  getRequiredWorktreeSelector
-} from '../workspace-selection/workspace-selector'
+import { getOptionalWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { getTerminalHandle } from './terminal-selector'
 import { revealPairedTerminalOnLocalDesktop } from './paired-terminal-desktop-reveal'
 import { terminalCloseHandler } from './terminal-close'
@@ -81,7 +79,7 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
         includeVisualLayouts: !json || flags.has('include-visual-layouts')
       }
     )
-    await annotateOmittedHostScope(result.result)
+    await annotateOmittedHostScope(result.result, client.environmentSelector)
     printResult(result, json, formatTerminalList)
   },
   'terminal show': async ({ flags, client, cwd, json }) => {
@@ -143,16 +141,6 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
       process.exitCode = 1
     }
   },
-  'terminal stop': async ({ flags, client, cwd, json }) => {
-    const result = await client.call<{ stopped: number }>('terminal.stop', {
-      worktree: await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
-    })
-    printResult(
-      result,
-      json,
-      (value) => `Stopped ${value.stopped} ${value.stopped === 1 ? 'terminal' : 'terminals'}.`
-    )
-  },
   'terminal rename': async ({ flags, client, cwd, json }) => {
     const result = await client.call<{ rename: RuntimeTerminalRename }>('terminal.rename', {
       terminal: await getTerminalHandle(flags, cwd, client),
@@ -175,11 +163,12 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
         'Remote terminal create requires --worktree because the client cwd cannot identify a server worktree.'
       )
     }
-    const command = getOptionalStringFlag(flags, 'command')
+    // An empty --command/--shell from an unset variable must fail: the host would run nothing or its default shell.
+    const command = getPresentStringFlag(flags, 'command')
     const useRendererBackedInteractiveTerminal =
       !client.isRemote && shouldUseRendererBackedInteractiveTerminal(command)
     const focus = flags.get('focus') === true
-    const shell = getOptionalStringFlag(flags, 'shell')
+    const shell = getPresentStringFlag(flags, 'shell')
     let preflightRuntimeId: string | null | undefined
     if (shell !== undefined) {
       if (!isSupportedWindowsShellOverride(shell)) {
@@ -210,6 +199,8 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
       }
     }
     const selection = await getCreationWorkspaceSelection(flags, cwd, client)
+    // The pane key, not ORCA_TAB_ID: a pane dragged to another tab keeps only its leaf id.
+    const callerPaneKey = readCallerPaneKey(process.env)
     const result = await client.call<{ terminal: RuntimeTerminalCreate }>(
       'terminal.create',
       {
@@ -219,12 +210,20 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
         title: getOptionalStringFlag(flags, 'title'),
         focus,
         ...(focus ? { presentation: 'focused' } : {}),
+        ...(callerPaneKey ? { callerPaneKey } : {}),
         ...(flags.has('keep-open') ? { keepOpen: true } : {}),
         // Compat: hosts before v1.4.211 (#22384) need renderer startup replies; remove once unsupported.
         ...(useRendererBackedInteractiveTerminal ? { rendererBacked: true, activate: focus } : {})
       },
       { preflightRuntimeId: preflightRuntimeId ?? selection.preflightRuntimeId }
     )
+    const handle = result.result?.terminal?.handle
+    if (typeof handle !== 'string' || !handle.trim()) {
+      throw new RuntimeClientError(
+        'invalid_runtime_response',
+        'The host returned no usable terminal handle. The terminal may exist. Check `orca terminal list` on the same host before retrying.'
+      )
+    }
     printResult(result, json, formatTerminalCreate)
   },
   'terminal switch': terminalFocusHandler,
@@ -238,6 +237,8 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
     ) {
       throw new RuntimeClientError('invalid_argument', '--direction must be horizontal or vertical')
     }
+    // An empty --command must fail: the split would open a bare pane instead of running it.
+    const command = getPresentStringFlag(flags, 'command')
     // A blank id (an unset variable) must not fall through to a fresh split of the same command.
     const retrySplit = flags.has('retry-split')
       ? getRequiredStringFlag(flags, 'retry-split')
@@ -269,7 +270,7 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
       {
         terminal: await getTerminalHandle(flags, cwd, client),
         direction: directionFlag,
-        command: getOptionalStringFlag(flags, 'command'),
+        command,
         ...(retrySplit !== undefined ? { retrySplit } : {}),
         ...(flags.has('keep-open') ? { keepOpen: true } : {})
       },

@@ -103,15 +103,7 @@ export function profileStateRepairSectionApproval(
     : { domain: section.domain, backupId: section.backupId }
 }
 
-export class ProfileStateRecoveryCommandError extends Error {
-  constructor(
-    readonly code: 'invalid_argument' | 'runtime_error',
-    message: string
-  ) {
-    super(message)
-    this.name = 'ProfileStateRecoveryCommandError'
-  }
-}
+export { ProfileStateRecoveryCommandError } from './profile-state-recovery-error'
 
 export function isProfileStateRecoveryCommandError(
   error: unknown

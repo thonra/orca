@@ -72,10 +72,17 @@ async function tuiReportsPaneLifecycle() {
 }
 
 async function setupOpenCode2Status(ctx) {
-  const noop = async () => {};
+  // Shell tools inherit managed-account XDG; restore host roots even when status reporting is skipped.
+  const shellRegistration = await registerManagedDataAccountShellXdgHook(ctx?.shell);
+  const disposeShell = async () => {
+    try { await shellRegistration?.dispose?.(); } catch {}
+  };
   if (isOpenCode2TuiContext(ctx)) {
     reportingOpenCodeMajor = 2;
-    return setupOpenCode2Tui(ctx);
+    const disposeTui = await setupOpenCode2Tui(ctx);
+    return async () => {
+      try { await disposeTui?.(); } finally { await disposeShell(); }
+    };
   }
   let hooks;
   let browserContextRegistration;
@@ -84,8 +91,11 @@ async function setupOpenCode2Status(ctx) {
   };
   // OpenCode probes varying setup contexts; avoid startup errors when status reporting is unavailable.
   try {
-    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") return noop;
+    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") {
+      return disposeShell;
+    }
     reportingOpenCodeMajor = 2;
+    if (await tuiReportsPaneLifecycle()) return disposeShell;
     if (
       process.env.ORCA_WORKTREE_ID &&
       process.env.ORCA_PANE_KEY &&
@@ -109,7 +119,7 @@ async function setupOpenCode2Status(ctx) {
     const client = { session: { get: async (input, options) => { const result = await ctx.session.get(input, options); return result && typeof result.id === "string" ? { data: result } : result; } } };
     // Hot reload disposes plugins while turns continue.
     hooks = await OrcaOpenCodeStatusPlugin({ client, sessionsOutliveDispose: true });
-    if (!hooks || typeof hooks.event !== "function") return disposeBrowserContext;
+    if (!hooks || typeof hooks.event !== "function") return disposeShell;
     const promptRegistration = await ctx.session.hook("prompt", async (properties) => {
       await hooks.event({ event: { type: "session.next.prompt.admitted", properties } });
     });
@@ -142,10 +152,12 @@ async function setupOpenCode2Status(ctx) {
       } finally {
         await disposeBrowserContext();
       }
+      await disposeShell();
     };
   } catch {
+    // Keep shell XDG restore even when status reporting setup fails.
     try { await hooks?.dispose?.(); } catch {}
-    return disposeBrowserContext;
+    return disposeShell;
   }
 }
 `

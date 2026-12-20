@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { WorkspaceCombobox } from '@/components/automations/authoring/WorkspaceCombobox'
 import { basename } from '@/lib/path'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -32,8 +32,8 @@ export function DraftWorkspacePicker({
   onChoose: (next: DraftWorkspace) => void
 }) {
   const t = useTranslate()
-  const worktrees = useAppStore(selectWorktreesByRepo)
-  const folders = useAppStore(selectFolderWorkspaces)
+  const worktrees = useAppStoreFields(['worktreesByRepo'], selectWorktreesByRepo)
+  const folders = useAppStoreFields(['folderWorkspaces'], selectFolderWorkspaces)
   const { rows, byId } = useMemo(() => {
     const options = new Map<string, { row: Worktree; scope: DraftWorkspace }>()
     for (const row of Object.values(worktrees ?? {}).flat()) {

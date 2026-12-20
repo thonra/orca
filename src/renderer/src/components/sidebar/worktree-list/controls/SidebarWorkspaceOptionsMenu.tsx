@@ -1,8 +1,10 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useAppStore } from '@/store/index'
+
 import { SidebarOptionsPopover } from './SidebarOptionsPopover'
 import { useWorkspaceOptionsFilterBadge } from './use-workspace-options-filter-badge'
 
@@ -35,7 +37,7 @@ const SidebarWorkspaceOptionsMenu = React.memo(function SidebarWorkspaceOptionsM
   useUiLanguageRevision()
   const { hasAnyFilter, activeFilterCount, showClearProjectFilter } =
     useWorkspaceOptionsFilterBadge(true)
-  const keptHintOpen = useAppStore((s) => s.worktreeCardsIntroKeptHintOpen)
+  const keptHintOpen = useAppStoreKey('worktreeCardsIntroKeptHintOpen')
 
   return (
     <SidebarOptionsPopover

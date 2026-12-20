@@ -33,6 +33,9 @@ export function getStatusPluginFactorySource(options: {
           '  },'
         ]
       : []),
+    '  "shell.env": async (_input, output) => {',
+    '    if (output && output.env) applyManagedDataAccountHostXdgShellEnvOverlay(output.env);',
+    '  },',
     '  event: async ({ event }) => {',
     '    if (disposed || !event?.type) return;',
     '    const authorityRevision = stateArrivalRevision;',

@@ -1,3 +1,4 @@
+import type { DragPointerSession } from './drag-pointer-match'
 import type { RootProjectHeaderDrag } from './root-project-header-drop'
 import type { PointerEvent } from 'react'
 
@@ -36,7 +37,7 @@ export type RepoHeaderDragController = {
   ) => void
 }
 
-export type ProjectHeaderDragSession = {
+export type ProjectHeaderDragSession = DragPointerSession & {
   // Why the row, not its id: a twin on another host shares the id.
   repo: Repo
   groupId?: string | null
@@ -45,7 +46,6 @@ export type ProjectHeaderDragSession = {
   sidebarRepoHeaderIds: readonly string[]
   rootProjectHeaderKeys?: readonly string[]
   rootProjectHeaderHostId?: string
-  pointerId: number
   headerRects: ProjectHeaderDragRect[]
   handleEl: HTMLElement
   startX: number

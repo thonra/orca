@@ -3,6 +3,8 @@ import { compareAppVersions } from '../../app-lifecycle/identity/app-version'
 import { isAppleTeamId, lambdaMacTagVersion } from '../../updater/fork-mac-release'
 
 export const SERVE_UPDATE_HANDOFF_PATH_ENV = 'ORCA_SERVE_UPDATE_HANDOFF_PATH'
+// The AppImage a Linux supervisor restarts from once replaced; empty when it watches none.
+export const SERVE_APPIMAGE_RELAUNCH_ENV = 'ORCA_SERVE_APPIMAGE_RELAUNCH'
 export const SERVE_UPDATE_HANDOFF_FILE = 'serve-update-handoff.json'
 
 export type LambdaServeUpdate = { fromTag: string; targetTag: string; teamId: string }

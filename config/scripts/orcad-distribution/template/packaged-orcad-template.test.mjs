@@ -1,3 +1,4 @@
+import { isOrcadNativeBinaryArtifact } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-standalone-artifacts.ts'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -31,6 +32,20 @@ const appleSilicon = {
   env: { ORCA_FORK_MAC_RELEASE: '1', ORCA_FORK_MAC_TEMPLATE_PROFILE: 'apple-silicon' }
 }
 
+function executableHeader(target) {
+  const header = Buffer.alloc(64)
+  if (target === 'darwin-arm64') {
+    header.writeUInt32LE(0xfeedfacf, 0)
+    header.writeUInt32LE(0x0100000c, 4)
+    header.writeUInt32LE(2, 12)
+  } else {
+    header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1])
+    header.writeUInt16LE(2, 16)
+    header.writeUInt16LE(62, 18)
+  }
+  return header
+}
+
 function fixtureTemplate(resources, targets) {
   const template = join(resources, 'orcad-template')
   const mobileManifest = '{"assets":[{"path":"index.html"}]}'
@@ -48,6 +63,13 @@ function fixtureTemplate(resources, targets) {
   const targetManifests = Object.fromEntries(
     targets.map((target) => {
       const files = orcadTemplateTargetFilenames(target).map((filename) => {
+        if (isOrcadNativeBinaryArtifact(filename)) {
+          return write(
+            join(template, ORCAD_TEMPLATE_TARGETS_DIR, target),
+            filename,
+            executableHeader(target)
+          )
+        }
         const content =
           filename === ORCAD_SERVER_TARGET_FILENAME
             ? target
@@ -77,8 +99,8 @@ it('packages an exact arm64 template only in the Apple Silicon Lambda profile', 
     ).toThrow(/target manifest inventory mismatch/)
     await finalizePackagedOrcadTemplate(resources, {
       ...appleSilicon,
-      signMacBinary: () => {
-        throw new Error('The fixture contains no Mach-O binaries')
+      signMacBinary: (path) => {
+        expect(path).toContain('darwin-arm64')
       }
     })
     verifyPackagedOrcadTemplateForTarget(resources, appleSilicon)

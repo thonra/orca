@@ -34,9 +34,9 @@ function bridge() {
     stagingRoot: path.join(tmpdir(), `orca-bridge-test-${process.pid}`),
     hostLabel: () => 'host'
   })
-  const execute = (method: string, signal?: AbortSignal) =>
+  const execute = (method: string, signal?: AbortSignal, params: Record<string, unknown> = {}) =>
     executeDesktopBrowserBridgeRequest(
-      { type: 'request', requestId: 'r1', method, workspaceId: 'wt-1', params: {} },
+      { type: 'request', requestId: 'r1', method, workspaceId: 'wt-1', params },
       {
         getAgentBrowserUseSettings: () => settings,
         environmentId: 'env-1',
@@ -73,10 +73,17 @@ describe('desktop browser bridge restricted dispatcher', () => {
     expect(tabList).not.toHaveBeenCalled()
   })
 
-  it('serves an allowed browser method from its lazy group', async () => {
-    const { execute, tabList } = bridge()
+  it('serves an allowed browser method and strips tab placement anchors on tabCreate', async () => {
+    const { execute, tabList, tabCreate } = bridge()
     await expect(execute('browser.tabList')).resolves.toEqual({ ok: true, result: { tabs: [] } })
     expect(tabList).toHaveBeenCalledWith(expect.objectContaining({ worktree: 'id:wt-1' }))
+    tabCreate.mockResolvedValue({ browserPageId: 'p1' })
+    const p = { url: 'https://x.test', browserTabId: 'joined', afterTabId: 'followed' }
+    await expect(execute('browser.tabCreate', undefined, p)).resolves.toEqual({
+      ok: true,
+      result: { browserPageId: 'p1' }
+    })
+    expect(tabCreate.mock.calls[0]?.[0]).toEqual({ url: 'https://x.test/', worktree: 'id:wt-1' })
   })
 
   it('does not register browser methods outside the allowlist', async () => {

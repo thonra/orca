@@ -1,4 +1,5 @@
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useComposerProjectHostSetupOptions } from './use-composer-project-options'
 import { useEffect, useMemo, useRef } from 'react'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
 import { useFolderTaskSourceSelection } from './folder-task-source-selection'
@@ -15,9 +16,9 @@ import { getLocalRepoProjectExecutionRuntimeContext } from '@/runtime/hosts/pref
 // oxfmt-ignore
 import { resolveExecutionHostAgentStartupShell, resolveRepoExecutionHostPlatform } from '@/runtime/hosts/platform/execution-host-facts'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { repoIsRemote } from '../../../../../shared/agent-launch/startup/agent-launch-remote'
-import { buildProjectHostSetupOptions } from '@/lib/workspace/creation/project-host-setup-options'
+
 import { getRuntimeEnvironmentIdForRepo } from '@/lib/workspace/ownership/repo-runtime-owner'
 import { useEphemeralVmRecipeOptions } from '@/hooks/composer-state/workspace-target/useEphemeralVmRecipeOptions'
 import { selectProjectFirstReason } from './runtime-target-selection-copy'
@@ -31,6 +32,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
   const {
     actionableHostIds,
     activeRepoId,
+    defaultWorktreeHostId,
     eligibleRepos,
     hostOptions,
     initialEphemeralVmRecipeId,
@@ -117,10 +119,13 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
           pendingInitialWorkspaceTarget?.hostId ??
           (selectedProjectHostSetupOverrideId ? selectedProjectHostSetupOverrideHostId : null),
         focusedHostScope: workspaceHostScope,
+        // Retarget to default host only while unseeded; an already-chosen repo/override stays stable.
+        preferredHostId: requestedRepoId ? null : defaultWorktreeHostId,
         actionableHostIds
       }),
     [
       actionableHostIds,
+      defaultWorktreeHostId,
       eligibleRepos,
       pendingInitialWorkspaceTarget,
       projectHostSetups,
@@ -154,7 +159,7 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
     ? JSON.stringify([selectedRepoExecutionHostId ?? 'local', resolvedRepoId])
     : null
 
-  const sshStateByEnvironment = useAppStore((s) => s.sshStateByEnvironment)
+  const sshStateByEnvironment = useAppStoreKey('sshStateByEnvironment')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   // Quote for the repo execution host’s OS, not the client’s (#22204).
   const selectedRepoAgentLaunchFact = useMemo((): ExecutionHostPlatformFact => {
@@ -211,18 +216,15 @@ export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSe
       ? selectedWorkspaceTarget.target.projectHostSetupId
       : null
 
-  const projectHostSetupOptions = useMemo(
-    () =>
-      buildProjectHostSetupOptions({
-        projectId: selectedRepoProjectId,
-        projectHostSetups,
-        eligibleRepos,
-        hosts: hostOptions,
-        selectedSetup:
-          selectedWorkspaceTarget.status === 'ready' ? selectedWorkspaceTarget.target : null
-      }),
-    [eligibleRepos, hostOptions, projectHostSetups, selectedRepoProjectId, selectedWorkspaceTarget]
-  )
+  const projectHostSetupOptions = useComposerProjectHostSetupOptions({
+    projectId: selectedRepoProjectId,
+    projectHostSetups,
+    eligibleRepos,
+    hosts: hostOptions,
+    selectedSetup:
+      selectedWorkspaceTarget.status === 'ready' ? selectedWorkspaceTarget.target : null,
+    settings
+  })
 
   const { projectOptions, projectPickerRepos } = useComposerProjectPicker(
     input,

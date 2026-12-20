@@ -18,9 +18,6 @@ import type { RepoHostTarget } from '../../../../shared/repository/repo-host-ide
 import { ProjectGroupPersistenceOperations } from '../../tracking-repos/project-group-operations'
 import { FolderWorkspacePersistenceOperations } from '../../restoring-sessions/folder-workspace-operations'
 import { ProjectHostPersistenceOperations } from '../../tracking-repos/project-host-operations'
-
-import type { StoreRuntimeState } from '../store-runtime-state'
-
 import {
   type RepoLifecycleOperations,
   hydrateRepo,
@@ -36,6 +33,8 @@ import {
 import { bumpLocalWorktreeScanGeneration } from '../../../workspaces/catalog/local-worktree-scan-generation'
 import { dropOrcadTerminalRestoreHintsForWorktrees } from '../../migrating-orcad-catalog/terminal-history/orcad-terminal-restore-hint-store'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { keepsWslMovedFolderSessions } from '../../moving-wsl-projects/desktop-state/wsl-moved-chat-record-lookup'
+import { removeWslMovedRows } from '../../moving-wsl-projects/cutover-recovery/wsl-move-moved-row-purge'
 import {
   applyWslMoveRetainedMarks,
   type WslMoveRetainedMark
@@ -45,25 +44,12 @@ import {
   upgradeFolderScanGroupToMultiRepoProject,
   type FolderScanGroupUpgradeResult
 } from '../profile-loading/folder-scan-group-project-migration'
-
-type ProjectCollectionOperationsRuntime = Pick<
-  StoreRuntimeState,
-  | 'folderWorkspaceOperations'
-  | 'gitUsernameCache'
-  | 'projectGroupOperations'
-  | 'projectHostOperations'
-  | 'state'
-  | 'stateWriteListeners'
-  | 'orcadTerminalRestoreHints'
->
+import type {
+  ProjectCollectionOperationsRuntime,
+  ProjectCollectionOperationsContext
+} from './project-collection-runtime'
 
 const projectCollectionOperationsContext = Symbol('ProjectCollectionOperations')
-type ProjectCollectionOperationsContext = {
-  runtime: ProjectCollectionOperationsRuntime
-  repos: RepoLifecycleOperations
-  scheduling: WriteSchedulingOperations
-  metadata: MetadataLineageOperations
-}
 
 export class ProjectCollectionOperations {
   readonly [projectCollectionOperationsContext]: ProjectCollectionOperationsContext
@@ -211,8 +197,10 @@ export class ProjectCollectionOperations {
   }
 
   removeFolderWorkspace(id: string): boolean {
-    const removed = getFolderWorkspaceOperations(this).removeFolderWorkspace(id)
-    if (removed) {
+    const operations = getFolderWorkspaceOperations(this)
+    const keepSessions = keepsWslMovedFolderSessions(operations.getFolderWorkspace(id))
+    const removed = operations.removeFolderWorkspace(id)
+    if (removed && !keepSessions) {
       const workspaceKey = folderWorkspaceKey(id)
       dropOrcadTerminalRestoreHintsForWorktrees(
         this[projectCollectionOperationsContext].runtime.orcadTerminalRestoreHints,
@@ -235,11 +223,15 @@ export class ProjectCollectionOperations {
   /** The WSL mover's retention pass only; returns how many rows changed. */
   setWslMoveRetainedMarks(marks: readonly WslMoveRetainedMark[]): number {
     const { runtime, scheduling } = this[projectCollectionOperationsContext]
-    const changed = applyWslMoveRetainedMarks(runtime.state, marks)
-    if (changed > 0) {
-      scheduleSave(scheduling, ['repos', 'folderWorkspaces'])
-    }
-    return changed
+    return applyWslMoveRetainedMarks(runtime.state, marks, (domains) =>
+      scheduleSave(scheduling, domains)
+    )
+  }
+
+  /** The moved-row purge only: drops local rows, never their sessions or metadata. */
+  purgeWslMovedRows(refs: Parameters<typeof removeWslMovedRows>[1]): number {
+    const { runtime, scheduling } = this[projectCollectionOperationsContext]
+    return removeWslMovedRows(runtime.state, refs, (domains) => scheduleSave(scheduling, domains))
   }
 }
 

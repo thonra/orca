@@ -1,7 +1,8 @@
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useContext, useRef, useState } from 'react'
 import { FolderTree } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { botRefKey } from '@/lib/bot-hosts'
 import { botHomeProjectGroup, botProjectGroupScope } from '@/lib/bot-project-group-scope'
 import { useBotHostHas } from '@/lib/bot-host-status'
@@ -25,9 +26,9 @@ export function BotProjectGroupSetting({
 }): React.JSX.Element {
   const t = useTranslate()
   const controlsOff = useContext(SettingsControlsOffContext)
-  const group = useAppStore((s) => s.botProjectGroups.assignments[botRefKey(bot)])
-  const assign = useAppStore((s) => s.setBotProjectGroup)
-  const catalog = useAppStore((s) => s.projectGroups)
+  const group = useAppStoreKey('botProjectGroups', (value) => value.assignments[botRefKey(bot)])
+  const assign = appStoreActions.setBotProjectGroup
+  const catalog = useAppStoreKey('projectGroups')
   const codex = bot.agent === 'codex'
   const sendsScope = useBotHostHas(
     bot.hostId,
@@ -72,7 +73,7 @@ export function BotProjectGroupSetting({
             : undefined
         }
         wrapDetail
-        wrapEnd
+        wrapEnd="select"
         endClassName="min-w-0 max-w-1/2 @max-[300px]/settings-view:max-w-full"
         end={
           <BotProjectGroupField
@@ -89,7 +90,7 @@ export function BotProjectGroupSetting({
       <SettingsInsetRow
         icon={<FolderTree />}
         title={sidebarLabel}
-        wrapEnd
+        wrapEnd="select"
         endClassName="min-w-0 max-w-1/2 @max-[300px]/settings-view:max-w-full"
         end={
           <BotProjectGroupField

@@ -3,14 +3,12 @@ import { notShared, defineMethod } from '../../core'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-projects'
 import { REPO_PROJECT_IDENTITY_METHOD } from './repo-project-identity-method'
+import { projectCatalogIcons } from '../../workspace-client-views/deferred-catalog-icons'
 import { resolveReplySnapshot } from '../../workspace-client-views/content-snapshot-id'
 import { PROJECT_GROUP_METHODS } from './project-group-rpc-methods'
 import { PROJECT_RUNTIME_METHODS } from './project-runtime-rpc-methods'
 import { FOLDER_WORKSPACE_METHODS } from '../workspaces/folder-workspace'
-import {
-  projectRepoSearchRefsForClient,
-  repoSearchRefSelectorForm
-} from './repo-search-ref-projection'
+import * as repoRefs from './repo-search-ref-projection'
 import {
   RepoIssueCommandRead,
   RepoSelector,
@@ -50,11 +48,15 @@ export const REPO_METHODS = [
       context.runtime.enrichMissingRepoGitRemoteIdentities?.()
       // Kept before the snapshot id is taken, so a workspace teammate's id is of their own reply.
       const listed = (await teammateWorkspaceLists(context))?.set.repoIds
+      const repos = context.runtime
+        .listVisibleRepos()
+        .filter((repo) => !listed || listed.has(repo.id))
+        .map((repo) => projectRepoVisibilityForClient(repo, context))
+      // A workspace teammate can list scoped repos but cannot read the project catalog.
+      const { rows, ...icons } = projectCatalogIcons(repos, !listed && params.deferInlineIcons)
       const reply = {
-        repos: context.runtime
-          .listVisibleRepos()
-          .filter((repo) => !listed || listed.has(repo.id))
-          .map((repo) => projectRepoVisibilityForClient(repo, context)),
+        repos: rows,
+        ...icons,
         // Image icons' ids for sidebarInputs.repoIcons: a phone draws no https image itself.
         repoIconIds: listed
           ? Object.fromEntries(
@@ -105,7 +107,13 @@ export const REPO_METHODS = [
     params: RepoPath,
     handler: async (params, context) => ({
       repo: projectRepoVisibilityForClient(
-        await context.runtime.addRepo(params.path, params.kind, undefined, params.displayName),
+        await context.runtime.addRepo(
+          params.path,
+          params.kind,
+          undefined,
+          params.displayName,
+          params.allowWindowsDrive === true ? { allowWindowsDrive: true } : undefined
+        ),
         context
       )
     })
@@ -241,12 +249,12 @@ export const REPO_METHODS = [
     ...notShared('workspace'),
     params: RepoSearchRefs,
     handler: async (params, { runtime, clientCapabilities, signal }) =>
-      projectRepoSearchRefsForClient(
+      repoRefs.projectRepoSearchRefsForClient(
         await runtime.searchRepoRefs(
           params.repo,
           params.query,
           params.limit,
-          repoSearchRefSelectorForm(clientCapabilities),
+          repoRefs.repoSearchRefSelectorForm(clientCapabilities),
           params.namespace,
           signal
         ),
@@ -258,7 +266,9 @@ export const REPO_METHODS = [
     ...notShared('workspace'),
     params: RepoHooksRead,
     handler: async (params, { runtime }) =>
-      runtime.getRepoHooks(params.repo, { createSource: params.createSource })
+      runtime.getRepoHooks(hostQualifiedRepoSelector(params.repo, params.repoHostId), {
+        createSource: params.createSource
+      })
   }),
   defineMethod({
     name: 'repo.hooksCheck',

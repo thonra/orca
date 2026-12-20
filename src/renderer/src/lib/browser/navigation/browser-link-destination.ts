@@ -7,6 +7,7 @@ import { isLiveLinkOpenGroup, liveLinkOpenGroupIds } from '../../links/placement
 import type { LinkOpenIntent } from '../../links/placement/link-open-intent'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../../workspace/ownership/worktree-runtime-owner'
 import { resolveLinkOpenSidePlacement } from '../../links/placement/adjacent-link-open-group'
+import { opensLinksAsTab } from '../../../../../shared/browser/navigation/browser-link-opening-settings'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '@/store/types'
 import type {
@@ -59,7 +60,6 @@ export type BrowserLinkOpenContext = {
   initialNavigationSignal?: AbortSignal
 }
 
-/** Credential-bearing requests cannot use their redacted stored URL as an identity. */
 export function createBrowserLinkPageMatcher(
   state: AppState,
   destination: BrowserLinkDestination
@@ -261,14 +261,15 @@ export function selectBrowserLinkDestination(
   }
   let groupId = intent?.targetGroupId
   const focusedGroupId = state.activeGroupIdByWorktree[worktreeId]
-  if (!groupId && matchesByTab.size > 0) {
+  const inSourceGroup = !groupId && opensLinksAsTab(state.settings)
+  if (!groupId && matchesByTab.size > 0 && (reusePage || !inSourceGroup)) {
     groupId =
       findVisibleBrowserLinkTarget(state, worktreeId, (tab) => matchesByTab.has(tab.id))
         ?.targetGroupId ??
       (focusedGroupId && matchingGroups.has(focusedGroupId) ? focusedGroupId : undefined) ??
       [...liveGroups].find((id) => matchingGroups.has(id))
   }
-  if (!groupId) {
+  if (!groupId && !inSourceGroup) {
     groupId = findVisibleBrowserLinkTarget(
       state,
       worktreeId,
@@ -292,7 +293,8 @@ export function selectBrowserLinkDestination(
     const placement = resolveLinkOpenSidePlacement({
       layout: state.layoutByWorktree[worktreeId],
       groups,
-      sourceGroupId
+      sourceGroupId,
+      inSourceGroup
     })
     return { status: 'ready', ...placement, match: null }
   }

@@ -14,22 +14,8 @@ import { normalizeFeatureInteractions } from '../../../../../shared/feature-educ
 import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { omitPairingLocalUiFields } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PairedUiState } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
-import {
-  clipboardHasImage,
-  readClipboardImageThumbnail,
-  saveWebClipboardImageAsTempFile,
-  writeWebClipboardImage,
-  writeWebSecretClipboardText,
-  writeWebClipboardText
-} from '../clipboard/web-clipboard-api'
-import {
-  mergeContextualTourSeenIds,
-  mergeFeatureInteractionState,
-  mergeHostWebUIState,
-  mergeOsc52ClipboardNoticePending,
-  patchWebUIState,
-  readLocalWebUIState
-} from './web-ui-state'
+import * as webClipboard from '../clipboard/web-clipboard-api'
+import * as webState from './web-ui-state'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
 import { UI_STORAGE_KEY, noopUnsubscribe, readJson, writeJson } from '../web-storage'
@@ -72,23 +58,26 @@ export function createWebUiApi(): WebUiApi {
       throw new Error('Explorer root preference is pending host support')
     }
   }
-  let zoomLevel = readLocalWebUIState().uiZoomLevel
+  let zoomLevel = webState.readLocalWebUIState().uiZoomLevel
   const persistLocalUpdates = (updates: UIUpdates): void => {
-    const next = patchWebUIState(readLocalWebUIState(), updates)
+    const next = webState.patchWebUIState(webState.readLocalWebUIState(), updates)
     writeJson(UI_STORAGE_KEY, next)
     zoomLevel = next.uiZoomLevel
   }
   const persistHostState = (hostUI: PairedUiState) => {
     const incoming = withClientReadMarkKeys(hostUI, requireActiveEnvironmentOrNull()?.id)
-    const local = readLocalWebUIState()
+    const local = webState.readLocalWebUIState()
     const next = {
-      ...mergeHostWebUIState(local, incoming),
-      osc52ClipboardDefaultOnNoticePending: mergeOsc52ClipboardNoticePending(local, incoming),
-      featureInteractions: mergeFeatureInteractionState(
+      ...webState.mergeHostWebUIState(local, incoming),
+      osc52ClipboardDefaultOnNoticePending: webState.mergeOsc52ClipboardNoticePending(
+        local,
+        incoming
+      ),
+      featureInteractions: webState.mergeFeatureInteractionState(
         local.featureInteractions,
         incoming.featureInteractions
       ),
-      contextualToursSeenIds: mergeContextualTourSeenIds(
+      contextualToursSeenIds: webState.mergeContextualTourSeenIds(
         local.contextualToursSeenIds,
         incoming.contextualToursSeenIds
       )
@@ -105,15 +94,15 @@ export function createWebUiApi(): WebUiApi {
         const environmentId = requireActiveEnvironmentOrNull()?.id
         const result = await callRuntimeResult<{ ui: PairedUiState }>('ui.get', undefined, 15_000)
         if (environmentId !== requireActiveEnvironmentOrNull()?.id) {
-          return readLocalWebUIState()
+          return webState.readLocalWebUIState()
         }
         await explorerRoots.read(environmentId, result.ui)
         if (environmentId !== requireActiveEnvironmentOrNull()?.id) {
-          return readLocalWebUIState()
+          return webState.readLocalWebUIState()
         }
         return persistHostState(result.ui)
       } catch {
-        return readLocalWebUIState()
+        return webState.readLocalWebUIState()
       }
     },
     /** Persists locally first and attempts the host write without propagating offline failures to fire-and-forget callers. */
@@ -145,10 +134,10 @@ export function createWebUiApi(): WebUiApi {
     },
     setPersistedUIWithAck: (updates, marks, baseline) => {
       let nextZoomLevel = zoomLevel
-      const persisted = readLocalWebUIState((project) =>
+      const persisted = webState.readLocalWebUIState((project) =>
         writeWebChatReadMarkEdits(marks, baseline, {
           mergeUI: (stored) => {
-            const next = patchWebUIState(project(stored), updates)
+            const next = webState.patchWebUIState(project(stored), updates)
             nextZoomLevel = next.uiZoomLevel
             return next
           }
@@ -158,10 +147,10 @@ export function createWebUiApi(): WebUiApi {
       return { marks: persisted, request: sendHostUpdatesWithAck(updates) }
     },
     recordFeatureInteraction: async (id: FeatureInteractionId) => {
-      const current = readLocalWebUIState()
+      const current = webState.readLocalWebUIState()
       const featureInteractions = normalizeFeatureInteractions(current.featureInteractions)
       const existing = featureInteractions[id]
-      const optimistic = patchWebUIState(current, {
+      const optimistic = webState.patchWebUIState(current, {
         featureInteractions: {
           ...featureInteractions,
           [id]: {
@@ -186,25 +175,29 @@ export function createWebUiApi(): WebUiApi {
     readClipboardPasteContent: readWebClipboardPasteContent,
     readSelectionClipboardText: () =>
       Promise.reject(new Error('Selection clipboard is unavailable in the web client')),
-    saveClipboardImageAsTempFile: saveWebClipboardImageAsTempFile,
+    saveClipboardImageAsTempFile: webClipboard.saveWebClipboardImageAsTempFile,
     savePastedTextAsFile: savePastedTextAsWebAgentSessionAttachment,
-    clipboardHasImage,
+    clipboardHasImage: webClipboard.clipboardHasImage,
     // Why empty: a browser has no local paste folder, so restored pastes stay to attach again.
     restoreNativeChatPastes: async () => [],
     onAgentSessionUploadRemoved: () => noopUnsubscribe,
-    readClipboardImageThumbnail: () => readClipboardImageThumbnail().catch(() => null),
-    writeClipboardText: writeWebClipboardText,
-    writeTerminalClipboardText: writeWebClipboardText,
-    writeSecretClipboardText: writeWebSecretClipboardText,
+    readClipboardImageThumbnail: () => webClipboard.readClipboardImageThumbnail().catch(() => null),
+    writeClipboardText: webClipboard.writeWebClipboardText,
+    writeTerminalClipboardText: webClipboard.writeWebClipboardText,
+    writeSecretClipboardText: webClipboard.writeWebSecretClipboardText,
     writeSelectionClipboardText: () =>
       Promise.reject(new Error('Selection clipboard is unavailable in the web client')),
-    writeClipboardImage: writeWebClipboardImage,
+    writeClipboardImage: webClipboard.writeWebClipboardImage,
     writeClipboardFile: () => Promise.resolve({ ok: false, reason: 'unsupported-platform' }),
     performNativePaste: () => {
       document.execCommand?.('paste')
     },
-    performNativeSelectionAction: (action) => {
-      document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll')
+    performNativeSelectionAction: async (action) => {
+      try {
+        return document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll') === true
+      } catch {
+        return false
+      }
     },
     onExportPdfRequested: () => noopUnsubscribe,
     onAppMenuPaste: () => noopUnsubscribe,
@@ -216,6 +209,8 @@ export function createWebUiApi(): WebUiApi {
     },
     isMaximized: () => Promise.resolve(false),
     onOpenSettings: () => noopUnsubscribe,
+    onOpenMobilePairing: () => noopUnsubscribe,
+    consumePendingOpenMobilePairing: () => Promise.resolve(null),
     // Why: the web client has no native tray/menu bar, so it never queues an open-settings or quit request.
     consumePendingOpenSettings: () => Promise.resolve(false),
     onQuitAndStopAllSessions: () => noopUnsubscribe,
@@ -234,7 +229,7 @@ export function createWebUiApi(): WebUiApi {
     onToggleWorktreePalette: () => noopUnsubscribe,
     onToggleFloatingTerminal: () => noopUnsubscribe,
     onTerminalShortcutCaptured: () => noopUnsubscribe,
-    onOpenQuickOpen: () => noopUnsubscribe,
+    onToggleQuickOpen: () => noopUnsubscribe,
     onToggleQuickCommandsMenu: () => noopUnsubscribe,
     onOpenTasks: () => noopUnsubscribe,
     onOpenNewWorkspace: () => noopUnsubscribe,
@@ -243,6 +238,8 @@ export function createWebUiApi(): WebUiApi {
     onJumpToWorktreeIndex: () => noopUnsubscribe,
     onJumpToTabIndex: () => noopUnsubscribe,
     onWorktreeHistoryNavigate: () => noopUnsubscribe,
+    onHistorySwipe: () => noopUnsubscribe,
+    setHistorySwipeAvailability: () => {},
     onRequestTabCreate: () => noopUnsubscribe,
     replyTabCreate: () => {},
     browserTabRequestsReady: () => {},
@@ -263,12 +260,12 @@ export function createWebUiApi(): WebUiApi {
     onZoomBrowserPage: () => noopUnsubscribe,
     onHardReloadBrowserPage: () => noopUnsubscribe,
     onCloseActiveTab: () => noopUnsubscribe,
-    onCloseFloatingItem: () => noopUnsubscribe,
     onSelectFloatingIndex: () => noopUnsubscribe,
     onSwitchRecentTab: () => noopUnsubscribe,
     onCtrlTabKeyDown: () => noopUnsubscribe,
     onCtrlTabKeyUp: () => noopUnsubscribe,
     onToggleStatusBar: () => noopUnsubscribe,
+    onMoveActiveTabToNewWindow: () => noopUnsubscribe,
     onDictationKeyDown: () => noopUnsubscribe,
     onActivateWorktree: () => noopUnsubscribe,
     onCreateTerminal: () => noopUnsubscribe,

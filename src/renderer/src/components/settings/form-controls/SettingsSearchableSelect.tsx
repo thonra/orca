@@ -245,7 +245,6 @@ export function SettingsSearchableSelect({
             onValueChange={setQuery}
             wrapperClassName="shrink-0"
             placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
           />
           <CommandList
             ref={listRef}

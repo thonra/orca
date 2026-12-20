@@ -5,6 +5,8 @@ import type { ComposerInitialTargetModel } from './initial-target-model'
 type ComposerInitialTargetStateInput = Pick<
   ComposerModel,
   | 'actionableHostIds'
+  | 'activeWorkspaceExecutionHostId'
+  | 'defaultWorktreeHostId'
   | 'eligibleRepos'
   | 'decisions'
   | 'initialProjectGroupId'
@@ -32,6 +34,8 @@ import type { ProjectGroup } from '../../../../../shared/project/groups/project-
 export function useComposerInitialTargetState(input: ComposerInitialTargetStateInput) {
   const {
     actionableHostIds,
+    activeWorkspaceExecutionHostId,
+    defaultWorktreeHostId,
     decisions,
     eligibleRepos,
     initialProjectGroupId,
@@ -92,6 +96,8 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     projectHostSetupId: initialRunSeed.projectHostSetupId,
     projectHostSetupHostId: initialWorkspaceTarget ? initialRunSeed.hostId : null,
     focusedHostScope: workspaceHostScope,
+    preferredHostId: defaultWorktreeHostId,
+    activeHostId: activeWorkspaceExecutionHostId,
     actionableHostIds
   })
 
@@ -142,6 +148,10 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
   )
 
   const initialProjectGroupAppliedRef = useRef(Boolean(initialFolderProjectGroup))
+
+  const userSelectedHostRef = useRef(
+    Boolean(initialWorkspaceTarget?.hostId || initialWorkspaceTarget?.projectHostSetupId)
+  )
 
   const [projectError, setProjectError] = useState<string | null>(null)
 
@@ -211,6 +221,7 @@ export function useComposerInitialTargetState(input: ComposerInitialTargetStateI
     selectedProjectGroupId,
     setSelectedProjectGroupId,
     initialProjectGroupAppliedRef,
+    userSelectedHostRef,
     projectError,
     setProjectError,
     repoId,
