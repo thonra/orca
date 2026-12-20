@@ -1,3 +1,4 @@
+import { localCloseBlock, type SkipReason } from './browser-tab-organization-protection'
 import { useAppStore } from '@/store'
 import {
   browserTabTreeActionPageKey,
@@ -19,17 +20,25 @@ import {
   isStillCurrent,
   observePage,
   sameObservation,
-  validLocalClose,
   type BrowserTabOrganizationObservation,
   type BrowserTabOrganizationScope
 } from './browser-tab-organization-observation'
 import type { ClosedOrganizationPage } from './browser-tab-organization-recovery'
 
+export type PageExclusion = {
+  page: BrowserTabOrganizationCandidate['page']
+  action: BrowserTabOrganizationOperation | 'below'
+  reason: SkipReason | 'noMatch'
+}
+
+export function reviewOrder(pages: PageExclusion['page'][]): ReadonlyMap<string, number> {
+  return new Map(pages.map((page, index) => [browserTabTreeActionPageKey(page), index + 1]))
+}
+
 export type BrowserTabOrganizationPreview = BrowserTabOrganizationPlan & {
   selection: BrowserTabOrganizationScope
-  unloaded: number
-  unavailable: number
-  protectedPages: number
+  exclusions: PageExclusion[]
+  order: ReadonlyMap<string, number>
   observed: ReadonlyMap<string, BrowserTabOrganizationObservation>
 }
 
@@ -56,7 +65,7 @@ export async function previewBrowserTabOrganization(
     }
   }
   const candidates: BrowserTabOrganizationObservation[] = []
-  let unloaded = 0
+  const exclusions: PageExclusion[] = []
   // Sampling in small batches avoids attaching a debugger to every browser guest at once.
   loadProgress?.('reading', 0, pages.length)
   for (let i = 0; i < pages.length && !signal.aborted && currentTree(selection); i += 4) {
@@ -66,29 +75,50 @@ export async function previewBrowserTabOrganization(
     if (!signal.aborted) {
       loadProgress?.('reading', i + batch.length, pages.length)
     }
-    for (const entry of batch) {
-      if (entry === 'unloaded') {
-        unloaded += 1
-      } else if (entry) {
+    batch.forEach((entry, index) => {
+      if (typeof entry === 'string') {
+        for (const action of operations) {
+          exclusions.push({ page: pages[i + index], action, reason: entry })
+        }
+      } else {
         candidates.push(entry)
       }
-    }
+    })
   }
   if (signal.aborted || !currentTree(selection)) {
     return null
   }
   const plan = planBrowserTabOrganization(candidates, operations)
-  const closingSelected = operations.has('duplicates') || operations.has('obsolete')
-  const groupingSelected = operations.has('topics')
+  const closing = new Set(plan.closes.map(({ candidate }) => candidate))
+  const keepers = new Set(plan.closes.map(({ keep }) => keep))
+  const grouped = new Set(plan.groups.flatMap(({ members }) => members))
+  for (const candidate of candidates) {
+    if (closing.has(candidate)) {
+      continue
+    }
+    const { page, groupBlock, closeBlock, textComplete, navigationFingerprint, text } = candidate
+    if (operations.has('duplicates') && (!keepers.has(candidate) || closeBlock)) {
+      const reason =
+        closeBlock ??
+        (!textComplete && !navigationFingerprint ? 'partial' : !text ? 'empty' : 'noMatch')
+      exclusions.push({ page, action: 'duplicates', reason })
+    }
+    if (operations.has('obsolete')) {
+      exclusions.push({
+        page,
+        action: 'obsolete',
+        reason: closeBlock ?? (textComplete ? 'noMatch' : 'partial')
+      })
+    }
+    if (operations.has('topics') && !grouped.has(candidate)) {
+      exclusions.push({ page, action: 'topics', reason: groupBlock ?? 'noMatch' })
+    }
+  }
   return {
     ...plan,
     selection,
-    unloaded,
-    unavailable: pages.length - candidates.length - unloaded,
-    protectedPages: candidates.filter(
-      (candidate) =>
-        !(closingSelected && candidate.canClose) && !(groupingSelected && candidate.canGroup)
-    ).length,
+    exclusions,
+    order: reviewOrder(pages),
     observed: new Map(
       candidates.map((candidate) => [browserTabTreeActionPageKey(candidate.page), candidate])
     )
@@ -109,7 +139,7 @@ export function closeBrowserOrganizationPage(
   committedUrl: string
 ): ClosedOrganizationPage | null {
   const state = useAppStore.getState()
-  if (!validLocalClose(state, page)) {
+  if (localCloseBlock(state, page)) {
     return null
   }
   const pages = state.browserPagesByWorkspace[page.workspaceId]
@@ -149,59 +179,87 @@ export function closeBrowserOrganizationPage(
 export async function applyBrowserTabOrganization(
   plan: BrowserTabOrganizationPreview,
   signal: AbortSignal
-): Promise<{ closed: ClosedOrganizationPage[]; grouped: number; skipped: number }> {
+): Promise<{ closed: ClosedOrganizationPage[]; grouped: number; skipped: PageExclusion[] }> {
   const closed: ClosedOrganizationPage[] = []
+  const skipped: PageExclusion[] = []
   let grouped = 0
   async function refresh(
-    candidate: BrowserTabOrganizationCandidate
-  ): Promise<BrowserTabOrganizationObservation | null> {
+    candidate: BrowserTabOrganizationCandidate,
+    operation: 'close' | 'group' | 'keep'
+  ): Promise<BrowserTabOrganizationObservation | SkipReason> {
     const before = plan.observed.get(browserTabTreeActionPageKey(candidate.page))
-    const after = await observePage(plan.selection, candidate.page, signal).catch(() => null)
-    return before && after && after !== 'unloaded' && sameObservation(before, after) ? after : null
+    const after = await observePage(plan.selection, candidate.page, signal).catch(
+      () => 'unavailable' as const
+    )
+    if (typeof after === 'string') {
+      return after
+    }
+    if (operation === 'close' && !after.canClose) {
+      return after.closeBlock ?? 'changed'
+    }
+    if (operation === 'group' && !after.canGroup) {
+      return after.groupBlock ?? 'changed'
+    }
+    return before && sameObservation(before, after) ? after : 'changed'
   }
   for (const action of plan.closes) {
     if (signal.aborted) {
       break
     }
-    const keep = action.keep ? await refresh(action.keep) : undefined
-    const candidate = await refresh(action.candidate)
-    if (!candidate?.canClose) {
+    const keep = action.keep ? await refresh(action.keep, 'keep') : undefined
+    const candidate = await refresh(action.candidate, 'close')
+    const operation = action.keep ? 'duplicates' : 'obsolete'
+    if (typeof candidate === 'string') {
+      skipped.push({
+        page: action.candidate.page,
+        action: operation,
+        reason: candidate
+      })
       continue
     }
     const approved = action.keep
       ? keep &&
+        typeof keep !== 'string' &&
         isStillCurrent(plan.selection, keep) &&
         browserTabDuplicateReason(candidate, keep) === action.reason
       : candidate.obsoleteReason === action.reason
-    if (approved) {
-      const receipt = closeReviewedPage(plan.selection, candidate)
-      if (receipt) {
-        closed.push(receipt)
-      }
+    const receipt = approved && closeReviewedPage(plan.selection, candidate)
+    if (receipt) {
+      closed.push(receipt)
+    } else {
+      skipped.push({
+        page: candidate.page,
+        action: operation,
+        reason: approved ? 'failed' : 'changed'
+      })
     }
   }
   for (const group of plan.groups) {
     if (signal.aborted) {
       break
     }
-    const verified = await Promise.all(group.members.map(refresh))
+    const verified = await Promise.all(group.members.map((member) => refresh(member, 'group')))
+    const approved = verified.every(
+      (candidate) => typeof candidate !== 'string' && isStillCurrent(plan.selection, candidate)
+    )
     if (
-      verified.every(
-        (candidate) => candidate?.canGroup && isStillCurrent(plan.selection, candidate)
+      approved &&
+      createBrowserTabTreeGroupForOwner(
+        group.title,
+        group.members[0].page,
+        group.members.map(({ page }) => page.pageId)
       )
     ) {
-      if (
-        createBrowserTabTreeGroupForOwner(
-          group.title,
-          group.members[0].page,
-          group.members.map(({ page }) => page.pageId)
-        )
-      ) {
-        grouped += group.members.length
-      }
+      grouped += group.members.length
+    } else {
+      verified.forEach((entry, index) =>
+        skipped.push({
+          page: group.members[index].page,
+          action: 'topics',
+          reason: typeof entry === 'string' ? entry : approved ? 'failed' : 'changed'
+        })
+      )
     }
   }
-  const intended =
-    plan.closes.length + plan.groups.reduce((sum, group) => sum + group.members.length, 0)
-  return { closed, grouped, skipped: intended - closed.length - grouped }
+  return { closed, grouped, skipped }
 }

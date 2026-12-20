@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/browser/workspaces/browser-tab-action-snapshot'
 import { redactBrowserMetadata } from '../../../../shared/browser/browser-metadata-redaction'
 import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
+import { sampleWithShadowCheck } from './browser-tab-action-shadow-check'
 import type { CdpCommandSender } from '../debugger/cdp-command-sender'
 
 const frameTree = lazyZodSchema(() =>
@@ -27,13 +28,9 @@ const world = lazyZodSchema(() => z.object({ executionContextId: z.number() }))
 const NAVIGATION_SAMPLE_LIMIT = 4_096
 const navigationFingerprintKey = randomBytes(32)
 const result = lazyZodSchema(() =>
-  z.object({
-    result: z.object({
-      value: browserTabActionDocumentSchema
-        .pick({ text: true, heading: true, textCompleteness: true, inputState: true })
-        .extend({ navigationSample: z.string().max(NAVIGATION_SAMPLE_LIMIT).optional() })
-    })
-  })
+  browserTabActionDocumentSchema
+    .pick({ text: true, heading: true, textCompleteness: true, inputState: true })
+    .extend({ navigationSample: z.string().max(NAVIGATION_SAMPLE_LIMIT).optional() })
 )
 
 const ARIA_WIDGET_ROLES = [
@@ -92,8 +89,29 @@ const DOCUMENT_SCRIPT = `(() => {
   const controls = 'button, datalist, fieldset, form, input, label, meter, output, progress, select, summary, textarea';
   const opaque = 'iframe, frame, object, embed, canvas';
   // A native navigation button without value-bearing attributes can only contribute chrome here.
-  const navigationSelector = 'nav, [role="navigation" i]';
+  const navigationSelector = 'nav, [role="navigation" i], header';
   const navigationAttributes = new Set(['aria-controls', 'aria-expanded', 'aria-label', 'class', 'id', 'title', 'type']);
+  const linkAttributes = new Set(['aria-label', 'class', 'href', 'id', 'role', 'tabindex', 'title']);
+  const plainLink = el => el instanceof HTMLAnchorElement && el.hasAttribute('href') &&
+    ['http:', 'https:'].includes(el.protocol) &&
+    (!el.hasAttribute('role') || el.getAttribute('role') === 'link') &&
+    (!el.hasAttribute('tabindex') || el.getAttribute('tabindex') === '0') &&
+    Array.from(el.attributes).every(({ name }) => linkAttributes.has(name));
+  const controlledLinks = new Set();
+  const redundantLinks = [];
+  const plainRegion = (region, links) => {
+    const start = links.length;
+    const walk = document.createTreeWalker(region, NodeFilter.SHOW_ELEMENT);
+    let visited = 0;
+    for (let child = region; child; child = walk.nextNode()) {
+      if (++visited > 128) return false;
+      if (child.shadowRoot || child.hasAttribute('is')) return false;
+      if (plainLink(child)) links.push(child);
+      else if (!child.matches('div, ul, ol, li, span, strong, em') ||
+        Array.from(child.attributes).some(({ name }) => !['class', 'id', 'hidden', 'title'].includes(name))) return false;
+    }
+    return links.length > start;
+  };
   const navigationOmissions = new Set();
   const omitted = new Set();
   let inputState = 'clear';
@@ -103,20 +121,29 @@ const DOCUMENT_SCRIPT = `(() => {
     const navigation = !opaqueRoot && el instanceof HTMLButtonElement && !el.form &&
       (!el.hasAttribute('type') || el.type === 'button') &&
       (!el.hasAttribute('aria-expanded') || el.matches('[aria-expanded="true"], [aria-expanded="false"]')) &&
-      Array.from(el.attributes).every(({ name }) => navigationAttributes.has(name))
+      Array.from(el.attributes).every(({ name, value }) =>
+        navigationAttributes.has(name) || (name === 'data-menu' && /^[a-z0-9_-]{0,64}$/i.test(value)))
       ? el.closest(navigationSelector)
       : null;
     const controlled = navigation && el.hasAttribute('aria-controls')
       ? el.getAttribute('aria-controls').trim().split(/\\s+/).map(id => document.getElementById(id))
       : [];
-    const navigationButton = navigation && controlled.every(region =>
-      region && region.closest(navigationSelector) === navigation && !region.contains(el) &&
-      !region.matches(controls) && !region.matches(widgets) && !region.matches(opaque)
-    );
+    const needsDisclosure = navigation && (navigation.localName === 'header' || el.hasAttribute('data-menu'));
+    const links = [];
+    const navigationButton = navigation &&
+      (!needsDisclosure || (el.hasAttribute('aria-expanded') && controlled.length > 0)) &&
+      controlled.every(region => region && region.closest(navigationSelector) === navigation &&
+        !region.contains(el) && plainRegion(region, links));
+    const navigationLink = widget && plainLink(el) && el.closest(navigationSelector);
+    if (navigationLink) {
+      redundantLinks.push(el);
+      continue;
+    }
     if (opaqueRoot || (widget && !navigationButton)) inputState = 'unknown';
     if (!opaqueRoot && !widget && !el.matches(controls)) continue;
     omitted.add(el);
     if (navigationButton) {
+      for (const link of links) controlledLinks.add(link);
       navigationOmissions.add(el);
       for (const region of controlled) navigationOmissions.add(region);
     }
@@ -128,10 +155,25 @@ const DOCUMENT_SCRIPT = `(() => {
       }
     }
   }
+  // Targets may precede the disclosure. Only excuse redundant semantics inside proven targets.
+  for (const link of redundantLinks) {
+    if (!controlledLinks.has(link)) {
+      omitted.add(link);
+      inputState = 'unknown';
+    }
+  }
+  const selectionChanged = select => {
+    const options = Array.from(select.options);
+    // A single-line select implicitly selects its first enabled option when no default is declared.
+    if (!select.multiple && select.size <= 1 && !options.some(option => option.defaultSelected)) {
+      return select.selectedIndex !== options.findIndex(option => !option.matches(':disabled'));
+    }
+    return options.some(option => option.selected !== option.defaultSelected);
+  };
   for (const input of document.querySelectorAll('input, textarea, select')) {
     if (input.type === 'hidden' || input.type === 'submit' || input.type === 'button' || input.type === 'reset') continue;
     const edited = input instanceof HTMLSelectElement
-      ? Array.from(input.options).some(option => option.selected !== option.defaultSelected)
+      ? selectionChanged(input)
       : input.type === 'checkbox' || input.type === 'radio'
         ? input.checked !== input.defaultChecked
         : input.type === 'file'
@@ -166,7 +208,12 @@ const DOCUMENT_SCRIPT = `(() => {
   const body = readText(document.body, ${BROWSER_TAB_ACTION_TEXT_LIMIT}, 8_000);
   const navigationSample = !body.truncated && inputState === 'clear' &&
     omitted.size > 0 && omitted.size <= 16 && omitted.size === navigationOmissions.size
-    ? JSON.stringify(Array.from(navigationOmissions, element => element.outerHTML))
+    ? JSON.stringify([
+        Array.from(navigationOmissions, element => element.outerHTML),
+        Array.from(controlledLinks, link => link.href),
+        document.querySelector('base[href]')?.href,
+        document.querySelector('base[target]')?.target
+      ])
     : undefined;
   let heading;
   let mainHeading;
@@ -204,13 +251,13 @@ export async function readCdpBrowserTabActionDocument(
       worldName: 'orca-tab-actions'
     })
   )
-  const { value } = result.parse(
-    await send('Runtime.evaluate', {
-      expression: DOCUMENT_SCRIPT,
-      contextId: executionContextId,
-      returnByValue: true
-    })
-  ).result
+  const { sample, clear } = await sampleWithShadowCheck(send, executionContextId, DOCUMENT_SCRIPT)
+  const value = result.parse(sample)
+  if (!clear && value.inputState === 'clear') {
+    value.inputState = 'unknown'
+    value.textCompleteness = 'unknown'
+    value.navigationSample = undefined
+  }
   const after = frameTree.parse(await send('Page.getFrameTree')).frameTree.frame
   const url = before.url + (before.urlFragment ?? '')
   if (

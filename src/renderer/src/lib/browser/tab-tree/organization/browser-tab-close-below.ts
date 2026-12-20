@@ -1,3 +1,4 @@
+import { localCloseBlock, type SkipReason } from './browser-tab-organization-protection'
 import { useAppStore } from '@/store'
 import { browserTabTreeActionPageKey } from '../browser-tab-tree-action-scope'
 import { readBrowserTabTreeActionSnapshot } from '../browser-tab-tree-action-snapshot'
@@ -9,13 +10,16 @@ import {
 } from '../browser-tab-tree-model'
 import { readBrowserTabTreePage } from '../browser-tab-tree-page-actions'
 import { readActiveBrowserTabTreeContext, workspacePinTarget } from '../browser-tab-tree-projection'
-import { closeBrowserOrganizationPage } from './browser-tab-organization'
+import {
+  closeBrowserOrganizationPage,
+  reviewOrder,
+  type PageExclusion
+} from './browser-tab-organization'
 import {
   isStillCurrent,
   observePage,
   sameBrowserOrganizationPagePlacement,
   sameObservation,
-  validLocalClose,
   type BrowserTabOrganizationObservation
 } from './browser-tab-organization-observation'
 import type { ClosedOrganizationPage } from './browser-tab-organization-recovery'
@@ -36,7 +40,8 @@ export type BrowserTabCloseBelowPreview = {
   target: CloseBelowTarget
   owner: BrowserTabTreePinTarget
   pages: ReviewedPage[]
-  skipped: number
+  order: ReadonlyMap<string, number>
+  skipped: PageExclusion[]
 }
 
 export function browserTabsBelow(
@@ -74,23 +79,35 @@ async function reviewPage(
   owner: BrowserTabTreePinTarget,
   page: BrowserTabTreePage,
   signal: AbortSignal
-): Promise<ReviewedPage | null> {
+): Promise<ReviewedPage | SkipReason> {
   const state = useAppStore.getState()
   const model = readBrowserTabTreePage(state, page)
-  if (!model || !validLocalClose(state, page) || signal.aborted) {
-    return null
+  if (!model || signal.aborted) {
+    return 'changed'
+  }
+  const block = localCloseBlock(state, page)
+  if (block) {
+    return block
   }
   const selection = { owner, scope: 'tree' } as const
-  const observation = await observePage(selection, page, signal).catch(() => null)
+  const observation = await observePage(selection, page, signal).catch(() => 'unavailable' as const)
   if (observation === 'unloaded') {
     const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
     if (snapshot?.unloaded && snapshot.pinned === false && snapshot.committedUrl === model.url) {
       return { page, createdAt: model.createdAt, url: model.url, observation: null }
     }
-  } else if (observation?.canClose && isStillCurrent(selection, observation)) {
-    return { page, createdAt: observation.createdAt, url: observation.committedUrl, observation }
+    return snapshot?.pinned ? 'pinned' : 'changed'
   }
-  return null
+  if (typeof observation === 'string') {
+    return observation
+  }
+  if (!observation.canClose) {
+    return observation.closeBlock ?? 'guest'
+  }
+  if (!isStillCurrent(selection, observation)) {
+    return 'changed'
+  }
+  return { page, createdAt: observation.createdAt, url: observation.committedUrl, observation }
 }
 
 export async function previewBrowserTabCloseBelow(
@@ -104,45 +121,52 @@ export async function previewBrowserTabCloseBelow(
   }
   const owner = workspacePinTarget(tree.owner)
   const reviewed: ReviewedPage[] = []
+  const skipped: PageExclusion[] = []
   for (let i = 0; i < pages.length && !signal.aborted; i += 4) {
     const batch = await Promise.all(
       pages.slice(i, i + 4).map((page) => reviewPage(owner, page, signal))
     )
-    for (const page of batch) {
-      if (page) {
-        reviewed.push(page)
+    batch.forEach((entry, index) => {
+      if (typeof entry === 'string') {
+        skipped.push({ page: pages[i + index], action: 'below', reason: entry })
+      } else {
+        reviewed.push(entry)
       }
-    }
+    })
   }
   return signal.aborted
     ? null
-    : { target, owner, pages: reviewed, skipped: pages.length - reviewed.length }
+    : { target, owner, pages: reviewed, skipped, order: reviewOrder(pages) }
 }
 
 export async function applyBrowserTabCloseBelow(
   preview: BrowserTabCloseBelowPreview,
   signal: AbortSignal
-): Promise<ClosedOrganizationPage[]> {
+): Promise<{ closed: ClosedOrganizationPage[]; skipped: PageExclusion[] }> {
   const closed: ClosedOrganizationPage[] = []
+  const skipped = [...preview.skipped]
   const { target, owner } = preview
   for (const before of preview.pages) {
     if (signal.aborted) {
       break
     }
     const after = await reviewPage(owner, before.page, signal)
-    if (
-      !after ||
-      signal.aborted ||
-      after.createdAt !== before.createdAt ||
-      after.url !== before.url
-    ) {
+    const skip = (reason: SkipReason): void => {
+      skipped.push({ page: before.page, action: 'below', reason })
+    }
+    if (typeof after === 'string') {
+      skip(after)
       continue
     }
     if (
-      before.observation && after.observation
+      signal.aborted ||
+      after.createdAt !== before.createdAt ||
+      after.url !== before.url ||
+      (before.observation && after.observation
         ? !sameObservation(before.observation, after.observation)
-        : before.observation !== after.observation
+        : before.observation !== after.observation)
     ) {
+      skip('changed')
       continue
     }
     const tree = readActiveBrowserTabTreeContext(target.treeScope)
@@ -152,12 +176,15 @@ export async function applyBrowserTabCloseBelow(
       !sameBrowserTabTreeOwner(workspacePinTarget(tree.owner), owner) ||
       !below?.some((page) => sameBrowserOrganizationPagePlacement(page, before.page))
     ) {
+      skip('changed')
       continue
     }
     const record = closeBrowserOrganizationPage(after.page, after.url)
     if (record) {
       closed.push(record)
+    } else {
+      skip('failed')
     }
   }
-  return closed
+  return { closed, skipped }
 }

@@ -91,12 +91,23 @@ export async function readBrowserGuestOrganizationEvidence(
       return undefined
     }
   }
+  const { protection, reason } = readBrowserGuestDiscardProtection(guest)
+  const form = readBrowserGuestCurrentFormData(guest)
+  const closeBlock =
+    reason === 'edits' || reason === 'frames' || reason === 'post'
+      ? reason
+      : form === 'form-data'
+        ? 'post'
+        : protection === 'protected'
+          ? 'protected'
+          : protection !== 'discardable' || form !== 'none'
+            ? 'guest'
+            : undefined
   return {
     url,
     navigationRevision: metadata.navigationRevision,
-    inputSafe:
-      readBrowserGuestDiscardProtection(guest).protection === 'discardable' &&
-      readBrowserGuestCurrentFormData(guest) === 'none',
+    inputSafe: !closeBlock,
+    closeBlock,
     emptyRedirect: obsoleteResponse && response?.redirected === true,
     gone: obsoleteResponse && response?.gone === true
   }
