@@ -13,6 +13,7 @@ import type {
   BotTeamRecoverySelection
 } from '../../shared/bots/bot-team-deployment-recovery'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
+import { teamCredentialLevel } from '../../shared/bots/bot-team-credentials'
 import type { BotTeamSkillLinkReview } from '../../shared/bots/bot-team-assets'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -28,7 +29,6 @@ import { teamDeploymentHost } from './bot-team-deployment-host'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
 import { assertMemberProjectTargets, validateBotTeamDraft } from './bot-team-review'
-import { assertPortableTeamText } from './bot-team-portable-text'
 import {
   recoveredSkillSources,
   teamSkillRevisions,
@@ -56,12 +56,7 @@ function localHomeId(bot: Bot): string | undefined {
 }
 
 function recoveryName(name: string, fallback: string): string {
-  try {
-    assertPortableTeamText(name)
-    return name
-  } catch {
-    return fallback
-  }
+  return teamCredentialLevel(name) === 'secret' ? fallback : name
 }
 
 function readRecoveryReceipt(id: string) {

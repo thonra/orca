@@ -1,6 +1,9 @@
 import type { z } from 'zod'
 import type { WorkerTaskWorkspacePreviewParams } from '../../../../../../shared/rpc-contract/orchestration/orchestration-worker-start-params'
-import type { TaskWorkspacePlan } from '../../../../../../shared/rpc-contract/orchestration/task-workspace-routing-params'
+import type {
+  TaskWorkspacePlacement,
+  TaskWorkspacePlan
+} from '../../../../../../shared/rpc-contract/orchestration/task-workspace-routing-params'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { folderIdOfSelector } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { resolveHostOwnedSetting } from '../../../../../../shared/settings/host-owned-settings'
@@ -56,6 +59,26 @@ async function matchesDeliveryOrigin(
   )
 }
 
+function refuseUnusedCreationOptions(
+  params: RoutingParams,
+  { workspace }: TaskWorkspacePlacement,
+  reason: string
+): void {
+  const options = [
+    ...(params.name ? ['--name'] : []),
+    ...(params.baseBranch ? ['--base-branch'] : []),
+    ...(params.setup ? ['--setup'] : [])
+  ].join(', ')
+  if (!options || workspace.kind === 'new-child') {
+    return
+  }
+  const create =
+    workspace.kind === 'folder' ? '--task-scope repo --worktree new-child' : '--worktree new-child'
+  refuse(
+    `Creation options (${options}) apply only to a new worktree, but this start reuses ${workspace.selector}. ${reason} Remove ${options} to reuse it, or pass ${create} to create a worktree.`
+  )
+}
+
 async function resolvePlan(
   params: RoutingParams,
   ctx: RoutingContext,
@@ -73,7 +96,7 @@ async function resolvePlan(
     if (task.referenceConflict) {
       refuse(task.referenceConflict)
     }
-    const placement = await resolveBotTaskWorkspace(
+    const { placement, reason } = await resolveBotTaskWorkspace(
       ctx.runtime,
       { ...params.taskWorkspace, worktree: params.worktree, repo: params.repo },
       {
@@ -82,19 +105,27 @@ async function resolvePlan(
           ctx.runtime.requireStore().getSettings(),
           'includeHiddenProjects'
         ),
-        isClaimedByAnotherTask: (id, hostId) =>
-          listBotTaskWorktreeClaims(db, id, hostId).some(
+        claimOf: (id, hostId) => {
+          const claims = listBotTaskWorktreeClaims(db, id, hostId)
+          if (!claims.length) {
+            return undefined
+          }
+          return claims.some(
             (claim) =>
               claim.bot_id !== task.botId ||
               (typeof claim.origin_ref === 'string' && task.itemOrigins.length
                 ? !task.itemOrigins.includes(claim.origin_ref)
                 : !task.reference || claim.task_identity !== JSON.stringify(task.reference.query))
           )
+            ? 'another-task'
+            : 'this-task'
+        }
       }
     )
-    return { ...placement, action: 'start' }
+    refuseUnusedCreationOptions(params, placement, reason)
+    return { ...placement, reason, action: 'start' }
   }
-  const { placement, selectors } = delivery
+  const { placement, selectors, createdChild } = delivery
   const { workspace } = placement
   const requested = params.taskWorkspace
   const scope = workspace.kind === 'folder' ? 'folder' : 'repo'
@@ -126,7 +157,14 @@ async function resolvePlan(
       )
     }
   }
-  if (
+  const used = workspace.kind === 'new-child' ? workspace.parent : workspace.selector
+  if (params.worktree === 'new-child') {
+    if (!createdChild) {
+      refuse(
+        `This delivery already uses ${used}. For separate work in a new worktree, use another --delivery.`
+      )
+    }
+  } else if (
     params.worktree &&
     params.worktree !== selectors?.worktree &&
     (workspace.kind === 'new-child' ||
@@ -144,9 +182,7 @@ async function resolvePlan(
       `id:${resolved.id}` !== workspace.selector ||
       resolved.hostId !== placement.group.hostId
     ) {
-      refuse(
-        `This delivery already uses ${workspace.kind === 'new-child' ? workspace.parent : workspace.selector}.`
-      )
+      refuse(`This delivery already uses ${used}.`)
     }
   }
   const latest = resolveWorkerLineage(db, delivery.row.dispatch_id)?.latest
@@ -160,6 +196,7 @@ async function resolvePlan(
       : delivery.row
   return {
     ...placement,
+    reason: `Delivery "${requested.delivery}" already has this worker.`,
     action: 'continue',
     dispatchId: worker.dispatch_id,
     state: worker.state,
@@ -205,7 +242,7 @@ export async function dispatchBotTaskWorkspace(
       }
       return result
     }
-    const { workspace } = plan
+    const { group, folder, workspace } = plan
     const create = workspace.kind === 'new-child'
     const started = await start({
       ...params,
@@ -221,7 +258,7 @@ export async function dispatchBotTaskWorkspace(
       taskWorkspaceDelivery: {
         key: task.key,
         urlAlias: task.itemId ? task.urlKey : undefined,
-        placement: plan,
+        placement: { group, folder, workspace },
         selectors: { worktree: params.worktree }
       }
     })

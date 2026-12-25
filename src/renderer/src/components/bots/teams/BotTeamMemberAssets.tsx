@@ -22,6 +22,7 @@ import type {
 import { SMART_BOT_SKILL_LIMIT, smartSkillKey } from '../../../../../shared/bots/bot-smart-skills'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { useSmartSkillCatalog } from '../use-smart-skill-catalog'
+import { botTeamErrorText } from './bot-team-credential-copy'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
 
@@ -332,7 +333,7 @@ export function BotTeamMemberAssets({
         ) : null}
         {error && (
           <p role="alert" className="text-xs text-destructive">
-            {error}
+            {botTeamErrorText(error, t)}
           </p>
         )}
       </div>

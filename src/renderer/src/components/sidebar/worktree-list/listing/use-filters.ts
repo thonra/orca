@@ -3,6 +3,7 @@ import { getWorkspaceMarkerWindowKey } from '@/lib/workspace/ownership/window-ow
 import { useAppStore } from '@/store'
 import { revealHostInHostFilter } from '../controls/host-filter-reveal'
 import { revealRepoInProjectFilter } from '../controls/project-filter-reveal'
+import { revealStandaloneGitProject } from '../controls/standalone-git-project-filter'
 import { sidebarWorkspaceRowFilters } from '../controls/sidebar-filter-actions'
 import { useSidebarListFilters } from './use-sidebar-list-filters'
 import type { AppState } from '@/store/types'
@@ -146,6 +147,7 @@ export function useSidebarWorktreeFilters() {
       ) {
         state.setHideBotCreatedWorkspaces(false)
       }
+      revealStandaloneGitProject(state, worktree)
     },
     [ignorePoppedOut, projectScoped]
   )

@@ -35792,6 +35792,7 @@
       "homeField": "Home Chat project group",
       "codexRequirement": "Home Chat uses this group with Codex {{version}} or later on the Bot’s computer.",
       "sidebarField": "Sidebar project group",
+      "saveFailed": "Couldn’t save the Bot’s sidebar project group. Choose it again in the Bot’s settings.",
       "ungrouped": "Ungrouped",
       "filter": "Filter bots by project group",
       "search": "Search project groups",
@@ -36049,7 +36050,11 @@
       "assetsApproveOutsideLink": "Keep this source outside {{project}}",
       "assetsApproveUpdatedLink": "Approve this updated Skill link",
       "assetsApproveUpdatedOutsideLink": "Approve this updated Skill link from outside {{project}}",
-      "assetsReviewStarter": "Copy starter document · {{name}}"
+      "assetsReviewStarter": "Copy starter document · {{name}}",
+      "credentialReminder": "This text mentions credentials. Check that it holds no real ones, then continue.",
+      "credentialAutomationField": "{{field}} ({{automation}})",
+      "credentialPlace": "{{bot}}: {{field}}",
+      "credentialRefused": "Remove the credential from “{{place}}” and try again."
     }
   },
   "plugins": {

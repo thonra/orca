@@ -78,7 +78,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
     ...folderWorkspaceMutations,
     // Stays eager: a plain delegate to the eager batch update.
     updateProjectGroup: (groupId, updates, options) =>
-      get().updateProjectGroups([{ groupId, updates, hostId: options?.hostId }]),
+      get().updateProjectGroups([{ groupId, updates, hostId: options?.hostId }], options),
     updateProjectGroups: createProjectGroupBatchUpdateAction(set, get),
     deleteProjectGroup: deferred(
       (actions) => actions.deleteProjectGroup,

@@ -24,6 +24,10 @@ import { useComposerHostedAddProject } from '../project-selection/use-composer-h
 import { useComposerState } from '@/hooks/useComposerState'
 import { useTranslate } from '@/i18n/use-translate'
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
+import {
+  composerAgentSetupAvailable,
+  composerFolderTarget
+} from '@/lib/workspace/creation/quick-workspace-agent-selection'
 import { useWorkspaceComposerAgent } from './use-workspace-composer-agent'
 
 export default function NewWorkspaceComposerModal({
@@ -278,7 +282,13 @@ function QuickTabBody({
         quickAgentIsUnselected={agent.unselected}
         agentPickerDraft={agent.draft}
         agentSetupDisabled={
-          agent.model.state !== 'settled' || agent.model.pickerContext?.executionHostId !== 'local'
+          agent.model.state !== 'settled' ||
+          !composerAgentSetupAvailable({
+            executionHostId: agent.model.pickerContext?.executionHostId,
+            hostCapabilities: agent.hostCapabilities,
+            folderTarget: composerFolderTarget(isFolderWorkspaceTarget, agent.workspaceKind),
+            hostOnline: agent.hostOnline
+          })
         }
         onQuickAgentChange={agent.onPick}
         {...cardProps}

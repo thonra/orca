@@ -11,11 +11,14 @@ import type {
   TaskWorkspaceRoutingInput
 } from '../../shared/rpc-contract/orchestration/task-workspace-routing-params'
 import { folderIdOfSelector } from '../../shared/workspace/identity/workspace-scope'
-import { splitWorktreeId } from '../../shared/worktree/id'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
-  canReuseBotTaskWorkspace,
+  reusableTaskChild,
+  selectedTaskChild,
+  type TaskWorktreeClaim
+} from './bot-task-workspace-child-selection'
+import {
   repoMatchesBotTaskProject,
   workspaceMatchesBotTask,
   type BotTaskReference
@@ -23,6 +26,7 @@ import {
 import {
   foldersLinkedByChildren,
   isTaskChild,
+  listTaskChildren,
   showChild,
   type TaskWorkspaceChildRuntime
 } from './bot-task-workspace-children'
@@ -65,19 +69,23 @@ export async function resolveBotTaskWorkspace(
     itemNumber?: number
     label: string
     includeHiddenProjects: boolean
-    isClaimedByAnotherTask(id: string, hostId: ExecutionHostId): boolean
+    claimOf(id: string, hostId: ExecutionHostId): TaskWorktreeClaim
   }
-): Promise<TaskWorkspacePlacement> {
+): Promise<{ placement: TaskWorkspacePlacement; reason: string }> {
   const { reference, label } = task
+  const createsChild = input.worktree === 'new-child'
+  const worktree = createsChild ? undefined : input.worktree
   const groups = runtime.listVisibleProjectGroups()
-  const worktreeFolder = input.worktree && folderIdOfSelector(input.worktree)
-  const folderSelector = input.folder ?? (worktreeFolder ? input.worktree : undefined)
+  const worktreeFolder = worktree && folderIdOfSelector(worktree)
+  const folderSelector = input.folder ?? (worktreeFolder ? worktree : undefined)
   const folderId = folderSelector && folderIdOfSelector(folderSelector)
   if (folderSelector && !folderId) {
     refuse('Select the task Folder with folder:<id>.')
   }
   if (input.scope === 'folder' && (input.repo || (input.worktree && !worktreeFolder))) {
-    refuse('Folder scope runs in the task Folder. Use repo scope to select a repo worktree.')
+    refuse(
+      'Folder scope runs in the task Folder. Use --task-scope repo to select or create a repo worktree.'
+    )
   }
   if (worktreeFolder && folderId && worktreeFolder !== folderId) {
     refuse('--worktree and --task-folder must select the same Folder for folder scope.')
@@ -131,8 +139,7 @@ export async function resolveBotTaskWorkspace(
       `Repo ${explicitRepo.displayName} does not match the repository in ${reference?.url ?? 'the task scope'}.`
     )
   }
-  const discoveryRepos =
-    input.worktree || task.includeHiddenProjects ? repos : withoutHiddenRepos(repos)
+  const discoveryRepos = worktree || task.includeHiddenProjects ? repos : withoutHiddenRepos(repos)
   const relevantRepos = explicitRepo
     ? [explicitRepo]
     : project
@@ -156,7 +163,7 @@ export async function resolveBotTaskWorkspace(
       relevantRepos.some((repo) => getRepoExecutionHostId(repo) === group.hostId)
     )
     const inGroup =
-      explicitRepo || input.worktree
+      explicitRepo || worktree
         ? []
         : localFolders.filter(({ group }) =>
             relevantRepos.some((repo) => isInTaskGroup(repo, group, groups))
@@ -207,17 +214,21 @@ export async function resolveBotTaskWorkspace(
   if (openedFolder.id !== parent || openedFolder.hostId !== folder.group.hostId) {
     refuse(`Folder ${parent} does not resolve on ${folder.group.hostId}.`)
   }
-  const placement = { group: folder.group, folder: { selector: parent, name: folder.row.name } }
+  const target = { group: folder.group, folder: { selector: parent, name: folder.row.name } }
   if (input.scope === 'folder') {
-    return { ...placement, workspace: { kind: 'folder', selector: parent, name: folder.row.name } }
+    return {
+      placement: {
+        ...target,
+        workspace: { kind: 'folder', selector: parent, name: folder.row.name }
+      },
+      reason: 'Folder scope runs in the task Folder.'
+    }
   }
 
-  const selected = input.worktree
-    ? await showChild(runtime, input.worktree, folder.group.hostId)
-    : undefined
-  if (input.worktree && (!selected || !isTaskChild(selected, folder))) {
+  const selected = worktree ? await showChild(runtime, worktree, folder.group.hostId) : undefined
+  if (worktree && (!selected || !isTaskChild(selected, folder))) {
     refuse(
-      `Workspace ${input.worktree} must be a live child of ${parent} on ${folder.group.hostId}.`
+      `Workspace ${worktree} must be a live child of ${parent} on ${folder.group.hostId}. Use --worktree new-child to create one.`
     )
   }
   const possibleRepos =
@@ -244,39 +255,16 @@ export async function resolveBotTaskWorkspace(
     )
   }
   const repo = targets[0]!
-  const lineage = await runtime.listWorkspaceLineage()
-  const worktreeIds = Object.values(lineage).flatMap((edge) => {
-    if (edge.parentWorkspaceKey !== parent || !edge.childWorkspaceKey.startsWith('worktree:')) {
-      return []
-    }
-    const id = edge.childWorkspaceKey.slice('worktree:'.length)
-    return splitWorktreeId(id)?.repoId === repo.id ? [id] : []
-  })
-  const children = selected
-    ? [selected]
-    : (
-        await Promise.all(
-          worktreeIds.map((id) => showChild(runtime, `id:${id}`, folder.group.hostId))
+  const claimOf = (id: string) => task.claimOf(id, folder.group.hostId)
+  const { child, reason } = createsChild
+    ? { child: undefined, reason: 'Requested with --worktree new-child.' }
+    : selected
+      ? selectedTaskChild(selected, { reference, label, claim: claimOf(selected.id) }, parent)
+      : reusableTaskChild(
+          await listTaskChildren(runtime, folder, repo.id),
+          { reference, label, claimOf: (row) => claimOf(row.id) },
+          parent
         )
-      ).flatMap((row) => (row && isTaskChild(row, folder) ? [row] : []))
-  const eligibleChildren = children.filter(
-    (row) =>
-      canReuseBotTaskWorkspace(row, reference) &&
-      !task.isClaimedByAnotherTask(row.id, folder.group.hostId)
-  )
-  if (selected && !eligibleChildren.length) {
-    refuse(
-      `Workspace ${input.worktree} is linked to another task. Select a child of ${parent} for ${label}.`
-    )
-  }
-  const linked = eligibleChildren.filter((row) => workspaceMatchesBotTask(row, reference))
-  const usable = linked.length ? linked : eligibleChildren
-  if (usable.length > 1) {
-    refuse(
-      `Multiple child worktrees match ${label}. Use --worktree to select one: ${usable.map((row) => `id:${row.id}`).join(', ')}.`
-    )
-  }
-  const child = usable[0]
   if (child) {
     const selector = `id:${child.id}`
     const resolved = await runtime.showManagedTerminalWorkspace(selector, folder.group.hostId)
@@ -290,8 +278,11 @@ export async function resolveBotTaskWorkspace(
       )
     }
     return {
-      ...placement,
-      workspace: { kind: 'worktree', selector, name: child.displayName, repoId: repo.id }
+      placement: {
+        ...target,
+        workspace: { kind: 'worktree', selector, name: child.displayName, repoId: repo.id }
+      },
+      reason
     }
   }
   const creationRepo = await runtime.showRepo(
@@ -301,7 +292,10 @@ export async function resolveBotTaskWorkspace(
     refuse(`Repo id:${repo.id} does not resolve on ${folder.group.hostId}.`)
   }
   return {
-    ...placement,
-    workspace: { kind: 'new-child', parent, repoId: repo.id, repoName: repo.displayName }
+    placement: {
+      ...target,
+      workspace: { kind: 'new-child', parent, repoId: repo.id, repoName: repo.displayName }
+    },
+    reason
   }
 }

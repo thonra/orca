@@ -53,6 +53,13 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
     members: ['agents']
   },
   {
+    id: 'smart-suggestions',
+    group: 'agents',
+    titleKey: 'settings.smartSuggestions.title',
+    titleDefault: 'Smart Suggestions',
+    members: ['smart-suggestions']
+  },
+  {
     id: 'accounts',
     group: 'agents',
     titleKey: 'auto.hooks.useSettingsNavigationMetadata.f70ac54d38',

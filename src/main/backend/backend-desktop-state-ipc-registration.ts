@@ -10,6 +10,7 @@ import { persistedUIValuesEqual } from '../../shared/collections/persisted-ui-eq
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import { hermesLaunchNeedsPlugin } from '../hermes/hermes-arguments-profile'
+import { registerBotProjectGroupPlacementIpc } from '../bots/bot-project-group-placement-ipc'
 import type { AgentHookIpcRegistrar } from '../ipc/agent-hooks/agent-hooks'
 import { registerOnboardingHandlers } from '../ipc/onboarding'
 import { registerSessionHandlers } from '../ipc/session'
@@ -164,6 +165,11 @@ export function registerBackendDesktopStateIpcHandlers(
     applyMainWindowUIUpdate(store, args)
   )
   registerSharedUiHandlers(store, registrar)
+  registerBotProjectGroupPlacementIpc(
+    store,
+    registrar,
+    (sender) => resolveBackendSenderWindow(sender) !== null
+  )
 
   return () => {
     unsubscribeSettings?.()

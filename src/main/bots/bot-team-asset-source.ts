@@ -9,13 +9,14 @@ import {
   type BotTeamAssetSourceCatalog,
   type BotTeamAssets
 } from '../../shared/bots/bot-team-assets'
+import { teamAssetTexts, teamMemberTexts } from '../../shared/bots/bot-team-texts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { readBotOwnSkills } from './bot-own-skills'
-import { isTeamAssetDocument, teamAssetText } from './bot-team-assets'
-import { assertPortableTeamText } from './bot-team-portable-text'
+import { buildTeamAssetFiles, isTeamAssetDocument } from './bot-team-assets'
+import { assertPortableTeamTexts } from './bot-team-portable-text'
 import { ownPath, validPartName, type Home } from './sharing/bot-share-own-path'
 import { ownSkillFiles } from './sharing/bot-share-skills'
 import { skillMdFor, withoutHiddenCharacters } from './sharing/bot-package-content'
@@ -110,7 +111,7 @@ export async function captureTeamPresentation(
   if (!clean) {
     throw new InvalidArgumentError('This Bot has no reusable picture or introduction.')
   }
-  assertPortableTeamText(clean.intro ?? '')
+  assertPortableTeamTexts(teamMemberTexts({ name: bot.name, presentation: clean }))
   return clean
 }
 
@@ -134,6 +135,7 @@ export async function captureBotTeamAsset(
   runtime: OrcaRuntimeService,
   source: BotTeamAssetCapture
 ): Promise<BotTeamAssets> {
+  const { name: botName } = sourceBot(runtime, source)
   const home = await sourceHome(runtime, source)
   let assets: BotTeamAssets
   try {
@@ -161,7 +163,13 @@ export async function captureBotTeamAsset(
         }
         const segments = ['skills', skill.entry, ...file.path.split('/')]
         const raw = await readSourceText(home, segments, file.exactSha256)
-        assertPortableTeamText(raw)
+        assertPortableTeamTexts(
+          teamAssetTexts(botName, {
+            skills: [
+              { kind: 'bundled', name: skill.name, documents: [{ path: file.path, text: raw }] }
+            ]
+          })
+        )
         const text = file.path === 'SKILL.md' ? skillMdFor(raw, skill.name)?.text : raw
         if (text !== undefined) {
           documents.push({ path: file.path, text: withoutHiddenCharacters(text) })
@@ -170,7 +178,8 @@ export async function captureBotTeamAsset(
       assets = { skills: [{ kind: 'bundled', name: skill.name, documents }] }
     }
     assets = BotTeamAssetsSchema.parse(assets)
-    assertPortableTeamText(...teamAssetText(assets))
+    buildTeamAssetFiles(assets)
+    assertPortableTeamTexts(teamAssetTexts(botName, assets))
   } catch (error) {
     if (error instanceof InvalidArgumentError) {
       throw error

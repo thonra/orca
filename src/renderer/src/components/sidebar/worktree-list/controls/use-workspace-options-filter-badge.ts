@@ -50,7 +50,7 @@ export function useWorkspaceOptionsFilterBadge(includeProjectsFilter = false): {
     const totalActiveFilterCount =
       activeFilterCount +
       poppedOutCount +
-      Number(includeProjectsFilter && filterState.hideStandaloneGitProjects)
+      Number(includeProjectsFilter && !projectScoped && filterState.hideStandaloneGitProjects)
     return {
       hasAnyFilter: totalActiveFilterCount > 0,
       activeFilterCount: totalActiveFilterCount,

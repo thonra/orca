@@ -47,9 +47,9 @@ import { computeBotWindowUnmountedRows } from '@/components/bots/bot-window-shor
 import { getWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
 import {
   getWindowSidebarFilters,
-  selectSidebarFilterState,
-  sidebarHasActiveFilters
+  selectSidebarFilterState
 } from '../controls/sidebar-filter-actions'
+import { projectsListHasActiveFilters } from '../controls/standalone-git-project-filter'
 import { NO_HIDDEN_PROJECTS } from '../../../../../../shared/project/catalog/hidden-projects'
 import { forEachRenderedWorkspaceRow } from '../navigation/worktree-sidebar-row-preference'
 
@@ -163,7 +163,7 @@ function computeUnmountedWorkspaceRows(
     : readBotHiddenWorktreeIdentities(state, statuses)
   const filters = getWindowSidebarFilters(selectSidebarFilterState(state), projectScope)
   const hasFilters =
-    !projectScope && sidebarHasActiveFilters(filters, { ignorePoppedOut: !actsAsMain })
+    !projectScope && projectsListHasActiveFilters(filters, { ignorePoppedOut: !actsAsMain })
   const options = {
     ...buildVisibleWorktreeOptionsFromState(state, statuses, repoMap),
     ...filters,

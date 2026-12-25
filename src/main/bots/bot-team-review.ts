@@ -8,6 +8,7 @@ import {
   type BotTeamReview
 } from '../../shared/bots/bot-team-deployment'
 import type { BotTeamTarget } from '../../shared/bots/bot-team-target'
+import { teamMemberTexts } from '../../shared/bots/bot-team-texts'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import {
@@ -24,10 +25,10 @@ import { agentChatPermissionModes } from '../../shared/agent-launch/permissions/
 import { newChatPermissionModeForSettings } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { tidyUpSupported } from '../../shared/bot-types'
-import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { assertPortableTeamTexts } from './bot-team-portable-text'
 import { assertPortableTeamAutomations } from './bot-team-automations'
 import { assertBotTeamTarget, botTeamTarget } from './bot-team-target'
-import { resolveTeamAssetSkills, teamAssetText } from './bot-team-assets'
+import { buildTeamAssetFiles, resolveTeamAssetSkills } from './bot-team-assets'
 import { runtimeBotGroups } from './bot-group-runtime'
 import type {
   ReviewedSkillLink,
@@ -128,7 +129,7 @@ export async function validateBotTeamDraft(
   { groupSaved = false, accepted = false }: { groupSaved?: boolean; accepted?: boolean } = {}
 ): Promise<ReviewedTeamSkills> {
   const custom = isCustomBotTeam(draft.preset)
-  assertPortableTeamText(draft.name)
+  assertPortableTeamTexts([[{ field: 'team-name' }, draft.name]])
   if (draft.preset === 'custom' || draft.preset === 'custom-single') {
     assertPortableTeamAutomations(draft.members, draft.automations)
     if (draft.preset === 'custom-single' && draft.members.length !== 1) {
@@ -196,15 +197,9 @@ export async function validateBotTeamDraft(
     }
     names.add(name)
     ids.add(member.id)
-    assertPortableTeamText(
-      member.name,
-      member.purpose,
-      member.soul,
-      member.preferences?.lookAround?.focus ?? '',
-      normalizeTeamPresentation(member.presentation)?.intro ?? '',
-      ...(member.connections?.tools ?? [])
+    assertPortableTeamTexts(
+      teamMemberTexts({ ...member, presentation: normalizeTeamPresentation(member.presentation) })
     )
-    assertPortableTeamLaunch(member.launch)
     if (
       requiresReplyOnlyTeamRole(draft.builtInPreset, member.id) &&
       member.tools !== 'reply-only'
@@ -236,7 +231,7 @@ export async function validateBotTeamDraft(
     if (custom) {
       const assets = member.assets
       if (assets) {
-        assertPortableTeamText(...teamAssetText(assets))
+        buildTeamAssetFiles(assets)
         if (assets.skills?.length && member.tools === 'reply-only') {
           throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
         }

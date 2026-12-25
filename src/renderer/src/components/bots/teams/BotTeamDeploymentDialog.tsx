@@ -16,6 +16,7 @@ import {
   type BotTeamPresetConfig,
   type SavedBotTeamPreset
 } from '../../../../../shared/bots/bot-team-library'
+import { refusedTeamCredential } from '../../../../../shared/bots/bot-team-credentials'
 import {
   builtInBotTeamPreset,
   type BotTeamPresetId
@@ -36,6 +37,7 @@ import { useBotAgentMenu } from '../use-bot-agent-choices'
 import { useBotProjectGroupOptions } from '../use-bot-project-group-options'
 import { freeBotName } from '../sharing/new-bot-from-share'
 import type { BotTeamMemberTargets } from './BotTeamMemberPreferences'
+import { BotTeamDialogNotices } from './BotTeamDialogNotices'
 import { BotTeamPresetPicker } from './BotTeamPresetPicker'
 import { reviewableBotTeamDraft } from './bot-team-deployment-draft'
 import { BotTeamDialogEditor, BotTeamDialogHeader } from './BotTeamDialogEditor'
@@ -310,6 +312,7 @@ export default function BotTeamDeploymentDialog({
                   onChange={(config) => {
                     smart.edited()
                     setTeam({ ...team, config })
+                    setError((shown) => (shown && refusedTeamCredential(shown) ? null : shown))
                   }}
                 />
               ) : library && !initialGroupId ? (
@@ -346,11 +349,7 @@ export default function BotTeamDeploymentDialog({
             ) : null}
           </div>
         )}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
+        <BotTeamDialogNotices config={recovering ? undefined : team?.config} error={error} />
         {recovering ? null : (
           <BotTeamDialogActions
             busy={busy}

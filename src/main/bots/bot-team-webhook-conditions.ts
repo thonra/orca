@@ -14,7 +14,8 @@ import type {
   BotTeamAutomationEvent,
   BotTeamAutomationRule
 } from '../../shared/bots/bot-team-automation-rules'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
+import { teamCredentialLevel } from '../../shared/bots/bot-team-credentials'
+import { scanBotText } from '../../shared/bots/bot-text-scan'
 
 type PortableWebhookFields = Pick<
   BotTeamAutomationEvent,
@@ -40,6 +41,8 @@ const bindingField =
 const boundValue =
   /\b(?:wh_[A-Za-z0-9]{16}|call_[A-Za-z0-9]{20}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b|\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:slack|linear|github|workspace|webhook):[^\s]+/i
 
+const addressQuery = /:\/\/[^\s?#"'`<>]*\?/
+
 function portablePath(path: string): boolean {
   const steps = webhookPathSteps(path)
   if (!steps || !portableText(path)) {
@@ -63,12 +66,15 @@ function portablePath(path: string): boolean {
 }
 
 function portableText(text: string | undefined): boolean {
+  if (text === undefined) {
+    return true
+  }
   return (
-    text === undefined ||
-    (!boundValue.test(text) &&
-      redactWebhookKeys(text) === text &&
-      redactBotText(text).text === text &&
-      !scanBotText(text).some(({ kind }) => kind === 'secret' || kind === 'hidden-unicode'))
+    !boundValue.test(text) &&
+    redactWebhookKeys(text) === text &&
+    !addressQuery.test(text) &&
+    teamCredentialLevel(text) !== 'secret' &&
+    !scanBotText(text).some(({ kind }) => kind === 'hidden-unicode')
   )
 }
 
