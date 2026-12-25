@@ -12,7 +12,6 @@ type ProjectTargetActionsInput = Pick<
   ComposerModel,
   | 'actionableHostIds'
   | 'defaultWorktreeHostId'
-  | 'eligibleRepos'
   | 'handleRepoChange'
   | 'initialProjectGroupAppliedRef'
   | 'isProjectGroupTarget'
@@ -67,7 +66,6 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
   const {
     actionableHostIds,
     defaultWorktreeHostId,
-    eligibleRepos,
     handleRepoChange,
     initialProjectGroupAppliedRef,
     isProjectGroupTarget,
@@ -75,6 +73,7 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
     projectGroups,
     projectHostSetups,
     projectOptions,
+    projectPickerRepos,
     projects,
     repos,
     setBaseBranch,
@@ -224,11 +223,11 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
         : (defaultWorktreeHostId ?? currentHostId)
       const fallbackHostId = userSelectedHostRef.current ? defaultWorktreeHostId : currentHostId
       const nextResolution = resolveWorkspaceCreationTarget({
-        eligibleRepos,
+        eligibleRepos: projectPickerRepos,
         projects,
         projectHostSetups: getProjectRowHostSetups(projectOptions, projectHostSetups).filter(
           (setup) =>
-            eligibleRepos.some(
+            projectPickerRepos.some(
               (repo) =>
                 getRepoHostIdentity(repo) ===
                 getRepoHostIdentityForParts(setup.repoId, setup.hostId)
@@ -258,7 +257,7 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
     [
       applyProjectGroupSelection,
       defaultWorktreeHostId,
-      eligibleRepos,
+      projectPickerRepos,
       actionableHostIds,
       handleRepoChange,
       isProjectGroupTarget,

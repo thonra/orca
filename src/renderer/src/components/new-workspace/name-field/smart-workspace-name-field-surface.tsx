@@ -49,6 +49,8 @@ function SmartWorkspaceSourcePopover({
       sideOffset={4}
       avoidCollisions={false}
       scrollable
+      tone="solid"
+      animate={false}
       className="flex w-[var(--radix-popover-trigger-width)] flex-col empty:invisible has-[>[role=status]:empty]:invisible"
       // Why: results must not cover the create-workspace dialog's submit footer.
       style={{ maxHeight }}

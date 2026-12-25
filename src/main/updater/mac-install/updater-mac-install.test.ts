@@ -29,7 +29,10 @@ vi.mock('electron', async () => {
     }
   }
 })
-vi.mock('./shipit-leftover-recovery', () => ({ prepareThisProcessShipItStaging: () => null }))
+vi.mock('./shipit-leftover-recovery', () => ({
+  prepareThisProcessShipItStaging: () => null,
+  shipItRequestPath: () => ''
+}))
 vi.mock('./macos-shipit-scheduling', () => ({ configureMacShipItScheduling: () => {} }))
 vi.mock('../lifecycle/electron-updater-proxy-session')
 vi.mock('../electron-updater-loader', () => ({
@@ -176,6 +179,63 @@ it.runIf(process.platform === 'darwin' && process.arch === 'arm64').each([
         expect(updater.getUpdateStatus()).toEqual({ state: 'not-available' })
         expect(requestedForkReleases).toBe(false)
       }
+    } finally {
+      vi.unstubAllGlobals()
+      if (originalResourcesPath) {
+        Object.defineProperty(process, 'resourcesPath', originalResourcesPath)
+      } else {
+        Reflect.deleteProperty(process, 'resourcesPath')
+      }
+      await rm(resources, { recursive: true, force: true })
+    }
+  }
+)
+
+it.runIf(process.platform === 'darwin' && process.arch === 'arm64').each([
+  [
+    null,
+    'serveRestartEndpointUnavailable',
+    'Could not retain the live server endpoint for the Lambda restart. Orca remains running.'
+  ],
+  [
+    'ws://127.0.0.1:4321',
+    'serveRestartPrepareFailed',
+    'Could not prepare the supervised server restart. Orca remains running.'
+  ]
+])(
+  'tells the user why a Lambda restart could not be prepared when its endpoint is %s',
+  async (endpoint, messageCode, message) => {
+    vi.useFakeTimers({ now: 0 })
+    const resources = await mkdtemp(join(tmpdir(), 'orca-fork-update-'))
+    const originalResourcesPath = Object.getOwnPropertyDescriptor(process, 'resourcesPath')
+    vi.stubGlobal('ORCA_FORK_MAC_RELEASE', true)
+    vi.stubGlobal('ORCA_FORK_MAC_UPDATE_VERSION', '0.9.9')
+    Object.defineProperty(process, 'resourcesPath', { value: resources, configurable: true })
+    try {
+      await writeFile(
+        join(resources, 'fork-mac-release'),
+        'developer-id:lambda-0.9.9-51f7e1121301:AAAAAAAAAA\n'
+      )
+      const updater = new UpdaterSetup()
+      await updater.setupAutoUpdater(null, {
+        installMode: 'supervised-headless-serve',
+        getLastUpdateCheckAt: Date.now,
+        getServeEndpoint: () => endpoint
+      })
+      updater.checkForUpdatesFromMenu()
+      await vi.waitFor(() =>
+        expect(updater.getUpdateStatus()).toMatchObject({ version: forkVersion })
+      )
+      updater.downloadUpdate()
+      jsUpdater.emit('update-downloaded', { version: forkVersion })
+      expect(updater.quitAndInstall('manual')).toEqual({ accepted: true })
+      await vi.waitFor(() =>
+        expect(updater.getUpdateStatus()).toMatchObject({
+          state: 'error',
+          message,
+          messageCode
+        })
+      )
     } finally {
       vi.unstubAllGlobals()
       if (originalResourcesPath) {

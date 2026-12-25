@@ -148,7 +148,12 @@ export function useNativeChatLinkClick(
         worktreeId: source.worktreeId,
         sourceTabId: source.sourceTabId,
         openWebInOwnerWindow: source.openWebInOwnerWindow,
-        ...resolveNativeChatHttpLinkRouting(state, source.worktreeId, route.url),
+        ...resolveNativeChatHttpLinkRouting(
+          state,
+          source.worktreeId,
+          route.url,
+          source.sourceTabId
+        ),
         actionsEnabled: plainClickBehavior === 'actions',
         plainClickBehavior,
         restoreFocus: () =>

@@ -142,10 +142,11 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
           process.platform === 'darwin' &&
           !requestServeUpdateHandoff(pendingVersion, lambda, endpoint)
         ) {
-          const message =
+          const failure = updaterCodedMessage(
             lambda && !getServeUpdatePort(endpoint)
-              ? 'Could not retain the live server endpoint for the Lambda restart. Orca remains running.'
-              : 'Could not prepare the supervised server restart. Orca remains running.'
+              ? 'serveRestartEndpointUnavailable'
+              : 'serveRestartPrepareFailed'
+          )
           recordUpdaterLifecycle(
             'headless_serve_handoff_failed',
             { version: pendingVersion || null },
@@ -154,10 +155,10 @@ export abstract class UpdaterInstallExecution extends UpdaterMacInstallPreflight
               message: 'Could not persist supervised serve update handoff'
             }
           )
-          this.sendErrorStatus(updaterCodedMessage('serveRestartPrepareFailed'), true)
+          this.sendErrorStatus(failure, true)
           this.resetQuitForUpdateState()
           // Mark the span failed; returning alone would trace an aborted handoff as success.
-          span.fail(message)
+          span.fail(failure.message)
           return
         }
 

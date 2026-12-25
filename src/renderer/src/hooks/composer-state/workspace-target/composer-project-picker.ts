@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { buildNewWorkspaceCreateTargetOptions } from '@/lib/workspace/creation/new-workspace-project-options'
 import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
+import { getProjectGroupingSettings } from '../../../../../shared/project/grouping/project-grouping-settings'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { ComposerRuntimeTargetSelectionInput } from '../composer-target-input-contracts'
 
@@ -10,10 +11,16 @@ export function useComposerProjectPicker(
     hostOptions,
     projectGroups,
     projectHostSetups,
-    projects
+    projects,
+    settings
   }: Pick<
     ComposerRuntimeTargetSelectionInput,
-    'eligibleRepos' | 'hostOptions' | 'projectGroups' | 'projectHostSetups' | 'projects'
+    | 'eligibleRepos'
+    | 'hostOptions'
+    | 'projectGroups'
+    | 'projectHostSetups'
+    | 'projects'
+    | 'settings'
   >,
   selectedRepo: Repo | undefined,
   includeHiddenProject: (repo: Repo) => boolean
@@ -27,6 +34,7 @@ export function useComposerProjectPicker(
       ),
     [eligibleRepos, includeHiddenProject, selectedRepo]
   )
+  const groupingSettings = getProjectGroupingSettings(settings)
   const projectOptions = useMemo(
     () =>
       buildNewWorkspaceCreateTargetOptions({
@@ -34,9 +42,10 @@ export function useComposerProjectPicker(
         projectHostSetups,
         eligibleRepos: projectPickerRepos,
         projectGroups,
-        hosts: hostOptions
+        hosts: hostOptions,
+        groupingSettings
       }),
-    [hostOptions, projectGroups, projectHostSetups, projectPickerRepos, projects]
+    [groupingSettings, hostOptions, projectGroups, projectHostSetups, projectPickerRepos, projects]
   )
   return { projectOptions, projectPickerRepos }
 }
