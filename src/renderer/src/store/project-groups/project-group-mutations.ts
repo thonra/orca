@@ -50,7 +50,6 @@ export function createProjectGroupMutationActions(
 ): Pick<
   RepoSlice,
   | 'createProjectGroup'
-  | 'updateProjectGroup'
   | 'deleteProjectGroup'
   | 'deleteProjectGroupWithContainedProjects'
   | 'moveProjectToGroup'
@@ -142,9 +141,6 @@ export function createProjectGroupMutationActions(
         return null
       }
     },
-
-    updateProjectGroup: (groupId, updates, options) =>
-      get().updateProjectGroups([{ groupId, updates, hostId: options?.hostId }], options),
 
     deleteProjectGroup: async (groupId, options) => {
       try {
