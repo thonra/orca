@@ -7,7 +7,10 @@ import {
   type RpcDispatchStreamingOptions
 } from './dispatch/dispatcher-stream-options'
 import { assertLookAroundMayCall } from './look-around-rpc-guard'
-import { requiresAgentBrowserUsePermission } from '../../browser/browser-team-policy'
+import {
+  assertTeamAllowsBrowserRpc,
+  requiresAgentBrowserUsePermission
+} from '../../browser/browser-team-policy'
 import { assertAgentBrowserUseAllowed } from '../../browser/agent-browser-use-permission'
 import { isBrowserEngineSidecarLaunch } from './callers/browser-engine-sidecar-launch'
 
@@ -22,6 +25,7 @@ export function rpcCallContext(
 ): RpcContext {
   const scoped = pinned ? { ...options, callerScope: pinned } : options
   const context = rpcContextFromTransport(runtime, request, scoped, caller, params)
+  assertTeamAllowsBrowserRpc(request.method, context.caller)
   if (requiresAgentBrowserUsePermission(request.method, context.caller)) {
     // The private engine serves an orcad that has already checked the owning profile.
     const check = () =>
