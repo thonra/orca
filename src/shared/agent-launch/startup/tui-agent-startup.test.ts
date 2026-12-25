@@ -127,20 +127,25 @@ describe('argv prompt separator (#48072)', () => {
     ['openclaude', "openclaude '--' '- [ ] fix the failing tests'"],
     ['command-code', "command-code --trust '--' '- [ ] fix the failing tests'"],
     ['cursor', "cursor-agent '--' '- [ ] fix the failing tests'"],
-    ['omp', "omp --config \"$ORCA_OMP_FRESH_CONFIG\" '--' '- [ ] fix the failing tests'"]
+    ['omp', "omp --config \"$ORCA_OMP_FRESH_CONFIG\" '--' '- [ ] fix the failing tests'"],
+    ['pi', "pi '--' '- [ ] fix the failing tests'"]
   ])('separates a dash-leading %s prompt', (agent, launchTail) => {
     const launch = promptLaunch('', 'posix', agent, undefined, '- [ ] fix the failing tests')
     expect(launch?.slice(-launchTail.length)).toBe(launchTail)
   })
 
-  // The browser guidance leads the prompt, so a dash the user typed never reaches Pi as a flag.
-  it.each(['fix the failing tests', 'Reply OK', '- [ ] fix the failing tests', '--help me'])(
-    'keeps a guided Pi prompt without `--`, which Pi 0.84.2 and older read as a flag (%s)',
+  it.each(['fix the failing tests', 'Reply OK'])(
+    'keeps a plain Pi prompt without `--`, which Pi 0.84.2 and older read as a flag (%s)',
     (prompt) => {
       const launch = promptLaunch('', 'posix', 'pi', undefined, prompt)
       expect(launch?.endsWith(`pi '${prompt}'`)).toBe(true)
     }
   )
+
+  it('still separates a `--word` Pi prompt', () => {
+    const launch = promptLaunch('', 'posix', 'pi', undefined, '--help me fix this')
+    expect(launch?.endsWith("pi '--' '--help me fix this'")).toBe(true)
+  })
 
   it('adds no separator when a Claude override wrapper is not claude itself', () => {
     // Happy appends `--settings <hooks.json>` after the forwarded args.
@@ -237,7 +242,9 @@ describe('Windows PTY startup-command control-byte handling', () => {
       platform: 'win32',
       shell: 'powershell'
     })
-    expect(plan?.launchCommand).toMatch(/func main\(\) \{`n`tfmt\.Println\(""`\$HOME""\)`n\}"$/)
+    expect(plan?.launchCommand).toMatch(
+      /^claude '--' "func main\(\) \{`n`tfmt\.Println\(""`\$HOME""\)`n\}`n`n\[Orca/
+    )
     expect(plan?.followupPrompt).toBeNull()
     expect(hasControlByte(plan!.launchCommand)).toBe(false)
     const parsed = tokenizeStartupCommand(plan!.launchCommand, 'powershell')

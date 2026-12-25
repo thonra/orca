@@ -3,6 +3,7 @@ import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-s
 import { withoutNativeChatVisualDirectiveLines } from '../../../shared/native-chat/visuals/native-chat-visual-directive'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isWhitespaceCode } from '../../../shared/text/whitespace-code'
+import { withoutWorkspaceBrowserGuidance } from '../../../shared/browser/automation/workspace-browser-guidance'
 
 const SESSION_TITLE_TEXT_LIMIT = 96
 const SESSION_PREVIEW_TEXT_LIMIT = 220
@@ -138,9 +139,10 @@ function appendInterPartSpace(builder: TextBuilder): void {
 
 function appendNormalizedString(
   builder: TextBuilder,
-  value: string,
+  source: string,
   dropHiddenBlocks = true
 ): void {
+  const value = dropHiddenBlocks ? withoutWorkspaceBrowserGuidance(source) : source
   let index = 0
   while (index < value.length && !builder.truncated) {
     const hiddenBlockEnd = dropHiddenBlocks ? hiddenTextBlockEnd(value, index) : null

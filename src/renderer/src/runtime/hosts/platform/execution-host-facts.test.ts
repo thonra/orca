@@ -33,8 +33,10 @@ describe('resolveExecutionHostAgentStartupShell with missing Git Bash', () => {
       platform: 'win32',
       shell: localShell
     })
-    expect(plan?.launchCommand).toMatch(/^claude '--' '\[Orca workspace tools\]/)
-    expect(plan?.launchCommand).toMatch(/ \[\/Orca workspace tools\] fix C:\\repo\\app''s bug'$/)
+    expect(plan?.launchCommand).toMatch(
+      /^claude '--' 'fix C:\\repo\\app''s bug \[Orca workspace tools\] /
+    )
+    expect(plan?.launchCommand).toMatch(/ \[\/Orca workspace tools\]'$/)
 
     const remoteShell = resolveExecutionHostAgentStartupShell(
       {
