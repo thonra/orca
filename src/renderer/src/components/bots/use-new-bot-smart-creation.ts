@@ -62,6 +62,7 @@ export function useNewBotSmartCreation({
   const smartTrigger = useRef<HTMLButtonElement>(null)
   const smartSupported = useBotHostHas(hostId, BOTS_SMART_CREATE_RUNTIME_CAPABILITY)
   const [beforeSmart, setBeforeSmart] = useState<{ name: string; draft: NewBotDraft } | null>(null)
+  const [draftedName, setDraftedName] = useState<string>()
   const [suggestions, setSuggestions] = useState<SmartAutomationSuggestion[]>([])
   const [soul, setSoul] = useState<string>()
   const [packageId, setPackageId] = useState<string>()
@@ -91,6 +92,7 @@ export function useNewBotSmartCreation({
     smart.reset()
     skills.reset()
     setBeforeSmart(null)
+    setDraftedName(undefined)
     setSuggestions([])
     setSoul(undefined)
     setPackageId(undefined)
@@ -115,7 +117,7 @@ export function useNewBotSmartCreation({
 
   const applySmart = (
     {
-      name: draftedName,
+      name: nextName,
       purpose,
       watches,
       does,
@@ -127,7 +129,8 @@ export function useNewBotSmartCreation({
   ) => {
     skills.apply(skillRecommendations ?? [], draftSkills)
     setBeforeSmart((previous) => previous ?? { name, draft })
-    setName(draftedName)
+    setName(nextName)
+    setDraftedName(nextName)
     setDraft({ purpose, watches, does, reports })
     setSuggestions((automations ?? []).map((text) => ({ id: createNonSecureContextUuid(), text })))
   }
@@ -192,6 +195,12 @@ export function useNewBotSmartCreation({
       toggle: () => (smart.open ? hideSmart() : smart.changeOpen(true))
     },
     active: Boolean(beforeSmart),
+    unsaved:
+      Boolean(beforeSmart) ||
+      smart.pending ||
+      Boolean(smart.source.trim()) ||
+      smart.messages.length > 0,
+    namedBySmart: draftedName !== undefined && trimmedName === draftedName.trim(),
     proposal: smartProposal,
     start,
     retrying: retryingSmart,
@@ -206,6 +215,9 @@ export function useNewBotSmartCreation({
         smartRequest.current = null
         setRetryingSmart(false)
         return true
+      }
+      if (smartRequest.current && refusedBeforeCreation(error, smartRequest.current)) {
+        smartRequest.current = null
       }
       setRetryingSmart(Boolean(smartRequest.current))
       return false
@@ -247,6 +259,17 @@ export function useNewBotSmartCreation({
       }
     }
   }
+}
+
+/** Whether no bot was made, so the form can change. After a timeout, a lost connection or a failure
+ *  past saving the bot, only a retry of the same request finishes that bot instead of making a second. */
+function refusedBeforeCreation(error: unknown, { params }: SmartCreateRequest): boolean {
+  return (
+    error instanceof RuntimeRpcCallError &&
+    (error.message === 'bot_name_taken' ||
+      // A template's schedules can be refused after the bot is saved.
+      (error.code === 'invalid_argument' && !params.fromTemplate))
+  )
 }
 
 function smartCreateOptions(
