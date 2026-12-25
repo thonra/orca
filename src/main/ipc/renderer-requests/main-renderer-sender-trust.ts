@@ -28,10 +28,3 @@ export function isFullTrustRendererSender(sender: FullTrustRendererSender): bool
     return false
   }
 }
-
-export function isTrustedMainRendererSender(
-  sender: FullTrustRendererSender,
-  id: number | null
-): boolean {
-  return sender.id === id && isFullTrustRendererSender(sender)
-}
