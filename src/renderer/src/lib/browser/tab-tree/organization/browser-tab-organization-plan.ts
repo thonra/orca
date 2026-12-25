@@ -1,4 +1,5 @@
 import type { BrowserTabTreePage } from '../browser-tab-tree-model'
+import type { DuplicateCaution } from './browser-tab-organization-protection'
 
 export type BrowserTabOrganizationOperation = 'duplicates' | 'obsolete' | 'topics'
 export type BrowserTabObsoleteReason = 'empty-redirect' | 'expired-interstitial'
@@ -10,8 +11,12 @@ export type BrowserTabOrganizationCandidate = {
   text: string | null
   textComplete: boolean
   navigationFingerprint?: string
-  partitionId: string
+  /** Null until the page loads. */
+  partitionId: string | null
   canClose: boolean
+  /** Allowed once someone chooses this page. `canClose` needs proof that nothing would be lost. */
+  canCloseDuplicate: boolean
+  caution?: DuplicateCaution
   canGroup: boolean
   obsoleteReason: BrowserTabObsoleteReason | null
 }
@@ -20,6 +25,7 @@ export type BrowserTabOrganizationClose = {
   candidate: BrowserTabOrganizationCandidate
   reason: 'same-url' | 'same-content' | BrowserTabObsoleteReason
   keep?: BrowserTabOrganizationCandidate
+  textDiffers?: boolean
 }
 
 export type BrowserTabOrganizationGroup = {
@@ -30,6 +36,8 @@ export type BrowserTabOrganizationGroup = {
 export type BrowserTabOrganizationPlan = {
   closes: BrowserTabOrganizationClose[]
   groups: BrowserTabOrganizationGroup[]
+  /** Pages that share a URL and profile with another page. */
+  sameUrl: ReadonlySet<BrowserTabOrganizationCandidate>
 }
 
 type ComparablePage = {
@@ -60,7 +68,6 @@ function comparable(candidate: BrowserTabOrganizationCandidate): ComparablePage 
     candidate,
     url,
     profile: JSON.stringify([
-      candidate.partitionId,
       page.executionHostId ?? null,
       page.browserRuntimeEnvironmentId ?? null,
       page.sessionProfileId ?? null,
@@ -80,10 +87,20 @@ export function browserTabDuplicateReason(
 }
 
 function duplicateReason(a: ComparablePage, b: ComparablePage): 'same-url' | 'same-content' | null {
-  if (!a.url || !b.url || a.profile !== b.profile || a.url.origin !== b.url.origin) {
+  const partitions = [a.candidate.partitionId, b.candidate.partitionId]
+  if (
+    !a.url ||
+    !b.url ||
+    a.profile !== b.profile ||
+    (partitions[0] !== partitions[1] && !partitions.includes(null)) ||
+    a.url.origin !== b.url.origin
+  ) {
     return null
   }
-  // A URL or matching excerpt cannot identify a complete document.
+  if (a.url.href === b.url.href) {
+    return 'same-url'
+  }
+  // A matching excerpt cannot identify a complete document.
   const text = a.candidate.text
   const comparableText =
     (a.candidate.textComplete && b.candidate.textComplete) ||
@@ -91,9 +108,6 @@ function duplicateReason(a: ComparablePage, b: ComparablePage): 'same-url' | 'sa
       a.candidate.navigationFingerprint === b.candidate.navigationFingerprint)
   if (!comparableText || !text?.trim() || text !== b.candidate.text) {
     return null
-  }
-  if (a.url.href === b.url.href) {
-    return 'same-url'
   }
   if (
     a.url.search ||
@@ -147,6 +161,7 @@ function planTopicGroups(pages: readonly ComparablePage[]): BrowserTabOrganizati
     for (const [phrase, title] of topicPhrases(candidate.text)) {
       const key = JSON.stringify([
         profile,
+        candidate.partitionId,
         page.worktreeId,
         page.worktreeInstanceId ?? null,
         phrase
@@ -177,17 +192,30 @@ function planTopicGroups(pages: readonly ComparablePage[]): BrowserTabOrganizati
   return groups
 }
 
+/** Of two matching pages, keep the one that is more likely to hold something unsaved. */
+function keepPriority({
+  canClose,
+  canCloseDuplicate,
+  caution
+}: BrowserTabOrganizationCandidate): number {
+  if (!canCloseDuplicate) {
+    return 4
+  }
+  return caution === 'unloaded' ? 0 : caution ? 3 : canClose ? 1 : 2
+}
+
 export function planBrowserTabOrganization(
   candidates: readonly BrowserTabOrganizationCandidate[],
   operations: ReadonlySet<BrowserTabOrganizationOperation>
 ): BrowserTabOrganizationPlan {
   const closes: BrowserTabOrganizationClose[] = []
   const retained: ComparablePage[] = []
+  const sameUrl = new Set<BrowserTabOrganizationCandidate>()
   const pages = candidates
     .map(comparable)
     .sort(
       (a, b) =>
-        Number(a.candidate.canClose) - Number(b.candidate.canClose) ||
+        keepPriority(b.candidate) - keepPriority(a.candidate) ||
         Number(b.candidate.page.active) - Number(a.candidate.page.active)
     )
   for (const page of pages) {
@@ -197,14 +225,23 @@ export function planBrowserTabOrganization(
       continue
     }
     let duplicate: BrowserTabOrganizationClose | undefined
-    if (candidate.canClose && !candidate.obsoleteReason && operations.has('duplicates')) {
+    if (!candidate.obsoleteReason && operations.has('duplicates')) {
       for (const keep of retained) {
         if (keep.candidate.obsoleteReason) {
           continue
         }
         const reason = duplicateReason(keep, page)
-        if (reason) {
-          duplicate = { candidate, keep: keep.candidate, reason }
+        if (reason === 'same-url') {
+          sameUrl.add(keep.candidate).add(candidate)
+        }
+        if (reason && (reason === 'same-url' ? candidate.canCloseDuplicate : candidate.canClose)) {
+          const { text } = candidate
+          duplicate = {
+            candidate,
+            keep: keep.candidate,
+            reason,
+            textDiffers: !!text && !!keep.candidate.text && text !== keep.candidate.text
+          }
           break
         }
       }
@@ -215,5 +252,31 @@ export function planBrowserTabOrganization(
       retained.push(page)
     }
   }
-  return { closes, groups: operations.has('topics') ? planTopicGroups(retained) : [] }
+  const groups = operations.has('topics') ? planTopicGroups(retained) : []
+  // Someone can leave a duplicate open, so it joins the group of the page it matches.
+  for (const { candidate, keep } of closes) {
+    if (
+      keep &&
+      candidate.canGroup &&
+      candidate.page.worktreeId === keep.page.worktreeId &&
+      candidate.page.worktreeInstanceId === keep.page.worktreeInstanceId
+    ) {
+      groups.find(({ members }) => members.includes(keep))?.members.push(candidate)
+    }
+  }
+  return { closes, groups, sameUrl }
+}
+
+/** Keeps the proposed closes someone chose, and drops those pages from the topic groups. */
+export function selectBrowserTabOrganization<T extends BrowserTabOrganizationPlan>(
+  plan: T,
+  chosen: ReadonlySet<BrowserTabOrganizationClose>
+): T {
+  const closes = plan.closes.filter((close) => chosen.has(close))
+  const closing = new Set(closes.map(({ candidate }) => candidate))
+  const groups = plan.groups.map((group) => ({
+    ...group,
+    members: group.members.filter((member) => !closing.has(member))
+  }))
+  return { ...plan, closes, groups }
 }

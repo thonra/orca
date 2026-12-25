@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { BrowserTabExclusions } from './BrowserTabExclusions'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserTabTreeActionScope } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
@@ -19,13 +17,17 @@ import {
   previewBrowserTabOrganization,
   type BrowserTabOrganizationPreview
 } from '@/lib/browser/tab-tree/organization/browser-tab-organization'
-import type { BrowserTabOrganizationOperation } from '@/lib/browser/tab-tree/organization/browser-tab-organization-plan'
+import {
+  selectBrowserTabOrganization,
+  type BrowserTabOrganizationClose,
+  type BrowserTabOrganizationOperation
+} from '@/lib/browser/tab-tree/organization/browser-tab-organization-plan'
 import {
   readBrowserOrganizationBatch,
   restoreBrowserOrganizationPages,
   saveBrowserOrganizationBatch
 } from '@/lib/browser/tab-tree/organization/browser-tab-organization-recovery'
-import { BrowserTabTreeActionScopeSelect } from '../BrowserTabTreeActionScopeSelect'
+import { BrowserTabOrganizationOptions } from './BrowserTabOrganizationOptions'
 import { BrowserTabOrganizationPreviewList } from './BrowserTabOrganizationPreviewList'
 
 type ApplyResult = Awaited<ReturnType<typeof applyBrowserTabOrganization>>
@@ -42,7 +44,6 @@ export function BrowserTabOrganizationDialog({
   returnFocus?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const id = useId()
   const [scope, setScope] = useState<BrowserTabTreeActionScope>('workspace')
   const [loadUnloaded, setLoadUnloaded] = useState(false)
   const [progress, setProgress] = useState<{
@@ -54,6 +55,7 @@ export function BrowserTabOrganizationDialog({
     () => new Set<BrowserTabOrganizationOperation>(['duplicates'])
   )
   const [plan, setPlan] = useState<BrowserTabOrganizationPreview | null>(null)
+  const [chosen, setChosen] = useState<ReadonlySet<BrowserTabOrganizationClose>>(new Set())
   const [result, setResult] = useState<ApplyResult | null>(null)
   const [pending, setPending] = useState<'preview' | 'apply' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -70,22 +72,20 @@ export function BrowserTabOrganizationDialog({
     }
   }, [pending, plan, result])
 
-  const choices: { id: BrowserTabOrganizationOperation; label: string }[] = [
-    { id: 'duplicates', label: t('browser.organize.duplicates', 'Deduplicate pages') },
-    { id: 'obsolete', label: t('browser.organize.obsolete', 'Close obsolete pages') },
-    { id: 'topics', label: t('browser.organize.topics', 'Group by topic') }
-  ]
-  const closes = plan?.closes.length ?? 0
-  const groups = plan?.groups.reduce((count, group) => count + group.members.length, 0) ?? 0
+  const selection = plan && selectBrowserTabOrganization(plan, chosen)
+  const closes = selection?.closes.length ?? 0
+  const groups = selection?.groups.reduce((count, group) => count + group.members.length, 0) ?? 0
   const hasChanges = closes + groups > 0
-  const confirmation = closes
-    ? groups
-      ? t('browser.organize.closeAndGroup', 'Close {{closes}}, group {{groups}}', {
-          closes,
-          groups
-        })
-      : t('browser.organize.closeCount', 'Close {{count}}', { count: closes })
-    : t('browser.organize.groupCount', 'Group {{count}}', { count: groups })
+  const confirmation = !hasChanges
+    ? t('browser.organize.nothingChosen', 'Select pages to close')
+    : closes
+      ? groups
+        ? t('browser.organize.closeAndGroup', 'Close {{closes}}, group {{groups}}', {
+            closes,
+            groups
+          })
+        : t('browser.organize.closeCount', 'Close {{count}}', { count: closes })
+      : t('browser.organize.groupCount', 'Group {{count}}', { count: groups })
 
   async function restore(): Promise<void> {
     if (pending) {
@@ -119,8 +119,8 @@ export function BrowserTabOrganizationDialog({
     setProgress(null)
     setError(null)
     try {
-      if (plan) {
-        const applied = await applyBrowserTabOrganization(plan, controller.signal)
+      if (selection) {
+        const applied = await applyBrowserTabOrganization(selection, controller.signal)
         if (applied.closed.length) {
           saveBrowserOrganizationBatch(owner, applied.closed)
         }
@@ -140,6 +140,8 @@ export function BrowserTabOrganizationDialog({
         )
         if (!controller.signal.aborted) {
           setPlan(next)
+          // Duplicates can hold unsaved work, so someone has to choose each one.
+          setChosen(new Set(next?.closes.filter(({ keep }) => !keep)))
           if (!next) {
             setError(
               t(
@@ -211,51 +213,16 @@ export function BrowserTabOrganizationDialog({
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-col gap-4">
           {!result && !plan && (
-            <fieldset disabled={pending !== null} className="space-y-3">
-              {showTreeScope && (
-                <BrowserTabTreeActionScopeSelect scope={scope} onScopeChange={setScope} />
-              )}
-              <div className="space-y-2">
-                {choices.map((choice) => (
-                  <div className="flex min-h-7 items-center gap-2" key={choice.id}>
-                    <Checkbox
-                      id={`${id}-${choice.id}`}
-                      checked={operations.has(choice.id)}
-                      disabled={pending !== null}
-                      onCheckedChange={(checked) => {
-                        setOperations((previous) => {
-                          const next = new Set(previous)
-                          if (checked === true) {
-                            next.add(choice.id)
-                          } else {
-                            next.delete(choice.id)
-                          }
-                          return next
-                        })
-                      }}
-                    />
-                    <Label htmlFor={`${id}-${choice.id}`}>{choice.label}</Label>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'browser.organize.rules',
-                  'Closing requires verified input and page state. Grouping keeps tabs open and can use partial text.'
-                )}
-              </p>
-              <div className="flex min-h-7 items-center gap-2">
-                <Checkbox
-                  id={`${id}-load-unloaded`}
-                  checked={loadUnloaded}
-                  disabled={pending !== null}
-                  onCheckedChange={(checked) => setLoadUnloaded(checked === true)}
-                />
-                <Label htmlFor={`${id}-load-unloaded`}>
-                  {t('browser.organize.loadUnloaded', 'Load unopened pages before preview')}
-                </Label>
-              </div>
-            </fieldset>
+            <BrowserTabOrganizationOptions
+              scope={scope}
+              onScopeChange={setScope}
+              showTreeScope={showTreeScope}
+              operations={operations}
+              onOperationsChange={setOperations}
+              loadUnloaded={loadUnloaded}
+              onLoadUnloadedChange={setLoadUnloaded}
+              busy={pending !== null}
+            />
           )}
           {pending === 'preview' && progress && progress.total > 0 && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -272,9 +239,12 @@ export function BrowserTabOrganizationDialog({
                   )}
             </p>
           )}
-          {plan && !result && (
+          {plan && selection && !result && (
             <BrowserTabOrganizationPreviewList
               plan={plan}
+              groups={selection.groups}
+              chosen={chosen}
+              onChosenChange={setChosen}
               showWorkspace={scope === 'tree'}
               headingRef={previewHeading}
               onClose={onClose}
@@ -370,11 +340,11 @@ export function BrowserTabOrganizationDialog({
                 >
                   {t('browser.organize.cancel', 'Cancel')}
                 </Button>
-                {(!plan || hasChanges) && (
+                {(!plan || hasChanges || plan.closes.length > 0) && (
                   <Button
                     ref={primary}
                     type="submit"
-                    disabled={pending !== null || operations.size === 0}
+                    disabled={pending !== null || (plan ? !hasChanges : operations.size === 0)}
                   >
                     {pending === 'apply'
                       ? t('browser.organize.applying', 'Applying…')

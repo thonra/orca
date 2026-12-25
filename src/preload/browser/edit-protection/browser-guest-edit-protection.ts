@@ -23,6 +23,8 @@ export function installBrowserGuestEditProtection(port: {
   onPageHide?: () => void
 }): void {
   let dirty = false
+  // Page scripts dispatch the same events, so only trusted ones prove that a person edited.
+  let userEdited = false
   let generation: string | null = null
   let lastReported: string | undefined
   let pictureInPictureTimer: ReturnType<typeof setTimeout> | undefined
@@ -32,8 +34,9 @@ export function installBrowserGuestEditProtection(port: {
   const onProbe = (): void => {
     probeAlive = true
   }
-  const edited = (): void => {
+  const edited = (event: Event): void => {
     dirty = true
+    userEdited ||= event.isTrusted
     report()
   }
   const pictureInPictureChanged = (): void => report()
@@ -94,6 +97,7 @@ export function installBrowserGuestEditProtection(port: {
     const payload = {
       generation,
       dirty,
+      userEdited,
       pictureInPicture: isPictureInPicture(),
       contentType: document.contentType
     }
@@ -107,7 +111,7 @@ export function installBrowserGuestEditProtection(port: {
       clearTimeout(pictureInPictureTimer)
       pictureInPictureTimer = undefined
     }
-    const key = `${dirty} ${payload.pictureInPicture} ${payload.contentType}`
+    const key = `${dirty} ${userEdited} ${payload.pictureInPicture} ${payload.contentType}`
     if (snapshot || key !== lastReported) {
       lastReported = key
       port.send(BROWSER_GUEST_PROTECTION_REPORT, payload)

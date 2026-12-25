@@ -2,6 +2,7 @@ import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fall
 import { redactKagiSessionToken } from '../../../../shared/browser/navigation/browser-url'
 import type { BrowserGuestOrganizationEvidence } from '../../../../shared/browser/guest-lifecycle/browser-guest-organization'
 import { readBrowserGuestDiscardProtection } from '../manager/registration/browser-guest-discard-protection'
+import { readBrowserGuestUserInput } from '../manager/registration/browser-guest-user-input'
 import { readBrowserGuestCurrentFormData } from '../manager/registration/browser-page-state-form-data'
 import { readBrowserGuestMetadata } from './browser-guest-metadata'
 
@@ -93,6 +94,7 @@ export async function readBrowserGuestOrganizationEvidence(
   }
   const { protection, reason } = readBrowserGuestDiscardProtection(guest)
   const form = readBrowserGuestCurrentFormData(guest)
+  const { userInput, submitted } = readBrowserGuestUserInput(guest)
   const closeBlock =
     reason === 'edits' || reason === 'frames' || reason === 'post'
       ? reason
@@ -108,6 +110,8 @@ export async function readBrowserGuestOrganizationEvidence(
     navigationRevision: metadata.navigationRevision,
     inputSafe: !closeBlock,
     closeBlock,
+    userInput,
+    submitted: submitted || form === 'form-data',
     emptyRedirect: obsoleteResponse && response?.redirected === true,
     gone: obsoleteResponse && response?.gone === true
   }

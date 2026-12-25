@@ -3,6 +3,7 @@ import { getTerminalTabOwnerWorktreeIds } from '@/store/terminals/ownership/term
 import { useAppStore } from '@/store'
 import { readBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-page-actions'
 import { renameBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-page-rename'
+import { sameBrowserPageUrl } from '@/lib/browser/tab-tree/same-browser-page-url'
 import {
   readBrowserTabTreeActionSnapshot,
   type BrowserTabTreeActionSnapshot
@@ -46,7 +47,7 @@ async function evidenceFor(candidate: TabNamingCandidate, signal: AbortSignal): 
   if (
     !snapshot ||
     !page ||
-    snapshot.committedUrl !== candidate.page.url ||
+    !sameBrowserPageUrl(snapshot.committedUrl, candidate.page.url) ||
     page.createdAt !== candidate.page.createdAt ||
     page.customTitle !== candidate.page.customTitle ||
     page.title !== candidate.page.title

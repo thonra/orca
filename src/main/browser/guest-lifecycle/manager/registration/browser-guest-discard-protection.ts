@@ -19,12 +19,10 @@ import {
   evaluateGuestDiscardProtection,
   type ProtectionOwner
 } from './browser-guest-post-latch'
-import {
-  createSubframeProtectionController,
-  readChildFrames
-} from './browser-guest-subframe-discard-protection'
+import { createSubframeProtectionController } from './browser-guest-subframe-discard-protection'
+import { latchGuestEdit, readChildFrames } from './browser-guest-subframe-tree'
+import { guestProtectionOwners as owners } from './browser-guest-user-input'
 
-const owners = new WeakMap<Electron.WebContents, ProtectionOwner>()
 export function invalidateBrowserGuestDiscardProtection(guest: Electron.WebContents): void {
   try {
     owners.get(guest)?.changed()
@@ -169,7 +167,8 @@ export function installBrowserGuestDiscardProtection(
     ) {
       return
     }
-    owner.dirty = owner.currentEdited = owner.currentEdited || payload.dirty
+    owner.currentEdited = latchGuestEdit(owner.currentEdited, payload)
+    owner.dirty = owner.currentEdited !== false
     // An observer that omits a field cannot prove its document safe.
     owner.pictureInPicture =
       'pictureInPicture' in payload && typeof payload.pictureInPicture === 'boolean'
