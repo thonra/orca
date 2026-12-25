@@ -38,7 +38,8 @@ export function formatTaskWorkspacePlan(plan: TaskWorkspacePlan): string {
     `Task Folder: ${folder.name} (${folder.selector})`,
     workspace.kind === 'new-child'
       ? `Execution workspace: New ${workspace.repoName} worktree (id:${workspace.repoId}) under ${workspace.parent}`
-      : `Execution workspace: ${workspace.name} (${workspace.selector})`,
+      : `Execution workspace: Reuse ${workspace.name} (${workspace.selector})`,
+    ...(plan.reason ? [`Reason: ${plan.reason}`] : []),
     plan.action === 'continue'
       ? `Worker: ${['ready', 'starting', 'succeeded'].includes(plan.state) ? 'Continue ' : ''}dispatch:${plan.dispatchId} (${plan.state})`
       : 'Worker: Start',

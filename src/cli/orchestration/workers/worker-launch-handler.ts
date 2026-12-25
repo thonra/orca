@@ -51,6 +51,9 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
           origin: item ? `bot-item:${item}` : undefined,
           worktree: getOptionalStringFlag(flags, 'worktree'),
           repo: getOptionalStringFlag(flags, 'repo'),
+          name: getOptionalStringFlag(flags, 'name'),
+          baseBranch: getOptionalStringFlag(flags, 'base-branch'),
+          setup: getOptionalStringFlag(flags, 'setup'),
           taskWorkspace
         }
       )
