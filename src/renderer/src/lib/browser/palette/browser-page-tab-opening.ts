@@ -3,7 +3,8 @@ import { findPage, findWorkspace } from '@/store/slices/browser/pages/browser-pa
 import { redactKagiSessionToken } from '../../../../../shared/browser/navigation/browser-url'
 import { resolveBrowserSourceUnifiedTab } from '../workspace/browser-workspace-source-resolution'
 import type { BrowserLinkPlacement } from '../navigation/visible-browser-link-target'
-import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
+import { queueBrowserPageInitialReferrer } from '../navigation/browser-page-initial-referrer'
+import { requestBrowserFocus } from '@/lib/browser/navigation/browser-focus'
 import { rememberBrowserTabOpener } from '../tab-tree/browser-tab-tree-preferences'
 
 export function openUrlInTabBesideBrowserPage(args: {
@@ -12,8 +13,9 @@ export function openUrlInTabBesideBrowserPage(args: {
   url: string
   activate: boolean
   placement?: BrowserLinkPlacement
+  referrerToken?: string
 }): string | null {
-  const { sourcePageId, worktreeId, url, activate, placement } = args
+  const { sourcePageId, worktreeId, url, activate, placement, referrerToken } = args
   const store = useAppStore.getState()
   const sourcePage = findPage(store.browserPagesByWorkspace, sourcePageId)
   // Why: inherit the opener's cookie jar; the default profile would silently cross profiles.
@@ -43,6 +45,9 @@ export function openUrlInTabBesideBrowserPage(args: {
   })
   if (created.activePageId) {
     rememberBrowserTabOpener(created.activePageId, sourcePageId)
+  }
+  if (referrerToken && created.activePageId) {
+    queueBrowserPageInitialReferrer(created.activePageId, url, referrerToken)
   }
   // Why: keyboard focus follows a foreground tab, so Cmd/Ctrl+W closes it instead of its opener.
   if (activate && created.activePageId) {

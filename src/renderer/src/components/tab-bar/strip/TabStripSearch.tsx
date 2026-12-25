@@ -88,6 +88,7 @@ export function TabStripSearch(props: TabStripSearchProps): React.JSX.Element {
                 variant="ghost"
                 size="icon-xs"
                 className={props.className}
+                data-tab-strip-search=""
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
                 aria-label={label}
               >

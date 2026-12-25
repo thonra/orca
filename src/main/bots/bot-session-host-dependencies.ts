@@ -12,6 +12,7 @@ export type BotSessionHostDependencies = Required<
     | 'reportSessionLinkedSkills'
     | 'prepareSessionLaunch'
     | 'onProviderSwitched'
+    | 'onContextCleared'
     | 'resolveDefaultTargetSelection'
     | 'configuredPermissionMode'
     | 'turnContext'

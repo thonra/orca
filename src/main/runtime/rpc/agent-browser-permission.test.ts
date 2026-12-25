@@ -57,6 +57,8 @@ it('stops later headless batch steps after browser permission is revoked', async
       () => runPermissionCheckedBrowserSteps({ run }, [['snapshot'], ['click', '@e1']], false),
       undefined,
       undefined,
+      false,
+      undefined,
       () => assertAgentBrowserUseAllowed(settings)
     )
   ).rejects.toMatchObject({ code: 'agent_browser_use_disabled' })

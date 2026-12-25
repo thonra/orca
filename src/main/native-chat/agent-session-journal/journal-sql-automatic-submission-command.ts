@@ -1,20 +1,20 @@
-import { checkpointJournalRequestEvents } from './journal-writer-request-events'
+import { checkpointJournalRequestEvents } from './request-failures/journal-writer-request-events'
 import type Database from '../../sqlite/sync-database'
 import { structuredMessageSteeringOptionsDiffer } from '../../../shared/agent-session/options/codex-message-compiler'
 import { queuedCardTurnOptions } from '../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import { QUEUED_MESSAGE_PAUSED_SEND_FAILED } from '../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import type { JournalAutomaticSubmissionResult } from './journal-automatic-submission'
-import { selectJournalAutomaticSubmission } from './journal-domain-automatic-selection'
+import { selectJournalAutomaticSubmission } from './submissions/journal-domain-automatic-selection'
 import { applyJournalDomainSubmission } from './journal-domain-submission-admission'
-import { applyJournalDomainQueueCommand } from './journal-domain-queue-command'
-import { journalDomainEditLeaseDeadline } from './journal-domain-edit-leases'
-import { JournalSqlScope } from './journal-sql-scope'
+import { applyJournalDomainQueueCommand } from './queued-messages/journal-domain-queue-command'
+import { journalDomainEditLeaseDeadline } from './queued-messages/journal-domain-edit-leases'
+import { JournalSqlScope } from './chat-reads/journal-sql-scope'
 import { journalSqlFailure } from './journal-sql-failure'
 import { finishJournalSqlCommand, journalSqlInputCoordinates } from './journal-sql-command-result'
-import type { JournalWriterCommand } from './journal-writer-command'
-import { JournalSqlStatusContext } from './journal-sql-status-context'
-import { journalSqlQueuedAsyncQuestionIsCurrent } from './journal-sql-status-async-questions'
-import { journalDomainInputRecord } from './journal-domain-input-eligibility'
+import type { JournalWriterCommand } from './writing/journal-writer-command'
+import { JournalSqlStatusContext } from './status/journal-sql-status-context'
+import { journalSqlQueuedAsyncQuestionIsCurrent } from './status/journal-sql-status-async-questions'
+import { journalDomainInputRecord } from './input-order/journal-domain-input-eligibility'
 
 /** SQL owns the selected card, its sparse intent and its conversion failure policy. */
 export function applyJournalSqlAutomaticSubmissionCommand(
@@ -56,7 +56,8 @@ export function applyJournalSqlAutomaticSubmissionCommand(
   }
   const selected = selectJournalAutomaticSubmission(scope, selection, selectionNow, {
     reopenFloor: facts.reopenFloor ?? null,
-    mail: facts.mail
+    mail: facts.mail,
+    releasedMailTurn: facts.releasedMailTurn
   })
   if (selected.kind === 'needs-custody') {
     return empty({ kind: 'needs-custody', source: selected.source })
@@ -86,11 +87,10 @@ export function applyJournalSqlAutomaticSubmissionCommand(
       )
     }
   }
+  // Read with the card in this one transaction, never captured before it: a pick lands wholly
+  // before the claim, which runs on it, or after, for the next message.
   const effectiveCardOptions = card
-    ? queuedCardTurnOptions(card, selection.cardPicksApply === true, {
-        provider: selection.provider ?? selection.picks?.owner,
-        providerSwitchedAtFence: selection.providerSwitchedAtFence
-      })
+    ? queuedCardTurnOptions(card, selection.cardPicksApply === true, selected.chat ?? undefined)
     : undefined
   if (
     !card ||
@@ -100,10 +100,15 @@ export function applyJournalSqlAutomaticSubmissionCommand(
         selection.child.stopping ||
         selected.command ||
         selection.child.fence !== operation.fence ||
-        selection.authority.child?.fence !== selection.child.fence ||
-        structuredMessageSteeringOptionsDiffer(selection.steering, effectiveCardOptions)))
+        selection.authority.child?.fence !== selection.child.fence))
   ) {
     return empty({ kind: 'waiting' })
+  }
+  // Kept a steer, it would be drawn as sent and hold later steers; its queue change wakes the drain.
+  if (steer && structuredMessageSteeringOptionsDiffer(selection.steering, effectiveCardOptions)) {
+    return card.deliveryMode === 'steer'
+      ? queueChange({ kind: 'queue-unsteer', messageId: card.messageId }, { kind: 'waiting' })
+      : empty({ kind: 'waiting' })
   }
   // A guarded host passed exactly this card; any other, or an edited one, goes back to its guard.
   const { admitted } = automatic
@@ -190,7 +195,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
   function queueChange(
     change: Extract<
       Parameters<typeof applyJournalDomainQueueCommand>[3],
-      { kind: 'queue-hold' | 'queue-withdraw' }
+      { kind: 'queue-hold' | 'queue-withdraw' | 'queue-unsteer' }
     >,
     value: JournalAutomaticSubmissionResult
   ) {

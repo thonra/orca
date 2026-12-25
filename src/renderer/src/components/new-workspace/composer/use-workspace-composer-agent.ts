@@ -56,18 +56,18 @@ export function useWorkspaceComposerAgent(
     disabledTuiAgents,
     offeredAgentIds
   )
+  // Detection can briefly omit the picked CLI; selectionFor blocks Create until it returns.
+  const pickedForTarget = pick.agent === override && pick.contextKey === contextKey
+  // Derived, never stored: a fallback must not erase the pick.
   const { quickAgent: agent, quickAgentOverride: validOverride } =
     resolveQuickWorkspaceAgentSelection({
       quickAgentOverride: override,
       preferredQuickAgent: preferred,
       detectedAgentIds,
       offeredAgentIds,
-      selectedChoiceUnresolved: Boolean(override && choicePending(override)),
+      keepUnavailableOverride: pickedForTarget || Boolean(override && choicePending(override)),
       disabledTuiAgents
     })
-  if (validOverride !== override) {
-    setOverride(validOverride)
-  }
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(agent && choicePending(agent) ? [agent] : [])])

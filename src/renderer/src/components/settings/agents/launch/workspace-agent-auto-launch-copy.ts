@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import { translateSearchKeyword } from '../../search/settings-search-keywords'
+import { searchKeywords } from '../../search/settings-search-keywords'
 
 export const WORKSPACE_AGENT_AUTO_LAUNCH_SECTION_ID = 'agents-workspace-auto-launch'
 
@@ -20,9 +20,9 @@ export function getWorkspaceAgentAutoLaunchSearchEntry() {
     targetSectionId: WORKSPACE_AGENT_AUTO_LAUNCH_SECTION_ID,
     title: workspaceAgentAutoLaunchTitle(translate),
     description: workspaceAgentAutoLaunchDescription(translate),
-    keywords: [
-      ...translateSearchKeyword('settings.agents.defaultAgentAuto', 'Auto'),
-      ...translateSearchKeyword('auto.components.settings.general.search.7baf524b04', 'workspace')
-    ]
+    keywords: searchKeywords([
+      ['settings.agents.defaultAgentAuto', 'Auto'],
+      ['auto.components.settings.general.search.7baf524b04', 'workspace']
+    ])
   }
 }

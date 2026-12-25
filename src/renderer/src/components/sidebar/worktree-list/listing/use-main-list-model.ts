@@ -4,6 +4,7 @@ import { useShallow } from '@/store/shallow'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import * as windows from '@/lib/workspace/ownership/window-ownership-client'
 import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
+import { useRelayedWslCopies } from '@/runtime/hosts/relayed-wsl-hosts/relayed-wsl-copies-in-use'
 import { useBotHiddenWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
 import { useDesktopSidebarFeed } from '@/components/sidebar/sidebar-feed/desktop-sidebar-feed'
 import {
@@ -21,7 +22,6 @@ import {
   subscribeHiddenVmCheckouts,
   withoutHiddenVmCheckouts
 } from '@/runtime/ephemeral-vm/vm-create-hidden-checkouts'
-import '../../../../../../shared/folder-workspaces/folder-workspace-execution-host'
 import {
   getLocalExecutionHostLabel,
   type ExecutionHostId
@@ -34,26 +34,22 @@ import {
   type SidebarFeedView
 } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-rows'
 import {
-  indexSidebarFeed,
+  rankSidebarFeedDoneLane,
   rankSidebarFeedWorktrees
 } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
-import {
-  filterReposForVisibleHosts,
-  getVisibleSidebarHostIdSet
-} from '../../../../../../shared/sidebar-list/hosts/host-filtering'
 import { mergeDraggedHostSectionOrder } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
-import { withoutPoppedOutRepos } from '../../../../../../shared/sidebar-list/windows/popped-out-workspace-filter'
 import { sidebarWorkspaceRowFilters } from '../controls/sidebar-filter-actions'
 import type { SidebarListModel, SidebarListModelArgs } from './sidebar-list-model'
 import { withWindowCreations } from './window-worktree-creations'
-export { withWindowCreations } from './window-worktree-creations'
 import { selectPendingWorktreeCreationKeys as creationKeys } from './pending-worktree-creation-keys'
 import { useEffectiveCollapsedGroups } from './use-collapsed-groups'
 import { useSidebarExternalWorktreeCards } from './use-external-worktree-cards'
+import { useMainVisibleRepos } from './use-main-visible-repos'
 import { useOrderHeldWhileEngaged, useProjectRecencyHeldWhileEngaged } from './use-order-hold'
 import { useReusedArrayIdentity } from './use-reused-array-identity'
 import {
   indexFoldersByKey,
+  useWindowSidebarFeedIndex,
   indexWorktreesByIdentity,
   overlayWindowSectionRows,
   windowFolderRecordOf,
@@ -136,9 +132,15 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
       workspaceHostOrder
     ]
   )
-  const liveIndex = useMemo(() => indexSidebarFeed(domains, repos), [domains, repos])
+  const liveIndex = useWindowSidebarFeedIndex(domains, repos)
   const ranked = useMemo(() => rankSidebarFeedWorktrees(liveIndex, sortBy), [liveIndex, sortBy])
   const rankedIds = useOrderHeldWhileEngaged(useReusedArrayIdentity(ranked), sortBy)
+  const { workspaceStatuses } = args
+  const rankedDone = useMemo(
+    () => rankSidebarFeedDoneLane(liveIndex, { groupBy, sortBy, workspaceStatuses }),
+    [liveIndex, groupBy, sortBy, workspaceStatuses]
+  )
+  const doneLaneOrder = useOrderHeldWhileEngaged(rankedDone, sortBy)
   const index = useProjectRecencyHeldWhileEngaged(liveIndex, args.projectOrderBy)
 
   const ownershipIndex = useWindowOwnershipIndex()
@@ -147,26 +149,19 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
   const hidePoppedOutWorkspaces =
     filterState.hidePoppedOutWorkspaces === true &&
     windows.canHidePoppedOut({ effectiveWindowKey: thisWindowKey, projectScope })
-  const { visibleWorkspaceHostIds, workspaceHostScope } = filterState
-  const visibleReposForRows = useMemo(() => {
-    const visibleHosts = getVisibleSidebarHostIdSet(visibleWorkspaceHostIds, workspaceHostScope)
-    const hostRepos = filterReposForVisibleHosts(repos, visibleHosts, defaultHostId)
-    return withoutPoppedOutRepos(
-      hostRepos,
-      hidePoppedOutWorkspaces,
-      ownershipIndex,
-      defaultHostId,
-      thisWindowKey
-    )
-  }, [
+  // The window-model list leaves these out too (compute-visible-worktrees.ts).
+  const botListedWorktreeIdentities = useBotHiddenWorktreeIdentities()
+  const visibleReposForRows = useMainVisibleRepos({
     repos,
-    visibleWorkspaceHostIds,
-    workspaceHostScope,
+    filterState,
     defaultHostId,
+    index,
+    domains,
+    botListedWorktreeIdentities,
     hidePoppedOutWorkspaces,
     ownershipIndex,
     thisWindowKey
-  ])
+  })
   const externalWorktreeCards = useSidebarExternalWorktreeCards({
     repos,
     visibleReposForRows,
@@ -174,18 +169,19 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
     filterRepoIds: filterState.filterRepoIds
   })
   const { importedWorktreesByRepo, newExternalWorktreesInboxByRepo } = externalWorktreeCards
-  // The window-model list leaves these out too (compute-visible-worktrees.ts).
-  const botListedWorktreeIdentities = useBotHiddenWorktreeIdentities()
+  const relayedWslCopies = useRelayedWslCopies()
   const needsWindowOwnership = !filterState.showSleepingWorkspaces || hidePoppedOutWorkspaces
   const windowOwnershipForPlan = needsWindowOwnership ? ownershipIndex : undefined
   const thisWindowKeyForPlan = needsWindowOwnership ? thisWindowKey : undefined
   const planned = useMemo(
     () =>
       planSidebarFeedRows(domains, index, catalog, view, rankedIds, {
+        doneLaneOrder,
         forcedVisibleWorktreeIds: args.agentSendTargetWorktreeId
           ? [args.agentSendTargetWorktreeId]
           : undefined,
         botListedWorktreeIdentities,
+        relayedWslCopies,
         importedWorktreesByRepo,
         newExternalWorktreesInboxByRepo,
         projectWindowScope: args.projectWindowScope,
@@ -199,8 +195,10 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
       catalog,
       view,
       rankedIds,
+      doneLaneOrder,
       args.agentSendTargetWorktreeId,
       botListedWorktreeIdentities,
+      relayedWslCopies,
       importedWorktreesByRepo,
       newExternalWorktreesInboxByRepo,
       args.projectWindowScope,

@@ -26,6 +26,7 @@ import {
 } from '@/lib/workspace/creation/workspace-create-error-format'
 import { toast } from 'sonner'
 import type { FolderSubmitOrchestrationInput } from './folder-submit-orchestration-input'
+import { canResolveFolderSmartGitHubSubmit } from '../composer-decisions'
 
 // Setup trust and the folder create pipeline load on submit; a failed load reports like any create error.
 const loadWorkspaceSetupTrust = () =>
@@ -46,7 +47,6 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
     revealSetupChoice,
     clearNewWorkspaceDraft,
     createFolderWorkspace,
-    decisions,
     disabledTuiAgents,
     folderCreateDisabled,
     folderSourceRepos,
@@ -67,7 +67,6 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
     taskSourceContext,
     telemetrySource
   } = input
-  const { canResolveFolderSmartGitHubSubmit } = decisions
   const submitting = useRef(false)
   const batchParentSent = useRef(false)
 
@@ -156,7 +155,11 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
             owner.id,
             setup.resolvedSetupDecision ?? 'inherit',
             getRepoExecutionHostId(selectedProjectGroup),
-            isSubmissionCancelled
+            isSubmissionCancelled,
+            undefined,
+            undefined,
+            'workspace',
+            inspected.hooks ?? null
           )
           if (confirmed === 'cancelled') {
             return
@@ -259,7 +262,6 @@ export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInp
       revealSetupChoice,
       clearNewWorkspaceDraft,
       createFolderWorkspace,
-      canResolveFolderSmartGitHubSubmit,
       disabledTuiAgents,
       folderCreateDisabled,
       folderTargetIsRemote,

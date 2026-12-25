@@ -1,9 +1,8 @@
 import { serveWithElectron } from './serve/startup/serve-electron-launch'
 import { LAMBDA_RECIPE_OWNER_ENV } from './serve/startup/lambda-detached-serve'
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
-
+import { basename, resolve } from 'node:path'
 import { pinLaunchUserDataPath, resolveLaunchUserDataPath } from './profile/launch-user-data-path'
-
 import { getMacAppBundlePath } from './serve/updates/mac-app-update-bundle'
 import { getPlatformUserDataPath } from './profile/metadata'
 import { isSameUserDataPath } from '../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
@@ -12,6 +11,7 @@ import { RuntimeClientError } from './connection/types'
 import { BACKGROUND_OPEN_ARG } from '../../shared/app-lifecycle/launch/background-open-argv'
 import {
   getExecutableAppArgs,
+  resolveAppChildCwd,
   resolveAppRoot,
   resolveForegroundOrcaExecutable,
   appLaunchEnv
@@ -46,13 +46,20 @@ export function launchOrcaApp(): void {
   const userDataPath = resolveLaunchUserDataPath()
   const overrideExecutable = process.env.ORCA_APP_EXECUTABLE
   if (typeof overrideExecutable === 'string' && overrideExecutable.trim().length > 0) {
+    // The app starts in another cwd, so pin a relative path here; bare names stay PATH lookups.
+    const executable =
+      basename(overrideExecutable) === overrideExecutable
+        ? overrideExecutable
+        : resolve(overrideExecutable)
     const pinned = pinLaunchUserDataPath(
-      [...getExecutableAppArgs(overrideExecutable), BACKGROUND_OPEN_ARG],
+      [...getExecutableAppArgs(executable), BACKGROUND_OPEN_ARG],
       appLaunchEnv(),
       userDataPath
     )
-    spawnDetached(overrideExecutable, pinned.args, {
-      ...getExecutableSpawnOptions(overrideExecutable),
+    spawnDetached(executable, pinned.args, {
+      ...getExecutableSpawnOptions(executable),
+      // Why: the app outlives the caller's terminal; a deleted worktree cwd breaks its codex/Node children.
+      cwd: resolveAppChildCwd(userDataPath),
       env: pinned.env
     })
     return
@@ -75,7 +82,10 @@ export function launchOrcaApp(): void {
       appLaunchEnv(),
       userDataPath
     )
-    spawnDetached(process.execPath, pinned.args, { env: pinned.env })
+    spawnDetached(process.execPath, pinned.args, {
+      cwd: resolveAppChildCwd(userDataPath),
+      env: pinned.env
+    })
     return
   }
 

@@ -1,5 +1,5 @@
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { JournalSqlScope } from './journal-sql-scope'
+import type { JournalSqlScope } from './chat-reads/journal-sql-scope'
 import {
   queuedMessagePublishedBytesRefusal,
   publishedQueuedBodyBytes

@@ -1,8 +1,8 @@
 import type { AgentSessionLatestTurn } from '../../../shared/agent-session/agent-session-wire'
 import type { AgentJournalSubmission } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
-import type { JournalSqlScope } from './journal-sql-scope'
-import { journalDomainInputForItem } from './journal-domain-status-inputs'
+import type { JournalSqlScope } from './chat-reads/journal-sql-scope'
+import { journalDomainInputForItem } from './status/journal-domain-status-inputs'
 
 export function withJournalBotGroupTurnOpener(
   scope: JournalSqlScope,

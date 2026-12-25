@@ -197,20 +197,20 @@ export function renderMobileTasksWorkspaceCreateDrawer(
                 workspaceAgentDetectionPending
               }
               onPress={() => {
-                void createWorkspace(
-                  workspaceCreateDraft.item,
-                  workspaceCreateDraft.repoIdOverride,
-                  undefined,
-                  model.workspaceAgentSelection.overridden ? resolvedWorkspaceAgent : undefined,
-                  workspaceNameDraft.trim(),
-                  undefined,
-                  workspaceBaseBranch?.refName,
-                  workspaceBranchNameOverride &&
-                    workspaceNameDraft.trim() === workspaceBranchAutoName
-                    ? workspaceBranchNameOverride
+                void createWorkspace({
+                  item: workspaceCreateDraft.item,
+                  repoIdOverride: workspaceCreateDraft.repoIdOverride,
+                  agentOverride: model.workspaceAgentSelection.overridden
+                    ? resolvedWorkspaceAgent
                     : undefined,
-                  undefined
-                )
+                  workspaceNameOverride: workspaceNameDraft.trim(),
+                  baseBranchOverride: workspaceBaseBranch?.refName,
+                  branchNameOverride:
+                    workspaceBranchNameOverride &&
+                    workspaceNameDraft.trim() === workspaceBranchAutoName
+                      ? workspaceBranchNameOverride
+                      : undefined
+                })
               }}
             />
           </View>

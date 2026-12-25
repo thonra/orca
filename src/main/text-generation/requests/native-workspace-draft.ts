@@ -137,7 +137,11 @@ export function nativeWorkspaceDraft(
       if (!host.deps.store.getConversation(sessionId)) {
         releaseWorkspaceSession()
       } else {
-        const close = await closeStructuredAgentSessionChild(sessionId, { runtime, surface: null })
+        const close = await closeStructuredAgentSessionChild(sessionId, {
+          evictedBy: 'workspace-draft-finished',
+          runtime,
+          surface: null
+        })
         if (close.stopped) {
           releaseWorkspaceSession()
         } else if (close.whenStartEnds) {

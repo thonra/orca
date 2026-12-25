@@ -21,7 +21,7 @@ import {
 import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
 import { BOT_SOUL_DRAFT_LIMIT } from '../../../../shared/bots/bot-smart-draft'
 
-import { NewBotTemplateParts } from './NewBotTemplateParts'
+import { NewBotTemplateParts } from './create/NewBotTemplateParts'
 import type { SmartAutomationSuggestion } from './use-new-bot-smart-creation'
 
 const NO_PACKAGE = 'no-package'

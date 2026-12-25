@@ -2,8 +2,7 @@ import {
   applyHostLineageRefresh,
   captureLineageAtRequestStart
 } from './worktree-lineage-refresh-merge'
-import type { StateCreator } from 'zustand'
-import type { AppState } from '../../../types'
+import type { AppState, AppStoreSet } from '../../../types'
 import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { callRuntimeRpc } from '../../../../runtime/rpc/calls/runtime-rpc-call'
@@ -19,12 +18,8 @@ import {
   type HostLineageList
 } from './cross-store-lineage-state'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { replaceWorktreeInRepoLists } from '../listing/worktree-owner-settings'
-import {
-  withRepoHostOwnership,
-  worktreeHostMatchOptions,
-  worktreeMatchesHost
-} from '../listing/worktree-host-ownership'
+import { mergeRemoteWorktreeLineage } from '../listing/worktree-owner-settings'
+import { worktreeHostMatchOptions, worktreeMatchesHost } from '../listing/worktree-host-ownership'
 import {
   projectWorktreeLineageToWorkspaceLineage,
   withWorkspaceLineage
@@ -148,7 +143,7 @@ export function projectLocalWorktreeLineageUpdate(
 }
 
 export function applyWorktreeLineageUpdate(
-  set: Parameters<StateCreator<AppState>>[0],
+  set: AppStoreSet,
   worktreeId: string,
   result: WorktreeLineageUpdateResult
 ): void {
@@ -164,11 +159,7 @@ export function applyWorktreeLineageUpdate(
       result.target.kind === 'local'
         ? projectLocalWorktreeLineageUpdate(s, result.hostId, worktreeId, result.lineage)
         : result.updatedRemoteWorktree
-          ? replaceWorktreeInRepoLists(
-              s,
-              withRepoHostOwnership(result.updatedRemoteWorktree, result.hostId),
-              result.hostId
-            )
+          ? mergeRemoteWorktreeLineage(s, result.updatedRemoteWorktree, result.hostId)
           : s.worktreesByRepo
     return {
       // The host clears a child's cross-store parent on every same-store set or remove.
@@ -191,19 +182,19 @@ export function applyWorktreeLineageUpdate(
 
 export function refreshWorktreeLineageForTarget(
   target: RuntimeClientTarget,
-  set: Parameters<StateCreator<AppState>>[0],
+  set: AppStoreSet,
   getState: () => LineageRefreshState,
   options: WorktreeLineageListOptions & { requireCompleteSnapshot: true }
 ): Promise<HostLineageList>
 export function refreshWorktreeLineageForTarget(
   target: RuntimeClientTarget,
-  set: Parameters<StateCreator<AppState>>[0],
+  set: AppStoreSet,
   getState: () => LineageRefreshState,
   options?: WorktreeLineageListOptions
 ): Promise<HostLineageList | undefined>
 export async function refreshWorktreeLineageForTarget(
   target: RuntimeClientTarget,
-  set: Parameters<StateCreator<AppState>>[0],
+  set: AppStoreSet,
   getState: () => LineageRefreshState,
   options: WorktreeLineageListOptions = {}
 ): Promise<HostLineageList | undefined> {

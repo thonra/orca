@@ -4,6 +4,7 @@ import { resolveBrowserSourceUnifiedTab } from '@/lib/browser/workspace/browser-
 import { rememberBrowserTabOpener } from '@/lib/browser/tab-tree/browser-tab-tree-preferences'
 import { findBrowserWorkspaceForRemotePage } from '@/runtime/web-session-tabs-sync/tab-projection/mirrored-browser-tabs'
 import type { RemoteBrowserPaneNotice } from './remote-browser-page-input-model'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 
 export function openRemoteBrowserLinkInNewTab({
   url,
@@ -46,7 +47,7 @@ export function openRemoteBrowserLinkInNewTab({
   }).catch((error) => {
     setPaneNotice({
       kind: 'direct',
-      text: error instanceof Error ? error.message : String(error)
+      text: errorMessage(error)
     })
   })
 }

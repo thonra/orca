@@ -1,12 +1,9 @@
 import { pickApprovedSetupHashes } from '../../../../../shared/worktree/creation/approved-setup-hashes'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
-import type { Worktree, WorkspaceAttachment } from '../../../../../shared/worktree/types'
-import type { WorkspaceAttachmentMutation } from '../../../../../shared/workspace-attachments/workspace-attachment-mutation'
+import type { Worktree } from '../../../../../shared/worktree/types'
+import { assertAttachmentWriteSupported } from './web-attachment-write-support'
 import { getLegacyWorkspaceReviewSelectionUpdates } from '../../../../../shared/workspace-attachments/workspace-attachment-legacy'
-import {
-  WORKTREE_LINKED_ITEMS_RUNTIME_CAPABILITY,
-  WORKTREE_LINKED_ITEMS_DELTA_RUNTIME_CAPABILITY
-} from '../../../../../shared/workspace-attachments/workspace-attachment-capabilities'
+import { WORKTREE_LINKED_ITEMS_RUNTIME_CAPABILITY } from '../../../../../shared/workspace-attachments/workspace-attachment-capabilities'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type { ForceDeleteWorktreeBranchResult } from '../../../../../shared/worktree/create-types'
 import type {
@@ -32,9 +29,9 @@ import { createWebWorktreeRemovalCalls } from './web-worktree-removal-calls'
 import { noopUnsubscribe } from '../web-storage'
 import { runApprovedSetupOnWebHost } from './web-approved-setup'
 import { emitWebWorkspaceSleep } from './web-workspace-sleep-notices'
-import { translate } from '@/i18n/i18n'
 import { webWorktreeAutoNameCalls } from './web-worktree-auto-name-calls'
 import type { WorkspaceSleepOutcome } from '../../../../../shared/workspace/lifecycle/workspace-sleep'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 
 // Past the host's two-minute chat stop, so a slow stop answers rather than timing out.
 const WEB_WORKSPACE_SLEEP_TIMEOUT_MS = 150_000
@@ -202,7 +199,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
             }
           } catch (error) {
             ended(false)
-            const failure = error instanceof Error ? error.message : String(error)
+            const failure = errorMessage(error)
             return { worktreeId, failure, chatFailed: false, receipts: [] }
           }
         })
@@ -216,13 +213,24 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
     forgetLocal: () => {
       throw new Error('Forgetting a workspace is unavailable in paired web clients.')
     },
-    forceDeletePreservedBranch: ({ worktreeId, branchName, expectedHead, hostId }) =>
-      callRuntimeResult<ForceDeleteWorktreeBranchResult>('worktree.forceDeleteBranch', {
-        worktree: toRuntimeWorktreeSelector(worktreeId),
-        branchName,
-        expectedHead,
-        ...(hostId ? { hostId } : {})
-      }),
+    forceDeletePreservedBranch: (
+      { worktreeId, branchName, expectedHead, hostId, runtimeOwner },
+      beforeSend
+    ) => {
+      const selector = toRuntimeWorktreeSelector(worktreeId)
+      return callRuntimeResult<ForceDeleteWorktreeBranchResult>(
+        'worktree.forceDeleteBranch',
+        {
+          worktree: runtimeOwner ? { selector, ...runtimeOwner } : selector,
+          branchName,
+          expectedHead,
+          ...(hostId ? { hostId } : {})
+        },
+        undefined,
+        undefined,
+        beforeSend
+      )
+    },
     updateMeta: async ({ worktreeId, updates }) => {
       if (updates.linkedItems !== undefined) {
         await assertAttachmentWriteSupported(updates)
@@ -289,27 +297,8 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
     onGitStatusMetadataChanged: () => noopUnsubscribe,
     onHeadIdentitiesChanged: () => noopUnsubscribe,
     onMetadataSet: () => noopUnsubscribe,
+    onUnreadChanged: () => noopUnsubscribe,
     onBaseStatus: () => noopUnsubscribe,
     onRemoteBranchConflict: () => noopUnsubscribe
-  }
-}
-
-async function assertAttachmentWriteSupported(
-  updates: { linkedItems?: WorkspaceAttachment[] } & WorkspaceAttachmentMutation
-): Promise<void> {
-  const environmentId = requireActiveEnvironment().id
-  const status = await getRemoteRuntimeStatus()
-  assertActiveEnvironment(environmentId)
-  if (
-    !status.capabilities?.includes(WORKTREE_LINKED_ITEMS_RUNTIME_CAPABILITY) ||
-    (updates.linkedItemsBase !== undefined &&
-      !status.capabilities?.includes(WORKTREE_LINKED_ITEMS_DELTA_RUNTIME_CAPABILITY))
-  ) {
-    throw new Error(
-      translate(
-        'workspace.attachments.updateRuntimeSafely',
-        'Update the remote runtime to safely change workspace links'
-      )
-    )
   }
 }

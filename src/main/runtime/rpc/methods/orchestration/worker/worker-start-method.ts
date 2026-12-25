@@ -17,6 +17,7 @@ import { withKeepOpenDefault } from './start/worker-keep-open-default'
 import type { WorkerStartInput } from './start/worker-start-input'
 import { withTerminalUsage } from './start/worker-start-terminal-usage'
 import { snapshotCoordinatorChatPermission } from './start/worker-chat-permission'
+import { prepareCodeWorkTip } from './start/worker-code-work-tip'
 import { prepareWorkerQuestionLink } from './start/worker-question-link'
 import { dispatchBotTaskWorkspace, previewBotTaskWorkspace } from './bot-task-workspace-routing'
 import { BOT_TASK_FOLDER_CREATE_METHOD } from './bot-task-folder-create'
@@ -46,7 +47,9 @@ export const ORCHESTRATION_WORKER_START_METHODS = [
     ...notShared('workspace'),
     params: WorkerStartParams,
     handler: async (params, ctx) =>
-      dispatchBotTaskWorkspace(params, ctx, (input) => startWorker(input, ctx))
+      dispatchBotTaskWorkspace(params, ctx, async (input) =>
+        (await prepareCodeWorkTip(ctx))(await startWorker(input, ctx))
+      )
   }),
   defineOrchestrationMethod({
     name: 'orchestration.workerTaskWorkspacePreview',

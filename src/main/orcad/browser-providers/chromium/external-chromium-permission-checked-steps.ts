@@ -38,6 +38,7 @@ async function runSteps(
 const AgentBrowserStep = lazyZodSchema(() =>
   z.object({
     success: z.boolean(),
+    code: z.string().nullish(),
     result: z.unknown().optional(),
     error: z.string().nullable().optional()
   })

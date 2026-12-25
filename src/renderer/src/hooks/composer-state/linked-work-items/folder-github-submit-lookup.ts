@@ -27,6 +27,7 @@ export async function lookupFolderGitHubSubmitItem(
       repoId: repo.id,
       sourceContext,
       intent,
+      wakeWslDistro: true,
       workItem: lookupGitHubWorkItemForSource,
       workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
     }).catch(() => null)

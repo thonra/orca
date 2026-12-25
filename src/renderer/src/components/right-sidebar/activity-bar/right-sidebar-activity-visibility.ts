@@ -27,8 +27,9 @@ export function getVisibleRightSidebarActivityItems(
   }: RightSidebarActivityVisibilityState
 ): ActivityBarItem[] {
   if (isGroupHome) {
+    // Plugin panels are app-wide. Of a group's own workspace panels, only its Browser Tabs are useful.
     return [
-      ...items.filter((item) => item.botOnly),
+      ...items.filter((item) => item.botOnly || item.pluginKey),
       ...items.filter((item) => item.id === 'browser-tabs')
     ]
   }

@@ -12,7 +12,6 @@ import {
   orderBotsBySavedOrder
 } from '../../../../shared/bots/bot-lookup-index'
 import type { StoreRuntimeState } from '../store-runtime-state'
-import { isRecord } from '../../../../shared/orcad-migration/orcad-migration-manifest-fields'
 import type { WriteSchedulingOperations } from '../profile-writing/write-scheduling'
 import { scheduleSave } from '../profile-writing/write-scheduling'
 import { revokeAgentSessionPublicationFences } from '../../../runtime/agent-session/agent-session-publication-fence'
@@ -20,6 +19,7 @@ import type { SavedBotTeamPreset } from '../../../../shared/bots/bot-team-librar
 import type { BotTeamDeploymentRef } from '../../../../shared/bots/bot-team-deployment'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
 import type { BotOfferRows } from '../../../../shared/rpc-contract/bot-remote-offer-params'
+import { isPlainRecord } from '../../../../shared/validation/plain-record'
 
 type BotRuntime = Pick<
   StoreRuntimeState,
@@ -301,7 +301,7 @@ export class BotPersistence {
     if (Array.isArray(state.botsUnreadable)) {
       // A later build that can read the rejected copy must not resurrect a deleted bot.
       const kept = state.botsUnreadable.filter(
-        (raw) => !(isRecord(raw) && raw.id === bot.id && raw.hostId === bot.hostId)
+        (raw) => !(isPlainRecord(raw) && raw.id === bot.id && raw.hostId === bot.hostId)
       )
       if (kept.length > 0) {
         state.botsUnreadable = kept

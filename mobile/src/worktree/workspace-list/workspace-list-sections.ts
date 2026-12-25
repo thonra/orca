@@ -51,6 +51,10 @@ import {
 } from '../../../../src/shared/project/catalog/hidden-projects'
 import { filterWorktrees, phoneHiddenRowChecks } from './workspace-row-filtering'
 import { buildSectionRepoMap } from './section-repo-map'
+import {
+  NO_PROJECT_SECTION_CATALOG,
+  type ProjectSectionCatalog
+} from '../project-sections/project-section-catalog'
 import { withoutUnlistedHostPlaceholders } from '../project-sections/projects-listed-elsewhere'
 import { translateWorkspaceStatusLabel } from './workspace-status-label'
 import { keepHiddenRowsBelowFolders } from '../../../../src/shared/sidebar-list/folders/folder-workspace-occurrences'
@@ -61,35 +65,41 @@ import {
   type GroupTreePlacement
 } from '../project-sections/project-group-tree-sections'
 import { buildProjectGroupSearchScope, EMPTY_COLLAPSED_GROUPS } from './workspace-list-search'
-import {
-  type ProjectSectionCatalog,
-  NO_PROJECT_SECTION_CATALOG,
-  type PlannedSection,
-  makeSection
-} from './workspace-section-shape'
-
-export type { ProjectSectionCatalog } from './workspace-section-shape'
-export { NO_PROJECT_SECTION_CATALOG } from './workspace-section-shape'
+import { type PlannedSection, makeSection } from './workspace-section-shape'
 
 export function isWorktreePinned(w: Worktree, localPins: Set<string>): boolean {
   return w.isPinned || localPins.has(w.worktreeId)
 }
 
-export function buildMobileWorkspacePlan(
-  t: Translate,
-  worktrees: Worktree[],
-  sortMode: WorkspaceSortBy,
-  filters: FilterState,
-  search: string,
-  groupMode: WorkspaceGroupBy,
-  pinnedIds: Set<string>,
-  projectCatalog: ProjectSectionCatalog = NO_PROJECT_SECTION_CATALOG,
-  workspaceStatuses: readonly WorkspaceStatusDefinition[] = DEFAULT_WORKSPACE_STATUSES,
-  _collapsedGroups: ReadonlySet<string> = new Set(),
-  showPinnedInGroups = false,
-  repoHostIdByRepoId: ReadonlyMap<string, ExecutionHostId> = new Map(),
+type MobileWorkspacePlanOptions = {
+  t: Translate
+  worktrees: Worktree[]
+  sortMode: WorkspaceSortBy
+  filters: FilterState
+  search: string
+  groupMode: WorkspaceGroupBy
+  pinnedIds: Set<string>
+  projectCatalog?: ProjectSectionCatalog
+  workspaceStatuses?: readonly WorkspaceStatusDefinition[]
+  showPinnedInGroups?: boolean
+  repoHostIdByRepoId?: ReadonlyMap<string, ExecutionHostId>
   lineageStores?: Parameters<typeof getMobileWorkspaceLineageChildren>[1]
-) {
+}
+
+export function buildMobileWorkspacePlan({
+  t,
+  worktrees,
+  sortMode,
+  filters,
+  search,
+  groupMode,
+  pinnedIds,
+  projectCatalog = NO_PROJECT_SECTION_CATALOG,
+  workspaceStatuses = DEFAULT_WORKSPACE_STATUSES,
+  showPinnedInGroups = false,
+  repoHostIdByRepoId = new Map(),
+  lineageStores
+}: MobileWorkspacePlanOptions) {
   const groupLabels = mobileWorkspaceSectionLabels(t)
   const query = search.trim().toLowerCase()
   const scopeGroups = groupMode === 'repo' ? projectCatalog.projectGroups : []
@@ -142,7 +152,8 @@ export function buildMobileWorkspacePlan(
     sectionsOf: ({ pinned, natural: canonicalGroupWorktrees, displayRootByIdentity }) => {
       const sections: PlannedSection[] = []
       if (pinned.length > 0) {
-        sections.push(makeSection('pinned', groupLabels.pinned, pinned, { icon: 'pin' }))
+        const pinnedRows = withFolderWorkspacesLast(pinned)
+        sections.push(makeSection('pinned', groupLabels.pinned, pinnedRows, { icon: 'pin' }))
       }
       if (groupMode === 'none') {
         if (canonicalGroupWorktrees.length > 0) {
@@ -283,6 +294,6 @@ export function buildMobileWorkspacePlan(
   }
 }
 
-export function buildSections(...args: Parameters<typeof buildMobileWorkspacePlan>): Section[] {
-  return buildMobileWorkspacePlan(...args).render(args[9] ?? new Set())
+export function buildSections(options: MobileWorkspacePlanOptions): Section[] {
+  return buildMobileWorkspacePlan(options).render(EMPTY_COLLAPSED_GROUPS)
 }

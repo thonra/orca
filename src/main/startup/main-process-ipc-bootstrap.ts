@@ -3,6 +3,7 @@ import { ipcMain } from 'electron'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
 import { parseOpenInMainWindowRequest } from '../../shared/window-ownership/main-window-view-request'
+import { registerDesktopCoreOwnerIpcHandlers } from '../ipc/desktop-core-owner-setting-ipc'
 import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import {
@@ -20,6 +21,7 @@ import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session
 import { registerBookmarkIpcHandlers } from '../bookmarks/bookmark-ipc'
 
 export function registerMainProcessIpcHandlers(): void {
+  registerDesktopCoreOwnerIpcHandlers()
   registerBookmarkIpcHandlers(() => state.store, mainWindow)
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
@@ -102,7 +104,7 @@ export function registerMainProcessIpcHandlers(): void {
   })
   ipcMain.handle('ui:consumePendingSkillShare', () => state.deepLinks.consumeSkillShare())
   ipcMain.handle('ui:consumePendingBotLink', async () => {
-    const { areHostBotsEnabled } = await import('../bots/bot-team-policy')
+    const { areHostBotsEnabled } = await import('../bots/access/bot-team-policy')
     // Bots off: the link only brings Orca forward.
     if (!areHostBotsEnabled(state.store?.getSettings())) {
       state.deepLinks.discardConnectorLinks()
@@ -129,7 +131,7 @@ export function registerMainProcessIpcHandlers(): void {
     if (!state.store) {
       return { kind: 'missing' }
     }
-    const { openBotDeepLink } = await import('../bots/bot-deep-link-open')
+    const { openBotDeepLink } = await import('../bots/links/bot-deep-link-open')
     return openBotDeepLink(state.store, link, async (sessionId) => {
       if (!state.core.runtime) {
         return []

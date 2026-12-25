@@ -26,6 +26,7 @@ type ScopeCatalog = Pick<
   | 'getSshTargets'
   | 'getProjectGroups'
   | 'getProjectGroup'
+  | 'getProjectHostSetups'
   | 'getFolderWorkspaces'
   | 'getFolderWorkspace'
 >

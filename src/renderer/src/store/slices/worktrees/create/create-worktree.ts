@@ -8,8 +8,7 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import { adoptFromEndpoint } from '../../../host-catalog/endpoint-catalog-adoption'
 import type { WorktreeSlice } from '../worktree-slice-contract'
-import type { AppState } from '../../../types'
-import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
+import type { AppState, AppStoreGet, AppStoreSet } from '../../../types'
 import { pickClientWorktreeCreateSettings } from './client-worktree-create-settings'
 import {
   CLIENT_WORKTREE_CREATE_MAX_ATTEMPTS,
@@ -26,9 +25,10 @@ import {
   WORKTREE_OPEN_EXISTING_BRANCH_V2_RUNTIME_CAPABILITY,
   WORKTREE_OPEN_EXISTING_BRANCH_V2_REQUEST_RUNTIME_CAPABILITY
 } from '../../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
+import { errorMessage } from '../../../../../../shared/errors/error-message'
 import { showCreatedWorktreeBaseRefNotices } from './created-worktree-base-ref-notices'
 import { applyCreatedWorktree } from './created-worktree-state-merge'
-import type { WorktreeCreateRequest } from './worktree-create-payload'
+import { localCompanionSetupApprovals, type WorktreeCreateRequest } from './worktree-create-payload'
 import { holdCreatedSidebarWorkspace } from '@/components/sidebar/sidebar-feed/sidebar-pending-layer'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { resolveCreateCrossStoreParent } from './worktree-create-cross-store-parent'
@@ -47,8 +47,8 @@ export type CreateWorktreeBody = (
 ) => ReturnType<WorktreeSlice['createWorktree']>
 
 export function createCreateWorktree(
-  set: WorktreeSliceSet,
-  get: WorktreeSliceGet,
+  set: AppStoreSet,
+  get: AppStoreGet,
   readStatuses: () => RuntimeStatuses
 ): CreateWorktreeBody {
   return async (
@@ -129,6 +129,9 @@ export function createCreateWorktree(
         requestedHostId: options?.executionHostId,
         resolveOwnHostId: () => repoHostId(callState, repoId)
       })
+      if (creationHostId === 'local' && setupDecision !== 'skip') {
+        request.companionSetupApprovals = localCompanionSetupApprovals(get(), repoId)
+      }
       if (options?.branchIntent === 'create-exact') {
         if (options.provisionedRoot) {
           throw new Error('An exact-name create cannot adopt a provisioned root.')
@@ -236,7 +239,7 @@ export function createCreateWorktree(
           showCreatedWorktreeBaseRefNotices(result, target, creationHostId, get)
           return { ...result, worktree: adoptedWorktree }
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
+          const message = errorMessage(error)
           const shouldRetry =
             request.branchIntent !== 'open-existing-v2' &&
             request.branchIntent !== 'create-exact' &&

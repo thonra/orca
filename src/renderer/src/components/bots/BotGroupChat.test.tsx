@@ -349,8 +349,8 @@ it('does not throw React #185 when mounting a group with many bots emitting stag
       roomId="large-group"
       executionHostId={largeGroup.hostId}
       tabId="tab-large"
-      isVisible={true}
-      isFocusedGroup={true}
+      isVisible
+      isFocusedGroup
     />
   )
   await waitFor(() => {

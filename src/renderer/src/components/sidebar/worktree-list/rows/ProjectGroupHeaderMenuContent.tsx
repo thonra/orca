@@ -1,5 +1,6 @@
 import React from 'react'
 import { openBookmarkInformation } from '@/components/bookmarks/bookmark-state'
+import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { FolderOpen, Info, Layers, Pencil, RefreshCw } from 'lucide-react'
 import { ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu'
 import { toast } from 'sonner'
@@ -116,12 +117,15 @@ export function ProjectGroupHeaderMenuContent({
           )}
         </MenuItem>
       ) : null}
-      <MenuItem
-        variant="destructive"
-        onSelect={() => onDelete(group.id, group.name, getRepoExecutionHostId(group))}
-      >
-        {t('auto.components.sidebar.WorktreeList.902115cdbe', 'Delete group')}
-      </MenuItem>
+      {/* Another window may show only some of the group's projects. */}
+      {!isSecondaryAppWindow() && (
+        <MenuItem
+          variant="destructive"
+          onSelect={() => onDelete(group.id, group.name, getRepoExecutionHostId(group))}
+        >
+          {t('auto.components.sidebar.WorktreeList.902115cdbe', 'Delete group')}
+        </MenuItem>
+      )}
     </>
   )
   return context ? (

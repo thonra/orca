@@ -1,6 +1,6 @@
 import { useAppStore } from '@/store/index'
 import { create } from 'zustand'
-import { requestBrowserFocus } from '@/components/browser-pane/host-guest/input/browser-focus'
+import { requestBrowserFocus } from '@/lib/browser/navigation/browser-focus'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { findPage } from '@/store/slices/browser/pages/browser-page-records'
 import { redactBrowserMetadata } from '../../../../../shared/browser/browser-metadata-redaction'

@@ -1,3 +1,4 @@
+import { recoverStructuredSessionQuestions } from '../../agent-session/lifecycle/structured-session-question-recovery'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { StructuredAgentSessionHostRequest } from '../../agent-session/installation/structured-agent-session-runtime'
 import { backfillInstalledBotBackgroundChats } from '../../../bots/bot-background-chat-backfill'
@@ -139,7 +140,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
       [...summaries.values()].sort(ps.compareWorktreePs),
       limit,
       visibility.withoutHiddenHosts(
-        this.listKnownExecutionHostIds(),
+        this.terminalHostScope.knownHostIds(),
         visibility.runtimeHiddenHostIds(this.store)
       )
     )
@@ -230,7 +231,9 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
 
   /** Admission needs only the ledger; a later chat host must reuse this store. */
   async openAgentSessionRecordStore(): Promise<AgentSessionRecordStore> {
-    return (await openAgentSessionRecordStoreOnce(this.recordStoreLocation())).store
+    const opened = await openAgentSessionRecordStoreOnce(this.recordStoreLocation())
+    recoverStructuredSessionQuestions(this.mobileNotifications, opened)
+    return opened.store
   }
 
   /** CI-line watches run on every host once it serves (`admit`), whether or not a chat was ever opened. */
@@ -253,6 +256,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
   async ensureStructuredAgentSessionHost(
     request?: StructuredAgentSessionHostRequest
   ): Promise<void> {
+    const { chatWorkerEvents, structuredSessionMail } = this
     const { ensureRuntimeStructuredAgentSessionHost } =
       await import('../../agent-session/installation/runtime-structured-agent-session-bootstrap')
     await ensureRuntimeStructuredAgentSessionHost(
@@ -272,15 +276,11 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
           this.refreshStructuredConversationTabTitle(workspaceId, sessionId),
         structuredAgentCatalogDependencies: () => this.structuredAgentCatalogDependencies(),
         botStructuredSessionHostDeps: (requireStore, wire) =>
-          this.botStructuredSessionHostDeps(requireStore, wire, {
-            listProjectGroupChildren: (selector) =>
-              this.listWorkspaceChildWorktreesForSelector(selector),
-            projectGroupCatalogRevision: () => this.resolvedWorktrees.generation
-          }),
+          this.botStructuredSessionHostDeps(requireStore, wire, this.projectGroupChildReads()),
         listWorkspaceChildWorktrees: (location) => this.listWorkspaceChildWorktrees(location),
         usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
         resolveStructuredAgentLaunchAccountHome: (record, purpose) =>
-          this.resolveStructuredAgentLaunchAccountHome(record, purpose),
+          this.structuredAccountHomes.resolveForRecord(record, purpose),
         // Codex's launch prepares its selected account again, so here it's only read: prepared once.
         resolveStructuredAgentSwitchAccountHome: (agent, record, permissionMode) =>
           this.resolveStructuredAgentAccountHome(agent, agent === 'codex' ? 'read' : 'launch', {
@@ -289,31 +289,28 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeWorkspaceChild
             launchDirectory: record.launchDirectory,
             ...(permissionMode ? { permissionMode } : {})
           }),
-        prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>
-          this.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),
-        prepareSelectedCodexHomeForChat: () => this.prepareSelectedCodexHomeForChat(),
-        codexSystemDefaultHomeSelected: () => this.codexSystemDefaultHomeSelected(),
+        prepareLaunchAccountHome: (...args) =>
+          this.structuredAccountHomes.prepareForRecord(...args),
+        prepareSelectedCodexHomeForChat: () => this.selectedCodexHomeForChat.prepare(),
+        codexSystemDefaultHomeSelected: () =>
+          this.structuredAccountHomes.codexSystemDefaultSelected(),
         onStructuredRequestFailureForErrorMail: (failure) =>
-          this.onStructuredRequestFailureForErrorMail(failure),
-        onStructuredIdleProviderDeathForMail: (death) =>
-          this.onStructuredIdleProviderDeathForMail(death),
-        onStructuredUserClosedProviderForMail: (closed) =>
-          this.onStructuredUserClosedProviderForMail(closed),
+          chatWorkerEvents.requestFailed(failure),
+        onStructuredIdleProviderDeathForMail: (death) => chatWorkerEvents.providerDiedIdle(death),
+        onStructuredUserClosedProviderForMail: (closed) => chatWorkerEvents.closedByUser(closed),
         notifyCrewChanges: (change) => this.crewChanges.notify(change),
-        onStructuredSessionStatusForMail: (summary) =>
-          this.onStructuredSessionStatusForMail(summary),
-        observeWorkerAutoReleaseChat: (summary) =>
-          this.workerAutoReleaseActivity.observeChat(summary),
+        onStructuredSessionStatusForMail: (summary) => structuredSessionMail.onStatus(summary),
+        workerAutoReleaseActivity: this.workerAutoReleaseActivity,
         firstWorkRenameRuntime: this,
         structuredAgentStatusSinkFn: this.structuredAgentStatusSinkFn,
-        onStructuredSessionTabHidden: (sessionId) => this.onStructuredSessionTabHidden(sessionId),
-        structuredChatMailOwed: (sessionId, from) => this.structuredChatMailOwed(sessionId, from),
+        onStructuredSessionTabHidden: (sessionId) => structuredSessionMail.onTabHidden(sessionId),
+        structuredChatMailOwed: (sessionId, from) => structuredSessionMail.owed(sessionId, from),
         assertStructuredChatAcquireAdmissible: (record) =>
-          this.assertStructuredChatAcquireAdmissible(record),
+          this.cliWriterGuard.assertChatAcquireAdmissible(record),
         botAttentionDeliveryDeps: () => this.botAttentionDeliveryDeps(),
         readOrchestrationForPaneKey: (paneKey) =>
           this.agentOrchestrationProjection.getForPaneKey(paneKey),
-        dispatchMobileNotification: (event) => this.mobileNotifications.dispatch(event),
+        dispatchMobileNotification: this.dispatchMobileNotification,
         // Through the command surface, so a kept desktop banner hears its prompt settle too.
         reconcileStructuredPromptAttention: (state) =>
           this.reconcileStructuredPromptAttention(state),

@@ -1,5 +1,4 @@
 // Scoped Codex sessions turn off MCP servers, plugins and web search. Unattended runs also answer approvals in the host.
-import { isPlainObject } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import {
   codexCommandShells,
   lookAroundShellDecision,
@@ -17,6 +16,7 @@ import {
   CODEX_MCP_ELICITATION_METHOD,
   CODEX_USER_INPUT_METHOD
 } from './codex-prompt-registry'
+import { isPlainRecord } from '../../../../shared/validation/plain-record'
 
 export { codexReadOnlyThreadConfig } from './codex-read-only-thread-config'
 
@@ -30,8 +30,8 @@ const LAYERS_OVER_THREAD = new Set([
 const SERVER_NAME = /^[A-Za-z0-9_-]+$/
 
 function layerType(origin: unknown): string | null {
-  const name = isPlainObject(origin) ? origin.name : undefined
-  return isPlainObject(name) && typeof name.type === 'string' ? name.type : null
+  const name = isPlainRecord(origin) ? origin.name : undefined
+  return isPlainRecord(name) && typeof name.type === 'string' ? name.type : null
 }
 
 /**
@@ -59,13 +59,13 @@ export async function codexReadOnlyMcpOff(
   } catch (error) {
     throw new Error(MCP_NOT_OFF, { cause: error })
   }
-  const config = isPlainObject(response) ? response.config : undefined
-  const origins = isPlainObject(response) ? response.origins : undefined
-  if (!isPlainObject(config) || !isPlainObject(origins)) {
+  const config = isPlainRecord(response) ? response.config : undefined
+  const origins = isPlainRecord(response) ? response.origins : undefined
+  if (!isPlainRecord(config) || !isPlainRecord(origins)) {
     throw new Error(MCP_NOT_OFF)
   }
   const servers = config.mcp_servers ?? {}
-  if (!isPlainObject(servers)) {
+  if (!isPlainRecord(servers)) {
     throw new Error(MCP_NOT_OFF)
   }
   const names = Object.keys(servers)

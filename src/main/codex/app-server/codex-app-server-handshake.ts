@@ -49,3 +49,16 @@ export function codexSupportsApplicationContext(initialize: unknown): boolean {
     version !== null && compareAppVersions(version, CODEX_PROJECT_GROUP_SCOPE_MINIMUM_VERSION) >= 0
   )
 }
+
+/** Fires `onInitialized` on `initialized`; returns true when a kept server skips re-sending it. */
+export function observeCodexInitialized(
+  method: string,
+  keptInitialize: unknown,
+  onInitialized?: () => void
+): boolean {
+  if (method !== 'initialized') {
+    return false
+  }
+  onInitialized?.()
+  return keptInitialize !== null
+}

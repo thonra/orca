@@ -1,7 +1,6 @@
 import { PROFILE_STATE_DOCUMENT_VERSION } from '../database/profile-state-database-schema'
 import { hasReplyOnlyBots } from '../database/profile-state-reply-only-bots'
 import { isProfileStateSplitDomain } from '../document-parts/profile-state-document-parts'
-import './profile-state-documents'
 import { hashProfileStatePayload as hashProfileStateJson } from './profile-state-document-validation'
 import type { AutomationRunsWritePreparation } from '../automation-runs/profile-state-automation-runs-writer'
 import type {

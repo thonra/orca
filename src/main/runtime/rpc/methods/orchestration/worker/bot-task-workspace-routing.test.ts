@@ -161,9 +161,7 @@ function fixture(folders = [folder], children: Child[] = []) {
             byNumber: async (n: number) => items.byNumber(n),
             get: async (uid: string) => items.get(uid),
             links: async (uid: string) => items.links(uid),
-            itemsLinkingTaskReference: async (
-              ...args: Parameters<BotItemsStore['itemsLinkingTaskReference']>
-            ) => items.itemsLinkingTaskReference(...args)
+            ownedTaskLinks: async (botId: string) => items.ownedTaskLinks(botId)
           })
         },
         listVisibleProjectGroups: () => [group],

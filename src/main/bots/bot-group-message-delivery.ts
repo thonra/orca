@@ -7,10 +7,12 @@ import { botWorkAttempt, pendingBotWorkResume } from '../runtime/construction/bo
 import { AutomationLaunchWithdrawnError } from '../automations/launch/automation-launch-gate'
 import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { requireStructuredHost } from './bot-chat-session'
+import { structuredAgentSessionCompactBody } from '../native-chat/agent-session-wire/operations/structured-agent-session-command-turn'
 import { botRunAdmission, type BotRunFields } from './bot-run-message-body'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
 import { botGroupTurnBody } from './bot-group-turn-body'
+import { botSessionCliCommand } from './bot-session-cli-command'
 import { botGroupRoomTitle } from './bot-group-member-chat-names'
 import { sendGroupTurnInMode } from './bot-group-follow-up-delivery'
 
@@ -54,14 +56,17 @@ export async function deliverTurn(
     const original =
       (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
       message
-    const body = botGroupTurnBody({
-      message,
-      original,
-      botName: turn.botName,
-      roomName: botGroupRoomTitle(groups.store.get(message.groupId), message.threadId),
-      context,
-      run
-    })
+    const body = message.command
+      ? structuredAgentSessionCompactBody(message.command.instructions)
+      : botGroupTurnBody({
+          message,
+          original,
+          botName: turn.botName,
+          roomName: botGroupRoomTitle(groups.store.get(message.groupId), message.threadId),
+          context,
+          run,
+          cliCommand: botSessionCliCommand(turn.sessionId)
+        })
     const outcome = await sendGroupTurnInMode(groups, message, run, {
       kind: 'structured-session',
       host,
@@ -72,7 +77,10 @@ export async function deliverTurn(
         operationId: turn.operationId,
         expectedRuntimeFence: host.deps.store.requireWritableRecord(turn.sessionId).lease
           .runtimeFence,
-        ...(!run && isBotGroupPersonPost(message) ? { personsMessage: true } : {}),
+        // A person's card waits for Resume after a restart or failure, which no room offers.
+        ...(!run && !message.command && isBotGroupPersonPost(message)
+          ? { personsMessage: true }
+          : {}),
         beforeRun,
         admitting: beforeRun,
         ...botRunAdmission(run, beforeRun, turn.sessionId, turn.operationId, body)

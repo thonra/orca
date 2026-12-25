@@ -1,5 +1,6 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useId, useMemo, useState } from 'react'
+import { useBotHostOffline } from '@/lib/bot-host-views'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { botRefKey, callBotRpc } from '@/lib/bot-hosts'
 import { Trash2, Users } from 'lucide-react'
@@ -20,18 +21,25 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { BotAvatar } from './BotAvatar'
+import { BotAvatar } from './avatars/BotAvatar'
 import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActivityLine'
 import type { BotRowLine } from './bot-row-activity-line'
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
+import { useMovedGroupStatus } from './bot-feed-home-status'
 import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
-import { BotSidebarFoldToggle } from './BotSidebarFoldToggle'
+import { BotRowWindowMenuItems } from './BotRowWindowMenuItems'
 import { BotGroupMembersTree, type BotGroupTreeMember } from './BotGroupMembersTree'
-import { botErrorMessage } from './bot-presentation'
+import { botErrorMessage, botErrorText } from './bot-presentation'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotGroupFaces } from './BotGroupFaces'
+import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
+import { routeWorkspaceSelectionToOwner } from '@/lib/workspace/ownership/window-ownership-client'
+import {
+  getSidebarWorkspaceMarkerWindowKey,
+  useWindowOwnershipIndex
+} from '@/lib/workspace/ownership/window-ownership-index'
 
 const createBotGroupStatusSelector = () =>
   createAgentStatusEpochSelector((state: AppState, group: Pick<BotGroup, 'members' | 'threads'>) =>
@@ -77,15 +85,27 @@ export function BotGroupRow({
   const intlLocale = useIntlLocale()
   const t = useTranslate()
   const treeId = useId()
+  const offline = useBotHostOffline(group.hostId)
   const workspaceId = folderWorkspaceKey(home.id)
+  const ownershipIndex = useWindowOwnershipIndex()
+  const windowMarkerKey = getSidebarWorkspaceMarkerWindowKey(
+    workspaceId,
+    group.hostId,
+    ownershipIndex
+  )
   const now = useNow(60_000)
   const hidePaused = useAppStoreKey('botSidebarView', (value) => value.hidePausedBots)
   const roster = useMemo(() => getGroupTreeMembers(group, botsByRef), [group, botsByRef])
   const visibleMembers = hidePaused ? roster.filter(({ bot }) => !bot?.paused) : roster
+  const foldable = visibleMembers.length > 0 && !windowMarkerKey
   const members = roster.flatMap(({ bot }) => bot ?? [])
   // Recompute only when agentStatusEpoch or group changes (turn/state updates and freshness ticks).
   const [selectGroupStatus] = useState(createBotGroupStatusSelector)
-  const status = useAppStore((state) => selectGroupStatus(state, group))
+  const storeStatus = useAppStore((state) =>
+    windowMarkerKey ? null : selectGroupStatus(state, group)
+  )
+  const movedStatus = useMovedGroupStatus(group, Boolean(windowMarkerKey))
+  const status = windowMarkerKey ? movedStatus : storeStatus
   const line: BotRowLine = {
     kind: 'activity',
     place: null,
@@ -112,19 +132,31 @@ export function BotGroupRow({
           )
         }
         name={group.name}
+        windowBadge={
+          windowMarkerKey ? <WindowMarkerBadge windowKey={windowMarkerKey} variant="icon" /> : null
+        }
+        windowMarkerKey={windowMarkerKey}
+        windowMarkerStatus={status === 'working' ? status : null}
         workspaceId={workspaceId}
         hostId={group.hostId}
         status={status}
         isUnread={home.isUnread}
-        isActive={isActive}
+        isActive={isActive && !windowMarkerKey}
         dragHandle={dragHandle}
         onOpen={(event) => {
           if (event.detail > 1 || event.repeat) {
             return
           }
+          if (routeWorkspaceSelectionToOwner(workspaceId, group.hostId)) {
+            return
+          }
           void openBotGroup(group)
-            .then(onOpen)
-            .catch((error: unknown) => toast.error(String(error)))
+            .then((roomId) => {
+              if (roomId !== null) {
+                onOpen()
+              }
+            })
+            .catch((error: unknown) => toast.error(botErrorText(error)))
         }}
         onRename={async (name) => {
           try {
@@ -137,20 +169,11 @@ export function BotGroupRow({
             throw new Error(botErrorMessage(error))
           }
         }}
-        age={botRowLineAge(line, now, intlLocale)}
-        line={<BotRowLineView line={line} unread={home.isUnread} now={now} />}
-        trailing={
-          visibleMembers.length > 0 ? (
-            <BotSidebarFoldToggle
-              name={group.name}
-              folded={!open}
-              controls={treeId}
-              alwaysShowChevron
-              mark={status === 'working' ? status : null}
-              onToggle={onToggle}
-            />
-          ) : null
+        age={windowMarkerKey ? null : botRowLineAge(line, now, intlLocale)}
+        line={
+          windowMarkerKey ? null : <BotRowLineView line={line} unread={home.isUnread} now={now} />
         }
+        fold={foldable ? { open, name: group.name, controls: treeId, onToggle } : null}
         hoverDetails={() => (
           <BotGroupHoverDetails
             group={group}
@@ -158,6 +181,14 @@ export function BotGroupRow({
             latest={<BotHoverLatestLine line={line} now={now} />}
           />
         )}
+        menuHeader={
+          <BotRowWindowMenuItems
+            bot={group}
+            home={home}
+            windowKey={windowMarkerKey}
+            offline={offline}
+          />
+        }
         menuItems={
           <>
             <ContextMenuItem onSelect={onManageMembers}>
@@ -183,7 +214,7 @@ export function BotGroupRow({
           </>
         }
       />
-      {visibleMembers.length > 0 ? (
+      {foldable ? (
         <BotGroupMembersTree
           id={treeId}
           open={open}

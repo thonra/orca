@@ -61,6 +61,8 @@ it('replaces earlier routing scope and excludes folders outside the owner’s cu
         store: {
           getRepos: () => [],
           getProjectGroups: () => groups,
+          getProjectGroup: (id) => groups.find((group) => group.id === id),
+          getProjectHostSetups: () => [],
           getFolderWorkspaces: () => folders
         },
         currentBot: () => ({ chatSessionId: 'home', projectGroupScope }),
@@ -150,6 +152,8 @@ it('keeps the host document separate and rechecks its assignment after ordered C
             store: {
               getRepos: () => [],
               getProjectGroups: () => groups,
+              getProjectGroup: (id) => groups.find((group) => group.id === id),
+              getProjectHostSetups: () => [],
               getFolderWorkspaces: () => []
             },
             currentBot: () => ({ chatSessionId: 'home', projectGroupScope: { groupId } }),

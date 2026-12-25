@@ -107,7 +107,7 @@ export function deployBotTeam(
 ): Promise<BotTeamDeployment> {
   const host = teamDeploymentHost(runtime)
   // All deployments on one host share the bot name namespace.
-  return runKeyedSerializedOperation<BotTeamDeployment>(host.queue, 'deploy', async () => {
+  return runKeyedSerializedOperation<string, BotTeamDeployment>(host.queue, 'deploy', async () => {
     runtime.bots.assertEnabled()
     const { id } = submission
     const groups = runtimeBotGroups(runtime)

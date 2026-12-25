@@ -7,7 +7,6 @@ export type FolderSubmitOrchestrationInput = Pick<
   | 'revealSetupChoice'
   | 'clearNewWorkspaceDraft'
   | 'createFolderWorkspace'
-  | 'decisions'
   | 'disabledTuiAgents'
   | 'folderCreateDisabled'
   | 'folderSourceRepos'

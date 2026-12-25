@@ -4,6 +4,7 @@ import { botChatReads } from './bot-chat-reads'
 import type { BotGroupTurnStretch } from '../../shared/bots/bot-group-turn-takeovers'
 import { groupTakesOver } from './bot-group-follow-up-delivery'
 import type { BotGroupRuntime } from './bot-group-runtime'
+import type { NewBotGroupSeatPermissions } from './bot-home-permission-sync'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 import { closeSessions } from './bot-group-member-sessions'
 
@@ -12,6 +13,7 @@ import { closeSessions } from './bot-group-member-sessions'
 export async function retireMembers(
   groups: BotGroupRuntime,
   next: BotGroup,
+  joined?: NewBotGroupSeatPermissions,
   assertPlacement?: () => void
 ): Promise<BotGroup> {
   const previous = groups.store.get(next.id)
@@ -34,6 +36,7 @@ export async function retireMembers(
     .filter((old) => !kept.has(old.sessionId))
   if (leaving.length === 0) {
     groups.store.put(group)
+    joined?.save()
     groups.changed()
     return group
   }
@@ -74,6 +77,7 @@ export async function retireMembers(
       })
     }
   })
+  joined?.save()
   publishMembershipRevocation(leaving)
   await closeSessions(groups, leaving)
   groups.changed()

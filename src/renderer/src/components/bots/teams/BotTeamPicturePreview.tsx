@@ -1,7 +1,7 @@
 import { wornBotOutfit } from '../../../../../shared/bots/bot-avatar-outfit'
 import type { BotTeamPicture } from '../../../../../shared/bots/bot-team-presentation'
-import { BotAvatarTile } from '../BotAvatar'
-import { useBotMascotLayers } from '../bot-mascot-look'
+import { BotAvatarTile } from '../avatars/BotAvatar'
+import { useBotMascotLayers } from '../avatars/bot-mascot-look'
 
 export function BotTeamPicturePreview({ picture }: { picture: BotTeamPicture }): React.JSX.Element {
   const mascot = picture.kind === 'mascot' ? picture : undefined
