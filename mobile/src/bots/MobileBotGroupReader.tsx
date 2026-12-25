@@ -116,7 +116,14 @@ export const MobileBotGroupReader = memo(function Reader({
   const takesOver = useMemo(() => botGroupTakesOverOf(turn.personOperationIds), [turn])
   const groupTurnItems = useMemo(
     () => indexJournal(session.journal, turn.operationIds, undefined, takesOver),
-    [indexJournal, session.journal.items, session.journal.submissions, turn.operationIds, takesOver]
+    [
+      indexJournal,
+      session.journal.items,
+      session.journal.submissions,
+      session.journal.latestTurn,
+      turn.operationIds,
+      takesOver
+    ]
   )
   const { hasMore, loadEarlier, status } = session.session
   const active = useAppActive()
