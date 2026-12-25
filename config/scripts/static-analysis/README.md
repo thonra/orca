@@ -33,9 +33,11 @@ list and no `--prune`:
 | [`e2e-typecheck`](../typecheck/e2e-admission/check-e2e-typecheck-ratchet.mjs)                            | type errors under `tests/`                                                                               |
 | [`memo-translate-subscription`](ratchets/renderer-state/check-memo-translate-subscription-ratchet.mjs)   | a memoized component that would keep the old language after a switch                                     |
 | [`mobile-react-compiler-hazard`](ratchets/react-compiler/check-mobile-react-compiler-hazard-ratchet.mjs) | mobile code React Compiler would run differently                                                         |
+| [`preload-channel-handlers`](process-boundaries/check-preload-channel-handlers-ratchet.mjs)              | a preload IPC call whose channel no main-process code handles                                            |
 | [`react-compiler-compat`](ratchets/react-compiler/check-react-compiler-compat-ratchet.mjs) (hazards)     | renderer code React Compiler would run differently, outside `config/react-compiler-uncompiled-files.txt` |
 | [`render-path-translate`](ratchets/renderer-state/check-render-path-translate-ratchet.mjs)               | `translate()` or `getIntlLocale()` during render                                                         |
 | [`ts-nocheck`](ratchets/source-budget/check-ts-nocheck-ratchet.mjs)                                      | the `@ts-nocheck` header                                                                                 |
+| [`upstream-sync`](upstream-sync/check-upstream-sync-ratchet.mjs)                                         | code an upstream sync dropped with no reason recorded ([steps](../../../README.md#upstream-syncs))       |
 
 ## Lists
 
