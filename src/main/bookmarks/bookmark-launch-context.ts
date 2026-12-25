@@ -1,6 +1,10 @@
 import { getRepoExecutionHostId } from '../../shared/execution-host/execution-host'
 import { bookmarkProjectForRepo } from '../../shared/project/bookmarks/bookmark-project'
 import {
+  bookmarkProjectIdentities,
+  followBookmarkProjects
+} from '../../shared/project/bookmarks/bookmark-project-succession'
+import {
   workspaceBookmarkContext,
   workspaceBookmarkSources
 } from '../../shared/project/bookmarks/workspace-bookmark-context'
@@ -87,9 +91,16 @@ export async function bookmarkContextForLaunch(
   try {
     const directory = store.getProfileStorageDirectory?.()
     const sources = directory ? launchSources(store, workspace) : []
-    return directory && sources.length
-      ? workspaceBookmarkContext(await readBookmarkLibrary(directory), sources)
-      : ''
+    if (!directory || !sources.length) {
+      return ''
+    }
+    const library = await readBookmarkLibrary(directory)
+    // The desktop window saves this move; a launch can come first.
+    const information = followBookmarkProjects(
+      library.information,
+      bookmarkProjectIdentities(store.getProjects?.() ?? [], store.getRepos())
+    )
+    return workspaceBookmarkContext({ ...library, information }, sources)
   } catch {
     console.warn('[bookmarks] Optional workspace context could not be read for an agent launch.')
     return ''

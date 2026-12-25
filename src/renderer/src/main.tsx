@@ -9,6 +9,7 @@ import {
   loadBookmarkLibraryBeforeLaunchControls,
   observeBookmarkLibrary
 } from './components/bookmarks/bookmark-state'
+import { followBookmarkProjectIdentities } from './components/bookmarks/bookmark-project-identities'
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
 import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
 import { recordRendererCrashBreadcrumb } from './diagnostics/crash-reporting/crash-breadcrumb-recorder'
@@ -90,6 +91,8 @@ function RendererRoot(): React.JSX.Element {
 
 const stopObservingBookmarks = observeBookmarkLibrary()
 import.meta.hot?.dispose(stopObservingBookmarks)
+const stopFollowingBookmarkProjects = followBookmarkProjectIdentities()
+import.meta.hot?.dispose(stopFollowingBookmarkProjects)
 void loadBookmarkLibraryBeforeLaunchControls().then(() => {
   getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
     <StrictMode>

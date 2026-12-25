@@ -37124,7 +37124,9 @@
     "readFailed": "The bookmark library could not be read.",
     "previewNamedContext": "Agent startup context for {{workspace}}",
     "topLevel": "Top level",
-    "contextUnavailable": "Startup context is temporarily unavailable."
+    "contextUnavailable": "Startup context is temporarily unavailable.",
+    "earlierDescription": "From before this project's remote changed",
+    "removeEarlierDescription": "Remove earlier description"
   },
   "projectGroupDraft": {
     "hostOffline": "Connect to the selected host to use Smart.",

@@ -104,6 +104,8 @@ const slackReference = lazyZodSchema(() =>
 const information = lazyZodSchema(() =>
   z.object({
     scope: bookmarkScopeSchema,
+    /** The project's checkouts, which outlive its ID. Older builds drop this and it is filled in again. */
+    repoIds: z.string().array().optional(),
     description: bookmarkDescription,
     initializedFromDraft: z.literal(true).optional(),
     links: z.discriminatedUnion('kind', [scopedPage, scopedReference]).array(),
@@ -119,6 +121,10 @@ export const bookmarkLibrarySchema = lazyZodSchema(() =>
     bookmarks: globalBookmark.array(),
     information: information.array()
   })
+)
+
+const bookmarkProjectIdentity = lazyZodSchema(() =>
+  z.object({ id, repoIds: z.string().array(), earlierIds: z.string().array() })
 )
 
 export const bookmarkMutationSchema = lazyZodSchema(() =>
@@ -156,7 +162,8 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
       type: z.literal('saveReference'),
       scope: bookmarkScopeSchema,
       bookmarkId: id,
-      purpose: bookmarkPurpose
+      purpose: bookmarkPurpose,
+      id: id.optional()
     }),
     z.object({
       type: z.literal('reviewLink'),
@@ -171,7 +178,8 @@ export const bookmarkMutationSchema = lazyZodSchema(() =>
       entry: slackReference.omit({ id: true }),
       id: id.optional()
     }),
-    z.object({ type: z.literal('deleteSlack'), scope: bookmarkScopeSchema, id })
+    z.object({ type: z.literal('deleteSlack'), scope: bookmarkScopeSchema, id }),
+    z.object({ type: z.literal('followProjects'), projects: bookmarkProjectIdentity.array() })
   ])
 )
 
@@ -184,6 +192,7 @@ export type BookmarkPage = z.infer<typeof bookmarkPageSchema> & { origin?: Bookm
 export type BookmarkLibrary = z.infer<typeof bookmarkLibrarySchema>
 export type BookmarkMutation = z.infer<typeof bookmarkMutationSchema>
 export type BookmarkInformation = z.infer<typeof information>
+export type BookmarkProjectIdentity = z.infer<typeof bookmarkProjectIdentity>
 export type GlobalBookmark = z.infer<typeof globalBookmark>
 
 export const chromeCaptureMessageSchema = lazyZodSchema(() =>

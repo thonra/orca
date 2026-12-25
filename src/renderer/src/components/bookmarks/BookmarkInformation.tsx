@@ -16,6 +16,7 @@ import {
   isBookmarkReviewed,
   scopedBookmarkPage
 } from '../../../../shared/project/bookmarks/bookmark-information'
+import { BookmarkEarlierDescriptions } from './BookmarkEarlierDescriptions'
 import {
   BookmarkEditorField,
   BookmarkField,
@@ -93,6 +94,7 @@ export function BookmarkInformation({
             </Button>
           </>
         )}
+        <BookmarkEarlierDescriptions library={library} scope={scope} />
       </section>
       <section className="grid min-w-0 gap-2.5 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -313,7 +315,8 @@ function ReferenceEditor({
           type: 'saveReference',
           scope,
           bookmarkId: selected,
-          purpose: bookmarkField(data, 'purpose')
+          purpose: bookmarkField(data, 'purpose'),
+          ...(entry ? { id: entry.id } : {})
         })
         onClose()
       }}
