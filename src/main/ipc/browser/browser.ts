@@ -147,7 +147,6 @@ export function registerBrowserHandlers(
     (event, args: { browserPageId: string; worktreeId: string; webContentsId: number }) => {
       if (
         !isTrustedBrowserRenderer(event.sender) ||
-        store.getSettings().agentBrowserUseEnabled !== true ||
         typeof args?.webContentsId !== 'number' ||
         typeof args.browserPageId !== 'string' ||
         typeof args.worktreeId !== 'string'

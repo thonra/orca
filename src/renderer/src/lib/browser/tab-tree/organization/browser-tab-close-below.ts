@@ -92,7 +92,7 @@ async function reviewPage(
   const selection = { owner, scope: 'tree' } as const
   const observation = await observePage(selection, page, signal).catch(() => 'unavailable' as const)
   if (observation === 'unloaded') {
-    const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
+    const snapshot = await readBrowserTabTreeActionSnapshot(page, signal, { review: true })
     if (snapshot?.unloaded && snapshot.pinned === false && snapshot.committedUrl === model.url) {
       return { page, createdAt: model.createdAt, url: model.url, observation: null }
     }

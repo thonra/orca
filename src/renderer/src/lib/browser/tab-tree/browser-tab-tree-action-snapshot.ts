@@ -85,7 +85,8 @@ function readPinned(state: AppState, candidate: BrowserTabTreePage): boolean | n
 export async function readBrowserTabTreeActionSnapshot(
   candidate: BrowserTabTreePage,
   signal?: AbortSignal,
-  loadUnloaded = false
+  // Set `review` only when the person organizing these tabs is the only one who sees the result.
+  { review, loadUnloaded = false }: { review?: true; loadUnloaded?: boolean } = {}
 ): Promise<BrowserTabTreeActionSnapshot | null> {
   const state = useAppStore.getState()
   const page = readBrowserTabTreePage(state, candidate)
@@ -113,7 +114,8 @@ export async function readBrowserTabTreeActionSnapshot(
       {
         worktree: toRuntimeWorktreeSelector(candidate.worktreeId),
         page: localPage ? page.id : (handle?.remotePageId ?? page.id),
-        ...(loadUnloaded ? { loadUnloaded } : {})
+        ...(loadUnloaded ? { loadUnloaded } : {}),
+        ...(review ? { review } : {})
       },
       { signal, timeoutMs: loadUnloaded ? 30_000 : 15_000, suppressFeatureInteraction: true }
     )

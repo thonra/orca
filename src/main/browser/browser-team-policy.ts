@@ -42,6 +42,8 @@ const HUMAN_VIEWER_BROWSER_RPC_METHODS = new Set<string>([
   'browser.tabCreate',
   'browser.tabShow',
   'browser.tabClose',
+  // Its handler still asks for agent permission unless a person is reviewing their own tabs.
+  'browser.tabActionSnapshot',
   'browser.screencast',
   'browser.screencast.ack',
   'browser.screencast.unsubscribe',
