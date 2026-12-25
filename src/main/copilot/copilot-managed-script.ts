@@ -48,7 +48,8 @@ export function getManagedScript(target: 'local' | 'posix' = 'local'): string {
     `  printf '%s\\n' ${quotePosixShell(COPILOT_WORKSPACE_BROWSER_SESSION_START_OUTPUT)}`,
     "else printf '{}\\n'; fi",
     ...buildPosixHookPayloadCapture(),
-    ...buildPosixHookSpoolLines('copilot'),
+    // Copilot's native payloads carry no event name, so the spool must record it.
+    ...buildPosixHookSpoolLines('copilot', 'ORCA_COPILOT_HOOK_EVENT'),
     'if [ -n "$ORCA_AGENT_HOOK_ENDPOINT" ] && [ -r "$ORCA_AGENT_HOOK_ENDPOINT" ]; then',
     '  . "$ORCA_AGENT_HOOK_ENDPOINT" 2>/dev/null || :',
     'fi',

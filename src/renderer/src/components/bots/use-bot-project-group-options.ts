@@ -1,11 +1,10 @@
-import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   selectExecutionHostDisplayLabel,
-  hostDisplayLabelKeys
+  EXECUTION_HOST_LABEL_FIELDS
 } from '@/runtime/hosts/display/execution-host-display-label'
 import {
   botProjectGroupKey,
@@ -49,14 +48,9 @@ export function useBotProjectGroupOptions(unavailableHost?: ExecutionHostId): {
     () => [...new Set(rows.map(({ ref }) => ref.hostId).concat(unavailableHost ?? []))],
     [rows, unavailableHost]
   )
-  const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   const hostNames = useAppStoreFields(
-    hostDisplayLabelKeys,
-    useShallow((s) =>
-      hostIds.map((host) =>
-        selectExecutionHostDisplayLabel({ ...s, runtimeStatusByEnvironmentId }, host, { t })
-      )
-    )
+    EXECUTION_HOST_LABEL_FIELDS,
+    useShallow((s) => hostIds.map((host) => selectExecutionHostDisplayLabel(s, host, { t })))
   )
   const options = useMemo(() => {
     const labels = new Map(hostIds.map((host, index) => [host, hostNames[index]]))

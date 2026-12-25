@@ -2,7 +2,6 @@ import { getLogicalRepoOrderRankById } from '../../../../../../shared/sidebar-li
 import {
   applyAllRepoInsertAt,
   getProjectGroupOrderForSidebarDrop,
-  mapSidebarProjectHeaderDropIndexToSiblingInsertIndex,
   mapSidebarRepoDropIndexToAllRepoInsertAt
 } from './project-header-drop'
 import type { ProjectHeaderDragSession } from './project-header-drag-contract'
@@ -10,6 +9,7 @@ import { hasProjectGroup } from '../../../../../../shared/project/groups/project
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { isSameRepoRow } from '@/store/repos/repo-host-identity'
 import type { RootProjectHeaderDrag } from './root-project-header-drop'
+import { mapSidebarDropIndexToSiblingInsertIndex } from './sibling-insert-index'
 
 export function commitProjectHeaderDragDrop(
   args: RootProjectHeaderDrag & {
@@ -60,7 +60,7 @@ export function commitProjectHeaderDragDrop(
       .filter((repoId) => repoId !== draggedRepo.id)
       .map((repoId) => args.repoById.get(repoId))
       .filter((repo): repo is Repo => repo !== undefined)
-    const siblingDropIndex = mapSidebarProjectHeaderDropIndexToSiblingInsertIndex({
+    const siblingDropIndex = mapSidebarDropIndexToSiblingInsertIndex({
       sidebarDropIndex: args.sidebarDropIndex,
       sourceIndex,
       siblingCount: siblings.length

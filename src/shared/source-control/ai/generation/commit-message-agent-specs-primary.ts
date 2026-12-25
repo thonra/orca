@@ -49,6 +49,7 @@ export function buildPrimaryCommitMessageAgentSpecs({
         legacyToolPolicy,
         omitSessionPersistence,
         toolFree,
+        systemPrompt,
         userArgs
       }) => [
         '-p',
@@ -57,6 +58,7 @@ export function buildPrimaryCommitMessageAgentSpecs({
         'text',
         '--model',
         model,
+        ...(systemPrompt ? ['--system-prompt-file', '{system-prompt-file}'] : []),
         ...claudeTextGenerationToolArgs({ strictMcp, legacyToolPolicy, toolFree }),
         ...(thinkingLevel ? ['--effort', thinkingLevel] : []),
         ...claudeBackgroundArgs(strictMcp, userArgs)
@@ -74,7 +76,9 @@ export function buildPrimaryCommitMessageAgentSpecs({
         {
           // Use provider/account aliases; Bedrock/Vertex may reject hardcoded version IDs.
           id: 'haiku',
-          label: 'Haiku'
+          label: 'Haiku',
+          // No default level: dictation cleanup starts on Haiku, so only a picked level is sent.
+          thinkingLevels: CLAUDE_THINKING_LEVELS
         },
         {
           id: 'sonnet',

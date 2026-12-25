@@ -89,7 +89,12 @@ it('rechecks scope and cancellation on the real Claude SDK stdin write stack', a
         signal,
         prepareHostContext: () =>
           botProjectGroupTurnScope({
-            store: { getRepos: () => [], getProjectGroups: () => groups },
+            store: {
+              getRepos: () => [],
+              getProjectGroups: () => groups,
+              getProjectGroup: (id) => groups.find((group) => group.id === id),
+              getProjectHostSetups: () => []
+            },
             currentBot: () => ({ chatSessionId: 'chat', projectGroupScope: { groupId } }),
             sessionId: 'chat',
             message: body,

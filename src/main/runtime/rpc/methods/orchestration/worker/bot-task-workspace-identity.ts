@@ -1,7 +1,10 @@
 import { isOpenBotItemStatus } from '../../../../../../shared/bots/bot-items'
+import type { BotItemsRemote } from '../../../../../bots/bot-items-ops'
 import {
   CompetingBotTaskReferencesError,
-  selectBotTaskReference
+  itemLinksBotTaskReference,
+  selectBotTaskReference,
+  type BotTaskReference
 } from '../../../../../bots/bot-task-workspace-reference'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
@@ -12,6 +15,21 @@ import { resolveItem } from '../../bots-items-write-support'
 
 function refuse(message: string): never {
   throw new OrchestrationError('invalid_argument', message, { effectsApplied: false })
+}
+
+async function itemsLinkingTask(
+  store: Pick<BotItemsRemote, 'ownedTaskLinks'>,
+  botId: string,
+  reference: BotTaskReference
+): Promise<string[]> {
+  const links = await store.ownedTaskLinks(botId)
+  return [
+    ...new Set(
+      links
+        .filter((link) => itemLinksBotTaskReference([link], reference))
+        .map((link) => link.itemUid)
+    )
+  ]
 }
 
 export async function resolveRoutingTask(
@@ -54,7 +72,7 @@ export async function resolveRoutingTask(
   const itemIds = item
     ? [item.uid]
     : reference
-      ? await store.itemsLinkingTaskReference(writer.bot.id, reference.query)
+      ? await itemsLinkingTask(store, writer.bot.id, reference)
       : []
   const deliveryKey = (identity: unknown) =>
     JSON.stringify([writer.bot.id, identity, params.taskWorkspace.delivery])

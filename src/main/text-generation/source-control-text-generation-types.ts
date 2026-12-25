@@ -59,6 +59,7 @@ export type TextGenerationOperation =
   | 'folder-workspace-draft'
   | 'tab-naming'
   | 'dictation-cleanup'
+  | 'prompt-suggestion'
 
 export type CommitMessageGenerationTarget =
   | { kind: 'local'; cwd: string; env?: NodeJS.ProcessEnv; wslDistro?: string; laneId?: string }

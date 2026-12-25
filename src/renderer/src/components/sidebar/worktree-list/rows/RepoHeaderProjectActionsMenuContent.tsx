@@ -9,7 +9,6 @@ import {
   FolderPlus,
   FolderTree,
   Info,
-  // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
   Shapes,
   SlidersHorizontal,
   Trash2
@@ -27,18 +26,20 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { getRepositoryIconSectionId } from '@/components/settings/repository/repository-settings-targets'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
+import { getProjectGroupMoveTargets } from '../../../../../../shared/project/groups/project-group-move-targets'
 import type {
   Repo,
   WorktreeVisibilityDefaults
 } from '../../../../../../shared/repository/repo-types'
 import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
 import { hasProjectGroup } from '../../../../../../shared/project/groups/project-group-membership'
-import '../../../../../../shared/worktree/visibility/ownership'
 import {
   effectiveExternalWorktreeVisibility,
   isLegacyRepoForExternalWorktreeVisibility
 } from '../../../../../../shared/worktree/visibility/external-worktree-visibility'
+import { getProjectGroupMoveTargetHosts } from '@/store/project-groups/project-group-owner-routing'
 import { setProjectHidden } from '../../hidden-projects/set-project-hidden'
+import { ProjectGroupMoveTargetName } from './ProjectGroupMoveTargetName'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
 import type { RepoHeaderProjectActions } from './repo-header-project-actions'
 import {
@@ -91,7 +92,10 @@ export function RepoHeaderProjectActionsMenuContent({
   const t = useTranslate()
   const bookmarkProject = window.api?.bookmarks ? readBookmarkProjectForRepo(repo) : undefined
   const projectGroupId = headerGroupId === undefined ? (repo.projectGroupId ?? null) : headerGroupId
-  const destinations = projectGroups.filter((group) => !hasProjectGroup(repo, group.id))
+  const moveChoices = getProjectGroupMoveTargets(projectGroups, repo).filter(
+    (group) => !hasProjectGroup(repo, group.id)
+  )
+  const moveChoiceHosts = getProjectGroupMoveTargetHosts(projectGroups, moveChoices, repo)
   return (
     <DropdownMenuContent
       align={align}
@@ -139,37 +143,43 @@ export function RepoHeaderProjectActionsMenuContent({
         <FolderTree className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.cbfd565f83', 'New group from project')}
       </DropdownMenuItem>
-      {destinations.length > 0 && isGitRepoKind(repo) ? (
+      {moveChoices.length > 0 && isGitRepoKind(repo) ? (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <FolderPlus className="size-3.5" />
             {t('auto.components.sidebar.WorktreeList.addProjectToGroup', 'Add to group')}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {destinations.map((group) => (
+          <DropdownMenuSubContent scrollable>
+            {moveChoices.map((group) => (
               <DropdownMenuItem
                 key={group.id}
                 onSelect={() => actions.onAddProjectToGroup(repo, group.id)}
               >
-                <span className="max-w-48 truncate">{group.name}</span>
+                <ProjectGroupMoveTargetName
+                  name={group.name}
+                  hostId={moveChoiceHosts.get(group.id)}
+                />
               </DropdownMenuItem>
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       ) : null}
-      {destinations.length > 0 && (projectGroupId !== null || !repo.projectGroupId) ? (
+      {moveChoices.length > 0 && (projectGroupId !== null || !repo.projectGroupId) ? (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <FolderInput className="size-3.5" />
             {t('auto.components.sidebar.WorktreeList.4a08fb55f2', 'Move to group')}
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {destinations.map((group) => (
+          <DropdownMenuSubContent scrollable>
+            {moveChoices.map((group) => (
               <DropdownMenuItem
                 key={group.id}
                 onSelect={() => actions.onMoveProjectToGroup(repo, projectGroupId, group.id)}
               >
-                <span className="max-w-48 truncate">{group.name}</span>
+                <ProjectGroupMoveTargetName
+                  name={group.name}
+                  hostId={moveChoiceHosts.get(group.id)}
+                />
               </DropdownMenuItem>
             ))}
           </DropdownMenuSubContent>

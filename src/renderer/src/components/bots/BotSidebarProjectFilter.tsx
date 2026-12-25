@@ -8,18 +8,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { BotProjectGroupPicker } from './BotProjectGroupPicker'
-import { getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
+import type { getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 
+type BotSidebarEntries = ReturnType<typeof getHostKeyedBotSidebarEntries>
+
+/** The Bots list's entries after the project filter, which only the main sidebar applies. */
 export function useBotProjectEntries(
   enabled: boolean,
-  ...sources: Parameters<typeof getHostKeyedBotSidebarEntries>
-) {
+  all: BotSidebarEntries
+): { savedEntries: BotSidebarEntries; filtered: boolean } {
   const grouping = useAppStoreKey('botProjectGroups')
-  const [bots, groups, homes] = sources
-  const all = useMemo(
-    () => getHostKeyedBotSidebarEntries(bots, groups, homes),
-    [bots, groups, homes]
-  )
   const filtered = enabled && grouping.filter !== 'all'
   const savedEntries = useMemo(
     () =>

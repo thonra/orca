@@ -11,12 +11,12 @@ import {
   unavailableWorkspaceChildWorktrees,
   workspaceChildWorktreeRepos
 } from './runtime-workspace-child-worktrees'
-import { RuntimeChatWorkerEvents } from '../../orchestration/workers/turn-stops/chat-worker-runtime-events'
+import { RuntimeStructuredChatServices } from '../../agent-session/installation/runtime-structured-chat-services'
 import type { RuntimeWorkspaceSelectors } from '../workspace-selectors'
 import type { ResolvedWorktreeSnapshot } from './runtime-resolved-worktree-cache'
 import type { RuntimeWorkspaceCatalog } from './workspace-catalog'
 
-export abstract class RuntimeWorkspaceChildWorktrees extends RuntimeChatWorkerEvents {
+export abstract class RuntimeWorkspaceChildWorktrees extends RuntimeStructuredChatServices {
   protected abstract computeResolvedWorktrees(
     ...args: Parameters<RuntimeWorkspaceCatalog['computeResolvedWorktrees']>
   ): ReturnType<RuntimeWorkspaceCatalog['computeResolvedWorktrees']>
@@ -43,6 +43,14 @@ export abstract class RuntimeWorkspaceChildWorktrees extends RuntimeChatWorkerEv
     selector: string
   ): Promise<WorkspaceChildWorktreeList> {
     return this.readWorkspaceChildWorktrees(selector)
+  }
+
+  protected projectGroupChildReads() {
+    return {
+      listProjectGroupChildren: (selector: string) =>
+        this.listWorkspaceChildWorktreesForSelector(selector),
+      projectGroupCatalogRevision: () => this.resolvedWorktrees.generation
+    }
   }
 
   private async readWorkspaceChildWorktrees(

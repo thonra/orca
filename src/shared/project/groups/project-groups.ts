@@ -1,3 +1,4 @@
+import { THREAD_HOME_GROUP_PREFIX } from '../../folder-workspaces/thread-home'
 import { getDefaultRepoHookSettings } from '../../workspace-setup/repo-hook-settings-defaults'
 import { normalizeExecutionHostId } from '../../execution-host/execution-host'
 import type { ProjectGroup, ProjectGroupCreatedFrom } from './project-group-types'
@@ -35,7 +36,11 @@ export function createProjectGroup(input: {
 }): ProjectGroup {
   const now = input.now ?? Date.now()
   return {
-    id: input.creationId ?? createNonSecureContextUuid(),
+    id:
+      input.creationId ??
+      (input.createdFrom === 'thread-home'
+        ? THREAD_HOME_GROUP_PREFIX + createNonSecureContextUuid()
+        : createNonSecureContextUuid()),
     name: normalizeProjectGroupName(input.name),
     parentPath: input.parentPath ?? null,
     ...(input.defaultWorkingDirectory === undefined
@@ -95,7 +100,8 @@ export function normalizeProjectGroups(value: unknown): ProjectGroup[] {
       createdFrom:
         raw.createdFrom === 'manual' ||
         raw.createdFrom === 'folder-scan' ||
-        raw.createdFrom === 'migration'
+        raw.createdFrom === 'migration' ||
+        raw.createdFrom === 'thread-home'
           ? raw.createdFrom
           : 'manual',
       tabOrder:

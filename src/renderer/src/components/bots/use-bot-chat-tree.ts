@@ -15,10 +15,11 @@ import {
 import { botChatTreeCursor, mergeShownFinished } from '../../../../shared/bots/bot-chat-tree-model'
 import { useBotHostRead, type BotHostReadState } from './use-bot-host-read'
 import { useBotHostReadState } from './use-bot-host-read-state'
+import { useBotChatChanges, type BotChatChanges } from './use-bot-chat-changes'
 import { sharedBotHostOf } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { withViewerChatTabs } from '../../../../shared/bots/bot-sidebar-chat-groups'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { chatTreeRead, useChangeUnread } from './bot-chat-tree-read'
+import { chatTreeRead } from './bot-chat-tree-read'
 
 export type BotChatTree = BotChatTreeRead & {
   /** Reads the chat's next 8 finished workers onto its list. */
@@ -29,8 +30,8 @@ export type BotChatTree = BotChatTreeRead & {
   refreshFailed: boolean
   /** A read landed since this surface opened: the chats aren't only the kept ones. */
   landed: boolean
-  /** The host said the bot's work changed and no read started since has landed: the chats may be out of date. */
-  changeUnread: boolean
+  /** Pending host changes can hold a sidebar fold even if the next read is identical. */
+  changes: BotChatChanges | null
   retry: () => void
 }
 
@@ -60,7 +61,7 @@ const NO_TABS: string[] = []
 export function useBotChatTree(bot: Bot | null): BotChatTree {
   const read = useBotHostRead(chatTreeRead, bot)
   const { state, refreshFailed, landed, retry } = useBotHostReadState(chatTreeRead, bot)
-  const changeUnread = useChangeUnread(bot)
+  const changes = useBotChatChanges(bot, chatTreeRead)
   // Only this bot's finished turns' acks, so focusing a pane elsewhere doesn't re-render it.
   const turnPanes = useMemo(
     () => (read?.chats ?? []).flatMap((chat) => (chat.turnDone ? [chat.turnDone.paneKey] : [])),
@@ -191,11 +192,12 @@ export function useBotChatTree(bot: Bot | null): BotChatTree {
     chats,
     workspaceChats: read?.workspaceChats ?? NO_WORKSPACES,
     ...(read?.workspaceChatsByHost ? { workspaceChatsByHost: read.workspaceChatsByHost } : {}),
+    ...(read?.workspaceTasks ? { workspaceTasks: read.workspaceTasks } : {}),
     loadMore,
     state,
     refreshFailed,
     landed,
-    changeUnread,
+    changes,
     retry
   }
 }

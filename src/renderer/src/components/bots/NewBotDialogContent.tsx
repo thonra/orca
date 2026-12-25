@@ -4,9 +4,9 @@ import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/c
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
-import { pictureTintFor } from './avatar-picture-tint'
-import { keyboardNavMarkerHandlers } from './new-bot-bare-fields'
-import type { NewBotPicture } from './use-new-bot-picture'
+import { pictureTintFor } from './avatars/avatar-picture-tint'
+import { keyboardNavMarkerHandlers } from './create/new-bot-bare-fields'
+import type { NewBotPicture } from './avatars/use-new-bot-picture'
 
 export function NewBotDialogContent({
   picture,

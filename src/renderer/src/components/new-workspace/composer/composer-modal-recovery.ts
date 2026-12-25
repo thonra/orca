@@ -1,4 +1,6 @@
 import type { ComposerModalData } from './composer-modal-data'
+import { reopenedBaseBranch } from './reopened-base-branch'
+import type { ParentBranchPrefill } from '@/hooks/composer-state/workspace-start-point/parent-branch-start-point'
 import type { UseComposerStateResult } from '@/hooks/useComposerState'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
@@ -13,6 +15,7 @@ export function offerComposerModalRecovery(
   error: unknown,
   modalData: ComposerModalData,
   cardProps: UseComposerStateResult['cardProps'],
+  parentBranchPrefill: ParentBranchPrefill | undefined,
   quickAgentPick: Omit<NonNullable<ComposerModalData['recovery']>, 'note'>,
   quickAgentOverride: TuiAgent | null | undefined,
   isSubmissionCancelled: () => boolean
@@ -24,7 +27,7 @@ export function offerComposerModalRecovery(
     ...modalData,
     prefilledName: cardProps.name,
     initialRepoId: cardProps.repoId,
-    initialBaseBranch: cardProps.baseBranch,
+    ...reopenedBaseBranch(modalData, parentBranchPrefill, cardProps),
     initialWorkspaceTarget:
       cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
         ? {

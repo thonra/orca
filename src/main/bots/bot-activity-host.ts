@@ -7,7 +7,6 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { Bot } from '../../shared/bot-types'
 import {
-  BOT_ACTIVITY_COMPLETED_LIMIT,
   buildBotActivity,
   type BotActivityStatus,
   type BotRecordedWorker,
@@ -24,12 +23,14 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { BotUpNext } from '../../shared/bots/bot-look-around'
 import { lookAroundUpNext } from './bot-look-around-up-next'
 import { lookAroundDueAt, lookAroundNextAt } from './bot-look-around-schedule'
-import { botLookAround } from '../../shared/bots/bot-look-around'
-import { createSharedBotBuilds } from './shared-bot-builds'
+import { createSharedBotBuilds } from './shared-with-me/shared-bot-builds'
 import type { BotActivityRead } from '../../shared/bots/bot-activity-schema'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { readTeamIntroduction } from './bot-team-presentation'
-import { orchestrationReader } from '../runtime/orchestration/db/reader-worker/orchestration-reader-client'
+import { readRecordedBotWorkers } from './bot-activity-recorded-workers'
+import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { recordedAutomationChatNames } from './automations/bot-chat-automation-origin'
+import type { BotChatInputs } from './chat-tree/bot-chat-tree-base'
 
 /** The chats and panes whose Dispatches are the bot's workers. */
 export type BotWorkerCreators = { orcaSessionIds: string[]; paneKeys: string[] }
@@ -62,6 +63,10 @@ export type BotActivityHost = {
   upNext?: (bot: Bot) => BotUpNext | undefined
   /** Origin chat sessions stamped on local workspaces under the bot's home. */
   workspaceOriginChats?: (bot: Bot, workspaceIds: ReadonlySet<string>) => Record<string, string>
+  /** Whether this computer still has the workspace. */
+  workspaceExists?: (worktreeId: string) => boolean
+  /** Open run chats no saved run names: the name the chats tree gives each, by session id. */
+  automationChats?: (inputs: BotChatInputs) => ReadonlyMap<string, string>
 }
 
 export function activityStatus(row: AgentStatusIpcPayload | undefined): BotActivityStatus | null {
@@ -179,7 +184,6 @@ export async function readBotActivity(
     throw new Error('bot_not_found')
   }
   const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
-  const links = host.externalConversations(bot.folderWorkspaceId)
   const sessions = (await host.chatTabs(workspaceId)).map((tab) => ({
     paneKey: chatPaneKey(tab.sessionId),
     sessionId: tab.sessionId,
@@ -187,10 +191,13 @@ export async function readBotActivity(
   }))
   // Taken before the automations are read, so a wait saved before it is in them unless it ended.
   const readAt = Date.now()
+  const links = host.externalConversations(bot.folderWorkspaceId)
   const automations = host
     .automations()
     .filter((automation) => automation.workspaceId === workspaceId)
   const runs = automationRuns(host, automations)
+  const automationById = new Map(automations.map((automation) => [automation.id, automation]))
+  const automationChats = host.automationChats?.({ bot, workspaceId, links, automationById, runs })
 
   const rowByPaneKey = botStatusRowsByPaneKey(host)
   const workers: BotWorkerObservation[] = [...rowByPaneKey.values()].flatMap((row) =>
@@ -213,6 +220,7 @@ export async function readBotActivity(
   const chatSessionIds = [
     ...sessions.map((session) => session.sessionId),
     ...runs.flatMap((run) => (run.chatSessionId ? [run.chatSessionId] : [])),
+    ...(automationChats?.keys() ?? []),
     ...links.map((link) => link.sessionId)
   ]
   const creators: BotWorkerCreators = {
@@ -239,6 +247,7 @@ export async function readBotActivity(
     recordedWorkers,
     automations,
     runs,
+    automationChats,
     sessionStatus: (sessionId) => activityStatus(rowByPaneKey.get(chatPaneKey(sessionId)))
   })
   const upNext = host.upNext?.(bot)
@@ -279,44 +288,24 @@ export function runtimeBotActivityHost(runtime: OrcaRuntimeService): BotActivity
       )
     },
     workspaceOriginChats: (bot, ids) => readLocalWorkspaceOriginChats(runtime, bot, ids),
+    workspaceExists: (id) => runtime.requireStore().getWorktreeMeta(id) !== undefined,
+    // Before the record store opens, the index would keep a base with no chats.
+    automationChats: (inputs) =>
+      recordedAutomationChatNames(
+        readAgentSessionRecordStore() ? runtime.botChatTreeIndex : null,
+        inputs
+      ),
     upNext: (bot) => {
       const now = Date.now()
-      const setting = botLookAround(bot)
       const state = runtime.lookAround.get(bot.id)
       const selected = selectedSavedAccount(bot.agent)
-      const nextAt = lookAroundNextAt(setting, state, now, selected)
-      const dueNow = !bot.paused && lookAroundDueAt(setting, state, now, false, selected) !== null
+      const nextAt = lookAroundNextAt(bot, state, now, selected)
+      const dueNow = !bot.paused && lookAroundDueAt(bot, state, now, false, selected) !== null
       return lookAroundUpNext(runtime.lookAround, bot, now, nextAt, dueNow)
     },
     automations: () => runtime.listAutomationsForScope().automations,
     automationRuns: (automationIds) => runtime.listAutomationRunsByAutomation(automationIds),
-    recordedWorkers: async (creators) => {
-      const created = await orchestrationReader().read(
-        runtime.getOrchestrationDb(),
-        'dispatchesCreatedByAny',
-        { creators, recentLimit: BOT_ACTIVITY_COMPLETED_LIMIT }
-      )
-      const creatorById = new Map(created.map((dispatch) => [dispatch.id, dispatch]))
-      const { readDispatchWorkers } =
-        await import('../runtime/rpc/methods/orchestration/worker/session-workers-method')
-      const workers = await readDispatchWorkers(
-        runtime,
-        created.map((dispatch) => dispatch.id),
-        { lostTerminalsEnded: true }
-      )
-      return workers.flatMap((worker) => {
-        const dispatch = creatorById.get(worker.dispatchId)
-        return dispatch
-          ? [
-              {
-                worker,
-                creatorSessionId: dispatch.creatorOrcaSessionId,
-                creatorPaneKey: dispatch.creatorPaneKey
-              }
-            ]
-          : []
-      })
-    }
+    recordedWorkers: (creators) => readRecordedBotWorkers(runtime, creators)
   }
 }
 

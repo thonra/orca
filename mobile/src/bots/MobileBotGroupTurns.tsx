@@ -1,5 +1,5 @@
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { memo, useEffect, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { folderWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import { useMobileNativeChatVisualRenderer } from '../session/native-chat/visual/MobileNativeChatVisual'
@@ -10,8 +10,6 @@ import { MobileNativeChatRowOverlaysHost } from '../session/native-chat/transcri
 import { Reply, Square } from 'lucide-react-native'
 import { foldMobileNativeChatMessages } from '../session/native-chat/transcript/projection/mobile-native-chat-render-data'
 import {
-  botGroupOperationAdmitted,
-  createBotGroupJournalIndexer,
   readBotGroupDisplayTurn,
   type BotGroupMessage,
   type BotGroupTurn,
@@ -20,8 +18,6 @@ import {
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { groupStylesSheet } from './mobile-bot-group-styles'
 import { mobileBotAvatarSource } from './host-bot-row-facts'
-import { useMobileStructuredAgentSession } from '../session/native-chat/agent-session/use-mobile-structured-agent-session'
-import type { StructuredAgentSessionHostSupport } from '../session/native-chat/agent-session/mobile-structured-agent-session-host-support'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { MobileNativeChatBotIdentityContext } from '../session/native-chat/mobile-native-chat-bot-identity'
 import { MobileNativeChatTurnStatus } from '../session/native-chat/transcript/messages/MobileNativeChatTurnStatus'
@@ -44,9 +40,13 @@ import { nativeChatAutomationTurnKeys } from '../../../src/shared/native-chat/tr
 import { nativeChatActingTurnKeys } from '../../../src/shared/native-chat/transcript/turns/native-chat-acting-turns'
 import { projectStructuredAgentStartItem } from '../../../src/shared/native-chat/transcript/messages/structured-agent-start-projection'
 import { botCodedText } from '../../../src/shared/bots/bot-failure-copy'
+import {
+  botGroupLimitTurn,
+  isBotGroupLimitRow
+} from '../../../src/shared/bots/bot-group-limit-line'
 import { isQuietBotGroupWake } from '../../../src/shared/bots/bot-group-quiet-wake'
-import { botGroupTakesOverOf } from '../../../src/shared/bots/bot-group-turn-takeovers'
-import type { MobileBotGroupReaderTurn } from './use-mobile-bot-group-transcript'
+import type { MobileBotGroupSession } from './MobileBotGroupReader'
+import { MobileBotGroupLimitLine } from './MobileBotGroupLimitLine'
 import { MobileBotGroupPeerRequestLine } from './MobileBotGroupPeerRequestLine'
 import {
   deriveMobileBotGroupTurnHeader,
@@ -54,100 +54,10 @@ import {
   useMobileBotGroupTurnRows
 } from './use-mobile-bot-group-turn-rows'
 import { useThemedStyles } from '../theme/themed-styles'
-import type { MobileBotGroupSession } from './use-mobile-bot-group-sessions'
-
-export type { MobileBotGroupSession } from './use-mobile-bot-group-sessions'
-export { useMobileBotGroupSessions } from './use-mobile-bot-group-sessions'
 
 const transcript = createStructuredQuestionProjection(projectStructuredAgentStartItem)
 
-export const MobileBotGroupReader = memo(function Reader({
-  turn,
-  client,
-  pairedHostClient = client,
-  sourceIdentity,
-  support,
-  report,
-  onError,
-  visible,
-  connected
-}: {
-  turn: MobileBotGroupReaderTurn
-  client: RpcClient
-  pairedHostClient?: RpcClient
-  sourceIdentity?: string
-  support: StructuredAgentSessionHostSupport
-  visible: boolean
-  connected: boolean
-  report: (id: string, session: MobileBotGroupSession | null) => void
-  onError: (message: string) => void
-}) {
-  const session = useMobileStructuredAgentSession({
-    client,
-    pairedHostClient,
-    sourceIdentity,
-    sessionId: turn.sessionId,
-    agent: turn.agent,
-    enabled: visible,
-    connected,
-    hostSupport: support,
-    onSendError: onError
-  })
-  const indexJournal = useMemo(() => createBotGroupJournalIndexer(), [])
-  const takesOver = useMemo(() => botGroupTakesOverOf(turn.personOperationIds), [turn])
-  const groupTurnItems = useMemo(
-    () => indexJournal(session.journal, turn.operationIds, undefined, takesOver),
-    [indexJournal, session.journal.items, session.journal.submissions, turn.operationIds, takesOver]
-  )
-  const { hasMore, loadingEarlier, loadEarlier, status } = session.session
-  useEffect(() => {
-    if (
-      visible &&
-      connected &&
-      status === 'ready' &&
-      hasMore &&
-      !loadingEarlier &&
-      // Page only for a turn the session admitted; queued or refused ones have no older rows to find.
-      turn.operationIds.some(
-        (id) => groupTurnItems(id).length === 0 && botGroupOperationAdmitted(session.journal, id)
-      )
-    ) {
-      void loadEarlier()
-    }
-  }, [
-    visible,
-    connected,
-    status,
-    hasMore,
-    loadingEarlier,
-    loadEarlier,
-    turn.operationIds,
-    groupTurnItems,
-    session.journal
-  ])
-  const view = useMemo(() => ({ ...session, groupTurnItems }), [session, groupTurnItems])
-  useEffect(() => {
-    report(turn.sessionId, view)
-  }, [turn.sessionId, view, report])
-  useEffect(() => () => report(turn.sessionId, null), [turn.sessionId, report])
-  return null
-})
-
-export function MobileBotGroupTurn({
-  groupId,
-  threadId,
-  turn: savedTurn,
-  line,
-  detached,
-  session,
-  fontScale,
-  onStop,
-  onReply,
-  client,
-  hostKey,
-  visible = true,
-  folderId
-}: {
+type MobileBotGroupTurnProps = {
   groupId?: string
   threadId?: string
   turn: BotGroupTurn
@@ -163,14 +73,63 @@ export function MobileBotGroupTurn({
     queued: Pick<MobileBotGroupSession['queued'], 'holds'>
   }
   fontScale: number
-  onStop: () => void
-  onReply: () => void
-}) {
+  onStop: (botId: string) => void
+  onReply: (botId: string) => void
+}
+
+export const MobileBotGroupTurn = memo(function MobileBotGroupTurn({
+  turn: savedTurn,
+  session,
+  ...props
+}: MobileBotGroupTurnProps) {
   const readTurn = session?.groupTurnItems
-  const { turn, journalItems, openerKeepsTurn } = useMemo(
-    () => readBotGroupDisplayTurn(savedTurn, readTurn),
-    [savedTurn, readTurn]
+  const display = useMemo(() => readBotGroupDisplayTurn(savedTurn, readTurn), [savedTurn, readTurn])
+  const { operationId, asyncQuestionItemId } = display.turn
+  const queued = session?.queued.holds(operationId)
+  const answerDispatch = asyncQuestionItemId
+    ? session?.submissions.findLast((submission) => submission.queuedMessageId === operationId)
+        ?.dispatchState
+    : undefined
+  const answerMissing = Boolean(
+    asyncQuestionItemId && session?.session.status === 'ready' && !queued && !answerDispatch
   )
+  return (
+    <MobileBotGroupTurnBody
+      {...props}
+      {...display}
+      queued={queued}
+      answerDispatch={answerDispatch}
+      answerMissing={answerMissing}
+    />
+  )
+})
+
+// The journal index keeps an unchanged turn's rows stable while its session streams other replies.
+const MobileBotGroupTurnBody = memo(function MobileBotGroupTurnBody({
+  groupId,
+  threadId,
+  turn,
+  journalItems,
+  openerKeepsTurn,
+  workingElsewhere,
+  line,
+  detached,
+  queued,
+  answerDispatch,
+  answerMissing,
+  fontScale,
+  onStop,
+  onReply,
+  client,
+  hostKey,
+  visible = true,
+  folderId
+}: Omit<MobileBotGroupTurnProps, 'turn' | 'session'> &
+  ReturnType<typeof readBotGroupDisplayTurn> & {
+    queued: boolean | undefined
+    answerDispatch: MobileBotGroupSession['submissions'][number]['dispatchState'] | undefined
+    answerMissing: boolean
+  }) {
   const styles = useThemedStyles(groupStylesSheet)
   const messageStyles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -191,25 +150,18 @@ export function MobileBotGroupTurn({
   )
   const lifecycle = items.find((item) => item.body.kind === 'turn')?.body
   const clock = lifecycle?.kind === 'turn' ? lifecycle : null
-  const queued = session?.queued.holds(turn.operationId)
-  const answerSubmission = turn.asyncQuestionItemId
-    ? session?.submissions.findLast((submission) => submission.queuedMessageId === turn.operationId)
-    : undefined
-  const noAnswerEvidence = Boolean(
-    turn.asyncQuestionItemId && session?.session.status === 'ready' && !queued && !answerSubmission
-  )
-  const failed = turn.error || answerSubmission?.dispatchState === 'rejected'
+  const failed = turn.error || answerDispatch === 'rejected'
   const awaiting =
-    !clock &&
-    !noAnswerEvidence &&
-    answerSubmission?.dispatchState !== 'accepted' &&
-    answerSubmission?.dispatchState !== 'unknown'
-
+    !clock && !answerMissing && answerDispatch !== 'accepted' && answerDispatch !== 'unknown'
   const header = deriveMobileBotGroupTurnHeader({ turn, clock, queued, t })
   const { working, settled } = header
+  const limit = botGroupLimitTurn(items)
   const source = useMemo(() => ({ client, sessionId: turn.sessionId }), [client, turn.sessionId])
   const rawMessages = useMemo(
-    () => transcript.messages(items).filter((message) => message.role !== 'user'),
+    () =>
+      transcript
+        .messages(items.filter((item) => !isBotGroupLimitRow(item)))
+        .filter((message) => message.role !== 'user'),
     [items]
   )
   const fullContent = useMobileNativeChatMessageDetail(rawMessages, source)
@@ -290,8 +242,7 @@ export function MobileBotGroupTurn({
   if (quiet) {
     return null
   }
-  // The post that opened this turn shows its end and reply.
-  if (openerKeepsTurn && !working) {
+  if (openerKeepsTurn && (!working || workingElsewhere)) {
     return line ? <MobileBotGroupPeerRequestLine message={line} fontScale={fontScale} /> : null
   }
   return (
@@ -323,7 +274,7 @@ export function MobileBotGroupTurn({
                         value0: turn.botName
                       })}
                       hitSlop={10}
-                      onPress={onStop}
+                      onPress={() => onStop(turn.botId)}
                       style={({ pressed }) => [styles.metaButton, pressed && styles.metaPressed]}
                     >
                       <Square
@@ -368,6 +319,14 @@ export function MobileBotGroupTurn({
                   withoutMeta
                 />
               ))}
+              {limit ? (
+                <MobileBotGroupLimitLine
+                  client={client}
+                  sessionId={turn.sessionId}
+                  limit={limit}
+                  fontScale={fontScale}
+                />
+              ) : null}
               {!working && (settled || turn.error || shown.length > 0) ? (
                 <View
                   style={[
@@ -389,7 +348,7 @@ export function MobileBotGroupTurn({
                       value0: turn.botName
                     })}
                     hitSlop={10}
-                    onPress={onReply}
+                    onPress={() => onReply(turn.botId)}
                     style={({ pressed }) => [styles.metaButton, pressed && styles.metaPressed]}
                   >
                     <Reply size={14} color={colors.textMuted} />
@@ -402,4 +361,4 @@ export function MobileBotGroupTurn({
       </MobileNativeChatVisualContext.Provider>
     </MobileNativeChatRowOverlaysHost>
   )
-}
+})

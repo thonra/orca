@@ -6,6 +6,8 @@ import { readNewWorktreeRuntimeCapabilities } from '../../new-workspace/creation
 import { createWorktreeWithNameRetry } from '../../new-workspace/creation/worktree-create-retry'
 import { startupAgentCreateFields } from '../../new-workspace/creation/workspace-create-params'
 import { readFolderChildStartupAgent } from './read-folder-child-startup-agent'
+import { createListenerSet } from '../../../../src/shared/collections/listener-set'
+import { errorMessage } from '../../../../src/shared/errors/error-message'
 
 // The host's refusal before creating, when the repo asks to run or skip setup; desktop matches the same text.
 const SETUP_DECISION_REQUIRED = 'Setup decision required for this repository'
@@ -47,13 +49,13 @@ type Operation = FolderRepoTarget & {
 
 // In memory and shared across screens, so a remount or a reopened composer can't send a second create.
 const operations = new Map<string, Operation>()
-const listeners = new Set<() => void>()
+const listeners = createListenerSet()
 let nextId = 1
 let version = 0
 
 function notify(): void {
   version += 1
-  listeners.forEach((listener) => listener())
+  listeners.notify()
 }
 
 export function folderRepoCreateKey(target: FolderRepoTarget): string {
@@ -62,10 +64,7 @@ export function folderRepoCreateKey(target: FolderRepoTarget): string {
   )
 }
 
-export function subscribeFolderRepoCreates(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+export const subscribeFolderRepoCreates = listeners.subscribe
 
 export function getFolderRepoCreatesVersion(): number {
   return version
@@ -260,7 +259,7 @@ export async function createFolderRepoWorktree(args: {
       return settleUnresolved({ kind: 'maybe-created' })
     }
     release(operation)
-    return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
+    return { kind: 'failed', message: errorMessage(error) }
   }
 }
 

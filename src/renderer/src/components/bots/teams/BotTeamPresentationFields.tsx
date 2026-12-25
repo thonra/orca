@@ -17,7 +17,9 @@ import {
   type BotTeamPresentation
 } from '../../../../../shared/bots/bot-team-presentation'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import { BotPicturePicker } from '../BotPicturePicker'
+import { useGenerateFace } from '../avatars/AvatarGenerateFace'
+import { BotPicturePicker } from '../avatars/BotPicturePicker'
+import { newAvatarDraftKey } from '../avatars/use-avatar-generation'
 import { BotTeamPicturePreview } from './BotTeamPicturePreview'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
@@ -34,6 +36,11 @@ export function BotTeamPresentationFields({
   const t = useTranslate()
   const id = useId()
   const [busy, setBusy] = useState(false)
+  const [pictureDraftKey] = useState(newAvatarDraftKey)
+  const generate = useGenerateFace(() => {}, {
+    owner: () => ({ kind: 'draft', key: pictureDraftKey }),
+    background: true
+  })
   const active = useRef(false)
   useEffect(() => {
     active.current = true
@@ -108,6 +115,7 @@ export function BotTeamPresentationFields({
               <BotPicturePicker
                 value={custom ? { kind: 'custom' } : { kind: 'mascot', index: Math.max(0, index) }}
                 custom={custom}
+                generate={generate}
                 onChange={(next) => {
                   if (next.kind === 'mascot') {
                     setMascot({ id: PICKABLE_BOT_MASCOT_IDS[next.index] })

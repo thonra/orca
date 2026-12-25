@@ -4,6 +4,8 @@ import {
 } from './runtime-folder-create-project-group'
 import { createRuntimeMembershipUpdate } from './runtime-project-group-membership'
 import { createRuntimeProjectGroup } from './runtime-project-group-create'
+import { THREAD_HOME_REQUEST } from '../../../shared/folder-workspaces/thread-home'
+import { ensureThreadHome, isThreadHomeAllocation } from './thread-home'
 import type {
   RuntimeProjectGroupDependencies,
   FolderWorkspaceUpdates
@@ -57,7 +59,7 @@ export class RuntimeProjectGroupController {
   constructor(private readonly deps: RuntimeProjectGroupDependencies) {}
 
   listGroups(): ProjectGroup[] {
-    return this.deps.getStore()?.getProjectGroups?.() ?? []
+    return this.deps.getStore()?.getProjectGroups() ?? []
   }
 
   listFolderWorkspaces(): FolderWorkspace[] {
@@ -102,7 +104,7 @@ export class RuntimeProjectGroupController {
 
   async updateGroup(groupId: string, updates: ProjectGroupUpdate): Promise<ProjectGroup | null> {
     const store = this.deps.getStore()
-    if (!store?.updateProjectGroup) {
+    if (!store) {
       throw new Error('runtime_unavailable')
     }
     const folderPath = updates.defaultWorkingDirectory?.trim()
@@ -122,7 +124,7 @@ export class RuntimeProjectGroupController {
 
   async deleteGroup(groupId: string): Promise<{ deleted: boolean }> {
     const store = this.deps.getStore()
-    if (!store?.deleteProjectGroup) {
+    if (!store) {
       throw new Error('runtime_unavailable')
     }
     const deleted = store.deleteProjectGroup(groupId)
@@ -134,7 +136,7 @@ export class RuntimeProjectGroupController {
 
   async updateGroups(mutations: readonly ProjectGroupMutation[]): Promise<ProjectGroup[] | null> {
     const store = this.deps.getStore()
-    if (!store?.updateProjectGroups) {
+    if (!store) {
       throw new Error('runtime_unavailable')
     }
     for (const { groupId, updates } of mutations) {
@@ -161,7 +163,7 @@ export class RuntimeProjectGroupController {
     connectionId?: string | null
   ): Promise<Repo> {
     const store = this.deps.getStore()
-    if (!store?.moveProjectToGroup) {
+    if (!store) {
       throw new Error('runtime_unavailable')
     }
     const repo = await this.deps.resolveRepo(repoSelector, connectionId)
@@ -182,6 +184,20 @@ export class RuntimeProjectGroupController {
     const store = this.deps.getStore()
     if (!store?.createFolderWorkspace) {
       throw new FolderWorkspaceCreateRefusedError('runtime_unavailable')
+    }
+    if (input.projectGroupId === THREAD_HOME_REQUEST) {
+      if (!isThreadHomeAllocation(input)) {
+        throw new FolderWorkspaceCreateRefusedError('invalid_thread_home_request')
+      }
+      return ensureThreadHome(store, (projectGroupId) =>
+        this.createFolderWorkspace({
+          projectGroupId,
+          name: 'Home',
+          agentLaunchMode: 'structured',
+          setupDecision: 'skip',
+          creatorProvenance: input.creatorProvenance
+        })
+      )
     }
     const createFolder = store.createFolderWorkspace.bind(store)
     const { group, folderPath } = await prepareFolderCreateProjectGroup(store, input)
@@ -250,7 +266,7 @@ export class RuntimeProjectGroupController {
       if (!workspace) {
         return null
       }
-      const projectGroups = store.getProjectGroups?.() ?? []
+      const projectGroups = store.getProjectGroups()
       const status = await getFolderWorkspacePathStatusForPath({
         folderPath: updates.folderPath,
         projectGroupId: workspace.projectGroupId,

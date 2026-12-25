@@ -1,9 +1,5 @@
 import type { CommitMessagePlanInput, CommitMessagePlanResult } from './commit-message-plan-types'
-import {
-  generationArgumentText,
-  generationOptionTokens,
-  type GenerationArgument
-} from './generation-argument'
+import { generationArgumentText, generationOptionTokens } from './generation-argument'
 import { textGenerationFailure } from '../../../text-generation/text-generation-failure-copy'
 import { findOptionOccurrence } from '../../../cli/command-option-occurrence'
 import { planAgentBinary } from '../../../agent-launch/startup/agent-command-plan'
@@ -19,6 +15,7 @@ import { planCustomCommand } from './commit-message-prompt'
 import {
   KIMI_VALUE_OPTIONS,
   findRecipeOption,
+  insertAdditionalAgentArgs,
   planAdditionalAgentArgs,
   compactRecipeOptions
 } from './commit-message-generation-options'
@@ -35,39 +32,6 @@ import {
 import { buildAntigravityGenerationInput } from '../../../text-generation/output/antigravity-generation-stream'
 
 const DEFAULT_SINGLETON_OPTIONS: readonly (readonly string[])[] = [['--model']]
-
-function insertAdditionalAgentArgs(args: {
-  baseArgs: GenerationArgument[]
-  agentArgs: GenerationArgument[]
-  promptDelivery: 'argv' | 'stdin' | 'file'
-  prompt?: GenerationArgument
-  /** Built-in argv, whose `--` before the prompt ends options; a custom `--` may pass args through a wrapper. */
-  builtIn?: boolean
-}): GenerationArgument[] {
-  if (!args.agentArgs.length) {
-    return args.baseArgs
-  }
-  const promptPlaceholderIndex = args.baseArgs.lastIndexOf('{prompt}')
-  if (promptPlaceholderIndex !== -1) {
-    const merged = [...args.baseArgs]
-    merged.splice(promptPlaceholderIndex, 0, ...args.agentArgs)
-    return merged
-  }
-  if (
-    args.promptDelivery === 'argv' &&
-    args.prompt !== undefined &&
-    generationArgumentText(args.prompt).length > 0 &&
-    args.baseArgs.at(-1) === args.prompt
-  ) {
-    const insertAt = args.builtIn && args.baseArgs.at(-2) === '--' ? -2 : -1
-    return [
-      ...args.baseArgs.slice(0, insertAt),
-      ...args.agentArgs,
-      ...args.baseArgs.slice(insertAt)
-    ]
-  }
-  return [...args.baseArgs, ...args.agentArgs]
-}
 
 export function planCommitMessageGeneration(
   input: CommitMessagePlanInput,
@@ -127,7 +91,12 @@ export function planCommitMessageGeneration(
         ...textGenerationFailure('planModelWithoutThinking', { model: model.label })
       }
     }
-    if (model.thinkingLevels && !model.thinkingLevels.some((l) => l.id === input.thinkingLevel)) {
+    // Levels guessed from an unlisted model's ID cannot rule out one the CLI itself reported.
+    if (
+      spec.models.includes(model) &&
+      model.thinkingLevels &&
+      !model.thinkingLevels.some((l) => l.id === input.thinkingLevel)
+    ) {
       return {
         ok: false,
         ...textGenerationFailure('planThinkingLevelInvalid', {
@@ -161,13 +130,12 @@ export function planCommitMessageGeneration(
     toolFree: input.toolFree
   })
   const baseArgs = spec.buildArgs({
+    ...options,
     prompt: argvPrompt,
     model: input.model,
     thinkingLevel: input.thinkingLevel,
-    strictMcp: options.strictMcp,
-    legacyToolPolicy: options.legacyToolPolicy,
-    omitSessionPersistence: options.omitSessionPersistence,
     toolFree: input.toolFree,
+    systemPrompt: input.systemPrompt,
     userArgs: [...prefixArgs, ...recipeArgs]
   })
   // Replace singleton values rather than stack them: yargs arrays crash CLIs such as OpenCode model.split.
@@ -218,6 +186,10 @@ export function planCommitMessageGeneration(
     launcherBoundary === null
       ? merged.nativePrefixOptions
       : [...merged.nativePrefixOptions, ...merged.nativePrefixArgs.slice(launcherBoundary)]
+  const systemPromptArgIndex =
+    input.agentId === 'claude' && input.systemPrompt
+      ? generationArgs.findIndex((arg) => generationArgumentText(arg) === '{system-prompt-file}')
+      : -1
   const env = withStartupUpdatePromptSuppressionEnv(input.agentId, command.env)
   return {
     ok: true,
@@ -237,6 +209,17 @@ export function planCommitMessageGeneration(
               content: prompt,
               argIndex: merged.prefixArgs.length + merged.generatedArgs.length - 1
             }
+          }
+        : {}),
+      ...(systemPromptArgIndex !== -1 && input.systemPrompt
+        ? {
+            taskFiles: [
+              {
+                name: 'system-prompt.txt',
+                content: input.systemPrompt,
+                argIndex: systemPromptArgIndex
+              }
+            ]
           }
         : {}),
       label: spec.label,
@@ -268,7 +251,6 @@ export function planCommitMessageGeneration(
             }
           }
         : {}),
-      ...(input.agentId === 'cursor' ? { outputFormat: 'cursor-text' as const } : {}),
       ...(formatOption?.value === 'json' ? { outputFormat: 'opencode-json' as const } : {}),
       ...(kimiFormatOption?.value === 'stream-json'
         ? { outputFormat: 'kimi-stream-json' as const }

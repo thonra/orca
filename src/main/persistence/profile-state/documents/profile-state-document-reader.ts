@@ -4,7 +4,6 @@ import {
   hasReplyOnlyBots
 } from '../database/profile-state-reply-only-bots'
 import { PROFILE_STATE_REPLY_ONLY_BOT_SCHEMA_VERSION } from '../database/profile-state-database-schema'
-import '../automation-runs/profile-state-automation-runs'
 import { readProfileStateAutomationRunsDocument } from '../automation-runs/profile-state-automation-runs-reader'
 import {
   assertProfileStateDocumentRevision,

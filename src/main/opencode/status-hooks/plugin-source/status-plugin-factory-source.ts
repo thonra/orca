@@ -14,9 +14,15 @@ export function getStatusPluginFactorySource(options: {
   const pluginID = expectedAgent === 'opencode2' ? 'orca-opencode2-status' : 'orca-opencode-status'
   return [
     ...(options.emitNextEvents ? getOpenCode2EventNormalizationSource() : []),
+    'const managedShellEnvHook = async (_input, output) => {',
+    '  if (output && output.env) applyManagedDataAccountHostXdgShellEnvOverlay(output.env);',
+    '};',
     '// OpenCode may call the factory without context; destructuring would crash startup.',
     'export const OrcaOpenCodeStatusPlugin = async (_ctx) => {',
+    '  const hasPane = Boolean(process.env.ORCA_PANE_KEY);',
+    '  if (!hasPane && !hasManagedDataAccountXdg()) return {};',
     `  if (process.env.ORCA_OPENCODE_AGENT && process.env.ORCA_OPENCODE_AGENT !== '${expectedAgent}') return {};`,
+    '  if (!hasPane) return { "shell.env": managedShellEnvHook };',
     '  const client = _ctx?.client;',
     '  const sessionsOutliveDispose = _ctx?.sessionsOutliveDispose === true;',
     '  const factoryID = ++nextFactoryID;',
@@ -33,9 +39,7 @@ export function getStatusPluginFactorySource(options: {
           '  },'
         ]
       : []),
-    '  "shell.env": async (_input, output) => {',
-    '    if (output && output.env) applyManagedDataAccountHostXdgShellEnvOverlay(output.env);',
-    '  },',
+    '  "shell.env": managedShellEnvHook,',
     '  event: async ({ event }) => {',
     '    if (disposed || !event?.type) return;',
     '    const authorityRevision = stateArrivalRevision;',

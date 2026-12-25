@@ -2,9 +2,8 @@ import { deliverTurn as deliverAnswerTurn } from './bot-group-turn-delivery'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { z } from 'zod'
 import type { BotGroupMessage, BotGroupSend } from '../../shared/bots/bot-group'
-import { botGroupAudience } from '../../shared/bots/bot-group-mentions'
+import { botGroupPostReach } from '../../shared/bots/bot-group-post-reach'
 import { titleThread } from './bot-group-thread-rename'
-import { stripSentImagePromptMarkers } from '../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import * as attachments from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { hasAttachmentStoreReference } from './bot-attachment-images'
@@ -80,13 +79,9 @@ export async function sendBotGroupMessage(
     if (asyncQuestion && (!asking || !(await groupAsyncQuestionIsOpen(groups, asyncQuestion)))) {
       return null
     }
-    const audience = asking
-      ? [asking.botId]
-      : botGroupAudience(
-          stripSentImagePromptMarkers(input.text, requestedImages.length),
-          group,
-          bots
-        )
+    const { audience, command } = asking
+      ? { audience: [asking.botId], command: undefined }
+      : botGroupPostReach(input.text, requestedImages.length, group, bots)
     if (requestedImages.length > 0 || hasAttachmentStoreReference(input.text)) {
       await groups.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
     }
@@ -112,7 +107,7 @@ export async function sendBotGroupMessage(
       audience,
       history,
       completed,
-      { id: input.messageId, text: input.text, images },
+      { id: input.messageId, text: input.text, images, ...(command ? { command } : {}) },
       groups.store.get(group.id).name
     )
     const stored = groups.store.append(
@@ -124,6 +119,7 @@ export async function sendBotGroupMessage(
         text: input.text,
         ...(input.followUps ? { followUps: input.followUps } : {}),
         ...(images.length > 0 ? { images } : {}),
+        ...(command ? { command } : {}),
         createdAt: Date.now(),
         turns: asyncQuestion
           ? turns.map((turn) => ({ ...turn, asyncQuestionItemId: asyncQuestion.itemId }))
@@ -223,7 +219,7 @@ function publishGroupPost(groups: BotGroupRuntime, message: BotGroupMessage): vo
     { authorName: null, text: botGroupMessageSummary(message), at: message.createdAt },
     { post: message.sequence }
   )
-  if (message.threadId) {
+  if (message.threadId && !message.command) {
     titleThread(groups, message.threadId, message)
   }
 }

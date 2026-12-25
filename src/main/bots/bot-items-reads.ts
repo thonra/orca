@@ -12,7 +12,6 @@ import {
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
 import { BotItemsTables } from './bot-items-tables'
-import { itemLinksBotTaskReference, type BotTaskReference } from './bot-task-workspace-reference'
 import { BOT_ITEM_OWNER_VIEWER } from './bot-item-author'
 import { readBotItemViewRows, type BotItemViewRows } from './bot-items-view-rows'
 import {
@@ -31,20 +30,14 @@ export { peopleScope, type BotItemListQuery }
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
 
 export class BotItemsReads extends BotItemsTables {
-  itemsLinkingTaskReference(botId: string, query: BotTaskReference['query']): string[] {
-    const links = this.db
+  /** URL and PR links on a bot's Items. The caller matches them, so the database worker loads no URL parsers. */
+  ownedTaskLinks(botId: string): BotItemLinkRecord[] {
+    return this.db
       .prepare(`SELECT item_links.* FROM items
       JOIN item_links ON item_links.item_uid = items.uid
       WHERE items.owner_bot_id = ? AND item_links.kind IN ('url', 'pr')`)
       .all(botId)
-    const matches = new Set<string>()
-    for (const row of links) {
-      const link = linkRecordOf(row)
-      if (link && itemLinksBotTaskReference([link], { query })) {
-        matches.add(link.itemUid)
-      }
-    }
-    return [...matches]
+      .flatMap((row) => linkRecordOf(row) ?? [])
   }
 
   /** Links of a kind to any of these refs, across items. */

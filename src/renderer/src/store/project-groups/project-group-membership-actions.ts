@@ -1,4 +1,3 @@
-import type { StateCreator } from 'zustand'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
@@ -9,12 +8,13 @@ import type { ProjectGroupMembershipMutation } from '../../../../shared/project/
 import { hasProjectGroup } from '../../../../shared/project/groups/project-group-membership'
 import type { RepoHostTarget } from '../../../../shared/repository/repo-host-identity'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import type { AppState } from '../types'
+import type { AppStoreGet, AppStoreSet } from '../types'
 import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
 import { mergeProjectCompatibilityForHostRepoChange } from '../repos/repo-catalog-identity'
 import { isSameRepoRow } from '../repos/repo-host-identity'
 import type { RepoSlice } from '../repos/repo-state'
 import { isProjectGroupJoinableFromCatalog } from './project-group-owner-routing'
+import { notifyProjectMoveFailed } from './project-move-failure-toast'
 
 function notifyProjectGroupOnOtherHost(): void {
   toast.error(
@@ -28,15 +28,9 @@ function notifyProjectGroupOnOtherHost(): void {
   )
 }
 
-function notifyProjectMoveFailed(error?: unknown): void {
-  toast.error(translate('auto.store.slices.repos.moveProjectFailed', 'Could not move project'), {
-    description: readIpcErrorMessage(error)
-  })
-}
-
 export function createProjectGroupMembershipActions(
-  set: Parameters<StateCreator<AppState>>[0],
-  get: Parameters<StateCreator<AppState>>[1]
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<RepoSlice, 'moveProjectToGroup' | 'updateProjectGroupMembership'> {
   async function persistMembership(
     project: RepoHostTarget,
@@ -122,7 +116,7 @@ export function createProjectGroupMembershipActions(
       return true
     } catch (err) {
       console.error('Failed to move repo to group:', err)
-      return refuseMove(() => notifyProjectMoveFailed(err))
+      return refuseMove(() => notifyProjectMoveFailed(readIpcErrorMessage(err)))
     }
   }
   return {

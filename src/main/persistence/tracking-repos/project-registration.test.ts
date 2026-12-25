@@ -6,13 +6,7 @@ import {
   folderWorkspaceKey,
   worktreeWorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
-import {
-  closeTestStores,
-  createStore,
-  makeRepo,
-  makeWorkspaceLineage,
-  testState
-} from '../persistence-test-harness'
+import { closeTestStores, createStore, makeRepo, testState } from '../persistence-test-harness'
 
 const upstream = 'github:stablyai/orca'
 const fork = 'github:thonra/orca'
@@ -53,13 +47,15 @@ it('moves only the registered checkout across projects, including on clear and p
     projectGroupId: group.id,
     folderPath: testState.dir
   })
-  const lineage = store.setWorkspaceLineage(
-    makeWorkspaceLineage({
-      childWorkspaceKey: worktreeWorkspaceKey(`r1::${join(testState.dir, 'child')}`),
-      parentWorkspaceKey: folderWorkspaceKey(folder.id),
-      parentInstanceId: folder.id
-    })
-  )
+  const lineage = store.setWorkspaceLineage({
+    childWorkspaceKey: worktreeWorkspaceKey(`r1::${join(testState.dir, 'child')}`),
+    childInstanceId: 'child-instance',
+    parentWorkspaceKey: folderWorkspaceKey(folder.id),
+    parentInstanceId: folder.id,
+    origin: 'cli',
+    capture: { source: 'env-workspace', confidence: 'inferred' },
+    createdAt: 1
+  })
   const original = store.createProjectHostSetup({ ...bareRemoteSetup, projectId: upstream })!
 
   store.updateRepo(repo, { projectRemoteIdentity: origin })

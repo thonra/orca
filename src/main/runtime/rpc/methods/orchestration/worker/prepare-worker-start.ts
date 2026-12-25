@@ -133,8 +133,7 @@ export async function prepareWorkerStart(
   if (helperCreator && !followUp) {
     assertHelperStartScope(db, helperCreator, {
       task: existingTask,
-      params,
-      ...(followUp ? { followUp } : {})
+      params
     })
   }
   if (existingTask) {

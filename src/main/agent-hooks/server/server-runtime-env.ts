@@ -7,7 +7,6 @@ import {
   ORCA_HOOK_PROTOCOL_VERSION,
   ORCA_HOOK_RAW_JSON_TRANSPORT
 } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import { AgentHookServerIngestRemote } from './server-ingest-remote'
 import {
   ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_ENV,
   ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT,
@@ -17,15 +16,28 @@ import {
   WORKSPACE_BROWSER_SESSION_START_OUTPUT
 } from '../installation/scripts/workspace-browser-session-start'
 
-export abstract class AgentHookServerRuntimeEnv extends AgentHookServerIngestRemote {
-  buildPtyEnv(): Record<string, string> {
-    if (!this.statusHooksEnabled || this.port <= 0 || !this.token) {
+/** How agents in this host's terminals reach the hook server: their environment, and the endpoint file it names. */
+export class HookServerRuntimeEnv {
+  private dir: string | null = null
+  private filePath: string | null = null
+  private written = false
+
+  constructor(
+    private readonly host: {
+      transport: () => { port: number; token: string; env: string }
+      statusHooksEnabled: () => boolean
+    }
+  ) {}
+
+  buildPtyEnv(awaitingHookDecision = false): Record<string, string> {
+    const { port, token, env: hookEnv } = this.host.transport()
+    if ((!this.host.statusHooksEnabled() && !awaitingHookDecision) || port <= 0 || !token) {
       return {}
     }
     const env: Record<string, string> = {
-      ORCA_AGENT_HOOK_PORT: String(this.port),
-      ORCA_AGENT_HOOK_TOKEN: this.token,
-      ORCA_AGENT_HOOK_ENV: this.env,
+      ORCA_AGENT_HOOK_PORT: String(port),
+      ORCA_AGENT_HOOK_TOKEN: token,
+      ORCA_AGENT_HOOK_ENV: hookEnv,
       ORCA_AGENT_HOOK_VERSION: ORCA_HOOK_PROTOCOL_VERSION,
       ORCA_AGENT_HOOK_OPENCODE_TUI: '1',
       ORCA_AGENT_HOOK_TRANSPORT: ORCA_HOOK_RAW_JSON_TRANSPORT
@@ -38,42 +50,52 @@ export abstract class AgentHookServerRuntimeEnv extends AgentHookServerIngestRem
         ANTIGRAVITY_WORKSPACE_BROWSER_SESSION_START_OUTPUT
     }
     // Hooks read the endpoint on invocation; dev instances must not steal each other's hooks.
-    if (this.endpointFileWritten && this.endpointFilePathCache) {
-      env.ORCA_AGENT_HOOK_ENDPOINT = this.endpointFilePathCache
+    if (this.written && this.filePath) {
+      env.ORCA_AGENT_HOOK_ENDPOINT = this.filePath
     }
     return env
   }
 
+  get endpointDir(): string | null {
+    return this.dir
+  }
+
   get endpointFilePath(): string | null {
-    return this.endpointFilePathCache
+    return this.filePath
   }
 
-  get lastStatusPath(): string | null {
-    return this.lastStatusFilePath
-  }
-
-  protected maybeWriteEndpointFile(): void {
-    if (!this.endpointDir || !this.endpointFilePathCache) {
+  writeEndpointFile(): void {
+    if (!this.dir || !this.filePath) {
       return
     }
-    this.endpointFileWritten = false
-    const ok = writeEndpointFile(this.endpointDir, this.endpointFilePathCache, {
-      port: this.port,
-      token: this.token,
-      env: this.env,
+    this.written = false
+    const ok = writeEndpointFile(this.dir, this.filePath, {
+      ...this.host.transport(),
       version: ORCA_HOOK_PROTOCOL_VERSION,
       openCodeTui: true,
       transport: ORCA_HOOK_RAW_JSON_TRANSPORT
     })
-    this.endpointFileWritten = ok
+    this.written = ok
   }
 
-  protected configureEndpointPaths(userDataPath: string, endpointNamespace?: string): void {
+  /** Returns the endpoint directory. */
+  configureEndpointPaths(userDataPath: string, endpointNamespace?: string): string {
     // Dev endpoints are per instance; packaged endpoints stay stable for PTY reconnect.
-    this.endpointDir = endpointNamespace
+    this.dir = endpointNamespace
       ? join(userDataPath, 'agent-hooks', endpointNamespace)
       : join(userDataPath, 'agent-hooks')
-    this.endpointFilePathCache = join(this.endpointDir, getEndpointFileName())
-    this.setStatusFilePath(join(this.endpointDir, 'last-status.json'))
+    this.filePath = join(this.dir, getEndpointFileName())
+    return this.dir
+  }
+
+  /** Stops offering the file to new terminals; the file itself stays on disk. */
+  withdrawEndpointFile(): void {
+    this.written = false
+  }
+
+  reset(): void {
+    this.dir = null
+    this.filePath = null
+    this.written = false
   }
 }

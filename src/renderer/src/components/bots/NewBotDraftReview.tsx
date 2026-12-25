@@ -1,8 +1,8 @@
 import type { ComponentProps } from 'react'
 import type { BotProposal } from '../../../../shared/bots/bot-proposal'
-import { NewBotProposalFields } from './NewBotProposalFields'
+import { NewBotProposalFields } from './create/NewBotProposalFields'
 import { NewBotSmartFields } from './NewBotSmartFields'
-import { NewBotTemplateReview } from './NewBotTemplateParts'
+import { NewBotTemplateReview } from './create/NewBotTemplateParts'
 
 type TemplateReview = ComponentProps<typeof NewBotTemplateReview>
 type ProposalFields = ComponentProps<typeof NewBotProposalFields>

@@ -88,7 +88,7 @@ function ownsBrowserRoute(
     )
   }
   const route =
-    getFixedWorkspaceOperationRoute(request.workspaceId) ??
+    getFixedWorkspaceOperationRoute(request.workspaceId, state) ??
     resolveWorktreeOperationRoute(state, request.workspaceId)
   if (!route?.executionHostId) {
     return false

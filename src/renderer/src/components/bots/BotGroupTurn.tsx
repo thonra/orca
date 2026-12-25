@@ -19,7 +19,7 @@ import {
   useNativeChatOpenSubagent,
   type NativeChatSubagentView
 } from '../native-chat/subagents/native-chat-open-subagent'
-import { useBotAvatarLook } from './bot-avatar-image'
+import { useBotAvatarLook } from './avatars/bot-avatar-image'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import {
   botGroupSavedTurnNoReplyKind,
@@ -44,6 +44,7 @@ import { routeNativeChatHref } from '../../../../shared/native-chat/file-access/
 import { useBotGroupTranscriptRows } from './bot-group-transcript-rows'
 import { botCodedText } from '../../../../shared/bots/bot-failure-copy'
 import { isQuietBotGroupWake } from '../../../../shared/bots/bot-group-quiet-wake'
+import { BotGroupLimitLine } from './BotGroupLimitLine'
 import { BotGroupPeerRequestLine } from './BotGroupPeerRequestLine'
 import type { BotGroupTurnProps } from './bot-group-turn-props'
 
@@ -79,6 +80,7 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   detached,
   journalItems,
   openerKeepsTurn,
+  workingElsewhere,
   submissions,
   readCurrent,
   queued,
@@ -92,15 +94,14 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   roomRows,
   tabId,
   isVisible
-}: BotGroupTurnProps & {
-  journalItems: ReturnType<typeof readBotGroupDisplayTurn>['journalItems']
-  openerKeepsTurn: boolean
-  readCurrent?: boolean
-  submissions: BotGroupSession['submissions']
-  queued?: boolean
-  roster?: BotGroupSession['subagentRoster']
-  actionablePromptIds: NativeChatTranscriptRowContext['actionablePromptIds']
-}): React.JSX.Element | null {
+}: BotGroupTurnProps &
+  ReturnType<typeof readBotGroupDisplayTurn> & {
+    readCurrent?: boolean
+    submissions: BotGroupSession['submissions']
+    queued?: boolean
+    roster?: BotGroupSession['subagentRoster']
+    actionablePromptIds: NativeChatTranscriptRowContext['actionablePromptIds']
+  }): React.JSX.Element | null {
   const t = useTranslate()
   useUiLanguageRevision()
   const bot = useMemo(
@@ -313,8 +314,7 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   if (quiet) {
     return null
   }
-  // The post that opened this turn shows its end and reply.
-  if (openerKeepsTurn && !working) {
+  if (openerKeepsTurn && (!working || workingElsewhere)) {
     return line ? <BotGroupPeerRequestLine message={line} /> : null
   }
   return (
@@ -325,7 +325,6 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
       isVisible={isVisible}
     >
       {line ? <BotGroupPeerRequestLine message={line} /> : null}
-      {/* File links open on the member's host; room links go to the room. */}
       <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
         <section
           data-group-turn={turn.operationId}
@@ -386,6 +385,7 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
               <NativeChatTranscriptRowStack slots={rows} context={context} />
             </NativeChatReplyBotContext>
           </NativeChatBotAnswerContext>
+          <BotGroupLimitLine hostId={hostId} sessionId={turn.sessionId} items={items} />
         </section>
       </NativeChatLinkProviders>
     </BotGroupTranscriptOwner>

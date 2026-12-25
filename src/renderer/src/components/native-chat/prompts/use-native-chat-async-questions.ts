@@ -2,9 +2,11 @@ import { useNativeChatPaneLifetimeEffect } from '../pane/ownership/native-chat-p
 import {
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore
 } from 'react'
 import {
@@ -16,6 +18,10 @@ import {
   newestShownAsyncQuestionRow,
   scanPendingAsks
 } from '../../../../../shared/native-chat/input/native-chat-ask'
+import {
+  takeNewAsyncQuestions,
+  type SeenAsyncQuestions
+} from '../../../../../shared/native-chat/input/questions/native-chat-new-async-questions'
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import { nativeChatPromptDismissals as dismissals } from './native-chat-prompt-dismissals'
 import { shownStructuredAgentSessionAsyncQuestions } from '../../../../../shared/agent-session/view/structured-agent-session-async-questions'
@@ -23,6 +29,7 @@ import type { StructuredAgentSessionAsyncQuestionSkip } from './use-structured-a
 import { projectionBesideStreamedText } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { heldSteerQueuedCards } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 
+const NO_ANNOUNCEMENT = { id: 0, text: '' }
 const NO_HELD_STEERS: ReturnType<typeof heldSteerQueuedCards> = []
 
 // Skips a released view left behind, by tab, so closing the tab sweeps them; a rewind leaves old scopes, so few are kept.
@@ -71,6 +78,7 @@ export function useNativeChatAsyncQuestions({
   queuedTexts?: readonly string[]
   /** The host's saved Skip, on a host that keeps one for every device. */
   skip?: StructuredAgentSessionAsyncQuestionSkip
+  /** The host answers one asked row by id, so only its own waiting state shows a question. */
   targeted?: boolean
 }) {
   const viewTab = useContext(NativeChatViewTabContext)
@@ -105,19 +113,14 @@ export function useNativeChatAsyncQuestions({
     () => (settled && !targeted ? scanPendingAsks(structure) : null),
     [structure, settled, targeted]
   )
+  const seen = useRef<SeenAsyncQuestions | null>(null)
+  const [announcement, setAnnouncement] = useState(NO_ANNOUNCEMENT)
   // A steer the host still holds stands for its queue card: it holds the questions it quotes, one
   // shown from the host's waiting state included, and its answer stays queued until handed off.
   const heldSteers = useMemo(() => {
     const held = heldSteerQueuedCards(structure)
     return held.length > 0 ? held : NO_HELD_STEERS
   }, [structure])
-  const answerTexts = useMemo(
-    () =>
-      heldSteers.length > 0
-        ? [...(queuedTexts ?? []), ...heldSteers.map((card) => card.text)]
-        : queuedTexts,
-    [queuedTexts, heldSteers]
-  )
   const skippedThrough = skip?.skippedThrough
   const awaiting = skip?.awaiting
   const contributors = useMemo(
@@ -133,29 +136,49 @@ export function useNativeChatAsyncQuestions({
       ),
     [scan, awaiting, settled, structure, skippedThrough, targeted]
   )
-  const prompt = useMemo(
-    () => aggregateAsyncQuestions(contributors, sourceScope, hidden, answerTexts),
-    [contributors, sourceScope, hidden, answerTexts]
+  const promptForQueue = useCallback(
+    (texts?: readonly string[]) =>
+      aggregateAsyncQuestions(
+        contributors,
+        sourceScope,
+        hidden,
+        heldSteers.length ? [...(texts ?? []), ...heldSteers.map((card) => card.text)] : texts
+      ),
+    [contributors, sourceScope, hidden, heldSteers]
   )
+  const prompt = useMemo(() => promptForQueue(queuedTexts), [promptForQueue, queuedTexts])
+  const asked = targeted && settled ? contributors : (scan?.contributors ?? null)
+  useEffect(() => {
+    const text = asked ? takeNewAsyncQuestions(seen, sourceKey, asked, structure) : ''
+    if (text || (asked && !prompt)) {
+      setAnnouncement((current) => (text ? { id: current.id + 1, text } : NO_ANNOUNCEMENT))
+    }
+  }, [asked, structure, sourceKey, prompt])
   const save = skip?.save
   const itemId = newestShownAsyncQuestionRow(contributors, sourceScope, prompt)
-  const dismiss = useCallback(() => {
-    if (active.current !== owner) {
-      return
-    }
-    const ids = prompt?.occurrenceIds ?? []
-    // A room Skip that lost to Answer may become available again after a proven refusal.
-    if (!targeted) {
-      dismissals.hideAsync(scopeKey, ids)
-    }
-    // A Skip the host did not save shows its card again, as the status still waits on it.
-    if (save && itemId) {
-      void save(itemId).catch(() => dismissals.forgetAsync(scopeKey, ids))
-    }
-  }, [owner, scopeKey, prompt, itemId, save, targeted])
+  const dismiss = useCallback(
+    (shown = prompt) => {
+      if (active.current !== owner) {
+        return
+      }
+      const ids = shown?.occurrenceIds ?? []
+      // A room Skip that lost to Answer may become available again after a proven refusal.
+      if (!targeted) {
+        dismissals.hideAsync(scopeKey, ids)
+      }
+      const newest = newestShownAsyncQuestionRow(contributors, sourceScope, shown)
+      // A Skip the host did not save shows its card again, as the status still waits on it.
+      if (save && newest) {
+        void save(newest).catch(() => dismissals.forgetAsync(scopeKey, ids))
+      }
+    },
+    [owner, scopeKey, prompt, contributors, sourceScope, save, targeted]
+  )
   return {
     prompt,
     itemId,
+    promptForQueue,
+    announcement,
     answerPending: scan?.answerPending === true,
     heldSteers,
     blocking: scan?.blocking ?? null,

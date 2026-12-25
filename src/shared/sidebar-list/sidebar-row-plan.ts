@@ -15,6 +15,7 @@ import {
   getProjectSectionPlacement
 } from './sections/project-section-grouping'
 import { createProjectGroupHostLookup } from './hosts/project-group-host-ids'
+import { createSidebarRowHostLookup } from './hosts/sidebar-row-host'
 import { buildWorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
 import { getWorktreeHostIdentity } from '../worktree/host-qualified-identity'
 import type { OrderedGroupEntry } from './sections/worktree-group-entry'
@@ -24,6 +25,7 @@ import {
   getProjectGroupOccurrencePaths
 } from './sections/project-group-sections'
 import { getSidebarLineageChildren } from './lineage/pinned-section-worktrees'
+import { projectGroupIdsHiddenWhenEmpty } from './sections/empty-project-group-twins'
 import { emitPinnedGroup } from './sections/pinned-group-rows'
 import {
   appendWorktreeRows,
@@ -132,6 +134,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       return buildSidebarOccurrenceSections({
         groupBy,
         sortBy,
+        doneLaneOrder: inputs.doneLaneOrder,
         pinned,
         natural,
         displayRootByIdentity,
@@ -163,13 +166,12 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       orderedGroups.push([section.key, section.group])
     }
   }
+  const hiddenGroupIds = projectGroupIdsHiddenWhenEmpty(inputs, orderedGroups, projectIndex)
   const render = (collapsedGroups: Set<string>): Row[] => {
-    const result: Row[] = []
-    if (groupBy !== 'repo') {
-      for (const creation of pendingCreations) {
-        result.push(buildPendingCreationRow(creation, repoMap))
-      }
-    }
+    const result: Row[] =
+      groupBy === 'repo'
+        ? []
+        : pendingCreations.map((creation) => buildPendingCreationRow(creation, repoMap))
     // Include pinned-only rows when testing mixed hosts or pinned remotes lose host labels.
     const mixedWorktreeHostContextLabels = getMixedWorktreeHostContextLabels(
       worktrees,
@@ -257,6 +259,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       projectGroups,
       folderWorkspaces: naturalFolders.renderable,
       hideEmptyGroups,
+      hiddenGroupIds,
       projectOrderBy,
       repoOrder
     })
@@ -268,8 +271,9 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   }
   // Only host sections read it, to place an empty group; built once per plan, on first use.
   const getProjectGroupHostIds = createProjectGroupHostLookup(repos, projectGroups, defaultHostId)
+  const hostIdOf = createSidebarRowHostLookup(folders.pairByIdentity, repoOf, defaultHostId)
   return {
-    occurrencePlan,
+    occurrencePlan: { ...occurrencePlan, hostIdOf },
     render,
     visibleWorktrees: inputs.hideStandaloneGitProjects
       ? sidebarRows.filter((row) => !folders.isFolder(row))

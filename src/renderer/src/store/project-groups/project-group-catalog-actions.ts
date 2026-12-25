@@ -1,4 +1,3 @@
-import type { StateCreator } from 'zustand'
 import {
   projectGroupHookTrustHost,
   projectGroupHookTrustKey
@@ -9,7 +8,7 @@ import {
   projectGroupRef,
   pruneBotProjectGroups
 } from '../../../../shared/bots/bot-project-groups'
-import type { AppState } from '../types'
+import type { AppStoreGet, AppStoreSet } from '../types'
 import { runtimeTargetForOwnerEnvironment } from '../../runtime/rpc/targets/runtime-client-target'
 import type { FetchedProjectGroupCatalog } from './project-group-catalog'
 import type { HostCatalogFence } from '../host-catalog/host-catalog-fence'
@@ -26,8 +25,8 @@ import {
 } from './project-group-catalog'
 
 export function createProjectGroupCatalogActions(
-  set: Parameters<StateCreator<AppState>>[0],
-  get: Parameters<StateCreator<AppState>>[1]
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<RepoSlice, 'fetchProjectGroups' | 'fetchProjectGroupsForAllHosts'> {
   const applyCatalog = (catalog: FetchedProjectGroupCatalog, fence: HostCatalogFence): void => {
     if (!isHostCatalogFenceCurrent(get, fence)) {

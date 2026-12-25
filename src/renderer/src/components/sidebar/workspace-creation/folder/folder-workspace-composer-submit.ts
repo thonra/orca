@@ -11,7 +11,7 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../
 import { buildAgentStartupPlan } from '../../../../../../shared/agent-launch/startup/tui-agent-startup'
 import { activateAndRevealFolderWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { claimCreatedWorkspaceInCurrentWindow } from '@/lib/workspace/ownership/claim-created-in-window'
-import { isWorkspaceWindow } from '@/lib/workspace/ownership/window-ownership-client'
+import { isSecondarySidebarWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import {
   resolveFolderWorkspaceName,
@@ -152,11 +152,7 @@ export async function submitFolderWorkspaceCreate({
   // Creation retains its chosen route, but admission after materialization may fall back.
   const plan = launchRequest
     ? launchChoice
-      ? adoptAgentSessionLaunchVerdict({
-          ...launchRequest,
-          route: launchChoice.route,
-          executionHostId: launchChoice.executionHostId
-        })
+      ? adoptAgentSessionLaunchVerdict({ ...launchChoice, ...launchRequest })
       : planAgentSessionLaunch(useAppStore.getState(), launchRequest)
     : null
   const structuredLaunch = plan?.route === 'structured-native-chat'
@@ -213,7 +209,7 @@ export async function submitFolderWorkspaceCreate({
     return null
   }
   const workspace = result.folderWorkspace
-  if (isWorkspaceWindow()) {
+  if (isSecondarySidebarWindow()) {
     await claimCreatedWorkspaceInCurrentWindow({
       hostId: getRepoExecutionHostId(projectGroup),
       workspaceKey: folderWorkspaceKey(workspace.id)

@@ -1,9 +1,9 @@
 import { ScrollView, Text, View } from 'react-native'
-import type { ComponentProps } from 'react'
+import { useCallback, useSyncExternalStore, type ComponentProps } from 'react'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { BotGroup } from '../../../src/shared/bots/bot-group'
-import type { PhoneBot } from './host-bots-operations'
-import type { MobileBotGroupSession } from './MobileBotGroupTurns'
+import type { PhoneBot } from './core/host-bots-operations'
+import type { MobileBotGroupSession, RoomSessionUpdates } from './MobileBotGroupReader'
 import { groupStylesSheet } from './mobile-bot-group-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
@@ -32,7 +32,7 @@ export function MobileBotGroupRequests({
   return group ? (
     <>
       <MobileBotGroupApprovalDock
-        {...{ group, bots: props.bots, sessions: props.sessions, composer }}
+        {...{ group, bots: props.bots, sessions: props.prompts, composer }}
       />
       {connected ? <MobileBotGroupAsyncQuestions {...props} group={group} /> : null}
     </>
@@ -42,21 +42,16 @@ export function MobileBotGroupRequests({
 function MobileBotGroupAsyncQuestions(props: {
   group: Pick<BotGroup, 'id' | 'members'>
   bots: readonly Pick<PhoneBot, 'id' | 'name'>[]
-  sessions: ReadonlyMap<string, MobileBotGroupSession>
+  prompts: ReadonlyMap<string, MobileBotGroupSession>
+  updates: RoomSessionUpdates
   client: RpcClient
   threadId?: string
   onError: (message: string | null) => void
 }) {
   const supported = useRouteCapability(BOTS_GROUP_ASYNC_QUESTIONS_RUNTIME_CAPABILITY)
   const styles = useThemedStyles(groupStylesSheet)
-  const { group, bots, sessions, client, threadId, onError } = props
-  if (
-    !supported ||
-    group.members.some(({ sessionId }) => {
-      const session = sessions.get(sessionId)
-      return session?.permission || session?.question
-    })
-  ) {
+  const { group, bots, prompts, updates, client, threadId, onError } = props
+  if (!supported || group.members.some(({ sessionId }) => prompts.has(sessionId))) {
     return null
   }
   return (
@@ -65,19 +60,32 @@ function MobileBotGroupAsyncQuestions(props: {
       nestedScrollEnabled
       keyboardShouldPersistTaps="handled"
     >
-      {group.members.map(({ botId, sessionId }) => {
-        const session = sessions.get(sessionId)
-        return session ? (
-          <MobileBotGroupAsyncQuestion
-            key={sessionId}
-            {...{ client, session, sessionId, threadId, onError }}
-            groupId={group.id}
-            memberName={bots.find((bot) => bot.id === botId)?.name}
-          />
-        ) : null
-      })}
+      {group.members.map(({ botId, sessionId }) => (
+        <MobileBotGroupMemberAsyncQuestion
+          key={sessionId}
+          {...{ updates, client, sessionId, threadId, onError }}
+          groupId={group.id}
+          memberName={bots.find((bot) => bot.id === botId)?.name}
+        />
+      ))}
     </ScrollView>
   )
+}
+
+function MobileBotGroupMemberAsyncQuestion({
+  updates,
+  ...props
+}: Omit<ComponentProps<typeof MobileBotGroupAsyncQuestion>, 'session'> & {
+  updates: RoomSessionUpdates
+}) {
+  const { sessionId } = props
+  const subscribe = useCallback(
+    (notify: () => void) => updates.subscribeKey(sessionId, notify),
+    [updates, sessionId]
+  )
+  const read = () => updates.read(sessionId)
+  const session = useSyncExternalStore(subscribe, read, read)
+  return session ? <MobileBotGroupAsyncQuestion {...props} session={session} /> : null
 }
 
 function MobileBotGroupAsyncQuestion({

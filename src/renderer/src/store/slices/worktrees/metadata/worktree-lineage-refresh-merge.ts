@@ -1,5 +1,4 @@
-import type { StateCreator } from 'zustand'
-import type { AppState } from '../../../types'
+import type { AppState, AppStoreSet } from '../../../types'
 import type {
   WorkspaceLineage,
   WorktreeLineage
@@ -30,7 +29,7 @@ export function captureLineageAtRequestStart(
 }
 
 export function applyHostLineageRefresh(
-  set: Parameters<StateCreator<AppState>>[0],
+  set: AppStoreSet,
   hostId: ExecutionHostId,
   lineage: HostLineageList,
   lineageAtRequestStart?: LineageAtRequestStart,

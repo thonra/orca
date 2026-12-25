@@ -1,3 +1,4 @@
+// The native sessions behind a group's seats: one per bot in each room.
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../shared/bot-types'
 import type { BotGroupMember } from '../../shared/bots/bot-group'
@@ -6,11 +7,13 @@ import { isNativeLocalLocation } from '../../shared/execution-host/execution-hos
 import { requireStructuredHost, startBotSession } from './bot-chat-session'
 import { closeMemberChat } from './bot-mail-chat'
 import type { BotGroupRuntime } from './bot-group-runtime'
+import type { NewBotGroupSeatPermissions } from './bot-home-permission-sync'
 
 /** One background native session per bot; if any fails to start, the others close. */
 export async function startMembers(
   groups: BotGroupRuntime,
   bots: readonly Bot[],
+  permissions: NewBotGroupSeatPermissions,
   deploymentId?: string
 ): Promise<BotGroupMember[]> {
   const host = deploymentId ? await requireStructuredHost(groups.runtime) : null
@@ -34,6 +37,7 @@ export async function startMembers(
       } else {
         await startBotSession(groups.runtime, bot, { sessionId, background: true })
       }
+      permissions.record(bot, sessionId)
       return { botId: bot.id, sessionId }
     })
   )

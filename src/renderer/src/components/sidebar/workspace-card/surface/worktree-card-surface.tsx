@@ -1,4 +1,5 @@
 import React from 'react'
+import { BOT_ROW_END_CLASS_NAME } from '@/components/bots/BotRowText'
 import { LoaderCircle } from 'lucide-react'
 
 import { cn } from '@/lib/class-names'
@@ -22,6 +23,36 @@ import { renderWorkspaceCardTemplate } from '../template/render-workspace-card-t
 import { WorktreeCardTitleStatusProvider } from './worktree-card-title-status'
 import { WorktreeCardBrowserBranches } from './worktree-card-browser-branches'
 import { WORKTREE_CARD_SURFACE_LEFT_INSET } from '../../worktree-list/rows/indentation'
+
+let contentObserver: ResizeObserver | undefined
+
+// Observe the natural content size so TanStack can measure the animated row independently.
+function observeCardContent(content: HTMLDivElement | null): (() => void) | undefined {
+  if (!content?.closest('[data-worktree-virtual-row]') || typeof ResizeObserver === 'undefined') {
+    return
+  }
+  contentObserver ??= new ResizeObserver((entries) => {
+    for (const { target, borderBoxSize } of entries) {
+      const height = borderBoxSize[0]?.blockSize
+      if (height) {
+        target.parentElement?.style.setProperty('--worktree-card-content-height', `${height}px`)
+      }
+    }
+  })
+  const observer = contentObserver
+  observer.observe(content, { box: 'border-box' })
+  return () => observer.unobserve(content)
+}
+
+// A nested agent grid already animates each frame. Let the card follow its natural size.
+function trackGridTransition(event: React.TransitionEvent<HTMLDivElement>): void {
+  if (
+    event.nativeEvent.propertyName === 'grid-template-rows' &&
+    event.target instanceof HTMLElement
+  ) {
+    event.target.toggleAttribute('data-card-expanding', event.type === 'transitionrun')
+  }
+}
 
 export function WorktreeCardSurface({
   card,
@@ -94,19 +125,22 @@ export function WorktreeCardSurface({
     DEFAULT_WORKSPACE_CARD_TEMPLATE,
     (templateFrame) => {
       const { parentContentMarginLeft } = geometryFor(templateFrame.statusLane)
-      return parentContentMarginLeft < 0
-        ? { style: { marginLeft: `${parentContentMarginLeft}px` } }
-        : undefined
+      return {
+        ref: observeCardContent,
+        style:
+          parentContentMarginLeft < 0 ? { marginLeft: `${parentContentMarginLeft}px` } : undefined
+      }
     }
   )
-  const parentCardContent = newCardStyle ? (
-    // One roll-up per card feeds the status lane, the title and the title's right-hand slot.
-    <WorktreeCardTitleStatusProvider card={card} sleeping={isSleeping}>
-      {templateContent}
-    </WorktreeCardTitleStatusProvider>
-  ) : (
-    templateContent
-  )
+  const parentCardContent =
+    newCardStyle || isWindowMarker ? (
+      // One roll-up per card feeds the status lane, the title and the title's right-hand slot.
+      <WorktreeCardTitleStatusProvider card={card} sleeping={isSleeping}>
+        {templateContent}
+      </WorktreeCardTitleStatusProvider>
+    ) : (
+      templateContent
+    )
   const { cardStyle } = geometryFor(frame.statusLane)
   const titleOnlyCard = frame.singleLine
 
@@ -129,7 +163,9 @@ export function WorktreeCardSurface({
           : newCardStyleV2
             ? 'py-1.5'
             : 'pt-1.25 pb-1.5',
-        newCardStyleV2 && !frame.statusLane && 'pr-2',
+        card.compactLine
+          ? BOT_ROW_END_CLASS_NAME.card
+          : newCardStyleV2 && !frame.statusLane && 'pr-2',
         flushSurface && 'w-[calc(100%-0.25rem)]',
         // Navigation updates the live attribute before React; it must own the complete active style.
         isDropTarget
@@ -155,7 +191,6 @@ export function WorktreeCardSurface({
       data-worktree-card-marker={isWindowMarker ? 'true' : undefined}
       data-worktree-owner-window={windowMarkerOwnerKey ?? undefined}
       data-worktree-card-v2={newCardStyleV2 ? '' : undefined}
-      data-worktree-card-v2-active-paint={card.v2ActivePaint ? '' : undefined}
       data-worktree-card-single-line={titleOnlyCard || undefined}
       data-worktree-card-active={
         isActiveSurface && !isDropTarget ? activeSurfaceVariant : undefined
@@ -226,33 +261,36 @@ export function WorktreeCardSurface({
           browserBranchDropState === 'ineligible' && 'opacity-60'
         )}
       >
-        {newCardStyle ? (
-          // Keep the wrapper mounted so waking does not interrupt a rename.
-          <div data-worktree-sleeping-dim={isSleeping && !isDeleting ? '' : undefined}>
-            {parentCardContent}
-          </div>
-        ) : (
-          parentCardContent
-        )}
+        <div
+          className="worktree-card-content"
+          onTransitionRun={trackGridTransition}
+          onTransitionCancel={trackGridTransition}
+          onTransitionEnd={trackGridTransition}
+          data-worktree-sleeping-dim={
+            newCardStyle && !card.compactLine && isSleeping && !isDeleting ? '' : undefined
+          }
+        >
+          {parentCardContent}
+        </div>
         {showBrowserBranches ? <WorktreeCardBrowserBranches target={browserBranchTarget} /> : null}
       </div>
     </div>
   )
 
-  const cardTrigger =
-    affiliateListMode || isWindowMarker ? (
-      cardBody
-    ) : (
-      <WorktreeContextMenu
-        worktree={worktree}
-        selectedWorktrees={selectedWorktrees}
-        onContextMenuSelect={handleContextMenuSelect}
-        onAssignWorkspaceStatus={onAssignWorkspaceStatus}
-        onOpenChange={card.detailsHoverControl.setContextMenuOpen}
-      >
-        {cardBody}
-      </WorktreeContextMenu>
-    )
+  const cardTrigger = affiliateListMode ? (
+    cardBody
+  ) : (
+    <WorktreeContextMenu
+      worktree={worktree}
+      selectedWorktrees={selectedWorktrees}
+      onContextMenuSelect={handleContextMenuSelect}
+      onAssignWorkspaceStatus={onAssignWorkspaceStatus}
+      onOpenChange={card.detailsHoverControl.setContextMenuOpen}
+      windowMarker={isWindowMarker}
+    >
+      {cardBody}
+    </WorktreeContextMenu>
+  )
 
   const parentPaddingLeft = cardStyle?.paddingLeft ?? 0
   const childMarginLeft = lineageChildrenStyle?.marginLeft ?? 0

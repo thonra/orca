@@ -1,17 +1,15 @@
 // What bot background work reads from a bot's chats: bounded journal windows, never a whole chat.
 import type { AgentJournalSnapshot } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { refusedBeforeWrite } from '../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
-import {
-  indexBotGroupTurnStretches,
-  indexedSubmissionOf
-} from '../../shared/bots/bot-group-journal'
+import { indexBotGroupTurnStretches } from '../../shared/bots/bot-group-journal'
+import { indexedSubmissionOf } from '../../shared/bots/bot-group-submission-lookup'
 import type {
   BotGroupTakesOver,
   BotGroupTurnStretch
 } from '../../shared/bots/bot-group-turn-takeovers'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { requireStructuredHost } from './bot-chat-session'
-import type { JournalOperationWindowAnchors } from '../native-chat/agent-session-journal/journal-domain-operation-window'
+import type { JournalOperationWindowAnchors } from '../native-chat/agent-session-journal/operation-window/journal-domain-operation-window'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { type BotChatJournal, NO_BOT_MEMORY_SOURCES } from './bot-turn-rows'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'

@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { resolveHomeDirOverride } from '../filesystem/home-path-expansion'
 import type { ClaudeManagedHookPlan } from '../claude/hooks/claude-managed-hook-events'
 import { ClaudeHookService } from '../claude/hook-service'
 
@@ -29,6 +32,10 @@ export const codebuddyHookService = new ClaudeHookService({
     scriptBaseName: 'codebuddy-hook',
     // No `shell: 'powershell'`: CodeBuddy runs that as bare `pwsh`, absent on stock Windows (#27182).
     usesWindowsCompatLauncher: true,
+    // CodeBuddy keeps settings.json, hooks included, in CODEBUDDY_CONFIG_DIR when it is set.
+    defaultConfigDir: () =>
+      resolveHomeDirOverride(process.env.CODEBUDDY_CONFIG_DIR, homedir()) ??
+      join(homedir(), '.codebuddy'),
     workspaceBrowserContext: true
   },
   hookPlan: CODEBUDDY_MANAGED_HOOK_PLAN

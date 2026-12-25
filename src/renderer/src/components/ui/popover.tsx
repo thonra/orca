@@ -13,15 +13,21 @@ import { useSuppressInitialFocusRing } from './use-suppress-initial-focus-ring'
 import { handleImeOverlayEscape } from '@/lib/text-input/ime/ime-overlay-escape'
 import { PortalContainerContext, usePortalContainer } from './portal-container-context'
 import { MENU_SURFACE_CLASS } from './menu-surface'
+import { SECURITY_SURFACE_CLASS } from './security-surface'
 import { PopoverLayerContext } from './popover-layer-context'
 
 // React delegates wheel passively, so native defaultPrevented may not reflect synthetic cancellation.
 const consumerPreventedWheelEvents = new WeakSet<WheelEvent>()
 
-type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'panel'
+type PopoverTone = 'default' | 'solid' | 'inverted' | 'menu' | 'security' | 'panel'
 
-const popoverPanelClass =
-  'overflow-hidden rounded-md border border-floating-border text-popover-foreground shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
+const FLOATING_SHADOW =
+  'shadow-[0_16px_36px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] dark:shadow-[0_20px_44px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.04)]'
+
+const popoverPanelClass = cn(
+  'overflow-hidden rounded-md border border-floating-border text-popover-foreground',
+  FLOATING_SHADOW
+)
 
 const popoverToneVariants = cva('', {
   variants: {
@@ -32,6 +38,12 @@ const popoverToneVariants = cva('', {
       inverted:
         'overflow-visible rounded-lg bg-foreground p-2.5 text-xs text-background shadow-floating',
       menu: cn('overflow-hidden', MENU_SURFACE_CLASS),
+      // Host-owned `menu` for a trust prompt; dark mixes the notice lift here, as themes replace --notice-surface.
+      security: cn(
+        `overflow-hidden ${SECURITY_SURFACE_CLASS} ${MENU_SURFACE_CLASS}`,
+        FLOATING_SHADOW,
+        'dark:border-popover-foreground/20 dark:bg-[color-mix(in_srgb,var(--foreground)_15%,var(--popover))]'
+      ),
       // Opaque floating panel with solid lift and no inner padding, for rich content with sticky headers and scroll fades.
       // Why --foreground: the fill follows a theme's --popover, so text-foreground labels inside must follow its pair.
       panel:

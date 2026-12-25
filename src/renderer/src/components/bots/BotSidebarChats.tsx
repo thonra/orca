@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useShallow } from '@/store/shallow'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
-import { useTranslate } from '@/i18n/use-translate'
-
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import type { Bot } from '../../../../shared/bot-types'
 import { botChatFoldKey } from '../../../../shared/bots/bot-chat-tree'
@@ -21,6 +19,7 @@ import {
   getWorktreeHostIdentity
 } from '../../../../shared/worktree/host-qualified-identity'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { useBotWorkerLines } from './use-bot-worker-lines'
 import type { BotChatTree } from './use-bot-chat-tree'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import {
@@ -60,6 +59,7 @@ export function BotSidebarChats({
   showOlder,
   onToggleOlder,
   onOpen,
+  onFrontRowShown,
   onShortcutWorkersChange
 }: {
   bot: Bot
@@ -77,9 +77,10 @@ export function BotSidebarChats({
   showOlder: boolean
   onToggleOlder: () => void
   onOpen: () => void
+  /** Whether one of the rows drawn here is the chat in front. */
+  onFrontRowShown?: (shown: boolean) => void
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
 }): React.JSX.Element | null {
-  const t = useTranslate()
   const { chats, workspaceChats, workspaceChatsByHost: byHost } = tree
   // Only this bot's chats' folds, so a fold anywhere else re-renders nothing here.
   // Only the chats it lists, keyed once per chat list, not on every store write the selector runs for.
@@ -170,9 +171,21 @@ export function BotSidebarChats({
     activeLineId: activeLine?.id ?? null,
     reveal: revealHeld,
     front,
-    fresh: tree.state === 'ready' && tree.landed && !tree.refreshFailed && !tree.changeUnread,
+    fresh: tree.state === 'ready' && tree.landed && !tree.refreshFailed,
+    changes: tree.changes,
     held
   })
+  const frontRowShown =
+    front !== null &&
+    (showOlder ? [...recent, ...older] : recent).some(({ chat }) => chat.chatId === front.entityId)
+  // Before paint, so the bot's card and the row never both draw as current.
+  useLayoutEffect(() => {
+    if (!frontRowShown || !onFrontRowShown) {
+      return
+    }
+    onFrontRowShown(true)
+    return () => onFrontRowShown(false)
+  }, [frontRowShown, onFrontRowShown])
   useLayoutEffect(() => {
     const ids = new Set(older.map((chatView) => chatView.chat.chatId))
     // A chat that leaves the older list no longer counts as a focused older row, even if it folds again.
@@ -228,18 +241,7 @@ export function BotSidebarChats({
     lineageChildrenByParentIdentity
   )
 
-  const notes = useMemo(() => {
-    const labels = new Map<string, string>()
-    for (const [worktreeId, note] of view.notes) {
-      labels.set(
-        worktreeId,
-        note === 'handed-over'
-          ? t('bots.chats.handedOverInline', 'handed over')
-          : t('bots.chats.fromClosedChatInline', 'from closed chat')
-      )
-    }
-    return labels
-  }, [view.notes, t])
+  const workerLines = useBotWorkerLines(view.notes, tree.workspaceTasks, hostId)
 
   const chatRow = (chatView: BotSidebarChatView<Worktree>, folded: boolean): React.JSX.Element => (
     <BotSidebarChat
@@ -253,7 +255,7 @@ export function BotSidebarChats({
       // The list's one front-tab read marks the current row, so no row subscribes to the tabs itself.
       active={front?.entityId === chatView.chat.chatId}
       onOlderFocus={setOlderFocused}
-      notes={notes}
+      workerLines={workerLines}
       lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
       onStep={(next) => onStep(chatView.chat.chatId, next)}
       onLoadWorkers={() => tree.loadMore(chatView.chat.chatId, 'task-folder')}
@@ -288,14 +290,16 @@ export function BotSidebarChats({
     <div ref={holdRef} className="contents" {...holdHandlers}>
       {rows}
       {view.stray.length > 0 ? (
-        <AttachedWorktreeCards
-          roots={view.stray}
-          lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
-          compactLine
-          lineOwnerHostId={bot.hostId}
-          lineNotes={notes}
-          onOpen={onOpen}
-        />
+        <div className="-ml-1 flex flex-col gap-1">
+          <AttachedWorktreeCards
+            roots={view.stray}
+            lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
+            compactLine
+            lineOwnerHostId={bot.hostId}
+            {...workerLines}
+            onOpen={onOpen}
+          />
+        </div>
       ) : null}
     </div>
   )

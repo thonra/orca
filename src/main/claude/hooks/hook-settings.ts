@@ -7,11 +7,11 @@ import {
 } from '../../agent-hooks/installation/configuration/hook-config-schema'
 import {
   createManagedCommandMatcher,
+  hasNonEmptySiblingArgs,
   removeManagedCommands,
   withPreviousManagedAsync
 } from '../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
-import { isPlainObject } from '../../agent-hooks/installation/configuration/hooks-json-read'
 import {
   getWindowsNativeHookAgent,
   WINDOWS_CLAUDE_SESSION_START_ARG
@@ -32,6 +32,7 @@ import {
   claudeManagedHookForms,
   withClaudeAsyncPermissionRequest
 } from './claude-async-permission-request'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 
 export type ClaudeCompatibleHookSettings = {
   configDirName: '.claude' | '.openclaude' | '.qoder' | '.qoder-cn' | '.qwen' | '.codebuddy'
@@ -63,10 +64,10 @@ export const OPENCLAUDE_HOOK_SETTINGS: ClaudeCompatibleHookSettings = {
   workspaceBrowserContext: true
 }
 
-/** Exec form (`args`) needs Claude support; `unguarded` names the exec form earlier builds wrote. */
+/** Exec form (`args`) needs Claude support; `guarded` names the cmd.exe form earlier builds wrote. */
 export type NativeHookFormOptions = {
   execForm?: boolean
-  unguarded?: boolean
+  guarded?: boolean
   workspaceBrowserContext?: boolean
 }
 
@@ -130,6 +131,9 @@ export function getRemoteManagedEventCommand(eventName: string, scriptPath: stri
     : getRemoteManagedCommand(scriptPath)
 }
 
+// Importers can paste the command unquoted into PowerShell; skip direct form for folder chars that split or break it.
+const POWERSHELL_UNSAFE_DIRECT_PATH = /[&;(){},'`\u2018-\u201E]|[\s\u0085][#@]/
+
 export function getManagedLifecycleHook(
   scriptPath: string,
   settings = CLAUDE_HOOK_SETTINGS,
@@ -150,12 +154,13 @@ export function getManagedLifecycleHook(
   if (nativeHookPath && options.execForm) {
     const agent = getWindowsNativeHookAgent(scriptPath)
     // Without the SessionStart marker, the script path lets older builds recognize this entry.
-    const unguarded = { command: nativeHookPath, args: [agent, contextArg ?? scriptPath] }
-    const guard = options.unguarded
-      ? null
-      : buildWindowsNativeHookGuard(nativeHookPath, agent, process.env, contextArg)
-    const hook = guard ?? unguarded
-    return { type: 'command', ...hook, timeout: MANAGED_HOOK_TIMEOUT_SECONDS }
+    const direct = { command: nativeHookPath, args: [agent, contextArg ?? scriptPath] }
+    const guard = options.guarded
+      ? buildWindowsNativeHookGuard(nativeHookPath, agent, process.env, contextArg)
+      : null
+    if (guard || options.guarded || !POWERSHELL_UNSAFE_DIRECT_PATH.test(nativeHookPath)) {
+      return { type: 'command', ...(guard ?? direct), timeout: MANAGED_HOOK_TIMEOUT_SECONDS }
+    }
   }
   // Without exec form, a bare exe path launches consistently across Git Bash, PowerShell and CreateProcess.
   const nativeCommand = nativeHookPath ? wrapWindowsDirectCmdHookCommand(nativeHookPath) : null
@@ -264,14 +269,12 @@ export function getStatusLineSlotState(
   config: HooksConfig,
   scriptFileName = getStatusLineScriptFileName()
 ): StatusLineSlotState {
-  const isManagedCommand = createManagedCommandMatcher(scriptFileName)
   const current = config.statusLine
-  const currentCommand =
-    isPlainObject(current) && typeof current.command === 'string' ? current.command : null
-  if (!currentCommand) {
+  if (!isPlainRecord(current) || typeof current.command !== 'string' || !current.command) {
     return 'empty'
   }
-  return isManagedCommand(currentCommand) ? 'managed' : 'user'
+  const isManagedCommand = createManagedCommandMatcher(scriptFileName)
+  return !hasNonEmptySiblingArgs(current) && isManagedCommand(current.command) ? 'managed' : 'user'
 }
 
 export function getStatusLineInstallMarkerPath(settings = CLAUDE_HOOK_SETTINGS): string {
@@ -294,11 +297,7 @@ export function removeManagedStatusLine(
   config: HooksConfig,
   scriptFileName = getStatusLineScriptFileName()
 ): { config: HooksConfig; changed: boolean } {
-  const isManagedCommand = createManagedCommandMatcher(scriptFileName)
-  const current = config.statusLine
-  const currentCommand =
-    isPlainObject(current) && typeof current.command === 'string' ? current.command : null
-  if (!currentCommand || !isManagedCommand(currentCommand)) {
+  if (getStatusLineSlotState(config, scriptFileName) !== 'managed') {
     return { config, changed: false }
   }
   const next = { ...config }

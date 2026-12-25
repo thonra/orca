@@ -1,4 +1,5 @@
 import { smartSuggestionSettingsUpdates } from './smart-suggestion-settings'
+import { applySidebarIntroUpdate } from '../../../shared/settings/sidebar-sections-intro'
 import { publishSettingsUpdate } from './settings-update-effects'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
 import { stampDefaultOnMigrationGuards } from './default-on-migration-guards'
@@ -64,6 +65,7 @@ export function updateSettings(
   const previousSettings = operations.state.settings
   const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
   Object.assign(sanitizedUpdates, smartSuggestionSettingsUpdates(previousSettings, updates))
+  applySidebarIntroUpdate(operations.state.settings, sanitizedUpdates)
   applyProviderAccountOrderUpdate(operations.state.settings, sanitizedUpdates)
   applyAutomaticAccountSwitchSettingsUpdate(operations.state.settings, updates, sanitizedUpdates)
   if (

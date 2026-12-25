@@ -17,7 +17,7 @@ import {
 
 export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
   protected async pinForkReleaseFeed(): Promise<'ready' | 'not-available'> {
-    const attemptId = this.activeUpdateCheckAttemptId
+    const attemptId = this.checkAttempts.activeId
     const currentVersion = this.updateVersion
     const team = this.getTeamUpdatePolicy?.()
     const { delayDays } = releaseSelectionPolicy({
@@ -37,7 +37,7 @@ export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
     }
 
     const releases = await listForkMacUpdateReleases()
-    if (attemptId === null || !this.isActiveUpdateCheckAttempt(attemptId)) {
+    if (attemptId === null || !this.checkAttempts.isActive(attemptId)) {
       return 'not-available'
     }
     const newer = releases.filter(({ version }) => compareVersions(version, currentVersion) > 0)
@@ -54,7 +54,7 @@ export abstract class UpdaterForkMacFeed extends UpdaterInstallExecution {
       return 'not-available'
     }
     const manifest = await getForkMacUpdateManifest(target)
-    if (!this.isActiveUpdateCheckAttempt(attemptId)) {
+    if (!this.checkAttempts.isActive(attemptId)) {
       return 'not-available'
     }
     if (!manifest) {

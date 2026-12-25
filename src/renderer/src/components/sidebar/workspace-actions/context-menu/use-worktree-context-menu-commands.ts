@@ -12,6 +12,9 @@ import { collectTwinHostsAlsoSlept } from '../sleep/sleep-twin-confirmation'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-default-display-name'
 import { formatClipboardFilePath } from '@/lib/clipboard/clipboard-file-path'
+import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
+import { copyPathText } from '@/lib/clipboard/copy-path-text'
+import { translate } from '@/i18n/i18n'
 import { getWorktreeRowLocalPathOpenOwner } from '@/lib/workspace/ownership/worktree-row-open-in-owner'
 import {
   canCreateChildWorktree,
@@ -73,10 +76,13 @@ export function useWorktreeContextMenuCommands(args: {
       args.worktree,
       args.repo?.connectionId
     )
-    window.api.ui.writeClipboardText(formatClipboardFilePath(args.worktree.path, owner))
+    void copyPathText(formatClipboardFilePath(args.worktree.path, owner))
   }, [args])
   const handleCopyName = useCallback(() => {
-    window.api.ui.writeClipboardText(resolveWorktreeDisplayName(args.worktree))
+    void copyClipboardText({
+      text: resolveWorktreeDisplayName(args.worktree),
+      failureMessage: translate('browser.grabToast.copyFailed', "Couldn't copy")
+    })
   }, [args])
   const handleCopyRenameError = useCallback(() => {
     const stored = args.worktree.firstAgentMessageRenameError
@@ -91,7 +97,12 @@ export function useWorktreeContextMenuCommands(args: {
             .getBranchRenameFailureOutput({ worktreeId: args.worktree.id })
             .catch(() => null)
         : Promise.resolve(null)
-    ).then((full) => window.api.ui.writeClipboardText(full ?? stored))
+    ).then((full) =>
+      copyClipboardText({
+        text: full ?? stored,
+        failureMessage: translate('browser.grabToast.copyFailed', "Couldn't copy")
+      })
+    )
   }, [args])
   const handleToggleRead = useCallback(() => {
     args.setWorkspaceUnreadByUser(
@@ -166,7 +177,17 @@ export function useWorktreeContextMenuCommands(args: {
       return
     }
     args.setMenuOpenState(false)
+    // Detached, bare and unborn parents (all-zero head) keep the project default base.
+    const { branch, head, isBare } = args.worktree
+    const hasCommit = !isBare && /[^0]/.test(head.trim())
+    const parentBranch = hasCommit ? branch.trim().replace(/^refs\/heads\//, '') : ''
     args.openModal('new-workspace-composer', {
+      ...(parentBranch
+        ? {
+            initialBaseBranch: `refs/heads/${parentBranch}`,
+            initialBaseBranchStartPoint: 'parent-branch'
+          }
+        : {}),
       initialRepoId: repo.id,
       initialWorkspaceTarget: getRepoWorkspaceCreationTargetHint(repo, state.projectHostSetups),
       initialParentWorktreeId: args.worktree.id,

@@ -1,27 +1,20 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useState } from 'react'
-import {
-  Bot as BotIcon,
-  Download,
-  FolderPlus,
-  LayoutTemplate,
-  Link2,
-  Plus,
-  Users
-} from 'lucide-react'
+import { Download, FolderPlus, LayoutTemplate, Link2, Plus, Users } from 'lucide-react'
+import { BotFaceIcon } from '@/components/icons/BotFaceIcon'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { MenuItemBlockedReason } from '@/components/ui/menu-item-blocked-reason'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { LazyBotTeamDeploymentDialog } from './lazy-bot-dialogs'
+import { LazyBotTeamDeploymentDialog } from './create/lazy-bot-dialogs'
 import { openBotShareLink } from './sharing/bot-share-receive-open'
 import { openBotTemplates } from './templates/bot-templates-open'
 
@@ -51,7 +44,6 @@ export function BotSidebarNewMenu({
   const groupLabel = onNewFolder
     ? t('bots.folders.newChat', 'New group chat')
     : t('bots.groups.newGroup', 'New group')
-  const groupReasonId = React.useId()
   const newLabel = onNewFolder
     ? t('bots.folders.createMenu', 'New bot, group chat or folder')
     : t('bots.section.new', 'New bot or group')
@@ -78,32 +70,25 @@ export function BotSidebarNewMenu({
       </Tooltip>
       <DropdownMenuContent side="bottom" align="start" sideOffset={6}>
         <DropdownMenuItem onSelect={onNewBot}>
-          <BotIcon />
+          <BotFaceIcon />
           {newBotLabel}
         </DropdownMenuItem>
         {hideNewGroupWhenUnavailable && !canCreateGroup ? null : (
-          <>
-            <DropdownMenuItem
-              disabled={!canCreateGroup}
-              aria-describedby={canCreateGroup ? undefined : groupReasonId}
-              onSelect={onNewGroup}
-            >
-              <Users />
-              {groupLabel}
-            </DropdownMenuItem>
-            {!canCreateGroup ? (
-              <DropdownMenuLabel
-                id={groupReasonId}
-                variant="create"
-                inset
-                className="-mt-1.5 max-w-56"
-              >
-                <span className="text-balance">
-                  {t('bots.groups.needsTwo', 'Create at least two bots to start a group.')}
-                </span>
-              </DropdownMenuLabel>
-            ) : null}
-          </>
+          <MenuItemBlockedReason
+            reason={
+              canCreateGroup
+                ? null
+                : t('bots.groups.needsTwoBots', 'A group needs at least two bots.')
+            }
+            label={groupLabel}
+            side="right"
+            render={(blocked) => (
+              <DropdownMenuItem {...blocked} onSelect={onNewGroup}>
+                <Users />
+                {groupLabel}
+              </DropdownMenuItem>
+            )}
+          />
         )}
         {onNewFolder && (
           <DropdownMenuItem onSelect={onNewFolder}>
@@ -126,10 +111,8 @@ export function BotSidebarNewMenu({
         </DropdownMenuItem>
         {!isPairedWebClientWindow() ? (
           <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
-            <span className="truncate">
-              <LayoutTemplate className="size-3.5" />
-              {t('bots.teams.libraryMenu', 'Team presets…')}
-            </span>
+            <LayoutTemplate />
+            {t('bots.teams.libraryMenu', 'Team presets…')}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

@@ -4,9 +4,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { BOT_NAME_MAX_LENGTH } from '../../../../shared/bot-types'
-import { NewBotPictureButton } from './NewBotPictureButton'
-import { NewBotPurposeField } from './NewBotPurposeField'
-import { BARE_HEADING_CLASS, FIELD_ERROR } from './new-bot-bare-fields'
+import { NewBotPictureButton } from './avatars/NewBotPictureButton'
+import { NewBotPurposeField } from './create/NewBotPurposeField'
+import { BARE_HEADING_CLASS, FIELD_ERROR } from './create/new-bot-bare-fields'
 
 export function NewBotIdentityFields({
   nameRef,

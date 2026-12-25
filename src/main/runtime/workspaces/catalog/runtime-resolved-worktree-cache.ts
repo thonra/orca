@@ -35,6 +35,8 @@ export class RuntimeResolvedWorktreeCache {
   private resolvedInFlight: ResolvedInFlight | null = null
   private resolvedGeneration = 0
 
+  onInvalidate?: (rows: readonly ResolvedWorktree[]) => void
+
   get generation(): number {
     return this.resolvedGeneration
   }
@@ -122,6 +124,9 @@ export class RuntimeResolvedWorktreeCache {
   }
 
   invalidateResolved(): void {
+    if (this.resolved) {
+      this.onInvalidate?.(this.resolved.worktrees)
+    }
     this.resolvedGeneration += 1
     this.resolved = null
   }

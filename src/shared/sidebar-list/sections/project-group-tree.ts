@@ -30,12 +30,21 @@ export type ProjectGroupTreeVisitor<V extends GroupedProjectEntry> = {
   projects: (entries: [string, V][], depth: number) => void
 }
 
+/** Sibling groups in sidebar order. */
+export const compareProjectGroups = (left: ProjectGroup, right: ProjectGroup): number =>
+  left.tabOrder - right.tabOrder ||
+  compareSidebarText(left.name, right.name) ||
+  compareCodePoints(left.executionHostId ?? '', right.executionHostId ?? '') ||
+  compareCodePoints(left.id, right.id)
+
 export function walkProjectGroupTree<V extends GroupedProjectEntry>(
   args: {
     entries: readonly [string, V][]
     projectGroups: readonly ProjectGroup[]
     folderWorkspacesByGroupId: ReadonlyMap<string, readonly ActivityItem[]>
     hideEmptyGroups?: boolean
+    /** Groups left out while empty because every project in them is hidden. */
+    hiddenGroupIds?: ReadonlySet<string>
     projectOrderBy: ProjectOrderBy
     repoOrder: ReadonlyMap<string, number> | undefined
   },
@@ -46,6 +55,7 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
     projectGroups,
     folderWorkspacesByGroupId,
     hideEmptyGroups,
+    hiddenGroupIds,
     projectOrderBy,
     repoOrder
   } = args
@@ -121,11 +131,7 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
       (left, right) =>
         (projectOrderBy === 'group-recent'
           ? getGroupActivity(right.id) - getGroupActivity(left.id)
-          : 0) ||
-        left.tabOrder - right.tabOrder ||
-        compareSidebarText(left.name, right.name) ||
-        compareCodePoints(left.executionHostId ?? '', right.executionHostId ?? '') ||
-        compareCodePoints(left.id, right.id)
+          : 0) || compareProjectGroups(left, right)
     )
   }
 
@@ -150,7 +156,7 @@ export function walkProjectGroupTree<V extends GroupedProjectEntry>(
 
   const walkProjectGroup = (projectGroup: ProjectGroup, depth: number): void => {
     const count = getProjectGroupSubtreeCount(projectGroup.id)
-    if (hideEmptyGroups && count === 0) {
+    if (count === 0 && (hideEmptyGroups || hiddenGroupIds?.has(projectGroup.id))) {
       return
     }
     const repoEntries = sortRepoEntriesWithinGroup(groupByProjectGroupId.get(projectGroup.id) ?? [])

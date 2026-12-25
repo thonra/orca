@@ -1,20 +1,15 @@
 import { useBotGroupSidebar } from './use-bot-group-sidebar'
-import {
-  LazyBotTeamDeploymentDialog,
-  LazyBotGroupMembersDialog,
-  LazyBotCreationDialog
-} from './lazy-bot-dialogs'
+import { BotSidebarDialogs, useBotSidebarDialogs } from './BotSidebarDialogs'
+import { BotNoFolderDropZone, inBotFolder } from './BotSidebarFolderPlacement'
 import { BotSidebarFilterHint } from './BotSidebarFilterHint'
 import { useBotSidebarRename } from './use-bot-sidebar-rename'
-import { BotFolderRow } from './BotFolderRow'
+import { BotFolderRow, BotPinnedHeader } from './BotFolderRow'
 import { BotFolderProvider } from './BotFolderProvider'
 import { useBotSidebarList } from './use-bot-sidebar-list'
-import { useReviewFolder } from './use-review-folder'
+import { useReviewFolder } from './sharing/use-review-folder'
 import React, { useRef, useState } from 'react'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
-import { useTranslate } from '@/i18n/use-translate'
-import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
 import { useKnownNoBot } from '@/lib/bot-known-no-bot'
 import { useAppStore } from '@/store'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
@@ -26,12 +21,12 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import { selectSidebarCycleOrigin } from '@/components/sidebar/worktree-list/navigation/sidebar-keyboard-cycle-state'
 import { useBotProjectEntries, BotSidebarProjectFilter } from './BotSidebarProjectFilter'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
-import { BotSidebarDragFrame, type BotSidebarEntryDrag } from './BotSidebarDragFrame'
+import { BotSidebarDragFrame, BotSidebarDragContext } from './BotSidebarDragFrame'
 import { BotGroupRow } from './BotGroupRow'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
-import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
+import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 
 import { summarizeBotPreview } from '../../../../shared/bots/bot-collapsed-preview'
@@ -59,6 +54,8 @@ const BotEntry = lazyWithPreload(
   { reloadKey: 'bot-sidebar-entry' }
 )
 
+const BotEntryWithFallback = React.memo(BotEntry.WithFallback)
+
 const cycleOriginFields = ['activeView', 'activeWorkspaceKey', 'activeWorktreeId'] as const
 
 /** Lists bots from this computer and paired servers in the sidebar. */
@@ -68,7 +65,10 @@ export function SidebarBotsSectionContent({
   sidebarOpen = true,
   onOpenBot,
   reorderable = false,
+  standalone = false,
   windowScoped = false,
+  mixedSidebar = false,
+  flushTop,
   tabScoped = false,
   scopedClaims
 }: SidebarBotsSectionProps & {
@@ -76,7 +76,6 @@ export function SidebarBotsSectionContent({
   sidebarOpen?: boolean
   Entry?: React.ComponentType<React.ComponentProps<typeof BotEntry>>
 }): React.JSX.Element {
-  const t = useTranslate()
   const hasRequests = useSharedBotRequests(!windowScoped).length > 0 && !windowScoped
   const savedCollapsed = useAppStoreKey('collapsedGroups', (s) => s.has(group.BOTS_GROUP_KEY))
   const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
@@ -84,49 +83,40 @@ export function SidebarBotsSectionContent({
   const activeWorkspaceId = activeRoomId === null ? cycleOrigin : null
   const botWorkspaceId =
     tabScoped && activeWorkspaceId ? physicalWorkspaceOf(activeWorkspaceId) : activeWorkspaceId
-  const { windowClaims, allBots, bots, groups, primaryBotId, primaryHostId, offlineStripDown } =
-    useBotWindowScopedLists(windowScoped, scopedClaims)
-  const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
+  const scoped = useBotWindowScopedLists(windowScoped, scopedClaims)
+  // Bots and groups share one list and one order; the folded header shows bots only.
+  const { windowClaims, allBots, bots, groups, allEntries, order } = scoped
+  const { primaryBotId, primaryHostId, offlineStripDown } = scoped
   const activeGroupId = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group.id : null
-  const { activeHostId, botsByRef, openGroups, toggleGroup } = useBotGroupSidebar(
-    tabScoped ? allBots : bots,
-    groups
-  )
-  const [snapshotGroupId, setSnapshotGroupId] = useState<string | null>(null)
+  const { activeHostId, botsByRef, openGroups, toggleGroup } = useBotGroupSidebar(allBots, groups)
   const deleteGroup = useBotGroupDelete()
-  const [creation, setCreation] = useState<'new' | 'import' | null>(null)
+  const dialogs = useBotSidebarDialogs()
+  const { creation, setCreation, editingGroup, setEditingGroup } = dialogs
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const openNewBot = (): void => {
     setNewMenuOpen(false)
     setCreation('new')
   }
-  const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
-  // Bots and groups share one list and one order; the folded header shows bots only.
   const { savedEntries, filtered } = useBotProjectEntries(
     !windowScoped && !tabScoped,
-    bots,
-    groups,
-    folderWorkspaces
+    scoped.savedEntries
   )
   const unresolvedClaims = windowScoped
     ? collectUnresolvedBotWindowClaims(windowClaims, bots, savedEntries)
     : []
-  const foldersEnabled = !windowScoped && !tabScoped
+  const foldersEnabled = !tabScoped
   const listRef = useRef<HTMLDivElement>(null)
   const hasEntries = savedEntries.length > 0
   const showSearch = !tabScoped && (windowScoped ? savedEntries.length >= 2 : hasEntries)
-  // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
-  // unfolded header, so a search always starts unfolded.
   const search = useBotSidebarSearch({ listRef, savedEntries, onOpenBot, enabled: showSearch })
   const { open: searchOpen, endForReveal, focusRequest } = search
   const recoveryEnabled = sidebarOpen && !search.showingResults
-  const windowDrag = !searchOpen && Boolean(window.api?.ownership?.dropTarget)
   // The first-bot card (whose Skip turns bots off) waits until every host has answered this session
   // with no bot: a list loading or kept from before, a failed read or a homeless bot never offers it.
   const knownNoBot = useKnownNoBot(!windowScoped && !hasEntries)
   // Folds even while empty, so the onboarding card can be put away. A fold landing mid-search
   // (another writer) still leaves the results showing until the search ends.
-  const collapsed = !tabScoped && savedCollapsed && !searchOpen
+  const collapsed = !standalone && !tabScoped && savedCollapsed && !searchOpen
   const list = useBotSidebarList(
     savedEntries,
     botWorkspaceId,
@@ -135,15 +125,18 @@ export function SidebarBotsSectionContent({
     foldersEnabled
   )
   const { entries, arranged, grouped, rows, facts, layout } = list
-  // Only the saved order can be dragged, as for workspaces.
-  const draggable = list.manual && !searchOpen && !filtered
+  // A project filter hides rows, so a drop among the shown ones has no saved place.
+  const canReorder = !search.showingResults && !filtered
+  const canDragFolders =
+    canReorder && ((grouped?.rootIds.length ?? 0) > 1 || Boolean(window.api?.ownership?.dropTarget))
   const review = useReviewFolder(onOpenBot)
-  const selectionForEntry = useBotSidebarSelection({
+  const { selectionForEntry, selectedEntries, clearSelection } = useBotSidebarSelection({
     entries,
     activeWorkspaceId: botWorkspaceId,
     activeGroupId
   })
-  const onShortcutWorkersChange = useBotWindowShortcutTargetsSync(windowScoped, entries, collapsed)
+  const fillsWindow = windowScoped && !mixedSidebar
+  const onShortcutWorkersChange = useBotWindowShortcutTargetsSync(fillsWindow, entries, collapsed)
   // The + menu unmounts with the folded header's controls; a fold it didn't see must not reopen it on unfold.
   if (collapsed && newMenuOpen) {
     setNewMenuOpen(false)
@@ -163,11 +156,20 @@ export function SidebarBotsSectionContent({
   const drag = useBotSidebarReorder(
     entries,
     listRef,
-    draggable,
-    grouped && draggable ? { layout, savedEntries, selection: selectionForEntry } : undefined
+    canReorder,
+    list.manual,
+    list.showOrder,
+    grouped
+      ? { layout, rows, order, visibleEntries: arranged, selectedEntries, clearSelection }
+      : undefined,
+    { selectedEntries, clearSelection },
+    windowScoped || list.pinned ? allEntries : undefined,
+    list.pinned?.listed
   )
+  const draggingId = drag.state.draggingGroupId
+  const showNoFolder =
+    draggingId && grouped && drag.draggedKeys.some((key) => grouped.byKey.has(key))
   const listShown = !collapsed && rows.length > 0
-  const onlyBot = windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
   // Previous/Next workspace reaches the bot rows on screen, and a held key previews them as in Projects.
   cycle.useBotsKeyboardCyclePublication({ entries, listRef, listShown, onOpenBot })
   const { keyboardPreview, isActiveHome } = cycle.useBotsActiveHome(botWorkspaceId, entries)
@@ -194,18 +196,16 @@ export function SidebarBotsSectionContent({
       appStoreActions.toggleCollapsedGroup(group.BOTS_GROUP_KEY)
     }
   }
-  const collapseLabel = collapsed
-    ? t('bots.section.expand', 'Expand Bots')
-    : t('bots.section.collapse', 'Collapse Bots')
 
-  return (
+  const section = (
     // The sidebar's SidebarBotsSplit owns this section's height cap.
     // While searching it fills the held split, so the search area can center an empty result.
     <BotFolderProvider
       startWithFolder={startWithFolder}
       enabled={foldersEnabled}
       listRef={listRef}
-      layout={layout}
+      list={list}
+      order={order}
       savedEntries={savedEntries}
       selectionForEntry={selectionForEntry}
       endForReveal={endForReveal}
@@ -217,9 +217,9 @@ export function SidebarBotsSectionContent({
         className={cn(
           'flex min-h-0 flex-col',
           // Keep the section's live region between the header and the scrolling rows.
-          !windowScoped &&
+          !fillsWindow &&
             '[[role=status]+&]:contents [&>[data-sidebar-section-header]]:order-first',
-          windowScoped && 'flex-1',
+          fillsWindow && 'flex-1',
           tabScoped && 'pt-1',
           searchOpen && 'grow'
         )}
@@ -228,9 +228,10 @@ export function SidebarBotsSectionContent({
         {!tabScoped ? (
           <BotSidebarSectionHeader
             windowScoped={windowScoped}
+            flushTop={flushTop ?? windowScoped}
+            standalone={standalone}
             reorderable={reorderable}
             collapsed={collapsed}
-            collapseLabel={collapseLabel}
             preview={summarizeBotPreview(facts)}
             toggleBots={toggleBots}
             collapseAll={collapseAll && { ...collapseAll, toggle: toggleAll }}
@@ -251,17 +252,20 @@ export function SidebarBotsSectionContent({
             onNewGroup={() => setEditingGroup('new')}
           />
         ) : null}
-        {!collapsed && offlineStripDown ? <BotWindowOfflineStrip down={offlineStripDown} /> : null}
+        {!collapsed && offlineStripDown ? (
+          <BotWindowOfflineStrip down={offlineStripDown} botName={bots[0]?.name} />
+        ) : null}
         {!collapsed && foldersEnabled && (
           <BotSidebarProjectFilter empty={!hasEntries} onNewBot={openNewBot} />
         )}
         <BotSidebarSearchHost
           search={search}
-          fillHeight={windowScoped}
+          isDragArmed={drag.isDragArmed}
+          fillHeight={fillsWindow}
           panel={{
             entries: arranged,
             allEntries: savedEntries,
-            bots,
+            bots: allBots,
             onRenameEntry: handleRenameEntry,
             onManageGroupMembers: setEditingGroup
           }}
@@ -273,8 +277,8 @@ export function SidebarBotsSectionContent({
               data-bot-window-chat-list={windowScoped ? '' : undefined}
               className={cn(
                 'bot-sidebar-scrollbar relative flex min-h-0 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]',
-                windowScoped && 'flex-1',
-                (rows.length > 0 || hasRequests || unresolvedClaims.length > 0) && 'pb-1 px-1',
+                fillsWindow && 'flex-1',
+                (list.shown || hasRequests || unresolvedClaims.length > 0) && 'pb-1 px-1',
                 collapsed && 'hidden'
               )}
             >
@@ -289,17 +293,22 @@ export function SidebarBotsSectionContent({
                   {!hasEntries && !filtered && !hasRequests && !windowScoped && knownNoBot && (
                     <SidebarBotsEmptyState onNewBot={openNewBot} />
                   )}
+                  <BotPinnedHeader list={list} onReview={review} />
                   {rows.length > 0 ? (
                     <BotSidebarVirtualRows
+                      gapBefore={list.topCount}
                       getPendingEntry={
                         recoveryEnabled ? BotEntry.WithFallback.getPending : undefined
                       }
                       entries={rows}
-                      draggingId={drag.state.draggingGroupId}
+                      draggingId={draggingId}
+                      drag={drag.listDrag}
                       revealId={revealId}
                       previewId={keyboardPreview?.botEntryKey}
                       renderEntry={(entry, index, fallback, previewRef) => {
                         if (entry.kind === 'folder') {
+                          const onPointerDown = (event: React.PointerEvent<HTMLElement>) =>
+                            drag.onHandlePointerDown(event, entry.id)
                           return (
                             <BotFolderRow
                               row={entry}
@@ -307,32 +316,23 @@ export function SidebarBotsSectionContent({
                               onReview={review}
                               filtered={entry.folder.keys.some((key) => list.savedIds.has(key))}
                               showFilterHint={arranged.length > 0}
-                              dragging={drag.state.draggingGroupId === entry.id}
-                              onPointerDown={
-                                draggable
-                                  ? (event) => drag.onHandlePointerDown(event, entry.id)
-                                  : undefined
-                              }
+                              dragging={draggingId === entry.id}
+                              onPointerDown={canDragFolders ? onPointerDown : undefined}
                             />
                           )
                         }
                         const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
-                        const entryDrag: BotSidebarEntryDrag | undefined =
-                          draggable || (windowDrag && entry.kind === 'bot')
-                            ? {
-                                index,
-                                dragging: drag.state.draggingGroupId === entry.id,
-                                settling: drag.state.draggingGroupId !== null,
-                                offset: drag.offsets?.get(entry.id) ?? 0,
-                                onPointerDown: (event) => drag.onHandlePointerDown(event, entry.id)
-                              }
-                            : undefined
+                        const dragIndex = canReorder ? index - list.topCount : undefined
                         const rename = renameProps(entry.id)
-                        const wrap = (child: React.ReactNode) =>
-                          grouped?.byKey.has(entry.id) ? <div className="pl-3">{child}</div> : child
+                        const folder = list.folderOf(entry.id)
+                        const wrap = (child: React.ReactNode) => inBotFolder(folder, child)
                         if (entry.kind === 'group') {
                           return wrap(
-                            <BotSidebarDragFrame id={entry.id} drag={entryDrag} rowRef={rowRef}>
+                            <BotSidebarDragFrame
+                              id={entry.id}
+                              dragIndex={dragIndex}
+                              rowRef={rowRef}
+                            >
                               <BotGroupRow
                                 group={entry.group}
                                 home={entry.home}
@@ -341,12 +341,12 @@ export function SidebarBotsSectionContent({
                                 activeHostId={activeHostId}
                                 open={openGroups.has(entry.id)}
                                 onToggle={() => toggleGroup(entry.id)}
-                                onSavePreset={() => setSnapshotGroupId(entry.group.id)}
+                                onSavePreset={() => dialogs.setSnapshotGroupId(entry.group.id)}
                                 isActive={!keyboardPreview && activeGroupId === entry.group.id}
                                 onOpen={onOpenBot}
                                 onManageMembers={() => setEditingGroup(entry.group)}
                                 onDelete={() => void deleteGroup(entry.group)}
-                                dragHandle={draggable}
+                                dragHandle={canReorder}
                                 {...rename}
                                 selection={selectionForEntry(entry)}
                               />
@@ -358,9 +358,10 @@ export function SidebarBotsSectionContent({
                           home: entry.home,
                           rowRef,
                           isActive: isActiveHome(entry.bot, entry.home.id),
+                          isPreviewed: keyboardPreview?.botEntryKey === entry.id,
                           onOpen: onOpenBot,
-                          drag: entryDrag,
-                          alwaysExpanded: onlyBot,
+                          dragIndex,
+                          alwaysExpanded: tabScoped,
                           ignoreSleepingWorkers: tabScoped,
                           onShortcutWorkersChange,
                           ...rename,
@@ -373,7 +374,7 @@ export function SidebarBotsSectionContent({
                           return fallback
                         }
                         const loading = { fallback, recoveryEnabled }
-                        return wrap(<BotEntry.WithFallback {...loading} {...props} />)
+                        return wrap(<BotEntryWithFallback {...loading} {...props} />)
                       }}
                     />
                   ) : null}
@@ -384,38 +385,22 @@ export function SidebarBotsSectionContent({
                       bot={bot}
                     />
                   ))}
-                  {!grouped &&
-                  drag.state.draggingGroupId !== null &&
-                  drag.state.dropIndicatorY !== null ? (
-                    <WorktreeSidebarDropIndicator y={drag.state.dropIndicatorY} />
+                  {showNoFolder && <BotNoFolderDropZone />}
+                  {!grouped && draggingId !== null && drag.dropIndicatorY !== null ? (
+                    <WorktreeSidebarDropIndicator y={drag.dropIndicatorY} />
                   ) : null}
                 </>
               )}
             </div>
           </BotsRevealProvider>
         </BotSidebarSearchHost>
-        {creation ? (
-          <LazyBotCreationDialog
-            mode={creation}
-            onClose={() => setCreation(null)}
-            onCreated={onOpenBot}
-            onImport={() => setCreation('import')}
-          />
-        ) : null}
-        {snapshotGroupId && (
-          <LazyBotTeamDeploymentDialog
-            initialGroupId={snapshotGroupId}
-            onClose={() => setSnapshotGroupId(null)}
-          />
-        )}
-        {editingGroup ? (
-          <LazyBotGroupMembersDialog
-            group={editingGroup === 'new' ? undefined : editingGroup}
-            availableBots={windowScoped ? bots : undefined}
-            onClose={() => setEditingGroup(null)}
-          />
-        ) : null}
+        <BotSidebarDialogs
+          dialogs={dialogs}
+          windowBots={windowScoped ? bots : undefined}
+          onOpenBot={onOpenBot}
+        />
       </div>
     </BotFolderProvider>
   )
+  return <BotSidebarDragContext value={canReorder ? drag : null}>{section}</BotSidebarDragContext>
 }

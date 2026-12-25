@@ -50,7 +50,12 @@ it('sends only the current host scope through the ordered start and steer writes
       signal,
       prepareHostContext: () =>
         botProjectGroupTurnScope({
-          store: { getRepos: () => [], getProjectGroups: () => groups },
+          store: {
+            getRepos: () => [],
+            getProjectGroups: () => groups,
+            getProjectGroup: (id) => groups.find((group) => group.id === id),
+            getProjectHostSetups: () => []
+          },
           currentBot: () => ({ chatSessionId: 'home', projectGroupScope: scope }),
           sessionId: 'home',
           message,

@@ -14,7 +14,7 @@ import { foldBotStatus } from '../../../../shared/bots/bot-row-status'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { BotAvatar, CarriedBotAvatar } from './BotAvatar'
+import { BotAvatar, CarriedBotAvatar } from './avatars/BotAvatar'
 import { openBotFromSidebar } from './BotRow'
 import { useBotHostLabel } from './use-bot-host-label'
 

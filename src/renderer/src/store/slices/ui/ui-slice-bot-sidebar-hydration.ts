@@ -1,8 +1,10 @@
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
+import { normalizeSidebarThreadsPosition } from '../../../../../shared/sidebar-section-order'
 import { normalizeBotSidebarView } from '../../../../../shared/bots/bot-sidebar-view'
 import { normalizeBotChatFolds } from '../../../../../shared/bots/bot-chat-tree'
 import { normalizeBotProjectGroups } from '../../../../../shared/bots/bot-project-groups'
+import { normalizeBotGroupItemsEverywhere } from '../../../../../shared/bots/bot-group-items-scope-choice'
 import type { BotItemActivityMark } from '../../../../../shared/bots/bot-item-activity-marks'
 import { hydrateBotItemActivityMarks } from './bot-item-activity-marks-write'
 import type { UISlice } from './ui-slice-contract'
@@ -21,18 +23,24 @@ export function hydrateBotSidebarState(
   | 'botSidebarView'
   | 'botProjectGroups'
   | 'botChatFolds'
+  | 'botGroupItemsEverywhere'
   | 'botItemActivityMarks'
   | 'sidebarBotsHeight'
+  | 'sidebarThreadsHeight'
   | 'sidebarProjectsFirst'
+  | 'sidebarThreadsPosition'
 > {
   return {
     hideBotCreatedWorkspaces: ui.hideBotCreatedWorkspaces !== false,
     botSidebarView: normalizeBotSidebarView(ui.botSidebarView),
     botProjectGroups: normalizeBotProjectGroups(ui.botProjectGroups),
     botChatFolds: normalizeBotChatFolds(ui.botChatFolds),
+    botGroupItemsEverywhere: normalizeBotGroupItemsEverywhere(ui.botGroupItemsEverywhere),
     botItemActivityMarks: hydrateBotItemActivityMarks(ui.botItemActivityMarks, localMarks),
     sidebarBotsHeight: normalizeSidebarBotsHeight(ui.sidebarBotsHeight),
-    sidebarProjectsFirst: ui.sidebarProjectsFirst === true
+    sidebarThreadsHeight: normalizeSidebarBotsHeight(ui.sidebarThreadsHeight),
+    sidebarProjectsFirst: ui.sidebarProjectsFirst === true,
+    sidebarThreadsPosition: normalizeSidebarThreadsPosition(ui.sidebarThreadsPosition)
   }
 }
 

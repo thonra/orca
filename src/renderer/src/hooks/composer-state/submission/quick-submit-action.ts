@@ -25,6 +25,7 @@ import { getRepoHostIdentity } from '../../../../../shared/repository/repo-host-
 
 type QuickSubmitActionInput = Pick<
   ComposerModel,
+  | 'baseBranch'
   | 'effectiveLinkedPR'
   | 'executeQuickCreation'
   | 'fallbackCreatureName'
@@ -34,6 +35,8 @@ type QuickSubmitActionInput = Pick<
   | 'linkedWorkItem'
   | 'name'
   | 'onCreated'
+  | 'parentBranchPrefill'
+  | 'parentWorktreeId'
   | 'parsedLinkedIssueNumber'
   | 'repoId'
   | 'requiresExplicitSetupChoice'
@@ -57,6 +60,7 @@ type QuickSubmitActionInput = Pick<
 export function useQuickSubmitAction(input: QuickSubmitActionInput) {
   const {
     initialProjectGroupScope,
+    baseBranch,
     effectiveLinkedPR,
     executeQuickCreation,
     fallbackCreatureName,
@@ -66,6 +70,8 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
     linkedWorkItem,
     name,
     onCreated,
+    parentBranchPrefill,
+    parentWorktreeId,
     parsedLinkedIssueNumber,
     repoId,
     requiresExplicitSetupChoice,
@@ -222,6 +228,13 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
             initialRepoId: repoId,
             initialProjectGroupScope: projectGroupScope,
             ...(reopenTarget ? { initialWorkspaceTarget: reopenTarget } : {}),
+            ...(parentBranchPrefill
+              ? {
+                  initialBaseBranch: baseBranch,
+                  initialBaseBranchStartPoint: 'parent-branch',
+                  initialParentWorktreeId: parentWorktreeId ?? undefined
+                }
+              : {}),
             linkedWorkItem,
             taskSourceContext,
             telemetrySource
@@ -262,6 +275,7 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
       }
     },
     [
+      baseBranch,
       effectiveLinkedPR,
       executeQuickCreation,
       fallbackCreatureName,
@@ -272,6 +286,8 @@ export function useQuickSubmitAction(input: QuickSubmitActionInput) {
       linkedWorkItem,
       name,
       onCreated,
+      parentBranchPrefill,
+      parentWorktreeId,
       parsedLinkedIssueNumber,
       repoId,
       requiresExplicitSetupChoice,

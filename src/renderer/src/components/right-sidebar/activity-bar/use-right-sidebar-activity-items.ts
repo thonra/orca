@@ -40,7 +40,6 @@ import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
 import type { Bot } from '../../../../../shared/bot-types'
 import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
-import { botRefKey } from '@/lib/bot-hosts'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { useCanViewTeammates } from '@/runtime/teammate-view/teammate-view-owner'
 
@@ -50,7 +49,11 @@ export type RightSidebarActivityItems = {
   pluginSystemEnabled: boolean
   pluginFetchStatus: PluginPanelsFetchStatus
   installedPluginTabKeys: Set<string>
-  isBotPage: boolean
+  /** Bot pages and group homes lead with Home and arrange from the bot-page order. */
+  showsHomeTab: boolean
+  isGroupHome: boolean
+  groupMembers: readonly Bot[]
+  /** The group whose home this is, for panels that act on the group itself. */
   botGroup?: BotGroup | null
 }
 
@@ -115,7 +118,7 @@ export function useRightSidebarActivityItems({
   const isGroupHome = group !== null
   const groupMembers = useBotGroupMembers(group)
   // A bot's first tab is Home: its badge counts Orca's asks and items in Needs you. A group's counts
-  // its members' as their own tabs do, published by its open panel.
+  // its members' as their own tabs do, even while a plugin replaces Home.
   const groupNeedsYou = usePublishedBotsNeedsYou(groupMembers)
   const needsYou = isGroupHome ? groupNeedsYou : botBadges.needsYou
   const showsHomeTab = isBot || isGroupHome
@@ -176,7 +179,7 @@ export function useRightSidebarActivityItems({
         builtInTabNames(builtInItems, t)
       ).map((item) => ({
         ...item,
-        labeledTab: isBot
+        labeledTab: showsHomeTab
       }))
     ]
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
@@ -224,11 +227,7 @@ export function useRightSidebarActivityItems({
     ]
   )
 
-  const activeFolderWorkspaceKey = group
-    ? `bot-group:${botRefKey(group)}:${physicalActiveWorktreeId}`
-    : isFolderWorkspace
-      ? physicalActiveWorktreeId
-      : null
+  const activeFolderWorkspaceKey = isFolderWorkspace ? physicalActiveWorktreeId : null
 
   return {
     visibleItems,
@@ -236,7 +235,9 @@ export function useRightSidebarActivityItems({
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage: isBot,
+    showsHomeTab,
+    isGroupHome,
+    groupMembers,
     botGroup: group
   }
 }

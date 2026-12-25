@@ -22,6 +22,7 @@ type BrowserTabCreatePlace = {
   afterTabId?: string
   hostId?: ExecutionHostId
   ownerPageId?: string
+  signal?: AbortSignal
 }
 
 export async function createBrowserTabInRenderer(
@@ -56,6 +57,7 @@ export async function createBrowserTabInRenderer(
     totalTimeoutMs
   )
   assertNotRevoked()
+  place?.signal?.throwIfAborted()
   if (targetWindow.remainingMs <= 0) {
     throw new Error('Tab creation timed out')
   }

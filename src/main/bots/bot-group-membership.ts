@@ -13,6 +13,7 @@ import type { BotGroupProjectPlacement } from '../../shared/bots/bot-group-comma
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 import { assertBotTeamTarget } from './bot-team-target'
+import { newBotGroupSeatPermissions } from './bot-home-permission-sync'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
@@ -74,7 +75,8 @@ export async function createBotGroup(
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = deployment?.id ?? randomUUID()
   deployment?.assertCurrent()
-  const members = await startMembers(groups, bots, deployment?.id)
+  const permissions = newBotGroupSeatPermissions(groups.runtime)
+  const members = await startMembers(groups, bots, permissions, deployment?.id)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   let group: BotGroup
   try {
@@ -110,6 +112,7 @@ export async function createBotGroup(
     }
     throw error
   }
+  permissions.save()
   groups.trackHomeFolderId?.(group.folderWorkspaceId)
   groups.changed()
   return group
@@ -151,10 +154,11 @@ export async function updateBotGroup(
     )
     // A bot that joins gets a session in every room, as each room's members do.
     const joining: BotGroupMember[][] = []
+    const permissions = newBotGroupSeatPermissions(groups.runtime)
     try {
       if (joiningBots.length > 0) {
         for (const _room of botGroupRoomMembers(previous)) {
-          joining.push(await startMembers(groups, joiningBots))
+          joining.push(await startMembers(groups, joiningBots, permissions))
         }
       }
       const roster = (room: readonly BotGroupMember[], fresh: readonly BotGroupMember[]) =>
@@ -173,23 +177,20 @@ export async function updateBotGroup(
         // A remote member answers when mentioned or in "all"; the default stays on this computer.
         throw new BotFailureError('groupReplierGone')
       }
-      return await retireMembers(
-        groups,
-        {
-          ...previous,
-          ...changes,
-          members: roster(previous.members, joining[0] ?? []),
-          remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
-          ...(previous.threads && {
-            threads: previous.threads.map((thread, index) => ({
-              ...thread,
-              members: roster(thread.members, joining[index + 1] ?? [])
-            }))
-          }),
-          replyMode
-        },
-        assertPlacement
-      )
+      const next: BotGroup = {
+        ...previous,
+        ...changes,
+        members: roster(previous.members, joining[0] ?? []),
+        remoteMembers: remoteMembers.length > 0 ? remoteMembers : undefined,
+        ...(previous.threads && {
+          threads: previous.threads.map((thread, index) => ({
+            ...thread,
+            members: roster(thread.members, joining[index + 1] ?? [])
+          }))
+        }),
+        replyMode
+      }
+      return await retireMembers(groups, next, permissions, assertPlacement)
     } catch (error) {
       await closeSessions(groups, joining.flat())
       throw error
@@ -229,13 +230,12 @@ export function createBotGroupThread(
     if (previous.members.length === 0) {
       throw new BotFailureError('groupEmptyBeforeThread')
     }
-    const members = await startMembers(
+    const bots = requireGroupBots(
       groups,
-      requireGroupBots(
-        groups,
-        previous.members.map((member) => member.botId)
-      )
+      previous.members.map((member) => member.botId)
     )
+    const permissions = newBotGroupSeatPermissions(groups.runtime)
+    const members = await startMembers(groups, bots, permissions)
     const threadId = `bot-group-thread-${randomUUID()}`
     const group: BotGroup = {
       ...previous,
@@ -247,6 +247,7 @@ export function createBotGroupThread(
       await closeSessions(groups, members)
       throw error
     }
+    permissions.save()
     groups.changed()
     return { group, threadId }
   })

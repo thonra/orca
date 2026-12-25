@@ -1,3 +1,4 @@
+import { STAGED_FILE_SAVE_METHODS } from '../../../../shared/file-write/staged-file-save'
 import { MOBILE_AGENT_SESSION_RPC_METHODS } from './runtime-rpc-mobile-agent-session-methods'
 import { PAIRED_DESKTOP_METHODS } from './runtime-rpc-mobile-paired-desktop-methods'
 import { MOBILE_BOT_RPC_METHODS } from './runtime-rpc-mobile-bot-methods'
@@ -6,6 +7,7 @@ import { MOBILE_MCP_SERVER_RPC_METHODS } from './runtime-rpc-mobile-mcp-server-m
 import { MOBILE_ORCA_ACCOUNT_RPC_METHODS } from './runtime-rpc-mobile-orca-account-methods'
 import { MOBILE_PROJECT_RPC_METHODS } from './runtime-rpc-mobile-project-methods'
 import { DEFAULT_SCOPE_HOST_METHODS } from './runtime-rpc-mobile-tracker-methods'
+import { MOBILE_WORKTREE_RPC_METHODS } from './runtime-rpc-mobile-worktree-methods'
 
 // Execution-host routes follow the configured target; paired-desktop routes stay with the relaying Mac;
 // default-scope-host routes follow the target, else the Mac's default host. This table also defines mobile allowlisting.
@@ -24,11 +26,10 @@ const taskFileMethods = [
   'files.resolveTerminalPath',
   'files.search',
   'files.searchPaths',
-  // Upload into a workspace folder (files.upload.staged.v1): bytes stage outside the worktree, the commit never replaces a file.
+  // Upload into a workspace folder (files.upload.staged.v1) and oversized text saves (files.mobile-write-staged.v1).
   'files.uploadBegin',
-  'files.saveChunk',
   'files.uploadCommit',
-  'files.saveAbort',
+  ...Object.values(STAGED_FILE_SAVE_METHODS),
   'files.stat',
   'files.writeIfUnchanged',
   // The Files browser's New Folder, Rename, Duplicate and Delete on the workspace's host; no-clobber, and
@@ -58,6 +59,7 @@ export const EXECUTION_HOST_METHODS = [
   'agent.read',
   'agent.send',
   'agent.show',
+  'clientWrite.answer',
   'agent.wait',
   // Read state lives with the host whose worktree.ps reports it.
   'agentActivity.clear',
@@ -175,6 +177,7 @@ export const EXECUTION_HOST_METHODS = [
   'github.listAssignableUsers',
   'github.listLabels',
   'github.listWorkItems',
+  'github.listWorkItemsBatch',
   'github.markPRDraft',
   'github.markPRReadyForReview',
   'github.mergePR',
@@ -252,6 +255,7 @@ export const EXECUTION_HOST_METHODS = [
   // per-agent server lists get method_not_found and hide; each server's switch is in Settings › Bots.
   'pairedServerAsks.list',
   'pairedServerAsks.decide',
+  'pairedServerAsks.servers',
   // The worker's own host keeps it open and owns its countdown; older phones still report typing and viewing.
   'orchestration.workerTerminalUserInput',
   'orchestration.workerChatTouch',
@@ -309,23 +313,7 @@ export const EXECUTION_HOST_METHODS = [
   'terminal.unsubscribe',
   'terminal.updateViewport',
   'terminal.wait',
-  'worktree.activate',
-  'worktree.children',
-  'worktree.create',
-  'worktree.forceDeleteBranch',
-  // Read-only: the Bots section lists the workspaces a bot's workers made from its home.
-  'worktree.lineageList',
-  'worktree.list',
-  'worktree.listRetiredNames',
-  'worktree.prefetchCreateBase',
-  'worktree.ps',
-  'worktree.resolveMrBase',
-  'worktree.resolvePrBase',
-  'worktree.rm',
-  'worktree.runApprovedSetup',
-  'worktree.set',
-  'worktree.show',
-  'worktree.sleep'
+  ...MOBILE_WORKTREE_RPC_METHODS
 ] as const
 
 export const MOBILE_RPC_METHOD_ROUTES: ReadonlyMap<string, MobileRpcMethodRoute> = new Map([
