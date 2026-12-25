@@ -178,7 +178,8 @@ export async function deliverTerminalAgentLaunchPrompt(args: {
     if (assertContinuation && (!created?.ptyId || !created.incarnationId)) {
       return false
     }
-    const prompt = withWorkspaceBrowserGuidance(args.text)
+    // A continued session already carries the guidance.
+    const prompt = assertContinuation ? args.text : withWorkspaceBrowserGuidance(args.text)
     const sent = await args.runtime.sendTerminalAgentPrompt(args.handle, prompt, {
       inputKind: 'launch',
       ...(assertContinuation && {
