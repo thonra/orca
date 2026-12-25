@@ -28,6 +28,7 @@ import {
   relocateThisServeSupervisor,
   SERVE_SUPERVISOR_APP_ROOT_ENV
 } from '../supervision/serve-supervisor-relocation'
+import { withServeAppImageRelaunch } from '../updates/serve-appimage-update'
 import { readServeUpdateHandoffSync } from '../updates/serve-update-handoff-file'
 import {
   resumeInterruptedServeUpdate,
@@ -96,7 +97,7 @@ async function spawnElectronServe(
   const lambdaHandoff = Boolean(packagedOwner && process.env[SERVE_SUPERVISOR_APP_ROOT_ENV])
   const detached = args.recipeJson === true && !lambdaHandoff
   const handoffPath = bundle && !detached ? getServeUpdateHandoffPath(userDataPath) : null
-  const childEnv = pinned.env
+  const childEnv = withServeAppImageRelaunch(pinned.env, args.appImageRelaunchTarget ?? null)
   delete childEnv[SERVE_UPDATE_HANDOFF_PATH_ENV]
   delete childEnv[LAMBDA_RECIPE_OWNER_ENV]
   delete childEnv[LAMBDA_SERVE_UPDATE_ENV]
