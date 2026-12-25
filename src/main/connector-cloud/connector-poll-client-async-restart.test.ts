@@ -243,7 +243,7 @@ describe('ConnectorPollClient real restart start order for async questions', () 
     const paneListeners = new Set<(change: AgentPaneChange) => void>()
     if (lookup === 'no index') {
       const raw = new Database(journalDomainDatabasePath(root))
-      raw.exec('DROP INDEX journal_items_async_question')
+      raw.exec('DROP INDEX journal_items_async_question_rows')
       raw.close()
     } else if (lookup === 'failed lookup') {
       vi.spyOn(journalDb.readers, 'database').mockRejectedValueOnce(new Error('disk I/O error'))

@@ -16,9 +16,12 @@ export const JOURNAL_ASYNC_ANSWER_ID = `(CASE WHEN json_valid(payload_json) THEN
 export const JOURNAL_ROOM_QUOTED_REPLY_ROWS = String.raw`session_id GLOB 'bot-group-member-*' AND
   (instr(payload_json, '"text":"> ')>0 OR instr(payload_json, '\n\n> ')>0 OR instr(payload_json, '\r\n\r\n> ')>0)`
 
+/** Renamed when tool-call rows joined: a journal that still has the old, narrower index keeps it unused. */
+export const JOURNAL_ASYNC_QUESTION_INDEX = 'journal_items_async_question_rows'
+
 /** Added without a user_version change, so an older build still opens the journal and SQLite keeps
  *  them current for its writes too. The first build scans the table once, in the journal worker. */
-export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS journal_items_async_question_rows
+export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS ${JOURNAL_ASYNC_QUESTION_INDEX}
   ON journal_items(session_id,epoch,sequence,sequence_index,ordinal)
   WHERE hidden=0 AND ${JOURNAL_ASYNC_QUESTION_ROWS};
 CREATE INDEX IF NOT EXISTS journal_items_person_prompt
