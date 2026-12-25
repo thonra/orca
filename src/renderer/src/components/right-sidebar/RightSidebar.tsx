@@ -11,9 +11,8 @@ import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { DndContext, useSensor, useSensors, closestCenter } from '@dnd-kit/core'
+import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { TabDragPointerSensor } from '../tab-group/drag/tab-drag-pointer-sensor'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
@@ -48,6 +47,7 @@ import {
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { ActivityBarPositionMenuHost } from './activity-bar/lazy-activity-bar-position-menu'
 import { useActivityBarContextPlugin } from './activity-bar/use-activity-bar-context-plugin'
+import { useActivityBarDragSensors } from './activity-bar/use-activity-bar-drag-sensors'
 import { RightSidebarTopActivityBar } from './activity-bar/right-sidebar-top-activity-bar'
 import { RightSidebarPanelCard } from './layout/right-sidebar-panel-card'
 import { cancelActivityBarFocusHandoff } from './activity-bar/activity-bar-focus-handoff'
@@ -62,7 +62,6 @@ import { useRightSidebarPanelWidth } from './layout/use-right-sidebar-panel-widt
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { appStoreActions } from '@/store/actions'
 
-const RIGHT_SIDEBAR_POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } }
 // Stable props keep one member's catalog update from re-rendering every probe.
 const MemberProbe = memo(LazyBotNowProbe)
 
@@ -131,8 +130,7 @@ function RightSidebarInner(): React.JSX.Element {
   const hiddenActiveItem = orderedItems.find(
     (item) => item.id === effectiveTab && hidden.includes(item.id) && item.pluginKey
   )
-  // PointerSensor takes macOS full screen's one stray move after a press for a drag and eats the click (#49455).
-  const sensors = useSensors(useSensor(TabDragPointerSensor, RIGHT_SIDEBAR_POINTER_SENSOR_OPTIONS))
+  const sensors = useActivityBarDragSensors(activityBarPosition)
   useEffect(() => cancelActivityBarFocusHandoff, [])
 
   useEffect(() => {
