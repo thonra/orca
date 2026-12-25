@@ -32,7 +32,11 @@ export const BOT_CREATE_METHOD = defineMethod({
       if (fromOffer || fromShare || handOff || takingOver || params.importFrom || !params.seed) {
         throw new InvalidArgumentError('Smart creates a new bot from a reviewed draft.')
       }
-      return { bot: await createSmartBot(runtime, { ...params, fromTemplate, smart }) }
+      const bot = await createSmartBot(runtime, { ...params, fromTemplate, smart })
+      if (bot.projectId) {
+        runtime.notifyMcpServersChanged?.()
+      }
+      return { bot }
     }
     let bot
     if (fromShare) {

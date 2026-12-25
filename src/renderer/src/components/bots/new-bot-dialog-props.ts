@@ -3,7 +3,6 @@ import type { BotOfferDialogAcceptance } from './use-bot-offer-host-choice'
 import type { RefObject } from 'react'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { BotProposal } from '../../../../shared/bots/bot-proposal'
-import type { BotProjectGroupRef } from '../../../../shared/bots/bot-project-groups'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../../../shared/rpc-contract/bots-params'
 import type { NewBotShareSource } from './sharing/new-bot-from-share'
@@ -30,7 +29,6 @@ export type NewBotDialogProps = {
   proposal?: BotProposal
   /** The bot-create card the proposal came from: the new bot is recorded against it. */
   fromOffer?: BotCreateParams['fromOffer']
-  initialProjectGroup?: BotProjectGroupRef
   /** Where the proposal came from ("From Support triage, for your work"), in place of the description. */
   origin?: string
   /** Opened programmatically, it has no trigger to give focus back to on Cancel; this takes its place. */
