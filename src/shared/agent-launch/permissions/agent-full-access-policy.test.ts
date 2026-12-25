@@ -90,7 +90,7 @@ describe('a team that blocks full access', () => {
     expect(
       launch('claude', 'full-access', { prompt: 'explain --dangerously-skip-permissions' })
         .launchCommand
-    ).toContain(" explain --dangerously-skip-permissions'")
+    ).toContain("'explain --dangerously-skip-permissions")
   })
 
   it('resumes a session recorded with the flag without it', () => {
