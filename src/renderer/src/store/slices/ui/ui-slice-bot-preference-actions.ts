@@ -1,3 +1,5 @@
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import type { UISlice } from './ui-slice-contract'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import {
@@ -57,7 +59,15 @@ export function createUiBotPreferenceActions(set: AppStoreSet, get: AppStoreGet)
             }))
           }
         })
-        .catch(console.error)
+        .catch((error: unknown) => {
+          console.error('Failed to save Bot sidebar placement:', error)
+          toast.error(
+            translate(
+              'bots.projectGroup.saveFailed',
+              'Couldn’t save the Bot’s sidebar project group. Choose it again in the Bot’s settings.'
+            )
+          )
+        })
     },
     setBotSidebarView: (patch) => {
       const botSidebarView = { ...get().botSidebarView, ...patch }

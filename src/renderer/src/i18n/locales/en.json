@@ -35792,6 +35792,7 @@
       "homeField": "Home Chat project group",
       "codexRequirement": "Home Chat uses this group with Codex {{version}} or later on the Bot’s computer.",
       "sidebarField": "Sidebar project group",
+      "saveFailed": "Couldn’t save the Bot’s sidebar project group. Choose it again in the Bot’s settings.",
       "ungrouped": "Ungrouped",
       "filter": "Filter bots by project group",
       "search": "Search project groups",

@@ -65,6 +65,7 @@ export type SidebarFeedView = {
   projectOrderBy: ProjectOrderBy
   collapsedGroups: ReadonlySet<string>
   filters: WorkspaceRowFilters
+  hideStandaloneGitProjects?: boolean
   workspaceHostScope: ExecutionHostScope
   visibleWorkspaceHostIds: readonly ExecutionHostId[] | null
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
@@ -254,6 +255,7 @@ export function planSidebarFeedRows(
         worktreesByRepo,
         visibleWorktrees,
         filterRepoIds: view.filters.filterRepoIds,
+        hideStandaloneGitProjects: view.hideStandaloneGitProjects,
         hiddenProjects
       })
   const hostScoped = projectWindowScope
@@ -294,11 +296,12 @@ export function planSidebarFeedRows(
     defaultHostId,
     pinnedDisplayPolicy: view.pinnedDisplayPolicy,
     filterRepoIds: effectiveFilters.filterRepoIds,
+    hideStandaloneGitProjects: !projectWindowScope && view.hideStandaloneGitProjects,
     hiddenProjects,
     hostScoped
   })
   return {
-    visibleWorktrees,
+    visibleWorktrees: plan.visibleWorktrees,
     plan,
     worktreeMap,
     lineageById,

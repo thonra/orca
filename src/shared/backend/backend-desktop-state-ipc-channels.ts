@@ -38,6 +38,7 @@ export const BACKEND_UI_IPC_INVOKE_CHANNELS = [
   'ui:get',
   'ui:set',
   'ui:patchActivityMarks',
+  'ui:setBotProjectGroup',
   'ui:recordFeatureInteraction',
   ...BACKEND_UI_JIRA_FILTER_IPC_CHANNELS
 ] as const

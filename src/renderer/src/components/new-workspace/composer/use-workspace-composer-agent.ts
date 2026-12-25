@@ -132,6 +132,9 @@ export function useWorkspaceComposerAgent(
     unselected: validOverride === undefined && !savedBlank,
     agentPreferences,
     model: observation.model,
+    hostCapabilities: observation.hostCapabilities,
+    hostOnline: observation.hostOnline,
+    workspaceKind: workspace.kind,
     contextKey,
     readSubmissionSelection,
     settingsTarget

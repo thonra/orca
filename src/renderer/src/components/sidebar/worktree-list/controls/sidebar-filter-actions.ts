@@ -105,6 +105,7 @@ export function getWindowSidebarFilters(
         visibleWorkspaceHostIds: null,
         workspaceHostScope: 'all',
         hidePoppedOutWorkspaces: false,
+        hideStandaloneGitProjects: false,
         // Tab windows have no filter bar; inherited row filters must never hide the source workspace.
         ...(isTabScope
           ? {

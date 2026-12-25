@@ -8,6 +8,7 @@ import { recordSessionWriteTrace } from '../observability/session-write-trace'
 import type { WindowWriteAttribution } from '../observability/window-write-attribution'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
+import { keepStoredBotPlacements } from '../bots/bot-project-group-placement-ipc'
 import type { Store } from '../persistence/loading-store/store'
 import { isFrozenOrcadSourceSessionPartition } from '../persistence/migrating-orcad-catalog/source/catalog/orcad-source-visibility'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
@@ -219,7 +220,7 @@ export function createRendererShutdownCheckpointService(
         }
         flushPending()
         if (!isWslMoveWindowWriteHeld() && senderWindowKey === MAIN_WINDOW_KEY) {
-          store.updateUI(capture.ui)
+          store.updateUI(keepStoredBotPlacements(store, capture.ui))
         }
       } catch (stagingError) {
         console.error('[app] Failed to stage renderer state before unload:', stagingError)
