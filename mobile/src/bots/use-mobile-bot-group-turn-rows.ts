@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AgentJournalRenderItem,
-  AgentJournalTurnItem
+  AgentJournalTurnLifecycle
 } from '../../../src/shared/agent-session/journal/agent-session-journal-types'
 import {
   botGroupSavedTurnNoReplyKind,
@@ -150,7 +150,7 @@ export function deriveMobileBotGroupTurnHeader({
   t
 }: {
   turn: BotGroupTurn
-  clock: AgentJournalTurnItem | null
+  clock: AgentJournalTurnLifecycle | null
   queued: boolean | undefined
   t: Translate
 }) {
@@ -205,7 +205,7 @@ export function deriveMobileBotGroupTurnNoReply({
   t
 }: {
   turn: BotGroupTurn
-  clock: AgentJournalTurnItem | null
+  clock: AgentJournalTurnLifecycle | null
   shownCount: number
   t: Translate
 }): string | null {

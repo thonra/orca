@@ -32,6 +32,7 @@ import {
   nativeChatTurnFold,
   nativeChatTurnFoldRow
 } from '../../../src/shared/native-chat/transcript/folding/native-chat-turn-fold'
+import type { AgentJournalTurnLifecycle } from '../../../src/shared/agent-session/journal/agent-session-journal-types'
 import { isAgentSessionReplyBoundary } from '../../../src/shared/agent-session/journal/agent-session-reply-boundary'
 import { isTaskListControlFrameMessage } from '../../../src/shared/native-chat/input/task-lists/native-chat-task-list-frames'
 import { createStructuredQuestionProjection } from '../../../src/shared/native-chat/transcript/messages/structured-agent-question-projection'
@@ -44,6 +45,7 @@ import {
   botGroupLimitTurn,
   isBotGroupLimitRow
 } from '../../../src/shared/bots/bot-group-limit-line'
+import { botGroupLatestTurnForOperation } from '../../../src/shared/bots/bot-group-latest-turn'
 import { isQuietBotGroupWake } from '../../../src/shared/bots/bot-group-quiet-wake'
 import type { MobileBotGroupSession } from './MobileBotGroupReader'
 import { MobileBotGroupLimitLine } from './MobileBotGroupLimitLine'
@@ -68,6 +70,7 @@ type MobileBotGroupTurnProps = {
   visible?: boolean
   folderId?: string
   session?: Pick<MobileBotGroupSession, 'submissions'> & {
+    journal?: Pick<MobileBotGroupSession['journal'], 'latestTurn'>
     session: Pick<MobileBotGroupSession['session'], 'status'>
     groupTurnItems: MobileBotGroupSession['groupTurnItems']
     queued: Pick<MobileBotGroupSession['queued'], 'holds'>
@@ -93,10 +96,15 @@ export const MobileBotGroupTurn = memo(function MobileBotGroupTurn({
   const answerMissing = Boolean(
     asyncQuestionItemId && session?.session.status === 'ready' && !queued && !answerDispatch
   )
+  // A long turn's own row, with its start and end, can sit before the loaded page.
+  const latestTurn = savedTurn.frozenItems
+    ? undefined
+    : botGroupLatestTurnForOperation(session?.journal?.latestTurn, operationId)?.turn
   return (
     <MobileBotGroupTurnBody
       {...props}
       {...display}
+      latestTurn={latestTurn}
       queued={queued}
       answerDispatch={answerDispatch}
       answerMissing={answerMissing}
@@ -112,6 +120,7 @@ const MobileBotGroupTurnBody = memo(function MobileBotGroupTurnBody({
   journalItems,
   openerKeepsTurn,
   workingElsewhere,
+  latestTurn,
   line,
   detached,
   queued,
@@ -126,6 +135,7 @@ const MobileBotGroupTurnBody = memo(function MobileBotGroupTurnBody({
   folderId
 }: Omit<MobileBotGroupTurnProps, 'turn' | 'session'> &
   ReturnType<typeof readBotGroupDisplayTurn> & {
+    latestTurn: AgentJournalTurnLifecycle | undefined
     queued: boolean | undefined
     answerDispatch: MobileBotGroupSession['submissions'][number]['dispatchState'] | undefined
     answerMissing: boolean
@@ -149,7 +159,7 @@ const MobileBotGroupTurnBody = memo(function MobileBotGroupTurnBody({
     [canHide, turn, items, detached]
   )
   const lifecycle = items.find((item) => item.body.kind === 'turn')?.body
-  const clock = lifecycle?.kind === 'turn' ? lifecycle : null
+  const clock = lifecycle?.kind === 'turn' ? lifecycle : (latestTurn ?? null)
   const failed = turn.error || answerDispatch === 'rejected'
   const awaiting =
     !clock && !answerMissing && answerDispatch !== 'accepted' && answerDispatch !== 'unknown'
