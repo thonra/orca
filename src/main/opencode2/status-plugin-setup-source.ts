@@ -90,8 +90,9 @@ async function setupOpenCode2Status(ctx) {
   }
   let hooks;
   let browserContextRegistration;
-  const disposeBrowserContext = async () => {
+  const disposeRegistrations = async () => {
     try { await browserContextRegistration?.dispose?.(); } catch {}
+    await disposeShell();
   };
   // OpenCode probes varying setup contexts; avoid startup errors when status reporting is unavailable.
   try {
@@ -99,7 +100,6 @@ async function setupOpenCode2Status(ctx) {
       return disposeShell;
     }
     reportingOpenCodeMajor = 2;
-    if (await tuiReportsPaneLifecycle()) return disposeShell;
     if (
       process.env.ORCA_WORKTREE_ID &&
       process.env.ORCA_PANE_KEY &&
@@ -117,13 +117,13 @@ async function setupOpenCode2Status(ctx) {
         // Earlier builds can report status without supporting the context hook.
       }
     }
-    if (await tuiReportsPaneLifecycle()) return disposeBrowserContext;
+    if (await tuiReportsPaneLifecycle()) return disposeRegistrations;
     const controller = new AbortController();
     // Wrap bare OpenCode 2 session records for shared lineage lookup's data.id contract.
     const client = { session: { get: async (input, options) => { const result = await ctx.session.get(input, options); return result && typeof result.id === "string" ? { data: result } : result; } } };
     // Hot reload disposes plugins while turns continue.
     hooks = await OrcaOpenCodeStatusPlugin({ client, sessionsOutliveDispose: true });
-    if (!hooks || typeof hooks.event !== "function") return disposeShell;
+    if (!hooks || typeof hooks.event !== "function") return disposeRegistrations;
     const promptRegistration = await ctx.session.hook("prompt", async (properties) => {
       await hooks.event({ event: { type: "session.next.prompt.admitted", properties } });
     });
@@ -154,14 +154,13 @@ async function setupOpenCode2Status(ctx) {
       } catch {
         // Cleanup failures must not fail plugin unload.
       } finally {
-        await disposeBrowserContext();
+        await disposeRegistrations();
       }
-      await disposeShell();
     };
   } catch {
     // Keep shell XDG restore even when status reporting setup fails.
     try { await hooks?.dispose?.(); } catch {}
-    return disposeShell;
+    return disposeRegistrations;
   }
 }
 `

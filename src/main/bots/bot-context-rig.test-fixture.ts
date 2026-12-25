@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from 'vitest'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { agentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -10,6 +11,7 @@ import {
   HOST_TEST_LOCATION,
   HOST_TEST_SESSION as SESSION
 } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
+import type { StructuredAgentSessionTurnContext } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { createQueuedMessageTestRig } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import {
   eventually,
@@ -24,7 +26,15 @@ const HOME_ID = 'pip-home'
 const sentText = (message: AgentJournalMessageItem): string =>
   message.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('\n')
 
-export async function createBotContextRig(options: { soul: string; memory: string }) {
+export async function createBotContextRig(options: {
+  soul: string
+  memory: string
+  /** What the app puts around the bot's own context. */
+  around?: (
+    context: StructuredAgentSessionTurnContext,
+    getRecord: (sessionId: string) => AgentSessionRecord | null
+  ) => StructuredAgentSessionTurnContext
+}) {
   const bot = {
     id: 'bot-pip',
     name: 'Pip',
@@ -56,6 +66,15 @@ export async function createBotContextRig(options: { soul: string; memory: strin
     mkdirSync(join(home, name, '..'), { recursive: true })
     writeFileSync(join(home, name), text)
   }
+  const botContext: StructuredAgentSessionTurnContext = {
+    plan: (...args) => context.plan(...args),
+    launchUpdate: (...args) => context.launchUpdate!(...args),
+    launchedInstructions: (id) => context.launchedInstructions!(id),
+    compacted: (...args) => context.compacted!(...args),
+    providerDisconnected: (id) => context.providerDisconnected!(id),
+    unrun: (...args) => context.unrun!(...args),
+    compactionGeneration: (id) => context.compactionGeneration!(id)
+  }
   const rig = await createQueuedMessageTestRig({
     agent: 'claude',
     restartable: true,
@@ -68,15 +87,8 @@ export async function createBotContextRig(options: { soul: string; memory: strin
       write('MEMORY.md', options.memory)
     },
     hostDeps: {
-      turnContext: {
-        plan: (...args) => context.plan(...args),
-        launchUpdate: (...args) => context.launchUpdate!(...args),
-        launchedInstructions: (id) => context.launchedInstructions!(id),
-        compacted: (...args) => context.compacted!(...args),
-        providerDisconnected: (id) => context.providerDisconnected!(id),
-        unrun: (...args) => context.unrun!(...args),
-        compactionGeneration: (id) => context.compactionGeneration!(id)
-      }
+      turnContext:
+        options.around?.(botContext, (id) => bound?.store.getRecord(id) ?? null) ?? botContext
     },
     wrapAdapter: (scripted) => ({
       ...scripted,

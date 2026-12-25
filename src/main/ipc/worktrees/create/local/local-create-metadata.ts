@@ -89,6 +89,8 @@ export async function persistLocalCreate(
       createdWithAgent: isTuiAgent(args.createdWithAgent) ? args.createdWithAgent : undefined
     }),
     creatorProvenance: { kind: 'host' as const },
+    projectGroupScopeId: args.projectGroupScopeId,
+    folderChildRequestId: args.requiredFolderParent?.requestId,
     ...(args.comment ? { comment: args.comment } : {}),
     ...(args.automationProvenance ? { automationProvenance: args.automationProvenance } : {}),
     ...(args.cliProvenance ? { cliProvenance: args.cliProvenance } : {})
