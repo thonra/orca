@@ -162,11 +162,13 @@ export function findBotTaskWorkspaceDelivery(db: OrchestrationDb, lookup: Delive
   const options: unknown = JSON.parse(row.start_options)
   const { placement, selectors } = StartOptions.parse(options).taskWorkspaceDelivery
   const { workspace } = placement
+  const createdChild = workspace.kind === 'new-child'
   // The recorded effect survives an archive or removal of the checkout.
-  if (workspace.kind === 'new-child' && row.worktree_id) {
+  if (createdChild && row.worktree_id) {
     return {
       row,
       selectors,
+      createdChild,
       placement: {
         ...placement,
         workspace: {
@@ -178,7 +180,7 @@ export function findBotTaskWorkspaceDelivery(db: OrchestrationDb, lookup: Delive
       }
     }
   }
-  return { row, placement, selectors }
+  return { row, placement, selectors, createdChild }
 }
 
 export function listBotTaskWorktreeClaims(db: OrchestrationDb, worktreeId: string, hostId: string) {

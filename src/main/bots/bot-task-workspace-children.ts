@@ -2,6 +2,7 @@ import type { ExecutionHostId } from '../../shared/execution-host/execution-host
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { TaskWorkspacePlacement } from '../../shared/rpc-contract/orchestration/task-workspace-routing-params'
 import { worktreeWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { splitWorktreeId } from '../../shared/worktree/id'
 import { isWorktreeRetiredByRemoval } from '../../shared/worktree/removal/removal-visibility'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { workspaceMatchesBotTask, type BotTaskReference } from './bot-task-workspace-reference'
@@ -41,6 +42,28 @@ export async function showChild(
     }
     return undefined
   }
+}
+
+export async function listTaskChildren(
+  runtime: TaskWorkspaceChildRuntime,
+  folder: TaskFolder,
+  repoId: string
+) {
+  const lineage = await runtime.listWorkspaceLineage()
+  const ids = Object.values(lineage).flatMap((edge) => {
+    if (
+      edge.parentWorkspaceKey !== `folder:${folder.row.id}` ||
+      !edge.childWorkspaceKey.startsWith('worktree:')
+    ) {
+      return []
+    }
+    const id = edge.childWorkspaceKey.slice('worktree:'.length)
+    return splitWorktreeId(id)?.repoId === repoId ? [id] : []
+  })
+  const rows = await Promise.all(
+    ids.map((id) => showChild(runtime, `id:${id}`, folder.group.hostId))
+  )
+  return rows.flatMap((row) => (row && isTaskChild(row, folder) ? [row] : []))
 }
 
 export async function foldersLinkedByChildren(

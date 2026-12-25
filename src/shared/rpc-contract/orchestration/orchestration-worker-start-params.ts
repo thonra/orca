@@ -13,6 +13,9 @@ export const WorkerTaskWorkspacePreviewParams = lazyZodSchema(() =>
     worktree: OptionalString,
     repo: OptionalString,
     origin: OptionalString,
+    name: OptionalString,
+    baseBranch: OptionalString,
+    setup: z.enum(['run', 'skip', 'inherit']).optional(),
     taskWorkspace: TaskWorkspaceRouting
   })
 )

@@ -1,5 +1,6 @@
 import { COMPUTER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/computer/computer-wait-timeout'
 import { BROWSER_COMMAND_SCOPED_FLAG_HELP } from './browser-command-flag-help'
+import { CREATE_FOLDER_FLAG_HELP, TASK_ROUTING_FLAG_HELP } from './task-routing-flag-help'
 
 // File focus differs from terminal create's shared --focus help.
 const FILE_OPEN_FOCUS_HELP =
@@ -225,7 +226,9 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'orchestration dispatch-show': {
     from: '--from <handle>        Coordinator handle the --preamble preview names (defaults to this chat or terminal)'
   },
+  'worktree create-folder': CREATE_FOLDER_FLAG_HELP,
   'orchestration worker-start': {
+    ...TASK_ROUTING_FLAG_HELP,
     for: '--for <message_id>     Link the worker to a question you are starting it to answer',
     'retry-of':
       '--retry-of <dispatch_id> Retry a failed Dispatch in its workspace unless --worktree or --terminal is set'

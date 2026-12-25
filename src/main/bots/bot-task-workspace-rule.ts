@@ -14,6 +14,9 @@ function taskWorkspaceRule(repoGuidance: string, cli: string): string {
   ].join(' ')
 }
 
+const TASK_REUSE_GUIDANCE =
+  'Repo scope reuses a worktree only when it is linked to the task or an earlier delivery for the task used it, and otherwise creates one. For independent work that needs its own checkout, add --worktree new-child with a distinct delivery ID.'
+
 const PREVIOUS_TASK_REPO_GUIDANCE =
   'A visible Git Project on that host can supply a child even when it belongs to another Group or is ungrouped.'
 const TASK_REPO_GUIDANCE =
@@ -24,9 +27,11 @@ export function withBotTaskWorkspaceRule(
   enabled?: boolean,
   cli = BOT_ORCA_CLI
 ): string {
-  const rule = taskWorkspaceRule(TASK_REPO_GUIDANCE, cli)
+  const previousRule = taskWorkspaceRule(TASK_REPO_GUIDANCE, cli)
+  const rule = `${previousRule} ${TASK_REUSE_GUIDANCE}`
   const priorRule = [
     rule,
+    previousRule,
     taskWorkspaceRule(PREVIOUS_TASK_REPO_GUIDANCE, cli),
     previousTaskWorkspaceRule(cli)
   ].find((prior) => block.endsWith(prior))
