@@ -57,12 +57,15 @@ export async function handOffGroupMentions(
       mailed.add(requester.id)
     }
     const bots = groups.runtime.bots.list()
-    const named = active(turn.botId, turn.sessionId)
-      ? botGroupReplyMentions(await blankMarkdown(reply.full), room, bots, turn.botId).filter(
-          ({ id }) =>
-            active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
-        )
-      : []
+    // A reply-only member speaks to the room but can't put others to work.
+    const replyOnly = bots.find(({ id }) => id === turn.botId)?.presetTeam?.tools === 'reply-only'
+    const named =
+      !replyOnly && active(turn.botId, turn.sessionId)
+        ? botGroupReplyMentions(await blankMarkdown(reply.full), room, bots, turn.botId).filter(
+            ({ id }) =>
+              active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
+          )
+        : []
     if (!isCurrent()) {
       return []
     }

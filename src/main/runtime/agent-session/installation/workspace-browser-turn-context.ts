@@ -47,7 +47,10 @@ export function withWorkspaceBrowserTurnContext(
     ...existing,
     plan: (sessionId, message, held, clientMessageId) =>
       withBrowserGuidance(sessionId, existing?.plan(sessionId, message, held, clientMessageId)),
-    launchUpdate: (sessionId, message, held) =>
-      withBrowserGuidance(sessionId, existing?.launchUpdate?.(sessionId, message, held))
+    launchUpdate: (sessionId, message, held, clientMessageId) =>
+      withBrowserGuidance(
+        sessionId,
+        existing?.launchUpdate?.(sessionId, message, held, clientMessageId)
+      )
   }
 }
