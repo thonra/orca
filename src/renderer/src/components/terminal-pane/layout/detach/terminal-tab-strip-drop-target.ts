@@ -30,10 +30,12 @@ export function resolveTerminalTabStripDropTarget(
       )
     }
   }
-  const create = hit.closest('[data-contextual-tour-target="tab-create-menu"]')
-  if (create) {
-    // Overflowing tabs can extend behind the new-tab button.
-    return at(group.tabOrder.length, create.getBoundingClientRect().left)
+  const afterTabs = hit.closest(
+    '[data-tab-strip-search], [data-contextual-tour-target="tab-create-menu"]'
+  )
+  if (afterTabs) {
+    // Overflowing tabs can extend behind these buttons.
+    return at(group.tabOrder.length, afterTabs.getBoundingClientRect().left)
   }
   const label = hit.closest<HTMLElement>('[data-tab-id]')
   if (!label && hit.closest('button')) {
