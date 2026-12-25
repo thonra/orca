@@ -3,11 +3,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { activateBrowserPagePaletteResult } from '@/lib/browser/palette/browser-page-palette-activation'
 import { browserTabTreeActionPageKey } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
-import { readBrowserTabTreePage } from '@/lib/browser/tab-tree/browser-tab-tree-page-actions'
 import type { PageExclusion } from '@/lib/browser/tab-tree/organization/browser-tab-organization'
-import { useAppStore } from '@/store'
+import { BrowserTabReviewViewButton } from './BrowserTabReviewViewButton'
 
 // Page titles and URL paths can mirror an edit, even on a skipped tab.
 export function reviewLabel(
@@ -41,6 +39,7 @@ export function BrowserTabExclusions({
   }
   const reasons = {
     edits: t('browser.organize.edits', 'Input changed and may be unsaved'),
+    input: t('browser.organize.userInput', 'You entered or changed something on this page'),
     post: t('browser.organize.post', 'Reopening could lose a form submission'),
     frames: t('browser.organize.frames', 'Cannot verify input in embedded frames'),
     guest: t('browser.organize.guest', 'Cannot verify the live page or form state'),
@@ -112,27 +111,13 @@ export function BrowserTabExclusions({
                         </p>
                       )}
                     </div>
-                    <Button
-                      aria-label={t('browser.organize.viewTitle', 'View tab {{title}}', {
-                        title: label(page)
-                      })}
-                      type="button"
-                      size="xs"
-                      variant="ghost-inset"
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          readBrowserTabTreePage(useAppStore.getState(), page) &&
-                          activateBrowserPagePaletteResult(page).status === 'activated'
-                        ) {
-                          onClose()
-                        } else {
-                          setFailed(key)
-                        }
-                      }}
-                    >
-                      {t('browser.organize.view', 'View tab')}
-                    </Button>
+                    <BrowserTabReviewViewButton
+                      page={page}
+                      title={label(page)}
+                      busy={busy}
+                      onViewed={onClose}
+                      onFailed={() => setFailed(key)}
+                    />
                   </li>
                 )
               })}

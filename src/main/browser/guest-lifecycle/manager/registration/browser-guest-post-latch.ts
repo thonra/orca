@@ -14,7 +14,7 @@ export type ProtectionOwner = {
   generation: string | null
   dirty: boolean | null
   navigating: boolean
-  currentEdited: boolean
+  currentEdited: SubframeProtection['edited']
   currentPost: boolean
   pendingSameDocPostCount: number | 'unknown' | null
   mediaGranted: boolean

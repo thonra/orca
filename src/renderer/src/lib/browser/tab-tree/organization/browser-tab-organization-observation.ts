@@ -1,4 +1,8 @@
-import { organizationBlocks, type SkipReason } from './browser-tab-organization-protection'
+import {
+  duplicateReview,
+  organizationBlocks,
+  type SkipReason
+} from './browser-tab-organization-protection'
 import {
   cachedBrowserGuestMetadata,
   readBrowserGuestId
@@ -18,6 +22,7 @@ import {
 import { readBrowserTabTreePage } from '../browser-tab-tree-page-actions'
 import { useBrowserTabTreeStore } from '../browser-tab-tree-preferences'
 import { readActiveBrowserTabTree, workspacePinTarget } from '../browser-tab-tree-projection'
+import { sameBrowserPageUrl } from '../same-browser-page-url'
 import type {
   BrowserTabObsoleteReason,
   BrowserTabOrganizationCandidate
@@ -30,6 +35,7 @@ export type BrowserTabOrganizationScope = {
 export type BrowserTabOrganizationObservation = BrowserTabOrganizationCandidate & {
   closeBlock?: SkipReason
   groupBlock?: SkipReason
+  duplicateBlock?: SkipReason
   createdAt: number
   preferences: Pick<
     ReturnType<typeof useBrowserTabTreeStore.getState>,
@@ -105,7 +111,9 @@ function obsoleteReason(
 export async function observePage(
   selection: BrowserTabOrganizationScope,
   page: BrowserTabTreePage,
-  signal: AbortSignal
+  signal: AbortSignal,
+  // An unloaded page has only its address, which is enough to propose it as a duplicate.
+  allowUnloaded = false
 ): Promise<BrowserTabOrganizationObservation | SkipReason> {
   const before = useAppStore.getState()
   const model = readBrowserTabTreePage(before, page)
@@ -117,7 +125,7 @@ export async function observePage(
   }
   const { positions, pinnedByWorkspace } = useBrowserTabTreeStore.getState()
   const snapshot = await readBrowserTabTreeActionSnapshot(page, signal, { review: true })
-  if (snapshot?.unloaded) {
+  if (snapshot?.unloaded && !allowUnloaded) {
     return 'unloaded'
   }
   if (!snapshot || signal.aborted) {
@@ -126,7 +134,7 @@ export async function observePage(
   if (snapshot.permissionDenied) {
     return 'permission'
   }
-  if (!snapshot.documentRevision || !snapshot.partitionId) {
+  if (!snapshot.unloaded && (!snapshot.documentRevision || !snapshot.partitionId)) {
     return 'unavailable'
   }
   const guest = webviewRegistry.get(page.pageId)
@@ -157,7 +165,7 @@ export async function observePage(
     live.createdAt !== model.createdAt ||
     live.loading ||
     live.loadError ||
-    live.url !== snapshot.committedUrl
+    !sameBrowserPageUrl(live.url, snapshot.committedUrl)
   ) {
     return 'changed'
   }
@@ -174,10 +182,17 @@ export async function observePage(
     node.children.length > 0,
     !!positionParent
   )
+  const { duplicateBlock, caution } = duplicateReview(
+    state,
+    node,
+    snapshot,
+    matchingGuest,
+    node.children.length > 0
+  )
   return {
     page: node,
     committedUrl: snapshot.committedUrl,
-    documentRevision: snapshot.documentRevision,
+    documentRevision: snapshot.documentRevision ?? '',
     createdAt: model.createdAt,
     preferences: { positions, pinnedByWorkspace },
     partitionId: snapshot.partitionId,
@@ -186,7 +201,10 @@ export async function observePage(
     navigationFingerprint: snapshot.navigationFingerprint,
     closeBlock,
     groupBlock,
+    duplicateBlock,
     canClose: !closeBlock,
+    canCloseDuplicate: !duplicateBlock,
+    caution,
     canGroup: !groupBlock,
     obsoleteReason:
       textComplete && evidence?.url === snapshot.committedUrl
@@ -198,7 +216,8 @@ export async function observePage(
   }
 }
 
-export function sameObservation(
+/** The same document is still open in the same place. Its text can differ, as on a live feed. */
+export function sameDocument(
   before: BrowserTabOrganizationObservation,
   after: BrowserTabOrganizationObservation
 ): boolean {
@@ -209,10 +228,19 @@ export function sameObservation(
     before.documentRevision === after.documentRevision &&
     before.partitionId === after.partitionId &&
     before.committedUrl === after.committedUrl &&
+    before.guest?.id === after.guest?.id
+  )
+}
+
+export function sameObservation(
+  before: BrowserTabOrganizationObservation,
+  after: BrowserTabOrganizationObservation
+): boolean {
+  return (
+    sameDocument(before, after) &&
     before.text === after.text &&
     before.textComplete === after.textComplete &&
     before.navigationFingerprint === after.navigationFingerprint &&
-    before.guest?.id === after.guest?.id &&
     before.guest?.navigationRevision === after.guest?.navigationRevision
   )
 }
@@ -236,7 +264,7 @@ export function isStillCurrent(
   if (
     !model ||
     model.loading ||
-    model.url !== committedUrl ||
+    !sameBrowserPageUrl(model.url, committedUrl) ||
     model.createdAt !== observation.createdAt
   ) {
     return false

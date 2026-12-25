@@ -1,10 +1,12 @@
 import type { BrowserGuestDiscardProtection } from '../../../../../shared/browser/guest-lifecycle/browser-guest-discard-protection'
 
+type GuestEdit = false | 'page' | 'user'
+
 export type SubframeProtection = {
   generation: string | null
   challenged: boolean
   dirty: boolean | null
-  edited: boolean
+  edited: GuestEdit
   post: boolean
   pendingSameDocPostCount: number | 'unknown' | null
   navigating: boolean
@@ -140,6 +142,14 @@ export function createSubframeState(
   }
 }
 
+/** Records who edited a document. An observer that omits it cannot prove that the page did. */
+export function latchGuestEdit(previous: GuestEdit, payload: object): GuestEdit {
+  if (previous === 'user' || !('dirty' in payload && payload.dirty)) {
+    return previous
+  }
+  return 'userEdited' in payload && payload.userEdited === false ? 'page' : 'user'
+}
+
 export function applySubframeReportPayload(state: SubframeProtection, payload: object): boolean {
   if (
     state.navigating ||
@@ -151,10 +161,8 @@ export function applySubframeReportPayload(state: SubframeProtection, payload: o
   ) {
     return false
   }
-  if (payload.dirty) {
-    state.edited = true
-  }
-  state.dirty = state.edited || payload.dirty
+  state.edited = latchGuestEdit(state.edited, payload)
+  state.dirty = state.edited !== false
   state.pictureInPicture =
     'pictureInPicture' in payload && typeof payload.pictureInPicture === 'boolean'
       ? payload.pictureInPicture

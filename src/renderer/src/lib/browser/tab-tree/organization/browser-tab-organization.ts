@@ -7,6 +7,7 @@ import {
 } from '../browser-tab-tree-action-scope'
 import { useBrowserTabTreeStore } from '../browser-tab-tree-preferences'
 import { readBrowserTabTreeActionSnapshot } from '../browser-tab-tree-action-snapshot'
+import { sameBrowserPageUrl } from '../same-browser-page-url'
 import { createBrowserTabTreeGroupForOwner } from '../browser-tab-tree-group-create'
 import { closeWorkspaceBrowserTab } from '../../workspace/workspace-browser-tab-close'
 import {
@@ -20,6 +21,7 @@ import {
   currentTree,
   isStillCurrent,
   observePage,
+  sameDocument,
   sameObservation,
   type BrowserTabOrganizationObservation,
   type BrowserTabOrganizationScope
@@ -75,7 +77,7 @@ export async function previewBrowserTabOrganization(
   loadProgress?.('reading', 0, pages.length)
   for (let i = 0; i < pages.length && !signal.aborted && currentTree(selection); i += 4) {
     const batch = await Promise.all(
-      pages.slice(i, i + 4).map((page) => observePage(selection, page, signal))
+      pages.slice(i, i + 4).map((page) => observePage(selection, page, signal, true))
     )
     if (!signal.aborted) {
       loadProgress?.('reading', i + batch.length, pages.length)
@@ -101,12 +103,10 @@ export async function previewBrowserTabOrganization(
     if (closing.has(candidate)) {
       continue
     }
-    const { page, groupBlock, closeBlock, textComplete, navigationFingerprint, text } = candidate
-    if (operations.has('duplicates') && (!keepers.has(candidate) || closeBlock)) {
-      const reason =
-        closeBlock ??
-        (!textComplete && !navigationFingerprint ? 'partial' : !text ? 'empty' : 'noMatch')
-      exclusions.push({ page, action: 'duplicates', reason })
+    const { page, groupBlock, closeBlock, duplicateBlock, textComplete } = candidate
+    const duplicateSkip = plan.sameUrl.has(candidate) ? duplicateBlock : undefined
+    if (operations.has('duplicates') && (duplicateSkip || !keepers.has(candidate))) {
+      exclusions.push({ page, action: 'duplicates', reason: duplicateSkip ?? 'noMatch' })
     }
     if (operations.has('obsolete')) {
       exclusions.push({
@@ -152,7 +152,7 @@ export async function closeBrowserOrganizationPage(
   const item = pages?.find((entry) => entry.id === page.pageId)
   if (
     !item ||
-    item.url !== committedUrl ||
+    !sameBrowserPageUrl(item.url, committedUrl) ||
     pages.some((entry) => entry.worktreeId !== page.worktreeId)
   ) {
     return null
@@ -194,29 +194,37 @@ export async function applyBrowserTabOrganization(
   let grouped = 0
   async function refresh(
     candidate: BrowserTabOrganizationCandidate,
-    operation: 'close' | 'group' | 'keep'
+    operation: 'close' | 'group' | 'keep',
+    sameUrl = false
   ): Promise<BrowserTabOrganizationObservation | SkipReason> {
     const before = plan.observed.get(browserTabTreeActionPageKey(candidate.page))
-    const after = await observePage(plan.selection, candidate.page, signal).catch(
+    const after = await observePage(plan.selection, candidate.page, signal, true).catch(
       () => 'unavailable' as const
     )
     if (typeof after === 'string') {
       return after
     }
-    if (operation === 'close' && !after.canClose) {
-      return after.closeBlock ?? 'changed'
+    if (operation === 'close' && !(sameUrl ? after.canCloseDuplicate : after.canClose)) {
+      return (sameUrl ? after.duplicateBlock : after.closeBlock) ?? 'changed'
     }
     if (operation === 'group' && !after.canGroup) {
       return after.groupBlock ?? 'changed'
     }
-    return before && sameObservation(before, after) ? after : 'changed'
+    // Fields that changed after someone chose the page need another look.
+    const unseenChange =
+      operation === 'close' && after.caution === 'fields' && before?.caution !== 'fields'
+    const unchanged =
+      before &&
+      (sameUrl ? sameDocument(before, after) && !unseenChange : sameObservation(before, after))
+    return unchanged ? after : 'changed'
   }
   for (const action of plan.closes) {
     if (signal.aborted) {
       break
     }
-    const keep = action.keep ? await refresh(action.keep, 'keep') : undefined
-    const candidate = await refresh(action.candidate, 'close')
+    const sameUrl = action.reason === 'same-url'
+    const keep = action.keep ? await refresh(action.keep, 'keep', sameUrl) : undefined
+    const candidate = await refresh(action.candidate, 'close', sameUrl)
     const operation = action.keep ? 'duplicates' : 'obsolete'
     if (typeof candidate === 'string') {
       skipped.push({

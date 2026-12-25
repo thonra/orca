@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   browserTabDuplicateReason,
   planBrowserTabOrganization,
+  selectBrowserTabOrganization,
   type BrowserTabOrganizationCandidate
 } from './browser-tab-organization-plan'
 
@@ -30,6 +31,7 @@ function candidate(
     textComplete: true,
     partitionId: 'partition-a',
     canClose: true,
+    canCloseDuplicate: true,
     canGroup: true,
     obsoleteReason: null,
     ...overrides
@@ -38,7 +40,11 @@ function candidate(
 
 describe('browser tab organization close admission', () => {
   it('retains protected pages, URL variants, and other partitions while closing true duplicates', () => {
-    const pinned = candidate('pinned', '/document', { canClose: false, canGroup: false })
+    const pinned = candidate('pinned', '/document', {
+      canClose: false,
+      canCloseDuplicate: false,
+      canGroup: false
+    })
     const plan = planBrowserTabOrganization(
       [
         candidate('same-url', '/document'),
@@ -69,6 +75,103 @@ describe('browser tab organization close admission', () => {
   })
 })
 
+describe('duplicates someone has to confirm', () => {
+  const unverified = { canClose: false, textComplete: false }
+
+  it('proposes pages with the same URL without proof that they are equal or unedited', () => {
+    const plan = planBrowserTabOrganization(
+      [
+        candidate('live-feed', '', { ...unverified, text: 'Rank 2' }),
+        candidate('live-feed-copy', '/', { ...unverified, text: 'Rank 1' }),
+        candidate('search', '/search?q=orbit', { ...unverified, text: null }),
+        candidate('search-copy', '/search?q=orbit', { ...unverified, text: null })
+      ],
+      new Set(['duplicates'])
+    )
+    expect(
+      plan.closes.map(({ candidate: page, keep, textDiffers }) => [
+        page.page.pageId,
+        keep?.page.pageId,
+        textDiffers
+      ])
+    ).toEqual([
+      ['live-feed-copy', 'live-feed', true],
+      ['search-copy', 'search', false]
+    ])
+    expect(selectBrowserTabOrganization(plan, new Set()).closes).toEqual([])
+  })
+
+  it('groups distinct pages, and a duplicate only while it stays open', () => {
+    const plan = planBrowserTabOrganization(
+      [
+        candidate('orbit', '/orbit'),
+        candidate('orbit-copy', '/orbit'),
+        candidate('launch', '/launch', { text: 'Orbital mechanics for launch windows' }),
+        candidate('garden', '/garden', { text: 'Pollinator garden planting calendar' }),
+        candidate('garden-copy', '/garden', { text: 'Pollinator garden planting calendar' })
+      ],
+      new Set(['duplicates', 'topics'])
+    )
+    const members = ({ groups }: typeof plan): string[][] =>
+      groups.map((group) => group.members.map(({ page }) => page.pageId))
+    expect(members(plan)).toEqual([['orbit', 'launch', 'orbit-copy']])
+    expect(members(selectBrowserTabOrganization(plan, new Set(plan.closes)))).toEqual([
+      ['orbit', 'launch']
+    ])
+  })
+
+  it('closes an unloaded copy before a loaded one, but not one from another profile', () => {
+    const unloaded = {
+      canClose: false,
+      caution: 'unloaded',
+      partitionId: null,
+      text: null
+    } as const
+    const otherProfile = candidate('other-profile', '/guide', unloaded)
+    otherProfile.page.sessionProfileId = 'shared-login'
+    const plan = planBrowserTabOrganization(
+      [
+        candidate('loaded', '/guide'),
+        candidate('unloaded', '/guide', unloaded),
+        otherProfile,
+        candidate('restored', '/notes', unloaded),
+        candidate('restored-too', '/notes', unloaded)
+      ],
+      new Set(['duplicates'])
+    )
+    expect(
+      plan.closes.map(({ candidate: page, keep }) => [page.page.pageId, keep?.page.pageId])
+    ).toEqual([
+      ['unloaded', 'loaded'],
+      ['restored-too', 'restored']
+    ])
+  })
+
+  it('keeps the copy that may hold unsaved work, and never proposes one with user input', () => {
+    const typed = { ...unverified, canCloseDuplicate: false }
+    const plan = planBrowserTabOrganization(
+      [
+        candidate('clean', '/form', {
+          page: { ...candidate('clean', '/form').page, active: true }
+        }),
+        candidate('changed-fields', '/form', { ...unverified, caution: 'fields' }),
+        candidate('typed', '/draft', typed),
+        candidate('typed-too', '/draft', typed)
+      ],
+      new Set(['duplicates'])
+    )
+    expect(
+      plan.closes.map(({ candidate: page, keep }) => [page.page.pageId, keep?.page.pageId])
+    ).toEqual([['clean', 'changed-fields']])
+    expect([...plan.sameUrl].map(({ page }) => page.pageId)).toEqual([
+      'typed',
+      'typed-too',
+      'changed-fields',
+      'clean'
+    ])
+  })
+})
+
 describe('browser tab organization content safety', () => {
   const prefix = Array.from(
     { length: 36 },
@@ -78,11 +181,9 @@ describe('browser tab organization content safety', () => {
   const blocked = `${prefix} Release blocked.`
 
   it.each([
-    ['/document', approved, true, blocked, true],
     ['/mirror', approved, true, blocked, true],
-    ['/document', approved, false, approved, false],
-    ['/document', approved, true, approved, false],
-    ['/document', 'Payment is $100.', true, 'Payment is €100.', true]
+    ['/mirror', approved, false, approved, false],
+    ['/mirror', approved, true, approved, false]
   ] as const)(
     'keeps pages with different or incomplete readable text at %s',
     (path, keepText, keepComplete, incomingText, incomingComplete) => {
@@ -101,13 +202,13 @@ describe('browser tab organization content safety', () => {
   it('requires the same navigation evidence and body when controls were omitted', () => {
     const navigation = { textComplete: false, navigationFingerprint: 'a'.repeat(64) }
     const keep = candidate('keep', '/document', navigation)
-    const matching = candidate('matching', '/document', navigation)
-    const changedButton = candidate('changed-button', '/document', {
+    const matching = candidate('matching', '/mirror', navigation)
+    const changedButton = candidate('changed-button', '/button', {
       ...navigation,
       navigationFingerprint: 'b'.repeat(64)
     })
-    const unknownControls = candidate('unknown', '/document', { textComplete: false })
-    const changedBody = candidate('changed-body', '/document', { ...navigation, text: blocked })
+    const unknownControls = candidate('unknown', '/controls', { textComplete: false })
+    const changedBody = candidate('changed-body', '/body', { ...navigation, text: blocked })
     const plan = planBrowserTabOrganization(
       [keep, matching, changedButton, unknownControls, changedBody],
       new Set(['duplicates'])

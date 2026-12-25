@@ -25,6 +25,10 @@ export type SkipReason =
   | 'partial'
   | 'empty'
   | 'failed'
+  | 'input'
+
+/** Why someone should look at a duplicate before choosing to close it. */
+export type DuplicateCaution = 'fields' | 'unknown' | 'protected' | 'unloaded'
 
 export function localCloseBlock(state: AppState, page: BrowserTabTreePage): SkipReason | undefined {
   const model = readBrowserTabTreePage(state, page)
@@ -52,6 +56,45 @@ export function localCloseBlock(state: AppState, page: BrowserTabTreePage): Skip
   return undefined
 }
 
+/** Someone chooses each duplicate to close, so only a known loss blocks it. The rest is a caution. */
+export function duplicateReview(
+  state: AppState,
+  page: BrowserTabTreePage,
+  snapshot: BrowserTabTreeActionSnapshot,
+  guest: BrowserGuestOrganizationEvidence | undefined,
+  hasChildren: boolean
+): { duplicateBlock?: SkipReason; caution?: DuplicateCaution } {
+  const local = localCloseBlock(state, page)
+  if (snapshot.pinned !== false || local === 'pinned') {
+    return { duplicateBlock: snapshot.pinned === null ? 'ownership' : 'pinned' }
+  }
+  if (hasChildren) {
+    return { duplicateBlock: 'parent' }
+  }
+  if (local) {
+    return { duplicateBlock: local }
+  }
+  if (snapshot.unloaded) {
+    return { caution: 'unloaded' }
+  }
+  if (!guest) {
+    return { duplicateBlock: 'guest' }
+  }
+  if (guest.userInput === 'detected') {
+    return { duplicateBlock: 'input' }
+  }
+  if (guest.submitted) {
+    return { duplicateBlock: 'post' }
+  }
+  if (snapshot.inputState === 'present' || guest.closeBlock === 'edits') {
+    return { caution: 'fields' }
+  }
+  if (guest.userInput === 'unknown' || guest.closeBlock === 'guest') {
+    return { caution: 'unknown' }
+  }
+  return { caution: guest.closeBlock === 'protected' ? 'protected' : undefined }
+}
+
 export function organizationBlocks(
   state: AppState,
   page: BrowserTabTreePage,
@@ -70,6 +113,9 @@ export function organizationBlocks(
   }
   if (hasChildren) {
     return both('parent')
+  }
+  if (snapshot.unloaded) {
+    return both('unloaded')
   }
   if (state.browserAnnotationsByPageId[page.pageId]?.length) {
     return both('notes')

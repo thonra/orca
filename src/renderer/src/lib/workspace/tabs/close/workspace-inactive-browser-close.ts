@@ -7,6 +7,7 @@ import type { TabNamingOwner } from '../workspace-tab-naming-candidates'
 import { discoverBrowserTabTreeActionPages } from '@/lib/browser/tab-tree/browser-tab-tree-action-scope'
 import { readBrowserTabTreeActionSnapshot } from '@/lib/browser/tab-tree/browser-tab-tree-action-snapshot'
 import { readActiveBrowserTabTree } from '@/lib/browser/tab-tree/browser-tab-tree-projection'
+import { sameBrowserPageUrl } from '@/lib/browser/tab-tree/same-browser-page-url'
 import {
   isStillCurrent,
   observePage,
@@ -70,8 +71,8 @@ export async function readInactiveBrowserCloseProof(
   const livePages = readBrowserPages(owner, tab)
   const record = live.browserPagesByWorkspace[tab.entityId]?.[0]
   return livePages.length === 1 &&
-    record?.url === proof.url &&
-    record.createdAt === proof.createdAt &&
+    record?.createdAt === proof.createdAt &&
+    sameBrowserPageUrl(record.url, proof.url) &&
     !localCloseBlock(live, page) &&
     sameBrowserOrganizationPagePlacement(page, livePages[0]) &&
     (proof.observation
