@@ -92,7 +92,7 @@ export async function attachMainWindowServices(
 ): Promise<void> {
   registerAppReloadHandler(options?.onBeforeRendererReload)
   registerRepoHandlers(mainWindow, store, runtime)
-  registerDraftHandlers(mainWindow, store, runtime)
+  registerDraftHandlers(store, runtime)
   // Repo IPC mutations must invalidate paired-client catalogs too (#11994).
   setRepoRemoteClientNotifier(runtime)
   setWorktreeCatalogRemoteClientNotifier(runtime)

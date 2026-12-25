@@ -1,16 +1,13 @@
-import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
-import { isTrustedMainRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
+import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import { bookmarkLibraryFor, updateBookmarkLibrary } from './bookmark-service'
 import { bookmarkMutationSchema } from '../../shared/project/bookmarks/bookmark-contract'
 
-export function registerBookmarkIpcHandlers(
-  currentStore: () => Store | null,
-  mainWindow: () => BrowserWindow | null
-): void {
+export function registerBookmarkIpcHandlers(currentStore: () => Store | null): void {
   function requireStore(event: IpcMainInvokeEvent): Store {
-    if (!isTrustedMainRendererSender(event.sender, mainWindow()?.webContents.id ?? null)) {
-      throw new Error('Bookmark library requires the Orca desktop window.')
+    if (!isFullTrustRendererSender(event.sender)) {
+      throw new Error('Bookmark library requires an Orca desktop window.')
     }
     const store = currentStore()
     if (!store) {

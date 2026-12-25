@@ -6,19 +6,22 @@ import {
   DRAFT_AGENTS,
   type DraftGenerationRequest
 } from '../../shared/text-generation/draft-generation'
-import type { BrowserWindow } from 'electron'
 import { projectGroupDraftRequestSchema } from '../../shared/project/groups/project-group-draft'
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { addFanoutListener } from '../runtime/events/event-listener-fanout'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
-import { isTrustedMainRendererSender } from './renderer-requests/main-renderer-sender-trust'
+import { isFullTrustRendererSender } from './renderer-requests/main-renderer-sender-trust'
 import type { DraftGenerationContext } from '../text-generation/requests/draft-generation'
 
 type DraftSettings = ReturnType<Store['getSettings']>
 type EnvironmentResolvers = ReturnType<
   OrcaRuntimeService['getCommitMessageAgentEnvironmentResolvers']
 >
+
+// One draft of each kind per window, so a window never stops another's. Kept here because a reopened
+// main window registers the handlers again while other windows draft.
+const activeDrafts = new Map<string, { requestId: string; controller: AbortController }>()
 
 function registerDraft<Request extends DraftGenerationRequest, Result>(
   [generate, cancel]: readonly [string, string],
@@ -32,23 +35,23 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
       context?: DraftGenerationContext
     ) => Promise<Result>
   >,
-  mainWindow: BrowserWindow,
   store: Store,
   runtime: OrcaRuntimeService
 ): void {
+  const draftOf = (window: { id: number }): string => `${generate} ${window.id}`
   ipcMain.removeHandler(generate)
   ipcMain.removeHandler(cancel)
   registerLazyIpcHandleGroup([generate, cancel], async (ipc) => {
     const run = await load()
-    let active: { requestId: string; controller: AbortController } | undefined
     ipc.handle(generate, async (event, raw: unknown) => {
-      if (!isTrustedMainRendererSender(event.sender, mainWindow.webContents.id)) {
+      if (!isFullTrustRendererSender(event.sender)) {
         return { status: 'unavailable' }
       }
       const request = schema.parse(raw)
-      active?.controller.abort()
+      const draft = draftOf(event.sender)
+      activeDrafts.get(draft)?.controller.abort()
       const controller = new AbortController()
-      active = { requestId: request.requestId, controller }
+      activeDrafts.set(draft, { requestId: request.requestId, controller })
       const release = addFanoutListener(event.sender, 'destroyed', () => controller.abort())
       try {
         return await run(
@@ -75,27 +78,24 @@ function registerDraft<Request extends DraftGenerationRequest, Result>(
         )
       } finally {
         release()
-        if (active?.controller === controller) {
-          active = undefined
+        if (activeDrafts.get(draft)?.controller === controller) {
+          activeDrafts.delete(draft)
         }
       }
     })
     ipc.handle(cancel, (event, raw: unknown) => {
-      if (
-        isTrustedMainRendererSender(event.sender, mainWindow.webContents.id) &&
-        active?.requestId === z.uuid().parse(raw)
-      ) {
-        active.controller.abort()
+      if (!isFullTrustRendererSender(event.sender)) {
+        return
+      }
+      const own = activeDrafts.get(draftOf(event.sender))
+      if (own?.requestId === z.uuid().parse(raw)) {
+        own.controller.abort()
       }
     })
   })
 }
 
-export function registerDraftHandlers(
-  mainWindow: BrowserWindow,
-  store: Store,
-  runtime: OrcaRuntimeService
-): void {
+export function registerDraftHandlers(store: Store, runtime: OrcaRuntimeService): void {
   const models = 'smartDraft:listModels'
   ipcMain.removeHandler(models)
   registerLazyIpcHandleGroup([models], async (ipc) => {
@@ -107,7 +107,7 @@ export function registerDraftHandlers(
       const agent = z.enum(DRAFT_AGENTS).safeParse(input)
       if (
         !agent.success ||
-        !isTrustedMainRendererSender(event.sender, mainWindow.webContents.id) ||
+        !isFullTrustRendererSender(event.sender) ||
         store.getSettings().disabledTuiAgents?.includes(agent.data)
       ) {
         return null
@@ -125,7 +125,6 @@ export function registerDraftHandlers(
     async () =>
       (await import('../text-generation/requests/project-group-draft-generation'))
         .generateProjectGroupDraft,
-    mainWindow,
     store,
     runtime
   )
@@ -133,7 +132,6 @@ export function registerDraftHandlers(
     ['botDraft:generate', 'botDraft:cancel'],
     botSmartDraftRequestSchema,
     async () => (await import('../text-generation/requests/bot-draft-generation')).generateBotDraft,
-    mainWindow,
     store,
     runtime
   )
@@ -142,7 +140,6 @@ export function registerDraftHandlers(
     folderDraftRequestSchema,
     async () =>
       (await import('../text-generation/requests/folder-draft-generation')).generateFolderDraft,
-    mainWindow,
     store,
     runtime
   )

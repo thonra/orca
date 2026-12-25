@@ -1,4 +1,3 @@
-import { mainWindow } from '../window/app-window-registry'
 import { ipcMain } from 'electron'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
@@ -22,7 +21,7 @@ import { registerBookmarkIpcHandlers } from '../bookmarks/bookmark-ipc'
 
 export function registerMainProcessIpcHandlers(): void {
   registerDesktopCoreOwnerIpcHandlers()
-  registerBookmarkIpcHandlers(() => state.store, mainWindow)
+  registerBookmarkIpcHandlers(() => state.store)
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,
