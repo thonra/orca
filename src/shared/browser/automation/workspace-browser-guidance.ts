@@ -45,7 +45,7 @@ function guidanceBlockLength(text: string): number {
   if (close !== -1) {
     return close + GUIDANCE_CLOSE.length
   }
-  if (GUIDANCE_BLOCK.startsWith(text.replace(/(?:…|\.{3})$/, ''))) {
+  if (GUIDANCE_BLOCK.startsWith(text.replace(/(?:\u2026|\.{3})$/, ''))) {
     return text.length
   }
   // Structured chats send the guidance without a closing marker.
