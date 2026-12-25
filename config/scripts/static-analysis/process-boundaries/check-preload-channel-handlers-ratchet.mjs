@@ -17,7 +17,7 @@ const REQUEST_METHOD = /^(?:invoke|send|sendSync|postMessage)$/
 // sendPty(channel) and invokePty(channel) forward their first argument to ipcRenderer.
 const REQUEST_WRAPPER = /^(?:send|invoke)[A-Z]\w*$/
 const CHANNEL_NAME = /^[\w-]+:[\w:.-]+$/
-const REGISTERS = /^(?:on|once|handle\w*|register\w*|add\w*Listener|\w+Handler)$/
+const REGISTERS = /^(?:on(?:[A-Z]\w*)?|once|handle\w*|register\w*|add\w*Listener|\w+Handler)$/
 // Removal is not registration, and a lazy group only names channels its loader must still handle.
 const NEVER_REGISTERS = /^(?:remove|registerLazy|clear)/
 
@@ -73,10 +73,22 @@ function stringConstants(source) {
   return constants
 }
 
-/** `const { open } = CHANNELS` makes `open` another name for `CHANNELS.open`. */
-function addDestructuredNames(source, local, shared) {
+/** Follows `const { open } = CHANNELS` and `const channels = CHANNELS` to the names they stand for. */
+function addAliases(source, local, shared) {
   function visit(node) {
     if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      ts.isIdentifier(node.initializer) &&
+      ts.isIdentifier(node.name)
+    ) {
+      const members = `${node.initializer.text}.`
+      for (const [key, values] of [...shared, ...local]) {
+        if (key.startsWith(members)) {
+          local.set(`${node.name.text}.${key.slice(members.length)}`, values)
+        }
+      }
+    } else if (
       ts.isVariableDeclaration(node) &&
       ts.isObjectBindingPattern(node.name) &&
       node.initializer &&
@@ -187,14 +199,13 @@ function requestedChannels(source, local, shared) {
   function visit(node) {
     if (ts.isCallExpression(node) && node.arguments.length > 0) {
       const callee = unwrap(node.expression)
-      const direct =
-        ts.isPropertyAccessExpression(callee) &&
-        REQUEST_METHOD.test(callee.name.text) &&
-        /ipcRenderer$/i.test(callee.expression.getText(source))
-      const wrapped = ts.isIdentifier(callee) && REQUEST_WRAPPER.test(callee.text)
-      if (direct || wrapped) {
+      // The bridge passes ipcRenderer around under other names, so the channel identifies the call.
+      const isRequest = ts.isPropertyAccessExpression(callee)
+        ? REQUEST_METHOD.test(callee.name.text)
+        : ts.isIdentifier(callee) && REQUEST_WRAPPER.test(callee.text)
+      if (isRequest) {
         for (const channel of channelsOf(node.arguments[0], local, shared)) {
-          if (direct || CHANNEL_NAME.test(channel)) {
+          if (CHANNEL_NAME.test(channel)) {
             const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
             requests.push({ channel, line: line + 1 })
           }
@@ -230,12 +241,12 @@ function sharedConstants(sources) {
 
 function preloadRequests(sources, shared) {
   return [...sources].flatMap(([file, text]) => {
-    if (!file.startsWith(PRELOAD_ROOT) || !/ipcRenderer|\b(?:send|invoke)[A-Z]\w*\(/.test(text)) {
+    if (!file.startsWith(PRELOAD_ROOT) || !/\b(?:send|invoke|postMessage)/.test(text)) {
       return []
     }
     const source = parse(file, text)
     const local = stringConstants(source)
-    addDestructuredNames(source, local, shared)
+    addAliases(source, local, shared)
     return requestedChannels(source, local, shared).map((request) => ({ file, ...request }))
   })
 }
@@ -268,7 +279,7 @@ export function findUnhandledPreloadChannels(sources) {
     if (file.startsWith(MAIN_ROOT) && mayRegister(text, channels, constantNames)) {
       const source = parse(file, text)
       const local = stringConstants(source)
-      addDestructuredNames(source, local, shared)
+      addAliases(source, local, shared)
       registeredChannels(source, local, shared).forEach((channel) => registered.add(channel))
     }
   }

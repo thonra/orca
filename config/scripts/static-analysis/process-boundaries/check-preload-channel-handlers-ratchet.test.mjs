@@ -19,17 +19,20 @@ export const api = {
   revert: () => ipcRenderer.invoke('git:revert'),
   copied: () => ipcRenderer.send('guest:copied')
 }
+export const subscribe = (ipc) => ipc.invoke('feed:subscribe')
 `
 
 const MAIN = `
 import { ipcMain } from 'electron'
 import { PORT, SHARED_CHANNEL, UI_CHANNELS } from '../shared/channels'
 ipcMain.handle('ui:get', () => null)
+ipcMain.handle('feed:subscribe', () => null)
 ipcMain.handle('ui:setGroup', () => null)
 ipcMain.on(SHARED_CHANNEL, () => {})
-const { open, close } = PORT
+const { open } = PORT
+const port = PORT
 ipcMain.handle(open, () => null)
-ipcMain.on(close, () => {})
+onPort(port.close, () => {})
 for (const method of ['revert', 'commit']) ipcMain.handle(\`git:\${method}\`, () => null)
 guest.on('ipc-message', (_event, channel) => channel === 'guest:copied' && copied())
 registerLazyIpcHandleGroup(['ui:setGroup'], load)
@@ -57,7 +60,13 @@ describe('preload channels without a main-process handler', () => {
       "ipcMain.handle('ui:setGroup', () => null)",
       'ui:setGroup'
     ],
+    [
+      'a call through a passed-in bridge',
+      "ipcMain.handle('feed:subscribe', () => null)",
+      'feed:subscribe'
+    ],
     ['a constant channel', 'ipcMain.on(SHARED_CHANNEL, () => {})', 'app:shared'],
+    ['an aliased channel', 'onPort(port.close, () => {})', 'port:close'],
     ['a destructured channel', 'ipcMain.handle(open, () => null)', 'port:open'],
     ['a templated channel', "'revert', ", 'git:revert']
   ])('reports %s once its handler is gone', (_form, handler, channel) => {
