@@ -7,7 +7,9 @@ export const browserTabActionSnapshotParams = lazyZodSchema(() =>
   z.object({
     worktree: z.string().min(1).optional(),
     page: z.string().min(1),
-    loadUnloaded: z.boolean().optional()
+    loadUnloaded: z.boolean().optional(),
+    /** A person asked to organize their own tabs and only they see the result. Never set it for a model. */
+    review: z.literal(true).optional()
   })
 )
 

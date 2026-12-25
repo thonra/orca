@@ -116,7 +116,7 @@ export async function observePage(
     return 'load'
   }
   const { positions, pinnedByWorkspace } = useBrowserTabTreeStore.getState()
-  const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
+  const snapshot = await readBrowserTabTreeActionSnapshot(page, signal, { review: true })
   if (snapshot?.unloaded) {
     return 'unloaded'
   }

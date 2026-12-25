@@ -56,7 +56,7 @@ export async function readInactiveBrowserCloseProof(
   const observation = await observePage(selection, page, signal)
   let proof: BrowserCloseProof
   if (observation === 'unloaded') {
-    const snapshot = await readBrowserTabTreeActionSnapshot(page, signal)
+    const snapshot = await readBrowserTabTreeActionSnapshot(page, signal, { review: true })
     if (!snapshot?.unloaded || snapshot.pinned !== false || snapshot.committedUrl !== model.url) {
       return null
     }

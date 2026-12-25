@@ -59,7 +59,11 @@ export async function previewBrowserTabOrganization(
     // Complete the load pass first so new guests can publish their input protection before review.
     for (let i = 0; i < pages.length && !signal.aborted && currentTree(selection); i += 4) {
       const batch = pages.slice(i, i + 4)
-      await Promise.all(batch.map((page) => readBrowserTabTreeActionSnapshot(page, signal, true)))
+      await Promise.all(
+        batch.map((page) =>
+          readBrowserTabTreeActionSnapshot(page, signal, { review: true, loadUnloaded: true })
+        )
+      )
       if (!signal.aborted) {
         loadProgress('loading', i + batch.length, pages.length)
       }
