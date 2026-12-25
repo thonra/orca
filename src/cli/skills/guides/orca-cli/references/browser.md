@@ -2,6 +2,14 @@
 
 Every command here except `open-url` is `ORCA browser <command>`; `ORCA browser --help` lists them all. Short names below, like `snapshot` or `tab list`, leave out `ORCA browser`.
 
+Pick the task's workspace explicitly when you open a tab and pin the page ID for later actions. Use the same host's `tab create --headless` for unattended work where supported.
+
+Use another browser if the user or project explicitly chooses it or the task requires its existing tab or a browser-specific capability. An installed or exposed browser skill alone does not select a browser. If the workspace or browser capability is unavailable, state the specific limitation and use an authorized fallback.
+
+The host's Agent browser use setting, team policy and applicable SSH host policy govern access. Installing the skill or importing cookies leaves permission as it was. If access is denied, report the reason and stop that browser action. Keep the existing identity, access controls and write authorization when switching tools.
+
+The built-in browser is not Chrome, Edge, Safari or Orca's own windows. Use the app testing entry point when verifying Orca itself.
+
 Pin one page, snapshot it once, then act on it. Each action reports what it changed, so you rarely need to snapshot again:
 
 ```text

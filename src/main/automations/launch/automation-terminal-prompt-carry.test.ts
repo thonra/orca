@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { npmProgNodeShim } from '../../../packages/process-host/src/__fixtures__/windows-cmd-shim-bodies'
 import { getPowerShellAgentWrappers } from '../../../shared/shell/launch/agents/powershell-agent-wrappers'
 import { getPowerShellOmpShellWrapper } from '../../pty/shell-startup/omp-shell-wrapper'
+import { withWorkspaceBrowserGuidance } from '../../../shared/browser/automation/workspace-browser-guidance'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AgentLaunchRuntime } from '../../../shared/agent-launch/startup/agent-launch-runtime'
@@ -205,7 +206,7 @@ describe.skipIf(process.platform !== 'win32').each<Mode>(['existing', 'new_per_r
       const { result, argv, flags } = await runOmpCmd(mode, prompt, NPM_OMP_CMD)
 
       expect(result.code, result.stderr).toBe(0)
-      expect(argv).toEqual([...flags, '--', prompt])
+      expect(argv).toEqual([...flags, '--', withWorkspaceBrowserGuidance(prompt)])
     })
 
     it('refuses a batch file it cannot read instead of running half the prompt', async () => {
