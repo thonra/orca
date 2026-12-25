@@ -4,7 +4,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
-import { useManageHostsSettingsAction } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
+import { useNewBotLeaveGuards } from '../use-new-bot-leave-guards'
 import {
   AddRemoteHostDialog,
   type AddRemoteHostMode
@@ -19,6 +19,7 @@ import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut
 import type { Bot } from '../../../../../shared/bot-types'
 import type { NewBotDialogProps } from '../new-bot-dialog-props'
 import { botCreateErrorMessage } from '../bot-presentation'
+import { useBotNameError } from './use-bot-name-error'
 import { NewBotPlacementFields } from '../NewBotPlacementFields'
 import { NewBotDialogFooter } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
@@ -45,7 +46,7 @@ import * as botDraft from './new-bot-draft'
 import { botShareErrorMessage } from '../sharing/bot-share-error-copy'
 import * as shareCreation from '../sharing/new-bot-from-share'
 import { useShareOrigin } from '../sharing/NewBotFromShareParts'
-import type { BotProjectGroupRef } from '../../../../../shared/bots/bot-project-groups'
+import * as projectGroups from '../../../../../shared/bots/bot-project-groups'
 
 export function NewBotDialog({
   open,
@@ -100,7 +101,7 @@ export function NewBotDialog({
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
-  const [projectGroup, setProjectGroup] = useState<BotProjectGroupRef | null>(
+  const [projectGroup, setProjectGroup] = useState<projectGroups.BotProjectGroupRef | null>(
     initialProjectGroup ?? null
   )
   const trimmedName = name.trim()
@@ -114,6 +115,7 @@ export function NewBotDialog({
   const { intake, face } = useNewBotDialogPicture(picture, creating)
   const shownIdentity = botDraft.shownTemplateIdentity(proposal, t)
   const purposeTooLong = botDraft.identityTooLong(proposal, draft, t)
+  const nameField = useBotNameError(hostId, trimmedName, submitted)
   // From Bot templates itself (Blank bot), the row would only lead back to it.
   const fromTemplates = useAppStoreKey('activeModal', (value) => value === 'bot-templates')
   // From a template: what it comes with, its skills kept unless switched off; an older host takes the seed only.
@@ -138,18 +140,11 @@ export function NewBotDialog({
     smart.conversation.edited()
     setDraft(botDraft.canonicalDraft(proposal, next, t))
   }
-  const hasUnsavedDraft =
-    smartOpen ||
-    smart.active ||
-    projectGroup !== (initialProjectGroup ?? null) ||
-    botDraft.hasUnsavedNewBotDraft(
-      { typedName, draft, setupDirty: picture.dirty || agentSetup.dirty, skills: kept },
-      { proposal, fromShare: fromShare !== undefined, initialName, initialPurpose }
-    )
 
   const close = (made?: Bot): void => {
     smart.reset()
     setSubmitted(false)
+    nameField.clear()
     setProjectGroup(initialProjectGroup ?? null)
     setName(fromShare ? null : (proposal?.name ?? ''))
     setAddHostMode(null)
@@ -162,17 +157,16 @@ export function NewBotDialog({
     hostChoice.reset()
     onOpenChange(false, made)
   }
-  const handleManageHosts = useManageHostsSettingsAction(hasUnsavedDraft, close)
-  const handleOpenChange = (next: boolean): void => {
-    if (createInFlight.current) {
-      return
-    }
-    if (next) {
-      onOpenChange(true)
-    } else {
-      close()
-    }
-  }
+  const { handleManageHosts, confirmIfIdle, leaveDialog } = useNewBotLeaveGuards({
+    createInFlight,
+    close,
+    opened: { proposal, fromShare, initialName, initialPurpose },
+    changed: smart.unsaved || !projectGroups.matchesProjectGroup(projectGroup, initialProjectGroup),
+    typedName,
+    draft,
+    setupDirty: picture.dirty || agentSetup.dirty || Boolean(hostChoice.dirty) || intake.reading,
+    skills: kept
+  })
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -234,8 +228,14 @@ export function NewBotDialog({
       }
     } catch (error) {
       createInFlight.current = false
-      setCreating(false)
-      if (!smart.failed(error)) {
+      // The form is inert while a Smart draft is created, and an inert field can't take focus.
+      const [skillsRefused, nameTaken] = flushSync(() => {
+        setCreating(false)
+        return [smart.failed(error), nameField.report(error)]
+      })
+      if (nameTaken) {
+        nameRef.current?.focus()
+      } else if (!skillsRefused) {
         toast.error(
           fromShare
             ? botShareErrorMessage(error)
@@ -266,7 +266,7 @@ export function NewBotDialog({
   const showTemplateLink = !proposal && !fromShare && !fromTemplates && !name && !draft.purpose
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : confirmIfIdle(close))}>
       <NewBotDialogContent
         picture={picture}
         link={Boolean(fromShare)}
@@ -309,23 +309,19 @@ export function NewBotDialog({
             >
               {/* The nudge reads this computer's other apps, so it shows only while this computer is picked. */}
               {onImport && hostId === LOCAL_EXECUTION_HOST_ID ? (
-                <BotImportNudge
-                  open={open}
-                  onImport={() => {
-                    close()
-                    onImport()
-                  }}
-                />
+                <BotImportNudge open={open} onImport={() => leaveDialog(onImport)} />
               ) : null}
               <NewBotIdentityFields
                 nameRef={nameRef}
                 name={name}
-                nameInvalid={submitted && !trimmedName}
+                nameField={nameField}
+                offerFreeName={!smart.namedBySmart}
+                hostBots={hostBots}
                 changeName={(next) => {
                   smart.conversation.edited()
                   setName(next)
                 }}
-                pictureButton={pictureButton}
+                pictureButton={{ ...pictureButton, onLeaveForSettings: leaveDialog }}
                 purpose={
                   fromShare
                     ? null
@@ -388,13 +384,11 @@ export function NewBotDialog({
           <NewBotDialogFooter
             onTemplate={
               showTemplateLink && !smartOpen && !smart.active
-                ? () => {
-                    close()
-                    openBotTemplates()
-                  }
+                ? () => leaveDialog(openBotTemplates)
                 : undefined
             }
             shareSource={fromShare}
+            onShareBack={fromShare ? () => confirmIfIdle(fromShare.onBack) : undefined}
             creating={creating}
             hostBusy={
               hostChoice.busy ||
