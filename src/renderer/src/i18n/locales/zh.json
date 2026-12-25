@@ -36751,6 +36751,10 @@
     "required": "此项为必填项。",
     "port": "请输入 1 到 65535 之间的端口号。"
   },
+  "bookmarks": {
+    "earlierDescription": "远端仓库变更前的描述",
+    "removeEarlierDescription": "删除变更前的描述"
+  },
   "projectGroupDraft": {
     "hostOffline": "连接到选定主机后即可使用 Smart。",
     "hostUnsupported": "更新选定主机上的 Orca 后即可使用 Smart。",

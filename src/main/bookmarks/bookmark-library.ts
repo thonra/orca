@@ -15,6 +15,7 @@ import {
   isBookmarkReviewed,
   scopedBookmarkPage
 } from '../../shared/project/bookmarks/bookmark-information'
+import { followBookmarkProjects } from '../../shared/project/bookmarks/bookmark-project-succession'
 
 const FILE_NAME = 'bookmarks-v1.json'
 
@@ -165,6 +166,9 @@ function applyMutation(
         }
       }
       return
+    case 'followProjects':
+      library.information = followBookmarkProjects(library.information, mutation.projects)
+      return
     case 'describe':
     case 'initializeGroupInfo':
     case 'savePage':
@@ -226,7 +230,10 @@ function applyMutation(
     case 'saveReference': {
       requireItem(library.bookmarks, mutation.bookmarkId)
       const prior = info.links.find(
-        (link) => link.kind === 'reference' && link.bookmarkId === mutation.bookmarkId
+        (link) =>
+          link.kind === 'reference' &&
+          link.bookmarkId === mutation.bookmarkId &&
+          (!mutation.id || link.id === mutation.id)
       )
       if (prior) {
         if (prior.purpose !== mutation.purpose) {
