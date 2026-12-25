@@ -2445,6 +2445,34 @@
     "openIn": {
       "labelRequired": "请输入菜单标签以保存此应用。",
       "commandRequired": "请输入终端命令以保存此应用。"
+    },
+    "smartSuggestions": {
+      "title": "Smart 建议",
+      "description": "自定义 Smart 在此 Orca 配置文件中的起草方式。",
+      "group": "项目组",
+      "folder": "文件夹工作区",
+      "bot": "Bot",
+      "instructions": "起草说明",
+      "custom": "自定义",
+      "builtIn": "Orca 默认设置",
+      "optional": "可选的起草说明",
+      "saveFailed": "无法保存这些说明。",
+      "reset": "重置",
+      "save": "保存",
+      "skills": "Bot 技能池",
+      "skillsDescription": "Smart 可以为新 Bot 推荐的技能。",
+      "thisComputer": "此电脑",
+      "computer": "电脑",
+      "refresh": "刷新技能",
+      "searchSkills": "搜索技能",
+      "skillsUnsupported": "此电脑上的 Orca 版本较旧，更新后才能使用技能推荐。",
+      "skillsLoading": "正在查找技能…",
+      "skillsUnavailable": "无法读取此电脑的技能。",
+      "noSkills": "没有匹配的技能。",
+      "sourceUnsupported": "来源不受支持",
+      "poolSaveFailed": "无法保存技能池。",
+      "skillStale": "不可用",
+      "removeSkill": "移除 {{name}}"
     }
   },
   "menu": {
