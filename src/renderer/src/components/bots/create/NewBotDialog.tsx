@@ -14,13 +14,14 @@ import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { createBot, useHostBots } from '@/lib/bot-catalog'
-import { botProjectGroupScope } from '@/lib/bot-project-group-scope'
 import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { NewBotDialogProps } from '../new-bot-dialog-props'
 import { botCreateErrorMessage } from '../bot-presentation'
 import { useBotNameError } from './use-bot-name-error'
 import { NewBotPlacementFields } from '../NewBotPlacementFields'
+import { BotHostedAddProjectDialog } from '../BotProjectPicker'
+import { useNewBotPlacement } from '../use-new-bot-placement'
 import { NewBotDialogFooter } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
 import { openCreatedBot } from './bot-create-open'
@@ -46,7 +47,6 @@ import * as botDraft from './new-bot-draft'
 import { botShareErrorMessage } from '../sharing/bot-share-error-copy'
 import * as shareCreation from '../sharing/new-bot-from-share'
 import { useShareOrigin } from '../sharing/NewBotFromShareParts'
-import * as projectGroups from '../../../../../shared/bots/bot-project-groups'
 
 export function NewBotDialog({
   open,
@@ -60,7 +60,6 @@ export function NewBotDialog({
   takingOver,
   proposal,
   fromOffer,
-  initialProjectGroup,
   origin,
   returnFocusTo,
   onImport,
@@ -101,9 +100,7 @@ export function NewBotDialog({
   const [creating, setCreating] = useState(false)
   const createInFlight = useRef(false)
   const [submitted, setSubmitted] = useState(false)
-  const [projectGroup, setProjectGroup] = useState<projectGroups.BotProjectGroupRef | null>(
-    initialProjectGroup ?? null
-  )
+  const placement = useNewBotPlacement(hostId, nameRef, { fromOffer, offerAcceptance, takingOver })
   const trimmedName = name.trim()
   const createdBot = useRef(false)
   const picture = useNewBotPicture(
@@ -145,7 +142,7 @@ export function NewBotDialog({
     smart.reset()
     setSubmitted(false)
     nameField.clear()
-    setProjectGroup(initialProjectGroup ?? null)
+    placement.reset()
     setName(fromShare ? null : (proposal?.name ?? ''))
     setAddHostMode(null)
     setDraft(botDraft.draftOf(proposal, initialPurpose))
@@ -157,16 +154,17 @@ export function NewBotDialog({
     hostChoice.reset()
     onOpenChange(false, made)
   }
-  const { handleManageHosts, confirmIfIdle, leaveDialog } = useNewBotLeaveGuards({
+  const { handleManageHosts, handleManageProjects, ...leaving } = useNewBotLeaveGuards({
     createInFlight,
     close,
     opened: { proposal, fromShare, initialName, initialPurpose },
-    changed: smart.unsaved || !projectGroups.matchesProjectGroup(projectGroup, initialProjectGroup),
+    changed: smart.unsaved || placement.dirty,
     typedName,
     draft,
     setupDirty: picture.dirty || agentSetup.dirty || Boolean(hostChoice.dirty) || intake.reading,
     skills: kept
   })
+  const { confirmIfIdle, leaveDialog } = leaving
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -195,13 +193,12 @@ export function NewBotDialog({
       ? null
       : (smart.proposal ?? botDraft.editedProposal(proposal, draft, trimmedName, t))
     let bot: Bot | null
-    let selectedGroup = projectGroup
+    let selectedGroup = placement.projectGroup
     try {
-      const projectGroupScope = botProjectGroupScope(hostId, projectGroup)
-      const smartRequest = smart.start(agentSetup.setup, picture, projectGroup)
+      const smartRequest = smart.start(agentSetup.setup, picture, placement)
       if (fromShare) {
         const { setup, intent } = agentSetup
-        const shared = { name: trimmedName, setup, intent, projectGroupScope }
+        const shared = { name: trimmedName, setup, intent, ...placement.params }
         bot = await follow(shareCreation.createNewBotFromShare(fromShare, hostId, shared, picture))
       } else if (smartRequest) {
         selectedGroup = smartRequest.projectGroup
@@ -218,7 +215,7 @@ export function NewBotDialog({
               ? botDraft.newBotProposalParams(made, agentSetup.setup.agent, offer.here, target, t)
               : { name: trimmedName }),
             ...agentSetup.setup,
-            projectGroupScope,
+            ...placement.params,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
             avatarOutfit: picture.avatarOutfit,
@@ -359,8 +356,8 @@ export function NewBotDialog({
                     : undefined
                 }
                 showSubmitFeedback={submitted}
-                projectGroup={projectGroup}
-                onProjectGroupChange={setProjectGroup}
+                placement={placement}
+                onManageProjects={handleManageProjects}
                 creating={creating}
               />
               <NewBotTakesOver worktrees={offer.omitted} staysBehind />
@@ -387,6 +384,7 @@ export function NewBotDialog({
                 ? () => leaveDialog(openBotTemplates)
                 : undefined
             }
+            onTemplateBack={fromTemplates ? () => confirmIfIdle(close) : undefined}
             shareSource={fromShare}
             onShareBack={fromShare ? () => confirmIfIdle(fromShare.onBack) : undefined}
             creating={creating}
@@ -402,6 +400,7 @@ export function NewBotDialog({
       {addHostMode ? (
         <AddRemoteHostDialog mode={addHostMode} onOpenChange={setAddHostMode} />
       ) : null}
+      <BotHostedAddProjectDialog field={placement.project} />
     </Dialog>
   )
 }

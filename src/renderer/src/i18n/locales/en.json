@@ -31702,6 +31702,8 @@
       "name": "Name",
       "namePlaceholder": "Name your bot",
       "linkProject": "Link to a project",
+      "projectDetail": "The repo it works in by default.",
+      "projectGroupDetail": "Where it’s listed in the sidebar.",
       "removeProject": "Remove project",
       "searchProjects": "Search projects…",
       "noProjectsMatch": "No matching projects",

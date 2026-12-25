@@ -32151,6 +32151,8 @@
       "defaultHostNoBots": "你的默认主机 {{host}} 上的 Orca 暂不支持运行 bots。",
       "defaultHostNotConnected": "你的默认主机 {{host}} 未连接。请先连接它，再在其上创建 bot。",
       "linkProject": "关联到项目",
+      "projectDetail": "Bot 默认在这个项目的仓库里工作。",
+      "projectGroupDetail": "决定 Bot 在侧边栏里归在哪个项目组。",
       "removeProject": "移除项目",
       "searchProjects": "搜索项目…",
       "noProjectsMatch": "没有匹配的项目",

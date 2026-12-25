@@ -29,7 +29,7 @@ import type { NewBotDraft } from './create/new-bot-draft'
 import type { BotAgentSetup } from './BotAgentLaunchPicker'
 import type { NewBotPicture } from './avatars/use-new-bot-picture'
 import type { BotProjectGroupRef } from '../../../../shared/bots/bot-project-groups'
-import { botProjectGroupScope } from '@/lib/bot-project-group-scope'
+import type { NewBotPlacement } from './use-new-bot-placement'
 
 type SmartCreateRequest = {
   hostId: ExecutionHostId
@@ -145,7 +145,7 @@ export function useNewBotSmartCreation({
   const start = (
     setup: BotAgentSetup,
     { avatar, avatarColor, avatarOutfit }: NewBotPicture,
-    projectGroup: BotProjectGroupRef | null
+    placement: Pick<NewBotPlacement, 'projectGroup' | 'params'>
   ) => {
     if (!smartRequest.current && smartProposal) {
       const params: BotCreateParams = {
@@ -154,7 +154,7 @@ export function useNewBotSmartCreation({
           skills: [...smartSkills]
         }),
         ...setup,
-        projectGroupScope: botProjectGroupScope(hostId, projectGroup),
+        ...placement.params,
         avatar,
         avatarColor,
         avatarOutfit,
@@ -166,7 +166,7 @@ export function useNewBotSmartCreation({
       }
       smartRequest.current = {
         hostId,
-        projectGroup,
+        projectGroup: placement.projectGroup,
         params,
         options: smartCreateOptions(hostId, params)
       }

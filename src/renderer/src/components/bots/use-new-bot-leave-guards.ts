@@ -1,9 +1,10 @@
 import type { RefObject } from 'react'
 import { hasUnsavedNewBotDraft } from './create/new-bot-draft'
 import { useBotDialogLeaveGuards } from './create/use-bot-dialog-leave-guards'
+import { useManageProjectsSettingsAction } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import type { NewBotDialogProps } from './new-bot-dialog-props'
 
-/** New bot's leave guards, counting Smart work and the chosen project group as unsaved too. */
+/** New bot's leave guards, counting Smart work, the project and its group as unsaved too. */
 export function useNewBotLeaveGuards({
   createInFlight,
   close,
@@ -14,7 +15,7 @@ export function useNewBotLeaveGuards({
   createInFlight: RefObject<boolean>
   close: () => void
   opened: Pick<NewBotDialogProps, 'proposal' | 'fromShare' | 'initialName' | 'initialPurpose'>
-  /** Smart work or the project group differs from how the form opened. */
+  /** Smart work, the project or its group differs from how the form opened. */
   changed: boolean
 }) {
   const unsaved =
@@ -25,11 +26,21 @@ export function useNewBotLeaveGuards({
       initialName,
       initialPurpose
     })
-  return useBotDialogLeaveGuards({
+  // Settings also drops the apps allowed in the link's review, which Back would keep.
+  const unsavedForSettings = unsaved || Boolean(fromShare?.toolIds.length)
+  const openManageProjects = useManageProjectsSettingsAction(unsavedForSettings, close)
+  const guards = useBotDialogLeaveGuards({
     createInFlight,
-    // Settings also drops the apps allowed in the link's review, which Back would keep.
-    hasUnsavedManageHostsDraft: unsaved || Boolean(fromShare?.toolIds.length),
+    hasUnsavedManageHostsDraft: unsavedForSettings,
     hasUnsavedInDialogDraft: unsaved,
     close
   })
+  return {
+    ...guards,
+    handleManageProjects: (repoId: string | null): void => {
+      if (!createInFlight.current) {
+        openManageProjects(repoId)
+      }
+    }
+  }
 }
