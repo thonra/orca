@@ -1,20 +1,23 @@
-import type { BotLaunch } from '../../shared/bots/bot-launch'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
+import {
+  teamCredentialLevel,
+  teamCredentialRefusal,
+  type TeamCredentialPlace
+} from '../../shared/bots/bot-team-credentials'
+import type { TeamText } from '../../shared/bots/bot-team-texts'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 
-export function assertPortableTeamText(...fields: string[]): void {
-  if (
-    fields.some(
-      (field) =>
-        redactBotText(field).leftOut > 0 || scanBotText(field).some(({ kind }) => kind === 'secret')
-    )
-  ) {
-    throw new InvalidArgumentError('Remove credentials from the team configuration and try again.')
+export class TeamCredentialError extends InvalidArgumentError {
+  constructor(place: TeamCredentialPlace) {
+    super(teamCredentialRefusal(place))
+    this.name = 'TeamCredentialError'
   }
 }
 
-export function assertPortableTeamLaunch(launch?: BotLaunch): void {
-  if (launch) {
-    assertPortableTeamText(launch.model ?? '', ...Object.entries(launch.options ?? {}).flat())
+/** Refuses the first text with the shape of a real credential, saying where it is. */
+export function assertPortableTeamTexts(texts: Iterable<TeamText>): void {
+  for (const [place, text] of texts) {
+    if (teamCredentialLevel(text) === 'secret') {
+      throw new TeamCredentialError(place)
+    }
   }
 }

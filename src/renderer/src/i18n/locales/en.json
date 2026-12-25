@@ -36049,7 +36049,11 @@
       "assetsApproveOutsideLink": "Keep this source outside {{project}}",
       "assetsApproveUpdatedLink": "Approve this updated Skill link",
       "assetsApproveUpdatedOutsideLink": "Approve this updated Skill link from outside {{project}}",
-      "assetsReviewStarter": "Copy starter document · {{name}}"
+      "assetsReviewStarter": "Copy starter document · {{name}}",
+      "credentialReminder": "This text mentions credentials. Check that it holds no real ones, then continue.",
+      "credentialAutomationField": "{{field}} ({{automation}})",
+      "credentialPlace": "{{bot}}: {{field}}",
+      "credentialRefused": "Remove the credential from “{{place}}” and try again."
     }
   },
   "plugins": {
