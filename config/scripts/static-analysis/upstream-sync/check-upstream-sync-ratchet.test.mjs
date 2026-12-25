@@ -31,7 +31,11 @@ export function Page() {
   'src/main/card.ts': 'export const card = (props) => draw(props)\n',
   'src/main/session.ts': 'export const session = (profile) => open(profile)\n',
   'src/main/moving.ts': 'export const moving = () => 0\n',
-  'src/main/ready.ts': 'export const ready = (left, right) => left.ready && right.ready\n'
+  'src/main/ready.ts': 'export const ready = (left, right) => left.ready && right.ready\n',
+  'src/main/dialog.ts': `import { band } from './band'
+export const dialog = () => band()
+`,
+  'src/main/band.ts': 'export const band = () => 1\n'
 }
 
 const FORK = {
@@ -56,7 +60,8 @@ export const resume = (profile) => openForkSession(profile, { resume: true, quie
   'src/main/moving.ts': `export const moving = () => 0
 export const forkClock = () => readForkClock()
 `,
-  'src/main/ready.ts': 'export const ready = (left, right) => left.ready || right.ready\n'
+  'src/main/ready.ts': 'export const ready = (left, right) => left.ready || right.ready\n',
+  'src/main/dialog.ts': 'export const dialog = () => 2\n'
 }
 
 const UPSTREAM = {
@@ -87,11 +92,15 @@ export function launch(env) {
   ].join()
   return draw(props, isVm, key)
 }
-`
+`,
+  'src/main/dialog.ts': null,
+  'src/main/band.ts': null,
+  'src/main/dialogs/dialog.ts': BASE['src/main/dialog.ts'],
+  'src/main/dialogs/band.ts': BASE['src/main/band.ts']
 }
 
 // Took upstream's page and the fork's launch, dropped a second use of recipeId, rewrapped one fork line
-// and moved another.
+// and moved another. The dialog follows upstream's move and stays without the band the fork removed.
 const MERGED = {
   ...FORK,
   ...UPSTREAM,
@@ -113,7 +122,8 @@ export const resume = (profile) =>
 `,
   'src/main/moving.ts': BASE['src/main/moving.ts'],
   'src/main/ready.ts': BASE['src/main/ready.ts'],
-  'src/main/clock.ts': 'export const forkClock = () => readForkClock()\n'
+  'src/main/clock.ts': 'export const forkClock = () => readForkClock()\n',
+  'src/main/dialogs/dialog.ts': FORK['src/main/dialog.ts']
 }
 
 let directory
@@ -129,8 +139,13 @@ function git(cwd, ...args) {
 
 function commit(files, message) {
   for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(origin, file)), { recursive: true })
-    writeFileSync(path.join(origin, file), text)
+    const target = path.join(origin, file)
+    if (text === null) {
+      rmSync(target, { force: true })
+      continue
+    }
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, text)
   }
   git(origin, 'add', '-A')
   git(origin, 'commit', '--quiet', '--no-verify', '-m', message)

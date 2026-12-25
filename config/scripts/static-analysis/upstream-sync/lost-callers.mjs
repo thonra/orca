@@ -67,52 +67,70 @@ function resolveModule(specifier, importer, files) {
   )
 }
 
-/** Answers which files take `name` (or, for null, anything) from a module, given each file's links. */
-export function createCallerLookup(linksByFile) {
+/** Maps each file one tree moved, but did not rename, back to its path in the base tree. */
+function basePaths(files, baseFiles) {
+  const byName = (paths) => Map.groupBy(paths, (file) => path.posix.basename(file))
+  const added = byName([...files.keys()].filter((file) => !baseFiles.has(file)))
+  const removed = byName([...baseFiles.keys()].filter((file) => !files.has(file)))
+  return new Map(
+    [...added].flatMap(([name, to]) => {
+      const from = removed.get(name) ?? []
+      return to.length === 1 && from.length === 1 ? [[to[0], from[0]]] : []
+    })
+  )
+}
+
+/** Answers which files take `name` (or, for null, anything) from a module. Both go by base path. */
+function createCallerLookup(linksByFile, baseFiles) {
+  const moved = basePaths(linksByFile, baseFiles)
+  const basePath = (file) => moved.get(file) ?? file
   const importers = new Map()
   for (const [file, { uses }] of linksByFile) {
     for (const [specifier, names] of uses) {
       const target = resolveModule(specifier, file, linksByFile)
       if (target !== null && target !== file) {
-        const byFile = importers.get(target) ?? new Map()
+        const byFile = importers.get(basePath(target)) ?? new Map()
         byFile.set(file, new Set([...(byFile.get(file) ?? []), ...names]))
-        importers.set(target, byFile)
+        importers.set(basePath(target), byFile)
       }
     }
   }
-  return (module, name) =>
-    new Set(
+  const callers = (module, name) =>
+    new Map(
       [...(importers.get(module) ?? [])]
         .filter(([, names]) => name === null || names.has(name) || names.has(EVERY_NAME))
-        .map(([file]) => file)
+        .map(([file]) => [basePath(file), file])
     )
+  return { basePath, callers }
 }
 
 /** The callers a three-way merge would have kept, and the side they come from. */
-function expectedCallers(callersIn, module, name) {
-  const [base, fork, upstream] = [callersIn.base, callersIn.fork, callersIn.upstream].map(
-    (callers) => callers(module, name)
-  )
-  const added = (side) => [...side].filter((file) => !base.has(file))
+function expectedCallers(base, fork, upstream) {
+  const added = (side) => [...side].filter(([key]) => !base.has(key)).map(([, file]) => file)
   if (added(fork).length > 0) {
     return { side: 'fork', callers: added(fork) }
   }
   if (added(upstream).length > 0) {
     return { side: 'upstream', callers: added(upstream) }
   }
-  return { side: 'both', callers: [...fork].filter((file) => upstream.has(file)) }
+  const kept = [...fork].filter(([key]) => upstream.has(key))
+  return { side: 'both', callers: kept.map(([, file]) => file) }
 }
 
 /** Merged modules (`name` null) and exports that no product file uses, though a clean merge would. */
 export function findLostCallers(links) {
-  const callersIn = Object.fromEntries(
-    Object.entries(links).map(([tree, linksByFile]) => [tree, createCallerLookup(linksByFile)])
+  const lookups = Object.fromEntries(
+    Object.entries(links).map(([tree, files]) => [tree, createCallerLookup(files, links.base)])
   )
   function lost(file, name) {
-    if (callersIn.result(file, name).size > 0) {
+    const module = lookups.result.basePath(file)
+    const [base, fork, upstream, result] = ['base', 'fork', 'upstream', 'result'].map((tree) =>
+      lookups[tree].callers(module, name)
+    )
+    if (result.size > 0) {
       return []
     }
-    const { side, callers } = expectedCallers(callersIn, file, name)
+    const { side, callers } = expectedCallers(base, fork, upstream)
     return callers.length > 0 ? [{ side, file, name, callers }] : []
   }
   return [...links.result].flatMap(([file, { exports }]) => {
