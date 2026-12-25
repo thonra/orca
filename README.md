@@ -376,7 +376,25 @@ git switch --no-track -c "sync/upstream-$(git rev-parse --short upstream/main)" 
 git merge --no-edit upstream/main
 ```
 
-Resolve conflicts on the sync branch, run the contributor checks, and smoke-test any affected fork workflows. If upstream now covers a fork patch, verify the behavior before removing the duplicate. Push the sync branch to `origin` and open a pull request against the fork's `main`. Record the upstream commit SHA, conflict resolutions, and validation results. Land the pull request with a merge commit so the original upstream commits are ancestors of the fork's `main`.
+Resolve conflicts on the sync branch, run the contributor checks, and smoke-test any affected fork workflows. If upstream now covers a fork patch, verify the behavior before removing the duplicate.
+
+A merge can drop code from either side and still pass type checks and tests. After committing the merge, and again after any later fix, list what it dropped:
+
+```sh
+pnpm check:ratchets upstream-sync
+```
+
+The check compares the merge with both parents and their merge base. It reports lines that only the fork or only upstream added and that are now gone, exported functions and modules that lost every caller, and changed functions that now have a second copy elsewhere. Each entry names the file, the missing code, and the side it came from. Go through the whole list and restore what was dropped by mistake.
+
+If a loss is intended, such as a fork patch that upstream now covers, write the remaining entries to `docs/upstream-syncs/<upstream-sha>.json` and give each one its own `reason`:
+
+```sh
+node config/scripts/static-analysis/upstream-sync/check-upstream-sync-ratchet.mjs --draft
+```
+
+An entry covers only the exact code it repeats. The check fails while a loss is unlisted, a reason is empty, or an entry no longer matches, so run `--draft` again after restoring code; it keeps the reasons already written. The `ratchets` job runs the same check on `sync/upstream-<sha>` pull requests and skips it on every other branch. To inspect an earlier sync, add `--merge <merge-sha>`, and `--head <sha>` to include fixes made after the merge.
+
+Push the sync branch to `origin` and open a pull request against the fork's `main`. Record the upstream commit SHA, conflict resolutions, and validation results. Land the pull request with a merge commit so the original upstream commits are ancestors of the fork's `main`.
 
 ### Lambda releases
 
