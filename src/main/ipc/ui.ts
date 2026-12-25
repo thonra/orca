@@ -24,6 +24,10 @@ import { getLoadedBrowserHub } from '../browser/hub/browser-hub-loader'
 import { appWindowList } from '../window/window-list/app-window-list-coordinator'
 import type { WindowListUIStore } from '../window/window-list/window-list-metadata'
 import { scheduleRebuildAppMenu } from '../menu/app-menu-rebuild-scheduler'
+import {
+  keepStoredBotPlacements,
+  registerBotProjectGroupPlacementIpc
+} from '../bots/bot-project-group-placement-ipc'
 import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
@@ -135,7 +139,9 @@ export function registerUIHandlers(
     if (!isWslMoveWindowWriteHeld()) {
       const senderWindow = windowOfSender(event.sender)
       if (senderWindow && senderWindow.windowKey !== MAIN_WINDOW_KEY) {
-        const { perWindow, shared } = partitionSecondaryUIUpdates(args)
+        const { perWindow, shared } = partitionSecondaryUIUpdates(
+          keepStoredBotPlacements(store, args)
+        )
         // Update this window's own chrome before shared updates so any resulting broadcast preserves it.
         if (Object.keys(perWindow).length > 0) {
           if (!windowUIStore.get(senderWindow.windowKey)) {
@@ -169,6 +175,7 @@ export function registerUIHandlers(
   })
 
   registerSharedUiHandlers(store, ipcMain)
+  registerBotProjectGroupPlacementIpc(store, ipcMain, isFullTrustUIRenderer)
   registerNativeUIHandlers()
 }
 

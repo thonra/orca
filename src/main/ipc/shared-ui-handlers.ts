@@ -1,6 +1,7 @@
 import type { ActivityMarkPatch } from '../../shared/agent-status/activity-marks/activity-mark-patch'
 import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
+import { keepStoredBotPlacements } from '../bots/bot-project-group-placement-ipc'
 import type { Store } from '../persistence/loading-store/store'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import { activityMarkRegistryFor } from '../runtime/client/activity-marks/activity-mark-registry'
@@ -10,8 +11,9 @@ import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 /** The main window's `ui:set`, whichever process answers it. */
 export async function applyMainWindowUIUpdate(
   store: Store,
-  updates: Partial<PersistedUIState>
+  requested: Partial<PersistedUIState>
 ): Promise<void> {
+  const updates = keepStoredBotPlacements(store, requested)
   // A window a WSL move rewrote under is stale until main reloads it.
   if (isWslMoveWindowWriteHeld()) {
     if (updates.appRailIntroSeen === true) {

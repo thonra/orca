@@ -35492,6 +35492,8 @@
       "all": "全部",
       "default": "默认",
       "field": "项目组",
+      "sidebarField": "侧边栏项目组",
+      "saveFailed": "无法保存 Bot 的侧边栏项目组。请在 Bot 的设置中重新选择。",
       "filter": "按项目组筛选 Bot",
       "search": "搜索项目组",
       "create": "新建项目组…",
