@@ -36,6 +36,7 @@ import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
 import { getPinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 
+import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { renderSidebarFeedRows } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-rows'
 import { orderHostSectionOptions } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
 import { buildSidebarHostOptions } from '../controls/sidebar-host-options'
@@ -125,6 +126,7 @@ export function computeRenderedSidebarRows(
       ? NO_HIDDEN_PROJECTS
       : indexHiddenProjects(state.repos, defaultHostId)
   const effectiveFilterRepoIds = projectWindowScope ? [] : state.filterRepoIds
+  const hideStandaloneGitProjects = !projectWindowScope && state.hideStandaloneGitProjects
   const effectiveCollapsedGroups = projectWindowScope
     ? filterCollapsedGroupsForProjectWindow(collapsedGroups, projectWindowScope)
     : collapsedGroups
@@ -169,6 +171,7 @@ export function computeRenderedSidebarRows(
         worktreesByRepo,
         visibleWorktrees,
         filterRepoIds: effectiveFilterRepoIds,
+        hideStandaloneGitProjects,
         hiddenProjects,
         pendingVmRepoIds: readHiddenVmCheckouts().repoIds
       })
@@ -218,6 +221,9 @@ export function computeRenderedSidebarRows(
     ),
     repoMap,
     repos: state.repos,
+    repoOfWorktree: hideStandaloneGitProjects
+      ? createHostScopedRepoOf(state.repos, repoMap)
+      : undefined,
     prGroupOf: createSidebarPRGroupReader(repoMap, prCache),
     repoOrder: getLogicalRepoOrderRankById(state.repos.map((repo) => repo.id)),
     workspaceStatuses,
@@ -250,6 +256,7 @@ export function computeRenderedSidebarRows(
     defaultHostId,
     pinnedDisplayPolicy,
     filterRepoIds: effectiveFilterRepoIds,
+    hideStandaloneGitProjects,
     hiddenProjects,
     hostScoped
   })

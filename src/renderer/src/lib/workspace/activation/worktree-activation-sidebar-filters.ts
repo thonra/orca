@@ -7,6 +7,8 @@ import {
   isDetachedHeadWorkspace
 } from '../../../../../shared/worktree/visibility/workspace-kinds'
 import { revealRepoInProjectFilter } from '@/components/sidebar/worktree-list/controls/project-filter-reveal'
+// upward-import-ok: joins the sidebar reveals this module already calls.
+import { revealStandaloneGitProject } from '@/components/sidebar/worktree-list/controls/standalone-git-project-filter'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import { buildVisibleWorktreeOptionsFromState } from '@/components/sidebar/worktree-list/listing/visible-worktree-options-from-state'
 
@@ -38,4 +40,5 @@ export function liftSidebarFiltersHidingWorktree(wt: Worktree): void {
   if (state.hideDetachedHeadWorkspaces && isDetachedHeadWorkspace(wt)) {
     state.setHideDetachedHeadWorkspaces(false)
   }
+  revealStandaloneGitProject(state, wt)
 }

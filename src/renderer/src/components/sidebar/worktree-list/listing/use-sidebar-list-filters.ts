@@ -4,12 +4,11 @@ import {
   isTabWindow
 } from '@/lib/workspace/ownership/window-ownership-client'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
-import {
-  SIDEBAR_FILTER_KEYS,
-  selectSidebarFilterState,
-  sidebarHasActiveFilters
-} from '../controls/sidebar-filter-actions'
+import { SIDEBAR_FILTER_KEYS, selectSidebarFilterState } from '../controls/sidebar-filter-actions'
 import { clearSidebarFiltersKeepingActiveRow } from '../controls/sleeping-workspaces-visibility'
+import { projectsListHasActiveFilters } from '../controls/standalone-git-project-filter'
+
+const clearProjectsListFilters = (): void => clearSidebarFiltersKeepingActiveRow(true)
 
 export function useSidebarListFilters() {
   const tabWindow = isTabWindow()
@@ -21,11 +20,11 @@ export function useSidebarListFilters() {
     filterState,
     hasFilters: tabWindow
       ? false
-      : sidebarHasActiveFilters(filterState, {
+      : projectsListHasActiveFilters(filterState, {
           ignoreProjectAndHost: projectScoped,
           ignorePoppedOut
         }),
-    clearFilters: clearSidebarFiltersKeepingActiveRow,
+    clearFilters: clearProjectsListFilters,
     projectScoped,
     ignorePoppedOut
   }

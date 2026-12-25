@@ -294,7 +294,7 @@ export function WorkspaceOptionsMenuItems({
           {/* Desktop-only filters stay out of the shared mobile/desktop option list. */}
           {section === 'filters' && (
             <>
-              <WorkspaceFilterOptionRow optionKey="hideStandaloneGitProjects" />
+              {!projectScoped && <WorkspaceFilterOptionRow optionKey="hideStandaloneGitProjects" />}
               <HidePoppedOutWorkspacesFilterRow />
               <HideBotCreatedFilterRow />
             </>

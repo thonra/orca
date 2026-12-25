@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
+import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import {
   filterCollapsedGroupsForProjectWindow,
   filterReposForProjectWindow,
@@ -180,5 +181,17 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
         : { ...rawRowModel, sectionRows: liveSectionRows },
     [liveSectionRows, projectWindowScope, rawRowModel]
   )
-  return { visibleWorktrees, visibleScope, externalWorktreeCards, rowModel }
+  const listedWorktrees = useMemo(() => {
+    if (!effectiveFilterState.hideStandaloneGitProjects) {
+      return visibleWorktrees
+    }
+    const listed = indexWorktreesByIdentity(rawRowModel.visibleWorktrees)
+    return visibleWorktrees.filter((worktree) => listed.has(getWorktreeHostIdentity(worktree)))
+  }, [effectiveFilterState.hideStandaloneGitProjects, rawRowModel, visibleWorktrees])
+  return {
+    visibleWorktrees: listedWorktrees,
+    visibleScope,
+    externalWorktreeCards,
+    rowModel
+  }
 }
