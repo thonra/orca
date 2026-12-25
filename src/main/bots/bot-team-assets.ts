@@ -103,18 +103,6 @@ export function buildTeamAssetFiles(assets: BotTeamAssets): BotTeamAssetDocument
   return files
 }
 
-export function teamAssetText(assets: BotTeamAssets): string[] {
-  buildTeamAssetFiles(assets)
-  return [
-    ...(assets.starter ?? []).flatMap(({ path, text }) => [path, text]),
-    ...(assets.skills ?? []).flatMap((skill) =>
-      skill.kind === 'catalog'
-        ? [skill.name, skill.source, skill.ref.sourceId]
-        : [skill.name, ...skill.documents.flatMap(({ path, text }) => [path, text])]
-    )
-  ]
-}
-
 export async function resolveTeamAssetSkills(
   runtime: OrcaRuntimeService,
   { id, name: botName, agent, assets, homeTarget }: BotTeamMemberDraft,

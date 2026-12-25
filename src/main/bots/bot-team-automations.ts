@@ -7,13 +7,14 @@ import {
   teamAutomationNeedsBinding,
   type BotTeamAutomationRule
 } from '../../shared/bots/bot-team-automation-rules'
+import { teamAutomationTexts } from '../../shared/bots/bot-team-texts'
 import { botPackageResults } from '../../shared/bots/bot-package'
 import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
 import { withoutIgnoredRruleParts } from '../../shared/automations/scheduling/automation-schedule-parsing'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { InvalidArgumentError } from '../runtime/rpc/core'
-import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { assertPortableTeamTexts } from './bot-team-portable-text'
 import { portableWebhookConditions, snapshotWebhookConditions } from './bot-team-webhook-conditions'
 
 export function assertPortableTeamAutomations(
@@ -41,11 +42,7 @@ export function assertPortableTeamAutomations(
         throw new InvalidArgumentError(`Choose a valid time zone for “${rule.title}”.`)
       }
     }
-    assertPortableTeamText(
-      rule.title,
-      rule.prompt,
-      ...(rule.events ?? []).map(({ textContains }) => textContains ?? '')
-    )
+    assertPortableTeamTexts(teamAutomationTexts(members, [rule]))
     if (
       rule.events?.some((event) => event.source === 'webhook' && !portableWebhookConditions(event))
     ) {
@@ -53,7 +50,6 @@ export function assertPortableTeamAutomations(
         'Use valid, portable webhook payload conditions and re-enter account or credential filters when setting up the webhook.'
       )
     }
-    assertPortableTeamLaunch(rule.agentSetup?.launch)
     seen.add(rule.id)
   }
 }

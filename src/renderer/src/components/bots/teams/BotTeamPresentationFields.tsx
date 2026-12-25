@@ -21,6 +21,7 @@ import { useGenerateFace } from '../avatars/AvatarGenerateFace'
 import { BotPicturePicker } from '../avatars/BotPicturePicker'
 import { newAvatarDraftKey } from '../avatars/use-avatar-generation'
 import { BotTeamPicturePreview } from './BotTeamPicturePreview'
+import { botTeamErrorText } from './bot-team-credential-copy'
 
 const local = { hostId: LOCAL_EXECUTION_HOST_ID } as const
 
@@ -168,7 +169,7 @@ export function BotTeamPresentationFields({
         </div>
         {error ? (
           <p role="alert" className="text-xs text-destructive">
-            {error}
+            {botTeamErrorText(error, t)}
           </p>
         ) : null}
         <div className="grid gap-1">

@@ -7,6 +7,7 @@ import {
   BotTeamPresetConfigSchema,
   type BotTeamPresetConfig
 } from '../../shared/bots/bot-team-library'
+import { refusedTeamCredential } from '../../shared/bots/bot-team-credentials'
 import { closeTestStores, createStore, testState } from './persistence-test-harness'
 import { BotGroupStore } from '../bots/bot-group-store'
 import Database from '../sqlite/sync-database'
@@ -154,10 +155,10 @@ describe('Bot team preset persistence', () => {
           revision: null,
           config: {
             ...config,
-            members: [{ ...config.members[0], soul: 'Password: fixture-value' }]
+            members: [{ ...config.members[0], soul: 'Password: vR7#kq!Zt2@w' }]
           }
         })
-      ).rejects.toThrow('Remove credentials')
+      ).rejects.toThrow('Remove the credential')
       const [override] = await changeBotTeamPreset(store, {
         id: 'development',
         revision: null,
@@ -179,6 +180,93 @@ describe('Bot team preset persistence', () => {
       expect(copy.id).not.toBe('development')
       expect(copy.config).toEqual({ ...config, name: 'QA copy' })
       expect(store.getBots()).toEqual([])
+    } finally {
+      await closeTestStores()
+      rmSync(testState.dir, { recursive: true, force: true })
+    }
+  })
+
+  it('saves text that only names a credential, and refuses a real one by its place', async () => {
+    testState.dir = mkdtempSync(join(tmpdir(), 'orca-team-credentials-'))
+    try {
+      const store = createStore()
+      const [member] = config.members
+      const rule = {
+        id: '3b1c2a52-6a0c-4f0e-8f0b-0d6a4a3f7a11',
+        roleId: member.id,
+        title: 'Access check: tokens',
+        prompt: 'Check that the authorization logic is correct.',
+        runsIn: 'chat' as const,
+        results: 'chat' as const,
+        wake: false,
+        events: [
+          {
+            id: '9a4f5a0e-1f6b-4e0e-9f55-5b9e1a7f2c22',
+            source: 'webhook' as const,
+            event: 'call',
+            where: [
+              { path: 'body.summary', op: '=' as const, values: ['The password is expired'] }
+            ],
+            textContains: 'authorization: denied'
+          }
+        ]
+      }
+      const named = {
+        name: 'Tokens: review team',
+        automations: [rule],
+        members: [
+          {
+            ...member,
+            purpose: 'Check that the authorization logic is correct.',
+            soul: 'Never print tokens: redact them first.\n\nNODE_ENV=production',
+            presentation: { intro: 'Password: ask the owner' },
+            assets: { starter: [{ path: 'SIGN-IN.md', text: 'Cookies: SameSite=Lax' }] }
+          }
+        ]
+      } satisfies BotTeamPresetConfig
+      const [saved] = await changeBotTeamPreset(store, { revision: null, config: named })
+      expect(saved.config).toEqual(named)
+
+      const key = '9f86d081884c7d659a2feaa0c55ad015'
+      const refusal = (change: object): Promise<string> =>
+        changeBotTeamPreset(store, {
+          revision: null,
+          config: BotTeamPresetConfigSchema.parse({ ...named, ...change })
+        }).then(
+          () => 'saved',
+          (error: Error) => error.message
+        )
+      const inMember = (change: object) => ({ members: [{ ...named.members[0], ...change }] })
+      const inRule = (change: object) => ({ automations: [{ ...rule, ...change }] })
+      const refusals = await Promise.all([
+        refusal(inMember({ purpose: `API key: ${key}` })),
+        refusal(inMember({ soul: `Never print tokens: redact them.\nAPI_KEY=${key}` })),
+        refusal(inMember({ presentation: { intro: `token: ${key}` } })),
+        refusal(inMember({ assets: { starter: [{ path: 'SIGN-IN.md', text: `token=${key}` }] } })),
+        refusal(inMember({ connections: { tools: ['sk-canary-1234567890'] } })),
+        refusal(inRule({ prompt: `Use the token: ${key}` })),
+        refusal(inRule({ events: [{ ...rule.events[0], textContains: `token: ${key}` }] })),
+        refusal(inMember({ name: `QA token: ${key}` }))
+      ])
+      expect(refusals.map(refusedTeamCredential)).toEqual([
+        { field: 'purpose', bot: 'QA' },
+        { field: 'soul', bot: 'QA' },
+        { field: 'intro', bot: 'QA' },
+        { field: 'file', bot: 'QA', item: 'SIGN-IN.md' },
+        { field: 'connections', bot: 'QA' },
+        { field: 'automation-prompt', bot: 'QA', item: 'Access check: tokens' },
+        { field: 'automation-filter', bot: 'QA', item: 'Access check: tokens' },
+        { field: 'name' }
+      ])
+      expect(refusals.join()).not.toContain(key)
+      const [event] = rule.events
+      const withQuery = [
+        { ...event.where[0], values: ['The token is at https://a.example/b?ref=c'] }
+      ]
+      expect(await refusal(inRule({ events: [{ ...event, where: withQuery }] }))).toContain(
+        'portable webhook payload conditions'
+      )
+      expect(await listBotTeamPresets(store)).toHaveLength(1)
     } finally {
       await closeTestStores()
       rmSync(testState.dir, { recursive: true, force: true })

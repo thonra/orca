@@ -11,6 +11,7 @@ import {
   type BotTeamPresetMember,
   type SavedBotTeamPreset
 } from '../../shared/bots/bot-team-library'
+import { teamMemberTexts } from '../../shared/bots/bot-team-texts'
 import { botLaunchFromChoices } from '../../shared/bots/bot-launch'
 import {
   builtInBotTeamPreset,
@@ -30,14 +31,14 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 import { botHomeFolder, botsRootFolder } from './bot-home'
 import { runtimeBotGroups } from './bot-group-runtime'
 import { ownPath, within } from './sharing/bot-share-own-path'
-import { teamAssetText } from './bot-team-assets'
+import { buildTeamAssetFiles } from './bot-team-assets'
 import {
   snapshotTeamConnections,
   type BotTeamConnectionSnapshot
 } from './bot-team-connection-source'
 import { normalizeTeamPresentation } from './bot-team-presentation'
 import { assertPortableTeamAutomations, snapshotTeamAutomations } from './bot-team-automations'
-import { assertPortableTeamLaunch, assertPortableTeamText } from './bot-team-portable-text'
+import { assertPortableTeamTexts, TeamCredentialError } from './bot-team-portable-text'
 import { sanitizeStoredTeamWebhookConditions } from './bot-team-webhook-conditions'
 
 const libraryWrites = new Map<string, Promise<void>>()
@@ -104,24 +105,16 @@ export function changeBotTeamPreset(
     const next = previous.filter(({ id }) => id !== input.id)
     if (input.config) {
       const config = retainBuiltInRolePolicy(input.id, input.config)
-      assertPortableTeamText(config.name)
+      assertPortableTeamTexts([[{ field: 'team-name' }, config.name]])
       assertPortableTeamAutomations(config.members, config.automations)
       const members = config.members.map((member) => {
         const presentation = normalizeTeamPresentation(member.presentation)
-        assertPortableTeamText(
-          member.name,
-          member.purpose,
-          member.soul,
-          member.preferences?.lookAround?.focus ?? '',
-          presentation?.intro ?? '',
-          ...(member.connections?.tools ?? [])
-        )
+        assertPortableTeamTexts(teamMemberTexts({ ...member, presentation }))
         if (member.tools === 'reply-only' && member.connections) {
           throw new InvalidArgumentError(`Remove connections from reply-only Bot “${member.name}”.`)
         }
-        assertPortableTeamLaunch(member.launch)
         if (member.assets) {
-          assertPortableTeamText(...teamAssetText(member.assets))
+          buildTeamAssetFiles(member.assets)
           if (member.tools === 'reply-only' && member.assets.skills?.length) {
             throw new InvalidArgumentError(`Remove the Skills for reply-only Bot “${member.name}”.`)
           }
@@ -198,9 +191,7 @@ async function snapshotMember(
   const first = paragraphs[0]?.replace(/\s*\n\s*/g, ' ')
   const usePurpose = purpose.length <= BOT_PURPOSE_MAX_LENGTH && first === purpose
   const { every, weekdaysOnly, focus } = botLookAround(bot)
-  assertPortableTeamText(bot.name, source, focus, ...(connections?.tools ?? []))
   const launch = bot.launch && botLaunchFromChoices(bot.launch)
-  assertPortableTeamLaunch(launch)
   const tidyUp = botTidyUp(bot)
   const member: BotTeamPresetMember = {
     id: randomUUID(),
@@ -222,6 +213,8 @@ async function snapshotMember(
       tidyUp: { on: false, every: tidyUp.every }
     }
   }
+  // The preset drops the file's heading, so the whole file is read too.
+  assertPortableTeamTexts([...teamMemberTexts(member), [{ field: 'soul', bot: bot.name }, source]])
   return { member, mcpChoices }
 }
 
@@ -258,6 +251,9 @@ export async function snapshotBotGroupWithSources(
         }
         return snapshot
       } catch (error) {
+        if (error instanceof TeamCredentialError) {
+          throw error
+        }
         throw new InvalidArgumentError(
           `Could not read “${bot.name}”: ${error instanceof InvalidArgumentError ? error.message : 'Check its SOUL.md file.'}`
         )
