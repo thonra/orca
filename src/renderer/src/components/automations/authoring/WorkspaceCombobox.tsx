@@ -264,7 +264,10 @@ export function WorkspaceCombobox({
           aria-label={selectWorkspaceLabel}
           className={cn('h-9 w-full justify-between', triggerClassName)}
         >
-          <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+          <span
+            className={cn('truncate', !selected && 'text-muted-foreground')}
+            title={selected?.displayName}
+          >
             {selected ? (
               <WorkspaceName worktree={selected} sharedNames={sharedNames} />
             ) : (

@@ -90,7 +90,6 @@ export function useComposerSourceState(
   const projectTargetActions = useProjectTargetActions({
     actionableHostIds: target.composerTargetStore.actionableHostIds,
     defaultWorktreeHostId: target.composerTargetStore.defaultWorktreeHostId,
-    eligibleRepos: target.composerTargetStore.eligibleRepos,
     handleRepoChange: targetChangeActions.handleRepoChange,
     initialProjectGroupAppliedRef: target.initialTargetState.initialProjectGroupAppliedRef,
     isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,

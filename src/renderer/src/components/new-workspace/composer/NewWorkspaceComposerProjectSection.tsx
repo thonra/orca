@@ -304,9 +304,15 @@ export function NewWorkspaceComposerProjectSection({
                 }}
                 addProjectMenu={comboboxAddProjectMenu}
                 placeholder={
-                  projectPlaceholder ??
-                  t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')
+                  folderWorkspaceEntry
+                    ? t(
+                        'auto.components.task.project.source.combobox.chooseSource',
+                        'Choose task source'
+                      )
+                    : (projectPlaceholder ??
+                      t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project'))
                 }
+                ariaLabel={folderTaskSourceLabel}
                 triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
                 invalid={Boolean(pickerError)}
                 describedBy={projectDescriptionId}

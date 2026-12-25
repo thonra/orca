@@ -55,6 +55,11 @@ const COPY: Record<UpdaterFailureCode, (param: Param, count: CountParam) => stri
       'updates.failure.serveRestartPrepareFailed',
       UPDATER_FAILURE_COPY.serveRestartPrepareFailed
     ),
+  serveRestartEndpointUnavailable: () =>
+    translate(
+      'updates.failure.serveRestartEndpointUnavailable',
+      UPDATER_FAILURE_COPY.serveRestartEndpointUnavailable
+    ),
   serveNotSupervised: () =>
     translate('updates.failure.serveNotSupervised', UPDATER_FAILURE_COPY.serveNotSupervised),
   serveUpdateIncomplete: (param) => {

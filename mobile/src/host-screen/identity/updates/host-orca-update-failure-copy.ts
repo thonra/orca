@@ -30,6 +30,11 @@ export function hostUpdaterFailureText(failure: CodedUpdaterFailure, t: Translat
         'host.updates.failure.serveRestartPrepareFailed',
         UPDATER_FAILURE_COPY.serveRestartPrepareFailed
       )
+    case 'serveRestartEndpointUnavailable':
+      return t(
+        'host.updates.failure.serveRestartEndpointUnavailable',
+        UPDATER_FAILURE_COPY.serveRestartEndpointUnavailable
+      )
     case 'serveNotSupervised':
       return t('host.updates.failure.serveNotSupervised', UPDATER_FAILURE_COPY.serveNotSupervised)
     case 'serveUpdateIncomplete': {
